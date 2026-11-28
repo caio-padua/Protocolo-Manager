@@ -14,7 +14,7 @@ import { PaxterWordmarkArt } from "@/components/layout/paxter-fx/PaxterWordmarkA
 import { PadconSymbol } from "@/components/layout/paxter-fx/PadconSymbol";
 import { PadconWordmark } from "@/components/layout/paxter-fx/PadconWordmark";
 import { ParxisWordmark } from "@/components/layout/paxter-fx/ParxisWordmark";
-import { PAXTER_SITE_URL } from "@/lib/brand";
+import { PAXCARE_SITE_URL } from "@/lib/brand";
 import { useScreenTheme } from "@/components/theme/useScreenTheme";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { isAppPasswordValid, PASSWORD_POLICY_MESSAGE } from "@workspace/password-policy";
@@ -273,7 +273,7 @@ export default function Area() {
 
         {/* Esquerda: símbolo glass + wordmark PAX CARE */}
         <a
-          href={PAXTER_SITE_URL}
+          href={PAXCARE_SITE_URL}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="PaxMed — site institucional"
@@ -577,7 +577,7 @@ function LoginShell({ subtitle, children }: { subtitle: string; children: ReactN
         <header className="panel-3d px-4 py-5 flex items-center justify-between border-b border-border/60">
           <div className="flex items-center gap-3">
             <a
-              href={PAXTER_SITE_URL}
+              href={PAXCARE_SITE_URL}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="PaxMed — site institucional"

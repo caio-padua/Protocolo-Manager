@@ -10,6 +10,9 @@ export const PAXTER_SITE_URL = "https://paxter.com.br";
 
 // Site institucional da PADCON (empresa que desenvolve o Paxter). PLACEHOLDER ate
 // existir; quando o site existir, trocar SO esta linha (data-bind pronto).
+// Site institucional do PAXCARE (area do cliente /area). Decisao do CEO em 28/11/2026.
+export const PAXCARE_SITE_URL = "https://paxcare.com.br";
+
 export const PADCON_SITE_URL = "https://padcon.com.br";
 
 export const PAXTER = {
