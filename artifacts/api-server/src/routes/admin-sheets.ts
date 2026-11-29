@@ -1,8 +1,13 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { getGoogleSheetsClient, getGoogleDriveClientRaw } from "../lib/google-drive";
 import { logger } from "../lib/logger";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+// Este roteador é montado antes do guard geral; restringir a criação da
+// planilha administrativa ao proprietário autenticado da plataforma.
+router.use(requireCollaborator, requirePlatformOwner);
 
 const BASE = "https://e4777049-2482-4493-bc8d-9ddd502ce731-00-33xz3y36vyw2i.riker.replit.dev";
 

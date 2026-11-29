@@ -14,8 +14,14 @@ import {
 } from "../lib/google-drive";
 import { logger } from "../lib/logger";
 import { startExamIngestion } from "./exames-lab";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+// Este roteador é montado antes do guard geral de colaborador porque opera
+// integrações administrativas. Exigir identidade nominal e autoridade global
+// antes de qualquer acesso ao Drive, ao banco ou a documentos clínicos.
+router.use(requireCollaborator, requirePlatformOwner);
 
 const EMPRESAS_ROOT_FOLDER_ID = "12QD1LsvJuPK3jC6-lqXSbPeiry9ocUob";
 
