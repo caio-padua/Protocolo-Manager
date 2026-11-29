@@ -30,7 +30,7 @@
 - [NULL nao colide em UNIQUE (Postgres)](postgres-null-unique-idempotencia.md) — onConflictDoNothing falha em coluna nullable do indice unico; idempotencia exige guarda de existencia manual.
 - [PUT/PATCH descarta campos fora do contrato](substancias-put-contrato.md) — campo editavel deve estar no OpenAPI body; zod.object faz strip, 200 nao prova persistencia; nao marcar nullable em coluna
 - [Documentos clínicos](indice-documentos-clinicos.md) · [prévia/emissão](protocolo-document-pdf-envia-email.md) · [segunda via](segunda-via-documentos-politica.md) — assinatura e reemissão.
-- [Testes de banco descartável](testes-banco-descartavel.md) — migração e escrita em banco próprio isolado, nunca na conexão configurada da aplicação.
+- **Testes isolados** — [banco descartável](testes-banco-descartavel.md) · [servidor completo](teste-servidor-completo.md) — usar dados sintéticos em banco descartável.
 - [Governança multiclínica autorizada](governanca-multiclinica-parada.md) — isolamento completo autorizado em 30/10/2026; executar sequencialmente; sem alterar cobranças.
 - **Acesso profissional** — [transição de login](login-transicao-email-cpf.md) · [solicitação depende de aprovação](login-solicitacao-acesso-aprovacao.md).
 - [Autorização na fronteira de envio](envio-autorizacao-fronteira.md) — testes preservam a cadeia real de autenticação; vínculo administrativo não se infere de cargo ou agenda.
@@ -197,5 +197,4 @@
 - [Formatador da Helena e cérebro global](helena-formatador-global.md) — formato aplicado no envio; base global anonimizada com consentimento.
 - [Teste real Telegram Dayana/Carlúcia](teste-telegram-dayana-carlucia.md) — rota enviar-teste + três listas de autorização distintas; envio pelo Cockpit pausa a IA.
 - [Primeiro acesso e acolhimento](acolhimento-primeiro-acesso.md) — só login real conta; sem registro ≠ nunca acessou; mensagens manuais, nada enviado.
-- [Teste de servidor completo](teste-servidor-completo.md) — app real em PG descartável; helper cria sequência/colunas fora do drizzle; processos em background; 127.0.0.1.
 - [Trava de tarefas: falha só alerta](trava-tarefas-falha-alerta.md) — opção C: manter carimbo, alertar falha sem dado sensível; nunca apagar carimbo nem reenviar.
