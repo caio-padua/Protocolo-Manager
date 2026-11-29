@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -5,164 +6,163 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout/Layout";
 import { ClerkAppProvider } from "@/lib/clerk-app";
-import {
-  ClerkSignInPage,
-  ClerkSignUpPage,
-  GoogleLinkReturnPage,
-  GoogleLoginReturnPage,
-} from "@/pages/auth/clerk-pages";
+const ClerkSignInPage = lazy(() => import("@/pages/auth/clerk-pages").then((m) => ({ default: m.ClerkSignInPage })));
+const ClerkSignUpPage = lazy(() => import("@/pages/auth/clerk-pages").then((m) => ({ default: m.ClerkSignUpPage })));
+const GoogleLinkReturnPage = lazy(() => import("@/pages/auth/clerk-pages").then((m) => ({ default: m.GoogleLinkReturnPage })));
+const GoogleLoginReturnPage = lazy(() => import("@/pages/auth/clerk-pages").then((m) => ({ default: m.GoogleLoginReturnPage })));
 
-import Dashboard from "@/pages/dashboard";
-import Clients from "@/pages/clients";
-import ClientDetail from "@/pages/clients/detail";
-import EditClient from "@/pages/clients/edit";
-import NewClient from "@/pages/clients/new";
-import Substances from "@/pages/substances";
-import Procedimentos from "@/pages/procedimentos";
-import Fornecedores from "@/pages/fornecedores";
-import MatrizFornecedores from "@/pages/matriz-fornecedores";
-import Protocols from "@/pages/protocols";
-import ProtocolDetail from "@/pages/protocols/detail";
-import NewProtocol from "@/pages/protocols/new";
-import Agenda from "@/pages/agenda";
-import AgendaMotor from "@/pages/agenda/motor";
-import PitStopPage from "@/pages/pit-stop";
-import RAS from "@/pages/ras";
-import RASDetail from "@/pages/ras/detail";
-import Stock from "@/pages/stock";
-import Payments from "@/pages/payments";
-import Professionals from "@/pages/professionals";
-import Prescricao from "@/pages/prescricao";
-import Pharmacies from "@/pages/pharmacies";
-import Sncr from "@/pages/sncr";
-import MegaAnamnese from "@/pages/mega-anamnese";
-import Catalogos from "@/pages/catalogos";
-import Dieta from "@/pages/dieta";
-import CentralPesquisa from "@/pages/central-pesquisa";
-import Treino from "@/pages/treino";
-import Craniotomia from "@/pages/craniotomia";
-import SinapsesClinicas from "@/pages/sinapses";
-import SinapsesV4 from "@/pages/sinapses-v4";
-import SinapsesFaixa from "@/pages/sinapses-faixa";
-import Cockpit from "@/pages/cockpit";
-import CentralTelegram from "@/pages/central-telegram";
-import RadarClinico from "@/pages/radar-clinico";
-import CockpitShell from "@/pages/cockpit-cliente/CockpitShell";
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Clients = lazy(() => import("@/pages/clients"));
+const ClientDetail = lazy(() => import("@/pages/clients/detail"));
+const EditClient = lazy(() => import("@/pages/clients/edit"));
+const NewClient = lazy(() => import("@/pages/clients/new"));
+const Substances = lazy(() => import("@/pages/substances"));
+const Procedimentos = lazy(() => import("@/pages/procedimentos"));
+const Fornecedores = lazy(() => import("@/pages/fornecedores"));
+const MatrizFornecedores = lazy(() => import("@/pages/matriz-fornecedores"));
+const Protocols = lazy(() => import("@/pages/protocols"));
+const ProtocolDetail = lazy(() => import("@/pages/protocols/detail"));
+const NewProtocol = lazy(() => import("@/pages/protocols/new"));
+const Agenda = lazy(() => import("@/pages/agenda"));
+const AgendaMotor = lazy(() => import("@/pages/agenda/motor"));
+const PitStopPage = lazy(() => import("@/pages/pit-stop"));
+const RAS = lazy(() => import("@/pages/ras"));
+const RASDetail = lazy(() => import("@/pages/ras/detail"));
+const Stock = lazy(() => import("@/pages/stock"));
+const Payments = lazy(() => import("@/pages/payments"));
+const Professionals = lazy(() => import("@/pages/professionals"));
+const Prescricao = lazy(() => import("@/pages/prescricao"));
+const Pharmacies = lazy(() => import("@/pages/pharmacies"));
+const Sncr = lazy(() => import("@/pages/sncr"));
+const MegaAnamnese = lazy(() => import("@/pages/mega-anamnese"));
+const Catalogos = lazy(() => import("@/pages/catalogos"));
+const Dieta = lazy(() => import("@/pages/dieta"));
+const CentralPesquisa = lazy(() => import("@/pages/central-pesquisa"));
+const Treino = lazy(() => import("@/pages/treino"));
+const Craniotomia = lazy(() => import("@/pages/craniotomia"));
+const SinapsesClinicas = lazy(() => import("@/pages/sinapses"));
+const SinapsesV4 = lazy(() => import("@/pages/sinapses-v4"));
+const SinapsesFaixa = lazy(() => import("@/pages/sinapses-faixa"));
+const Cockpit = lazy(() => import("@/pages/cockpit"));
+const CentralTelegram = lazy(() => import("@/pages/central-telegram"));
+const RadarClinico = lazy(() => import("@/pages/radar-clinico"));
+const CockpitShell = lazy(() => import("@/pages/cockpit-cliente/CockpitShell"));
 import type { AbaId } from "@/pages/cockpit-cliente/CockpitTabs";
 const CockpitCliente = CockpitShell; // alias para rotas legadas
-import CockpitAnamnese from "@/pages/cockpit-anamnese";
-import Cartorio from "@/pages/cartorio";
-import Exames from "@/pages/exames";
-import ExamesHub from "@/pages/exames-hub";
-import ExamesMonitor from "@/pages/exames/monitor";
-import CadastroExames from "@/pages/cadastros/exames";
-import CadastroConfigExames from "@/pages/cadastros/config-exames";
-import CadastroConsoleExames from "@/pages/cadastros/console-exames";
-import CadastroExamesUnificado from "@/pages/cadastros/cadastro-exames";
-import CadastroListas from "@/pages/cadastros/listas";
-import CadastroClinicas from "@/pages/cadastros/clinicas";
-import CadastroEmpresas from "@/pages/cadastros/empresas";
-import CadastroAgendasGoogle from "@/pages/cadastros/agendas-google";
-import CadastroEquipe from "@/pages/cadastros/equipe";
-import CadastroTextos from "@/pages/cadastros/textos";
-import CadastroAuditoria from "@/pages/cadastros/auditoria";
-import CentralErros from "@/pages/cadastros/central-erros";
-import PedidosMedicosPage from "@/pages/pedidos-medicos";
-import MedicacoesFilaPage from "@/pages/medicacoes-fila";
-import ConvitesPaxmedPage from "@/pages/convites-paxmed";
-import PaxcareConvitesMedicoPage from "@/pages/paxcare-convites-medico";
-import AcolhimentoPage from "@/pages/acolhimento";
-import PaxcareConviteRecebidoPage from "@/pages/paxcare-convite-recebido";
-import AtivarModuloPage from "@/pages/ativar-modulo";
-import PaxCarePlanosPage from "@/pages/paxcare-planos";
-import CentralBoloesPage from "@/pages/boloes";
-import ConfigEmpresa from "@/pages/configuracoes/empresa";
-import ConfigCertificados from "@/pages/configuracoes/certificados";
-import ConfigAssinatura from "@/pages/configuracoes/assinatura";
-import ConfigPagamentos from "@/pages/configuracoes/pagamentos";
-import ConfigReceituario from "@/pages/configuracoes/receituario";
-import ConfigMedico from "@/pages/configuracoes/medico";
-import ConfigParametrosSaude from "@/pages/configuracoes/parametros-saude";
-import ModeloReceituario from "@/pages/modelo-receituario";
-import FinanceiroConciliacao from "@/pages/financeiro/conciliacao";
-import PaxGoals from "@/pages/financeiro/pax-goals";
-import FinanceiroCobranca from "@/pages/financeiro/cobranca";
-import FinanceiroNfse from "@/pages/financeiro/nfse";
-import FinanceiroBancos from "@/pages/financeiro/bancos";
-import PaxTax from "@/pages/financeiro/pax-tax";
-import FinanceiroTransferencias from "@/pages/financeiro/transferencias";
+const CockpitAnamnese = lazy(() => import("@/pages/cockpit-anamnese"));
+const Cartorio = lazy(() => import("@/pages/cartorio"));
+const Exames = lazy(() => import("@/pages/exames"));
+const ExamesHub = lazy(() => import("@/pages/exames-hub"));
+const ExamesMonitor = lazy(() => import("@/pages/exames/monitor"));
+const CadastroExames = lazy(() => import("@/pages/cadastros/exames"));
+const CadastroConfigExames = lazy(() => import("@/pages/cadastros/config-exames"));
+const CadastroConsoleExames = lazy(() => import("@/pages/cadastros/console-exames"));
+const CadastroExamesUnificado = lazy(() => import("@/pages/cadastros/cadastro-exames"));
+const CadastroListas = lazy(() => import("@/pages/cadastros/listas"));
+const CadastroClinicas = lazy(() => import("@/pages/cadastros/clinicas"));
+const CadastroEmpresas = lazy(() => import("@/pages/cadastros/empresas"));
+const CadastroAgendasGoogle = lazy(() => import("@/pages/cadastros/agendas-google"));
+const CadastroEquipe = lazy(() => import("@/pages/cadastros/equipe"));
+const CadastroTextos = lazy(() => import("@/pages/cadastros/textos"));
+const CadastroAuditoria = lazy(() => import("@/pages/cadastros/auditoria"));
+const CentralErros = lazy(() => import("@/pages/cadastros/central-erros"));
+const PedidosMedicosPage = lazy(() => import("@/pages/pedidos-medicos"));
+const MedicacoesFilaPage = lazy(() => import("@/pages/medicacoes-fila"));
+const ConvitesPaxmedPage = lazy(() => import("@/pages/convites-paxmed"));
+const PaxcareConvitesMedicoPage = lazy(() => import("@/pages/paxcare-convites-medico"));
+const AcolhimentoPage = lazy(() => import("@/pages/acolhimento"));
+const PaxcareConviteRecebidoPage = lazy(() => import("@/pages/paxcare-convite-recebido"));
+const AtivarModuloPage = lazy(() => import("@/pages/ativar-modulo"));
+const PaxCarePlanosPage = lazy(() => import("@/pages/paxcare-planos"));
+const CentralBoloesPage = lazy(() => import("@/pages/boloes"));
+const ConfigEmpresa = lazy(() => import("@/pages/configuracoes/empresa"));
+const ConfigCertificados = lazy(() => import("@/pages/configuracoes/certificados"));
+const ConfigAssinatura = lazy(() => import("@/pages/configuracoes/assinatura"));
+const ConfigPagamentos = lazy(() => import("@/pages/configuracoes/pagamentos"));
+const ConfigReceituario = lazy(() => import("@/pages/configuracoes/receituario"));
+const ConfigMedico = lazy(() => import("@/pages/configuracoes/medico"));
+const ConfigParametrosSaude = lazy(() => import("@/pages/configuracoes/parametros-saude"));
+const ModeloReceituario = lazy(() => import("@/pages/modelo-receituario"));
+const FinanceiroConciliacao = lazy(() => import("@/pages/financeiro/conciliacao"));
+const PaxGoals = lazy(() => import("@/pages/financeiro/pax-goals"));
+const FinanceiroCobranca = lazy(() => import("@/pages/financeiro/cobranca"));
+const FinanceiroNfse = lazy(() => import("@/pages/financeiro/nfse"));
+const FinanceiroBancos = lazy(() => import("@/pages/financeiro/bancos"));
+const PaxTax = lazy(() => import("@/pages/financeiro/pax-tax"));
+const FinanceiroTransferencias = lazy(() => import("@/pages/financeiro/transferencias"));
 import { CollaboratorGate } from "@/components/CollaboratorGate";
-import ReceitaProtegida from "@/pages/documento-clinico-protegido/ReceitaProtegida";
+const ReceitaProtegida = lazy(() => import("@/pages/documento-clinico-protegido/ReceitaProtegida"));
 import { registerCollabTokenGetter } from "@/lib/collab-auth";
-import LoginPage from "@/pages/login";
-import Portal from "@/pages/portal";
-import ConsultaReceituario from "@/pages/consulta-receituario";
-import PagarPage from "@/pages/pagar";
-import Foto from "@/pages/foto";
-import Cadastro from "@/pages/cadastro";
-import Agendar, { AgendarAntigo } from "@/pages/agendar";
-import AgendarStatus from "@/pages/agendar-status";
-import Anamnese from "@/pages/anamnese";
-import AnamneseV2 from "@/pages/anamnese-v2";
-import AnamneseRevisao from "@/pages/anamnese-v2/revisao";
-import Area from "@/pages/area";
-import Entrada from "@/pages/entrada";
-import Licenciado from "@/pages/licenciado";
-import VitrinePublica from "@/pages/vitrine";
-import PulsoTelegram from "@/pages/pulso-telegram";
-import Abertura from "@/pages/abertura";
-import MarcaMolde from "@/pages/marca-molde";
-import PawardsDemo from "@/pages/pawards-demo";
-import TipografiaDemo from "@/pages/tipografia";
-import LeiDoNumeral from "@/pages/lei-do-numeral";
-import OrcamentosList from "@/pages/orcamentos";
-import MontagemOrcamento from "@/pages/orcamentos/novo";
-import Parametrizacao from "@/pages/orcamentos/parametrizacao";
-import Vitrine from "@/pages/orcamentos/vitrine";
-import ApresentacaoOrcamento from "@/pages/orcamentos/apresentacao";
-import ComunicacaoGateways from "@/pages/comunicacao/gateways";
-import ComunicacaoMensageria from "@/pages/comunicacao/mensageria";
-import DuvidasOrientacoes from "@/pages/comunicacao/duvidas-orientacoes";
-import ComunicacaoCartaEncantamento from "@/pages/comunicacao/carta-encantamento";
-import ExamesCliente from "@/pages/exames-cliente";
-import ComunicacaoCentralLembretes from "@/pages/comunicacao/central-lembretes";
-import ComunicacaoDigital from "@/pages/comunicacao/digital";
-import ComunicacaoEmails from "@/pages/comunicacao/emails";
-import ComunicacaoPlataformas from "@/pages/comunicacao/plataformas";
-import ComunicacaoWhatsappStatus from "@/pages/comunicacao/whatsapp-status";
-import ComunicacaoWhatsappQr from "@/pages/comunicacao/whatsapp-qr";
-import FrasesAssistentePage from "@/pages/comunicacao/frases-assistente-page";
-import ComunicacaoCentralAuditoria from "@/pages/comunicacao/central-auditoria";
-import AvatarManager from "@/pages/comunicacao/avatares";
-import PainelDominios from "@/pages/comunicacao/dominios";
-import DominioEditPage from "@/pages/comunicacao/dominio-edit";
-import PropostaNova from "@/pages/comunicacao/proposta-nova";
-import Hierarquia from "@/pages/hierarquia";
-import CommandCenter from "@/pages/CommandCenter";
-import CabineComando from "@/pages/CabineComando";
-import ConciergePenalidades from "@/pages/ConciergePenalidades";
-import Governanca from "@/pages/governanca";
-import EmpresasLicenciadas from "@/pages/cadastros/empresas-licenciadas";
-import ImportarDrive from "@/pages/importar-drive";
-import Atestados from "@/pages/arsenal/atestados";
-import Encaminhamentos from "@/pages/arsenal/encaminhamentos";
-import ModelosDocumento from "@/pages/arsenal/modelos";
-import DriveWatcher from "@/pages/arsenal/drive-watcher";
-import PreviewValidacao from "@/pages/arsenal/preview-validacao";
-import Prontuario from "@/pages/prontuario";
-import ContratosJuridicos from "@/pages/contratos-juridicos";
-import ReceituarioAutomatico from "@/pages/receituario-automatico";
-import PortfolioClinico from "@/pages/portfolio-clinico";
-import ExperienciaCliente from "@/pages/experiencia-cliente";
-import GuiaDigital from "@/pages/guia-digital";
-import GuiaPaciente from "@/pages/comunicacao/guia-paciente";
-import PadteamHub from "@/pages/padteam/index";
-import NovaDemanda from "@/pages/padteam/nova-demanda";
-import ProvaDeValor from "@/pages/prova-de-valor";
-import VitrineLeads from "@/pages/vitrine-leads";
-import VitrineContatosPage from "@/pages/vitrine-contatos";
-import AgentesHub from "@/pages/agentes/index";
-import ProcedenciaExames from "@/pages/procedencia-exames";
+const LoginPage = lazy(() => import("@/pages/login"));
+const Portal = lazy(() => import("@/pages/portal"));
+const ConsultaReceituario = lazy(() => import("@/pages/consulta-receituario"));
+const PagarPage = lazy(() => import("@/pages/pagar"));
+const Foto = lazy(() => import("@/pages/foto"));
+const Cadastro = lazy(() => import("@/pages/cadastro"));
+const Agendar = lazy(() => import("@/pages/agendar"));
+const AgendarAntigo = lazy(() => import("@/pages/agendar").then((m) => ({ default: m.AgendarAntigo })));
+const AgendarStatus = lazy(() => import("@/pages/agendar-status"));
+const Anamnese = lazy(() => import("@/pages/anamnese"));
+const AnamneseV2 = lazy(() => import("@/pages/anamnese-v2"));
+const AnamneseRevisao = lazy(() => import("@/pages/anamnese-v2/revisao"));
+const Area = lazy(() => import("@/pages/area"));
+const Entrada = lazy(() => import("@/pages/entrada"));
+const Licenciado = lazy(() => import("@/pages/licenciado"));
+const VitrinePublica = lazy(() => import("@/pages/vitrine"));
+const PulsoTelegram = lazy(() => import("@/pages/pulso-telegram"));
+const Abertura = lazy(() => import("@/pages/abertura"));
+const MarcaMolde = lazy(() => import("@/pages/marca-molde"));
+const PawardsDemo = lazy(() => import("@/pages/pawards-demo"));
+const TipografiaDemo = lazy(() => import("@/pages/tipografia"));
+const LeiDoNumeral = lazy(() => import("@/pages/lei-do-numeral"));
+const OrcamentosList = lazy(() => import("@/pages/orcamentos"));
+const MontagemOrcamento = lazy(() => import("@/pages/orcamentos/novo"));
+const Parametrizacao = lazy(() => import("@/pages/orcamentos/parametrizacao"));
+const Vitrine = lazy(() => import("@/pages/orcamentos/vitrine"));
+const ApresentacaoOrcamento = lazy(() => import("@/pages/orcamentos/apresentacao"));
+const ComunicacaoGateways = lazy(() => import("@/pages/comunicacao/gateways"));
+const ComunicacaoMensageria = lazy(() => import("@/pages/comunicacao/mensageria"));
+const DuvidasOrientacoes = lazy(() => import("@/pages/comunicacao/duvidas-orientacoes"));
+const ComunicacaoCartaEncantamento = lazy(() => import("@/pages/comunicacao/carta-encantamento"));
+const ExamesCliente = lazy(() => import("@/pages/exames-cliente"));
+const ComunicacaoCentralLembretes = lazy(() => import("@/pages/comunicacao/central-lembretes"));
+const ComunicacaoDigital = lazy(() => import("@/pages/comunicacao/digital"));
+const ComunicacaoEmails = lazy(() => import("@/pages/comunicacao/emails"));
+const ComunicacaoPlataformas = lazy(() => import("@/pages/comunicacao/plataformas"));
+const ComunicacaoWhatsappStatus = lazy(() => import("@/pages/comunicacao/whatsapp-status"));
+const ComunicacaoWhatsappQr = lazy(() => import("@/pages/comunicacao/whatsapp-qr"));
+const FrasesAssistentePage = lazy(() => import("@/pages/comunicacao/frases-assistente-page"));
+const ComunicacaoCentralAuditoria = lazy(() => import("@/pages/comunicacao/central-auditoria"));
+const AvatarManager = lazy(() => import("@/pages/comunicacao/avatares"));
+const PainelDominios = lazy(() => import("@/pages/comunicacao/dominios"));
+const DominioEditPage = lazy(() => import("@/pages/comunicacao/dominio-edit"));
+const PropostaNova = lazy(() => import("@/pages/comunicacao/proposta-nova"));
+const Hierarquia = lazy(() => import("@/pages/hierarquia"));
+const CommandCenter = lazy(() => import("@/pages/CommandCenter"));
+const CabineComando = lazy(() => import("@/pages/CabineComando"));
+const ConciergePenalidades = lazy(() => import("@/pages/ConciergePenalidades"));
+const Governanca = lazy(() => import("@/pages/governanca"));
+const EmpresasLicenciadas = lazy(() => import("@/pages/cadastros/empresas-licenciadas"));
+const ImportarDrive = lazy(() => import("@/pages/importar-drive"));
+const Atestados = lazy(() => import("@/pages/arsenal/atestados"));
+const Encaminhamentos = lazy(() => import("@/pages/arsenal/encaminhamentos"));
+const ModelosDocumento = lazy(() => import("@/pages/arsenal/modelos"));
+const DriveWatcher = lazy(() => import("@/pages/arsenal/drive-watcher"));
+const PreviewValidacao = lazy(() => import("@/pages/arsenal/preview-validacao"));
+const Prontuario = lazy(() => import("@/pages/prontuario"));
+const ContratosJuridicos = lazy(() => import("@/pages/contratos-juridicos"));
+const ReceituarioAutomatico = lazy(() => import("@/pages/receituario-automatico"));
+const PortfolioClinico = lazy(() => import("@/pages/portfolio-clinico"));
+const ExperienciaCliente = lazy(() => import("@/pages/experiencia-cliente"));
+const GuiaDigital = lazy(() => import("@/pages/guia-digital"));
+const GuiaPaciente = lazy(() => import("@/pages/comunicacao/guia-paciente"));
+const PadteamHub = lazy(() => import("@/pages/padteam/index"));
+const NovaDemanda = lazy(() => import("@/pages/padteam/nova-demanda"));
+const ProvaDeValor = lazy(() => import("@/pages/prova-de-valor"));
+const VitrineLeads = lazy(() => import("@/pages/vitrine-leads"));
+const VitrineContatosPage = lazy(() => import("@/pages/vitrine-contatos"));
+const AgentesHub = lazy(() => import("@/pages/agentes/index"));
+const ProcedenciaExames = lazy(() => import("@/pages/procedencia-exames"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -177,8 +177,17 @@ const queryClient = new QueryClient({
 // chamada da API gerada (rotas protegidas exigem; demais ignoram).
 registerCollabTokenGetter();
 
+function TelaCarregando() {
+  return (
+    <div role="status" aria-live="polite" style={{ minHeight: "40vh", display: "grid", placeItems: "center", opacity: 0.7 }}>
+      Carregando…
+    </div>
+  );
+}
+
 function Router() {
   return (
+    <Suspense fallback={<TelaCarregando />}>
     <Switch>
       {/* Rota pública de login — fora do Layout, sem CollaboratorGate */}
       <Route path="/login" component={LoginPage} />
@@ -212,6 +221,7 @@ function Router() {
       <Route path="/lei-do-numeral" component={LeiDoNumeral} />
       <Route>
         <Layout>
+          <Suspense fallback={<TelaCarregando />}>
           <Switch>
             {/* Painel interno: /dashboard é o endereço oficial (em paxmed.com.br a raiz / é a vitrine). "/" segue valendo nos demais endereços. */}
             <Route path="/dashboard" component={Dashboard} />
@@ -424,9 +434,11 @@ function Router() {
 
             <Route component={NotFound} />
           </Switch>
+          </Suspense>
         </Layout>
       </Route>
     </Switch>
+    </Suspense>
   );
 }
 
