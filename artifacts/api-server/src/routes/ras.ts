@@ -42,7 +42,7 @@ import {
 } from "../lib/protocol-dose-presentation";
 
 const router: IRouter = Router();
-router.use(moduleGuard("ras"));
+router.use(["/ras", "/ras-fap", "/ras-fap-demo", "/ras-fichas-demo"], moduleGuard("ras"));
 
 // O contexto atual ainda não vincula a empresa ao token do colaborador.
 // Até esse vínculo existir, estas rotas não oferecem acesso entre empresas,

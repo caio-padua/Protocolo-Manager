@@ -20,7 +20,7 @@ import {
  * empresa. A raiz vem sempre da empresa autenticada; sem raiz, o envio é bloqueado (nunca cai na pasta global).
  */
 const router = Router();
-router.use(requireCollaborator);
+router.use("/clinical-documents", requireCollaborator);
 
 const TIPOS = [
   "prescricao", "pedido_exames", "atestado", "encaminhamento",

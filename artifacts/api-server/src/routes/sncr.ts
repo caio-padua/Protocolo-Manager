@@ -6,7 +6,7 @@ import { getSncrQuota } from "../lib/sncr";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/sncr", requireCollaborator);
 
 function authenticatedProfessionalId(req: Request, res: Response): number | null {
   const professionalId = req.collaborator?.professionalId;

@@ -51,7 +51,7 @@ import {
 import deliveryRouter, { authorizedPrescription, authorizedPrescriptionFilter } from "./prescription-delivery";
 
 const router: IRouter = Router();
-router.use(moduleGuard("protocolos"));
+router.use(["/clinical-context", "/prescription-formulas", "/prescriptions", "/recipes"], moduleGuard("protocolos"));
 router.use(deliveryRouter);
 
 const QR_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;

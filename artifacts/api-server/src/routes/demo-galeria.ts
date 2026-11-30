@@ -27,7 +27,7 @@ import { sincronizarLembretePrescricao } from "../lib/lembrete-periodo";
 import { derivarFormulasLembrete } from "../lib/formula-manipulada";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/demo", requireCollaborator, requirePlatformOwner);
 
 const ehProd = process.env.NODE_ENV === "production";
 

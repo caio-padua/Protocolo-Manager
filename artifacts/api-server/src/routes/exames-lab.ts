@@ -92,8 +92,8 @@ import {
 } from "../lib/exam-tenant";
 
 const router: IRouter = Router();
-router.use(moduleGuard("exames_lab"));
-router.use(protectCurationMutation);
+router.use("/exames-lab", moduleGuard("exames_lab"));
+router.use("/exames-lab", protectCurationMutation);
 router.use(examConferenceRouter);
 
 // ── Isolamento por clínica (specs/depuracao-exames-etapa-2-identidade-tenant.md, 3.3) ──

@@ -20,7 +20,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/cadernos-juridicos", requireCollaborator, requirePlatformOwner);
 
 const CODIGOS_PADRAO = [
   "CGLO","CFOR","CIMU","CEND","CIMP","CSUB","TCLE","RAS-JUR",

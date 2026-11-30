@@ -5,7 +5,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
-router.use((req, res, next) => {
+router.use("/document-templates", (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     next();
     return;

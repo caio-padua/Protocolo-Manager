@@ -12,7 +12,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/agenda-calendars", requireCollaborator, requirePlatformOwner);
 
 const KINDS = ["geral", "medico", "enfermagem", "outro"] as const;
 type Kind = (typeof KINDS)[number];

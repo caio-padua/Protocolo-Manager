@@ -4,7 +4,7 @@ import { db, taskCardsTable, clientsTable } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/task-cards", requireCollaborator);
 
 router.get("/task-cards", async (req, res): Promise<void> => {
   const { assignedRole, status, type, clientId } = req.query as Record<string, string>;

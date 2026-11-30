@@ -11,7 +11,7 @@
 - **Fotos** — [upload e histórico](foto-upload-historico.md) · [nome no Drive](drive-foto-nomenclatura.md) · [arquivo vazio](multer-zero-bytes.md).
 - [Previa de link — padrao Receituario](previa-link-padrao-receituario.md) — cartao aprovado; ler skill-layout-paxter/references/previa-de-link.md; nome novo + ?v=N; og:image URL absoluta.
 - [CORS auto REPLIT_DOMAINS + env doc por artefato](cors-replit-domains-env-doc.md) — CORS deve unir ALLOWED_ORIGINS+REPLIT_DOMAINS; cada artefato precisa de .env.railway.example próprio (não só na ra
-- [Drive: watcher e importação](drive-watcher-index.md) — identidade, chaves, cópias, reprocessamento e analitos.
+- [Drive: watcher e importação](drive-watcher-index.md) · [escopo de proteções por rota](drive-watcher-guard-global.md) — identidade e reprocessamento; cada sub-roteador limita a proteção aos próprios caminhos.
 - [Filtros nulos em SQL drizzle — fragmentos condicionais](sql-null-int-filter.md) — ${null}::int explode no Postgres; usar frag condicional: `faseMin !== null ? sql\`AND col >= ${faseMin}\` : sql\`\`
 - **AI Central e implantação PADAXOR** — [guard e gateway](ai-central-guard.md) · [quatro ondas](deploy-ondas-status.md) — acesso CEO/clone; worker separado; configuração por ambiente.
 - [Identidade: PaxMed=sistema, clínica=nome próprio](identidade-paxmed-sistema-clinica.md) — Paxter extinto; assistente usa empresas.nome; histórico em rebrand-padaxor.md.

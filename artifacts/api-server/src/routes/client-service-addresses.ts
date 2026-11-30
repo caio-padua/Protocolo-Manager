@@ -5,7 +5,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/client-service-addresses", requireCollaborator);
 
 function clientBelongsToTenant(empresaId: number) {
   return exists(

@@ -12,7 +12,7 @@ import multer from "multer";
 // Nada aqui altera o cerebro clinico (blocos/graus/gatilhos de anamnese).
 // =============================================================================
 const router: IRouter = Router();
-router.use((req, res, next) => {
+router.use("/cadastros", (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     next();
     return;

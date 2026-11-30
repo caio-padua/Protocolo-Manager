@@ -20,7 +20,13 @@ const req = (m: "get" | "post" | "patch" | "put" | "delete", url: string, token?
 };
 const loginColab = async (email: string) => {
   const r = await req("post", "/api/collaborator/login", undefined, { identifier: email, password: SENHA_C });
-  if (r.status !== 200) throw new Error(`login ${email} ${r.status}`); return r.body.token as string;
+  if (r.status !== 200) {
+    throw new Error(
+      `login ${email} ${r.status}; error=${String(r.body?.error ?? "sem mensagem")}; ` +
+      `challenge=${String(r.headers["www-authenticate"] ?? "nenhum")}`,
+    );
+  }
+  return r.body.token as string;
 };
 const loginPac = async (cpf: string) => {
   const r = await req("post", "/api/area-paciente/login", undefined, { cpf, password: SENHA_P });
@@ -46,6 +52,20 @@ beforeAll(async () => {
   pacA = await loginPac(CPF_A); pacB = await loginPac(CPF_B);
 }, 400_000);
 afterAll(async () => { await s?.parar(); });
+
+describe("login profissional no servidor completo", () => {
+  it("recusa credencial sintética inválida em JSON sem desafio Basic", async () => {
+    const r = await req(
+      "post",
+      "/api/collaborator/login",
+      undefined,
+      { identifier: "medico-sintetico@example.invalid", password: "senha-sintetica-incorreta" },
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(401);
+    expect(r.body.error).toBe("Usuário ou e-mail errado.");
+    expect(r.headers["www-authenticate"]).toBeUndefined();
+  });
+});
 
 describe("médicos: cada clínica vê só os próprios clientes", () => {
   it("lista de clientes", async () => {

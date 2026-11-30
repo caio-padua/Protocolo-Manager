@@ -14,7 +14,7 @@ import { gerarPropostasSinapsesIniciais, type CategoriaSinapse } from "../lib/si
 // NAO liga nada ao Cockpit da Consulta: esta tela so cadastra as ligacoes.
 // =============================================================================
 const router: IRouter = Router();
-router.use((req, res, next) => {
+router.use("/cadastros", (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     next();
     return;

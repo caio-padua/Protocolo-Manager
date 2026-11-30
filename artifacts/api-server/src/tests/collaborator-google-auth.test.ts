@@ -1522,4 +1522,56 @@ describe("autenticação básica integrada às rotas públicas de recuperação"
       vi.resetModules();
     }
   });
+
+  it("libera o status público exato sem abrir rotas clínicas nem o bootstrap", async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalAdminUsername = process.env.ADMIN_USERNAME;
+    const originalAdminPassword = process.env.ADMIN_PASSWORD;
+    const originalSessionSecret = process.env.SESSION_SECRET;
+
+    process.env.NODE_ENV = "production";
+    process.env.ADMIN_USERNAME = "synthetic-status-user";
+    process.env.ADMIN_PASSWORD = "synthetic-status-password";
+    process.env.SESSION_SECRET = "synthetic-status-session-secret";
+    vi.resetModules();
+
+    try {
+      const { basicAuthMiddleware } = await import("../middleware/basicAuth");
+      const integratedApp = express()
+        .use(express.json())
+        .use(basicAuthMiddleware)
+        .use("/api", router);
+
+      const status = await request(integratedApp)
+        .get("/api/collaborator/bootstrap-status");
+      const nestedStatus = await request(integratedApp)
+        .get("/api/collaborator/bootstrap-status/extra");
+      const clinicalData = await request(integratedApp)
+        .get("/api/professionals");
+      const bootstrap = await request(integratedApp)
+        .post("/api/collaborator/bootstrap")
+        .send({ professionalId: 41, username: "synthetic-user", password: "Synthetic-password-2026!" });
+
+      expect(status.status).toBe(200);
+      expect(status.body).toEqual({ needsBootstrap: false, staff: [] });
+      expect(status.headers["www-authenticate"]).toBeUndefined();
+
+      expect(nestedStatus.status).toBe(401);
+      expect(nestedStatus.headers["www-authenticate"]).toContain("Basic");
+      expect(clinicalData.status).toBe(401);
+      expect(clinicalData.headers["www-authenticate"]).toContain("Basic");
+      expect(bootstrap.status).toBe(401);
+      expect(bootstrap.headers["www-authenticate"]).toContain("Basic");
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalAdminUsername === undefined) delete process.env.ADMIN_USERNAME;
+      else process.env.ADMIN_USERNAME = originalAdminUsername;
+      if (originalAdminPassword === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = originalAdminPassword;
+      if (originalSessionSecret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = originalSessionSecret;
+      vi.resetModules();
+    }
+  });
 });

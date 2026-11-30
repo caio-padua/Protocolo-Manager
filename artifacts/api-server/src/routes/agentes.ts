@@ -15,7 +15,11 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use(
+  ["/agentes", "/agentes-capacidades", "/agentes-frases", "/agentes-motor", "/agentes-narrativas", "/agentes-personalidade", "/agentes-stats"],
+  requireCollaborator,
+  requirePlatformOwner,
+);
 
 // ─── Init: criar tabelas ──────────────────────────────────────────────────────
 

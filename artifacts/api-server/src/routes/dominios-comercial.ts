@@ -11,7 +11,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use((req, res, next) => {
+router.use("/dominios-comercial", (req, res, next) => {
   if (req.method === "POST" && req.path === "/dominios-comercial/webhook-pago") {
     next();
     return;

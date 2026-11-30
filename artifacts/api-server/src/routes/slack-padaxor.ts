@@ -28,7 +28,7 @@ import { sendWhatsapp } from "../lib/whatsapp.js";
 const router = Router();
 
 // Exige identidade nominal, autoridade global e a trava da instância central.
-router.use(requireCollaborator, requirePlatformOwner, requireCeoInstance);
+router.use("/padaxor", requireCollaborator, requirePlatformOwner, requireCeoInstance);
 
 // ---------------------------------------------------------------------------
 // Slack — listar canais para encontrar o ID do #padaxor-projeto

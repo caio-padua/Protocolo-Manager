@@ -18,7 +18,7 @@ import { logger } from "../lib/logger";
 import { sincronizarDicionarioSheets } from "../lib/sheets-dicionario";
 
 const router = Router();
-router.use(requireCollaborator, requirePlatformOwner, requireCeoInstance);
+router.use("/admin", requireCollaborator, requirePlatformOwner, requireCeoInstance);
 
 // ---------------------------------------------------------------------------
 // Valores de estado aceitos pela planilha de produção.

@@ -11,7 +11,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/agentes-integracoes", requireCollaborator, requirePlatformOwner);
 
 // Garante que a tabela existe (boot-safe)
 async function ensureTables() {

@@ -11,7 +11,7 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-router.use(moduleGuard("financeiro"));
+router.use("/payments", moduleGuard("financeiro"));
 
 async function formatPayment(payment: typeof paymentsTable.$inferSelect) {
   const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, payment.clientId));

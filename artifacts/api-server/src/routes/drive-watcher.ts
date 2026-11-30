@@ -18,7 +18,7 @@ import {
 const router: IRouter = Router();
 
 // Todas as rotas exigem colaborador autenticado
-router.use(requireCollaborator);
+router.use("/drive-watcher", requireCollaborator);
 
 // GET /api/drive-watcher/status
 router.get("/drive-watcher/status", async (req, res): Promise<void> => {

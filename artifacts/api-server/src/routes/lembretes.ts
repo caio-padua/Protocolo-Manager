@@ -24,7 +24,7 @@ import { ClinicalIdentityError, resolveClinicalEmitter } from "../lib/clinical-e
 import { clinicalClientFilter, recordReminderConsent, reminderConsentFilter } from "../lib/reminder-consent";
 
 const router: IRouter = Router();
-router.use(moduleGuard("comunicacao"));
+router.use("/lembretes", moduleGuard("comunicacao"));
 router.use("/lembretes", requireCollaborator);
 router.use("/lembretes/:clienteId", requireCollaborator, async (req, _res, next) => {
   try {

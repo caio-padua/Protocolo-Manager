@@ -27,7 +27,7 @@ import { requirePlatformOwner, resolveEmpresaId } from "../middleware/tenantCont
 // ============================================================================
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/treino", requireCollaborator);
 
 function indicationBelongsToTenant(empresaId: number) {
   return exists(

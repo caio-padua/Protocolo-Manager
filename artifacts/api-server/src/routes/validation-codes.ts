@@ -5,7 +5,7 @@ import { db, validationCodesTable, sessionsTable, clientsTable } from "@workspac
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/validation-codes", requireCollaborator);
 
 function generateCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

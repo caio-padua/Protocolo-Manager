@@ -5,7 +5,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use(["/dominios", "/registradores"], requireCollaborator, requirePlatformOwner);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

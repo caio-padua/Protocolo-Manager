@@ -7,7 +7,7 @@ import { requireCollaborator } from "./collaborator.js";
 const router: IRouter = Router();
 // Este roteador é montado antes do guard geral; restringir a criação da
 // planilha administrativa ao proprietário autenticado da plataforma.
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/admin", requireCollaborator, requirePlatformOwner);
 
 const BASE = "https://e4777049-2482-4493-bc8d-9ddd502ce731-00-33xz3y36vyw2i.riker.replit.dev";
 

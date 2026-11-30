@@ -12,7 +12,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/agentes", requireCollaborator, requirePlatformOwner);
 
 // Garante tabela no boot
 async function ensureTables() {

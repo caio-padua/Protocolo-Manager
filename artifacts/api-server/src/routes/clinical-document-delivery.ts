@@ -60,7 +60,7 @@ function maskedRecipient(channel: Channel, value: string) {
   return `${"*".repeat(Math.max(0, value.length - 4))}${value.slice(-4)}`;
 }
 
-router.use(requireCollaborator);
+router.use(["/clinical-document-reissues", "/clinical-documents"], requireCollaborator);
 
 router.get("/clinical-document-reissues/client/:clientId", async (req, res) => {
   noStore(res);

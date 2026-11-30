@@ -16,7 +16,7 @@ import {
  * (/agenda/slots, /agenda/book-avulsa, /agenda/book) seguem com 24 horas e liberação em cadeia.
  */
 const router: IRouter = Router();
-router.use(moduleGuard("agenda"));
+router.use("/agenda", moduleGuard("agenda"));
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

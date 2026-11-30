@@ -13,7 +13,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use(["/agentes-chat", "/agentes-provedores"], requireCollaborator, requirePlatformOwner);
 
 // ─── Custo real por 1M tokens (jul/2026, referência mercado) ─────────────────
 const CUSTO_MODELO: Record<string, { input: number; output: number }> = {

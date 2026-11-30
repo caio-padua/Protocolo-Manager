@@ -1796,3 +1796,45 @@ mtime_ms = 1795586334074
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/a3f5b15c-850e-4ed3-8f87-259f903ddfbe/3f61ecf0-ec17-445d-a16d-63973dc3343e"
 storage_version_token = "1795586337504865"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "kRhM-WIhHzR1CuH5EHdhy"
+uri = "file://screenshots/paxmed-login-current-desktop.jpg"
+type = "image"
+title = "Tela atual do Manager no computador"
+description = "Captura visual da tela de acesso PAXMED que já existe no Manager."
+logical_id = "75139c2a-5114-4fe1-b42d-2da0c59713b4"
+content_hash = "sha256:c115e41532ed5dd759fd0c4d7b6d5707106ec3384fc3c11e37ec00f19a30bf1d"
+size = 152992
+mtime_ms = 1796003558086
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/75139c2a-5114-4fe1-b42d-2da0c59713b4/e1533e47-3f34-47ba-8bc0-7213dec79ad3"
+storage_version_token = "1796003763591163"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "3y2CqGoxXYHBQdCirROA1"
+uri = "file://screenshots/paxmed-login-current-mobile.jpg"
+type = "image"
+title = "Tela atual do Manager no celular"
+description = "Captura da tela de acesso PAXMED em formato de celular."
+logical_id = "de41323d-b8a5-456b-9756-64c4ff69e669"
+content_hash = "sha256:a8dc7b8539bd63f5b00c159feb39750068629f39a2c941f4aab934ec1d984c3c"
+size = 50303
+mtime_ms = 1796003560226
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/de41323d-b8a5-456b-9756-64c4ff69e669/f9f26aa0-6837-439d-9001-b4695865a180"
+storage_version_token = "1796003763991312"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "4Vdle_O9rIKL2Vd6oZ8FC"
+uri = "file://screenshots/paxmed-lovable-login-reference.png"
+type = "image"
+title = "Acesso ao endereço de referência Lovable"
+description = "O endereço abriu a tela geral de acesso da plataforma, não o projeto PAXMED privado."
+logical_id = "2eebc4e5-579b-4ad0-9fef-2e1c0f47a034"
+content_hash = "sha256:32e9eb394429b38fabb9910b0b51ae7a2c4185935fba55587739965410bdd31a"
+size = 396414
+mtime_ms = 1796003564538
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/2eebc4e5-579b-4ad0-9fef-2e1c0f47a034/ba2af991-9ecd-4666-8719-2a5d13bdc567"
+storage_version_token = "1796003764408417"
+content_type = "image/png"

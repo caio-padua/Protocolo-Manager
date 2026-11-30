@@ -17,8 +17,8 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
-router.use(moduleGuard("comunicacao"));
+router.use("/agentes-wpp", requireCollaborator, requirePlatformOwner);
+router.use("/agentes-wpp", moduleGuard("comunicacao"));
 
 // ─── GET /agentes-wpp/status ──────────────────────────────────────────────────
 router.get("/agentes-wpp/status", async (_req, res): Promise<void> => {

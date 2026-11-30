@@ -29,7 +29,7 @@ const router = Router();
 
 // Guard: todos os endpoints do Radar exigem o módulo "cockpit" ativo.
 // isPlatformOwner nunca é bloqueado (regra do moduleGuard).
-router.use(moduleGuard("cockpit"));
+router.use("/radar-clinico", moduleGuard("cockpit"));
 
 // ──────────────────────────────────────────────────────────────────────────────
 // GET /radar-clinico

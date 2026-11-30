@@ -24,7 +24,7 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-router.use(moduleGuard("agenda"));
+router.use("/sessions", moduleGuard("agenda"));
 
 async function buildSessionResponse(
   session: typeof sessionsTable.$inferSelect, itemsMemo?: Map<number, Promise<ItemDoProtocolo[]>>,

@@ -5,7 +5,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/dashboard", requireCollaborator, requirePlatformOwner);
 
 router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   const today = new Date().toISOString().split("T")[0];

@@ -71,6 +71,8 @@ const BYPASS_PREFIXES = [
 ];
 
 const BYPASS_EXACT_PATHS = new Set([
+  // GET usado ao abrir a tela de login; resposta fixa, sem dados pessoais.
+  "/api/collaborator/bootstrap-status",
   "/api/collaborator/password-recovery/request",
   "/api/collaborator/password-recovery/complete",
   // Callbacks Trello autenticam a origem por assinatura própria do provedor.

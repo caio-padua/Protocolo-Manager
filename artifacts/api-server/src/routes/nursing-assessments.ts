@@ -12,7 +12,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/nursing-assessments", requireCollaborator);
 
 function assessmentBelongsToTenant(empresaId: number) {
   return exists(

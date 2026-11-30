@@ -30,7 +30,7 @@ import { requireCollaborator } from "./collaborator.js";
 
 const router = Router();
 
-router.use((req, res, next) => {
+router.use("/api/avatares", (req, res, next) => {
   // O provedor de mensagens busca o áudio por uma chave aleatória de curta duração.
   if (req.method === "GET" && /^\/api\/avatares\/audio-temp\/[^/]+$/.test(req.path)) {
     next();

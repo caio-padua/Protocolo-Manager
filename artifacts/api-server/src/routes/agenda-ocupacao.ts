@@ -13,7 +13,7 @@ import { MAX_DIAS_OCUPACAO, calcularOcupacao, datasDoPeriodo } from "../lib/agen
  * Só lê janelas, exceções e atendimentos da própria clínica; não consulta o Google nem grava nada.
  */
 const router: IRouter = Router();
-router.use(moduleGuard("agenda"));
+router.use("/agenda", moduleGuard("agenda"));
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const querySchema = z.object({ de: z.string().regex(ISO_DATE), ate: z.string().regex(ISO_DATE) }).strict();

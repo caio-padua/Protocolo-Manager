@@ -36,7 +36,7 @@ import {
 // ============================================================================
 
 const router: IRouter = Router();
-router.use(moduleGuard("protocolos"));
+router.use("/pesquisas", moduleGuard("protocolos"));
 
 // ---------------------------------------------------------------------------
 // Despacho por tipo — disparar o robo certo no Apify a partir de uma linha

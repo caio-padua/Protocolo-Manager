@@ -19,7 +19,7 @@ import { linhasLocaisTeste } from "../lib/asaas-teste-cobrancas.js";
 // ===========================================================================
 
 const router: IRouter = Router();
-router.use(moduleGuard("financeiro"));
+router.use(["/financial-goals", "/reconciliation"], moduleGuard("financeiro"));
 
 // Status do Asaas que contam como "pago/recebido".
 const ASAAS_PAID = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]);

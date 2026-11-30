@@ -7,7 +7,7 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/admin", requireCollaborator, requirePlatformOwner);
 
 const ParamsSchema = z.object({ clientId: z.coerce.number().int().positive() });
 

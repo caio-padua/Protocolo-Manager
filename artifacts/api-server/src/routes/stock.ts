@@ -10,7 +10,7 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-router.use(moduleGuard("estoque"));
+router.use("/stock", moduleGuard("estoque"));
 
 const EXPIRING_SOON_DAYS = 60; // 2 meses
 

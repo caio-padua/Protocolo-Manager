@@ -11,7 +11,7 @@ import { GRADES_EXAME, montarCodigoExame, nickUnico } from "../lib/codigo-semant
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
-router.use((req, res, next) => {
+router.use("/cadastros", (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     next();
     return;

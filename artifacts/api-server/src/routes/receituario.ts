@@ -44,7 +44,7 @@ import { IdentidadeEmpresa2bError } from "../lib/documentos/paxmed-2b-identidade
 import { ClinicalAccessError, clinicalToolAccess } from "../lib/clinical-access";
 
 const router = Router();
-router.use(moduleGuard("protocolos"));
+router.use("/receituario", moduleGuard("protocolos"));
 
 // ── ROTA PÚBLICA — consulta de receituário por token (sem autenticação) ──────
 // GET /api/receituario/consulta?token=12C9AA79

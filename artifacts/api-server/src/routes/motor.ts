@@ -64,7 +64,7 @@ router.post("/motor/transmutacao/import", async (req, res): Promise<void> => {
 
 // O restante do motor contém regras clínicas e previsões internas; não expor
 // esse catálogo de raciocínio em chamadas públicas sem uma sessão profissional.
-router.use(requireCollaborator);
+router.use("/motor", requireCollaborator);
 
 // ---- Contagens por colecao (conferencia anti-ectoplasma) ----
 router.get("/motor/stats", async (_req, res): Promise<void> => {

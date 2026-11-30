@@ -21,7 +21,7 @@ const router: IRouter = Router();
 // Este roteador é montado antes do guard geral de colaborador porque opera
 // integrações administrativas. Exigir identidade nominal e autoridade global
 // antes de qualquer acesso ao Drive, ao banco ou a documentos clínicos.
-router.use(requireCollaborator, requirePlatformOwner);
+router.use("/admin", requireCollaborator, requirePlatformOwner);
 
 const EMPRESAS_ROOT_FOLDER_ID = "12QD1LsvJuPK3jC6-lqXSbPeiry9ocUob";
 

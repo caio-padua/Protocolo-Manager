@@ -72,7 +72,7 @@ export async function ensureProtocolEmissoesTable(): Promise<void> {
 }
 
 const router: IRouter = Router();
-router.use(moduleGuard("protocolos"));
+router.use("/protocols", moduleGuard("protocolos"));
 
 class ProtocolValidationConflict extends Error {}
 

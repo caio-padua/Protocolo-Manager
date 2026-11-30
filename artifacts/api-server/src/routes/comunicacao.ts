@@ -18,7 +18,7 @@ import { requireCollaborator } from "./collaborator.js";
 // Console de Comunicacao — status REAL de cada canal (so booleanos; nunca
 // expoe valor de token/secret). Leitura livre (sem escrita, sem dado sensivel).
 const router: IRouter = Router();
-router.use(moduleGuard("comunicacao"));
+router.use("/comunicacao", moduleGuard("comunicacao"));
 
 router.get("/comunicacao/status", async (req, res) => {
   const status = {

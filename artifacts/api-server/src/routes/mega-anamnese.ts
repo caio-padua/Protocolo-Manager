@@ -14,7 +14,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { gerarFalaMp3 } from "../lib/anamnese-tts.js";
 
 const router: IRouter = Router();
-router.use(moduleGuard("anamnese"));
+router.use("/mega-anamnese", moduleGuard("anamnese"));
 const objectStorage = new ObjectStorageService();
 
 // ---- Blocos com contagem ----

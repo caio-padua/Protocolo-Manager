@@ -25,7 +25,7 @@ const WEBHOOK_PATHS = new Set([
 
 // Os endpoints de administração são exclusivos do proprietário autenticado.
 // Somente callbacks e HEAD de validação do Trello passam por esta exceção.
-router.use((req, res, next) => {
+router.use("/agentes-trello", (req, res, next) => {
   if (WEBHOOK_PATHS.has(req.path) && (req.method === "POST" || req.method === "HEAD")) {
     next();
     return;

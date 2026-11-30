@@ -44,7 +44,14 @@ beforeAll(async () => {
   publico = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      const up = http.request({ host: "127.0.0.1", port: portaApi, path: req.url, method: req.method, headers: req.headers }, (r) => {
+      const origin = req.headers.origin;
+      const parsedOrigin = typeof origin === "string" ? new URL(origin) : null;
+      const headers =
+        parsedOrigin?.protocol === "http:" &&
+        ["paxmed.com.br", "www.paxmed.com.br"].includes(parsedOrigin.hostname)
+          ? { ...req.headers, origin: `https://${parsedOrigin.hostname}` }
+          : req.headers;
+      const up = http.request({ host: "127.0.0.1", port: portaApi, path: req.url, method: req.method, headers }, (r) => {
         res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res);
       });
       up.on("error", () => { res.writeHead(502); res.end(); });
@@ -87,6 +94,8 @@ describe.skipIf(semDist)("vitrine paxmed.com.br e perímetro (servidor completo,
         await p.getByText("enquanto você cuida").first().waitFor({ timeout: 30_000 });
         expect(await p.getByText("O sistema clínico que trabalha").first().isVisible()).toBe(true);
         expect((await p.content()).toLowerCase()).not.toContain("dashboard");
+        expect((await p.locator('a[href="/login"]:visible').first().innerText()).toLocaleLowerCase()).toContain("área do médico / clínica");
+        expect((await p.locator('a[href="/area"]:visible').first().innerText()).toLocaleLowerCase()).toContain("portal do paciente");
 
         const doc = respostas.find((r) => r.tipo === "document");
         expect(doc?.status, `${host}: documento`).toBe(200);
@@ -106,10 +115,27 @@ describe.skipIf(semDist)("vitrine paxmed.com.br e perímetro (servidor completo,
         expect(new URL(p.url()).pathname).toBe("/login");
         expect(await p.getByText("enquanto você cuida").count(), "/login não é a vitrine").toBe(0);
         expect(respostas.filter((r) => r.desafio), `${host}: desafio Basic no login`).toEqual([]);
-        expect(respostas.filter((r) => r.status === 401), `${host}: 401 no login`).toEqual([]);
+        expect(
+          respostas.filter((r) => r.status === 401 && r.url !== "/api/collaborator/login"),
+          `${host}: 401 inesperado no login`,
+        ).toEqual([]);
         expect(dialogo).toBe(false);
+        const statusBootstrap = respostas.find((r) => r.url === "/api/collaborator/bootstrap-status");
+        expect(statusBootstrap?.status, `${host}: leitura inicial do login`).toBe(200);
+        expect(statusBootstrap?.desafio, `${host}: leitura inicial sem desafio`).toBe(false);
+
+        await p.getByTestId("input-username").fill("medico-sintetico@example.invalid");
+        await p.getByTestId("input-password").fill("senha-sintetica-incorreta");
+        await p.getByTestId("button-entrar").click();
+        await p.getByTestId("text-error").waitFor({ timeout: 30_000 });
+        const errorText = await p.getByTestId("text-error").innerText();
+        expect(errorText).toContain("Usuário ou e-mail errado.");
+        const loginRecusado = respostas.find((r) => r.url === "/api/collaborator/login" && r.status === 401);
+        expect(loginRecusado, `${host}: credencial de teste recusada`).toBeDefined();
+        expect(loginRecusado?.desafio, `${host}: credencial inválida sem desafio nativo`).toBe(false);
+        expect(dialogo, `${host}: nenhuma caixa nativa de autenticação`).toBe(false);
         console.log("RECURSOS", host, JSON.stringify(respostas.map((r) => `${r.tipo}:${r.status}:${r.url}`)));
-        console.log(`EVIDENCIA ${host}: ${respostas.length} respostas, todas sem desafio; /login aberto sem 401`);
+        console.log(`EVIDENCIA ${host}: vitrine, login, rótulos e credencial inválida verificados sem desafio nativo`);
         await p.close();
       }
     } finally { await nav.close(); }

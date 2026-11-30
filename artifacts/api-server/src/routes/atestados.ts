@@ -8,7 +8,7 @@ import { ClinicalIdentityError, resolveClinicalEmitter } from "../lib/clinical-e
 import { requireCollaborator } from "./collaborator";
 
 const router: IRouter = Router();
-router.use(requireCollaborator);
+router.use("/atestados", requireCollaborator);
 
 async function identityForClient(req: Request, res: Response, clientId: number | null | undefined) {
   if (clientId == null) {

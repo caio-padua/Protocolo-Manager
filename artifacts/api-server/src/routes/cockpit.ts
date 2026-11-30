@@ -39,7 +39,7 @@ import { pausarParaHumano } from "../lib/atendimento-telegram-store";
 import { vinculoTelegramAtualUnico } from "../lib/telegram-vinculo-atual";
 import { inboxRouter } from "./telegram-inbox";
 const router = Router();
-router.use(moduleGuard("cockpit"));
+router.use(["/cockpit", "/mensageria"], moduleGuard("cockpit"));
 
 // ----------------------------------------------------------------------------
 // COCKPIT DA CONSULTA — ONDA E do Master Loop Paxter.
