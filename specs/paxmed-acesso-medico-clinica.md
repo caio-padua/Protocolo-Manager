@@ -91,3 +91,20 @@ Os resultados, capturas e limitações desta execução estão em `specs/evidenc
 ## 10. Estado desta homologação
 
 A tela e os testes anteriores estavam prontos no código-fonte, mas o envio real pela prévia revelou uma recusa CORS da origem interna do proxy. Nesta execução, a origem exata foi liberada somente em desenvolvimento; os workflows de desenvolvimento do Manager e do servidor foram reiniciados a pedido do CEO. O envio sintético inválido agora chega à autenticação e recebe `401` JSON, sem desafio nativo. A revisão independente obrigatória e um login válido na prévia continuam sem prova. Estado: BLOQUEADO para homologação; não publicar nem reiniciar produção.
+
+## 11. Preservação das estruturas na republicação
+
+1. `acesso_primeiro_registro`, `vitrine_contatos.consentimento` e `vitrine_contatos.consentimento_em` são estruturas usadas pelo código atual, mas o banco de desenvolvimento não as contém no início desta correção.
+2. A comparação de publicação indicou que a produção tem dois registros na tabela de acesso e três registros na tabela de contatos; esses objetos e seus dados não podem ser removidos nem substituídos pela cópia do banco de desenvolvimento.
+3. Registrar as estruturas ausentes em uma migração central aditiva e idempotente, aplicada somente pelo fluxo de desenvolvimento do projeto.
+4. Não adicionar essas tabelas ao conjunto administrado pelo Drizzle: elas são mantidas por SQL direto e o filtro atual exclui tabelas fora do esquema Drizzle.
+5. A validação final deve confirmar que a migração de publicação não propõe excluir a tabela nem as duas colunas, sem aplicar nenhuma instrução à produção.
+6. A cópia integral do banco de desenvolvimento para produção permanece proibida para esta correção.
+7. A migração central foi aplicada pelo fluxo de pós-mesclagem somente no banco de desenvolvimento; o retropreenchimento existente vinculou zero registros. A tabela de acesso, as duas colunas de consentimento e os índices foram confirmados no desenvolvimento.
+8. Testes sintéticos isolados confirmaram criação de estruturas ausentes, repetição segura da migração e preservação de dois registros de acesso e três contatos com seus valores de consentimento.
+9. A nova comparação de publicação não propõe remover tabelas nem colunas e informa `hasStructuralDataLoss=false`. Restam somente duas substituições de restrições de verificação em tabelas fora deste escopo; a ferramenta informa zero linhas existentes e ainda marca `maybeNonBackwardsCompatible=true`. Nenhuma instrução foi aplicada à produção.
+10. Na prévia, o acesso de teste com credencial inválida retorna `401` em JSON, sem cabeçalho `WWW-Authenticate` e sem janela nativa; uma chamada sem sessão a `/api/clients` continua recusada com `401`. O botão `Sou Paciente` abre `/area`.
+11. A vitrine pública e o botão `Área do Médico / Clínica` foram verificados por teste de navegador; o botão institucional aponta para `https://padcon.com.br`. A recuperação foi verificada com respostas simuladas, sem envio de mensagem real. As capturas de desktop e celular mostram a subvitrine escura e dourada do Lovable.
+12. A compilação do Manager e da interface de programação passou; a verificação de tipos do servidor passou; 101 testes totais em seis arquivos passaram, incluindo três testes isolados da migração. Um teste de clique que falhou sob inicialização paralela passou na repetição sequencial.
+13. Não foi usado login real nem credencial real. O login válido e a gravação de sessão foram comprovados somente em banco isolado com contas sintéticas. A revisão independente sequencial ainda não foi realizada; portanto, a homologação e a republicação permanecem bloqueadas.
+14. Após o fluxo de pós-mesclagem, dois workflows de sites não relacionados foram marcados como falhos por porta ocupada. As portas ainda respondem `302` em consulta somente de leitura; nenhum processo foi reiniciado ou encerrado manualmente.

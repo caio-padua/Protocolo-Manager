@@ -726,3 +726,46 @@ ON CONFLICT (professional_id, empresa_id) DO NOTHING;
 -- Pré-cadastro obrigatório da área do cliente (/area): só quem foi convidado é exigido.
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS pre_cadastro_exigido BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS pre_cadastro_completo_em TIMESTAMPTZ;
+
+-- Preserva o histórico de acesso e o consentimento da vitrine PAXMED.
+-- Estas estruturas são administradas por SQL direto, fora do esquema Drizzle.
+-- A migração é aditiva e idempotente: não remove nem substitui registros existentes.
+CREATE TABLE IF NOT EXISTS acesso_primeiro_registro (
+  id SERIAL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  pessoa_id INTEGER NOT NULL,
+  primeiro_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  primeira_origem TEXT NOT NULL,
+  ultimo_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  total INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT acesso_primeiro_tipo_ck CHECK (tipo IN ('cliente','profissional')),
+  CONSTRAINT acesso_primeiro_unico UNIQUE (tipo, pessoa_id)
+);
+
+CREATE TABLE IF NOT EXISTS vitrine_contatos (
+  id SERIAL PRIMARY KEY,
+  nome TEXT NOT NULL,
+  email TEXT NOT NULL,
+  telefone TEXT,
+  clinica TEXT NOT NULL,
+  especialidade TEXT NOT NULL,
+  volume_protocolos TEXT,
+  necessidade TEXT NOT NULL,
+  user_agent TEXT,
+  utm JSONB,
+  source TEXT,
+  contatado BOOLEAN NOT NULL DEFAULT false,
+  contatado_em TIMESTAMPTZ,
+  observacao TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE vitrine_contatos
+  ADD COLUMN IF NOT EXISTS consentimento BOOLEAN;
+ALTER TABLE vitrine_contatos
+  ADD COLUMN IF NOT EXISTS consentimento_em TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS vitrine_contatos_email_idx
+  ON vitrine_contatos (email);
+CREATE INDEX IF NOT EXISTS vitrine_contatos_criado_em_idx
+  ON vitrine_contatos (criado_em DESC);

@@ -13,6 +13,8 @@ if (!process.env.DATABASE_URL) {
  * O banco tem tabelas que NAO pertencem a este schema: o modulo de agentes do
  * api-server cria as suas por SQL direto no boot (catalogo_agentes,
  * agentes_frases, team_members, delegacoes, sla_monitoring, work_reviews...).
+ * O histórico de acesso e os contatos da vitrine PAXMED também são estruturas
+ * SQL diretas, mantidas em scripts/migrations.sql; não entram no push Drizzle.
  *
  * Sem filtro, o drizzle-kit ve essas tabelas como "sobrando" e, para cada
  * tabela nova do schema, pergunta se ela e renomeacao de alguma delas:

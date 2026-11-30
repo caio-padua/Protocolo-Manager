@@ -158,6 +158,7 @@ vi.mock("@workspace/db", async () => {
   }
 
   const db: Record<string, any> = {
+    execute: vi.fn(async () => ({ rows: [] })),
     select: (fields?: Record<string, unknown>) => ({
       from: (table: unknown) => {
         let condition: unknown;
