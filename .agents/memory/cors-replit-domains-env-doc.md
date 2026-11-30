@@ -11,6 +11,14 @@ CORS do api-server deve construir a allowlist como: união deduplicada de `ALLOW
 
 **How to apply:** `buildAllowedOrigins()` em `securityConfig.ts` lê ambas, mapeia REPLIT_DOMAINS para URLs com `https://`, faz `Array.from(new Set([...]))`.
 
+## Origem da prévia local
+
+O navegador interno da prévia encaminha o formulário ao servidor com a origem exata `http://127.0.0.1`. Incluí-la somente quando `NODE_ENV=development` permite o teste de ponta a ponta sem abrir origens locais em produção. Nunca usar curinga.
+
+**Why:** as consultas `GET` sem origem podiam responder normalmente, enquanto o `POST` do formulário carregava `Origin` e era recusado por compartilhamento de recursos entre origens (CORS), retornando erro `500` antes de validar credenciais.
+
+**How to apply:** confirmar o cabeçalho de origem no log da recusa; permitir apenas a origem literal em desenvolvimento e testar que produção e origens desconhecidas continuam recusadas.
+
 ## Documentação por artefato
 
 O architect exige que a variável `ALLOWED_ORIGINS` esteja documentada em `artifacts/api-server/.env.railway.example` (arquivo próprio do artefato), não só no `.env.railway.example` da raiz. A raiz pode existir como referência do projeto, mas o artefato precisa de seu próprio arquivo de exemplo.

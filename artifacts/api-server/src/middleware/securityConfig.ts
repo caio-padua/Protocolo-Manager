@@ -51,8 +51,13 @@ function buildAllowedOrigins(): string[] {
     "https://id-preview--eb745d14-e232-4648-83f2-896318deef79.lovable.app",
   ];
 
+  // A prévia do Replit é encaminhada pelo proxy local com esta origem exata.
+  // Liberar somente em desenvolvimento; jamais usar curingas nem abrir localhost em produção.
+  const fromLocalPreview =
+    process.env.NODE_ENV === "development" ? ["http://127.0.0.1"] : [];
+
   // União sem duplicatas.
-  const merged = Array.from(new Set([...fromManual, ...fromReplit, ...fromOfficial]));
+  const merged = Array.from(new Set([...fromManual, ...fromReplit, ...fromOfficial, ...fromLocalPreview]));
 
   if (merged.length === 0) {
     logger.warn(

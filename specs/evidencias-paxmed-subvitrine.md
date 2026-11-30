@@ -36,7 +36,7 @@ O repositório de origem guarda os manifestos das imagens, mas não os arquivos 
 4. O código-fonte preserva a proteção Basic (autenticação básica) nas demais APIs sem sessão e conserva a recusa de tokens inválidos sem emitir esse cabeçalho. Os controles por perfil, clínica e prontuário continuam ativos.
 5. Os testes com o servidor completo e o código-fonte atual confirmam que abrir `/login` não gera desafio nem resposta `401`; credenciais de teste inválidas recebem uma recusa em formato JSON.
 6. A captura direta da rota `/` da prévia genérica mostra o painel interno, porque o endereço local não usa o domínio `paxmed.com.br`; a vitrine foi capturada pelo teste de navegador com o domínio de homologação mapeado.
-7. O processo não foi reiniciado nesta execução; as respostas do serviço ativo foram verificadas por consulta somente de leitura.
+7. Na verificação anterior, o processo não foi reiniciado. A execução solicitada em 30/11/2026 reiniciou somente os workflows de desenvolvimento do Manager e do servidor de API.
 
 ## 4. Verificações realizadas
 
@@ -89,7 +89,7 @@ O repositório de origem guarda os manifestos das imagens, mas não os arquivos 
 
 ## 7. Veredito
 
-O código-fonte e as verificações direcionadas estão prontos. O processo ativo respondeu `200` nas consultas anteriores ao envio de credenciais; o bloqueio `401` anterior não foi reproduzido nesta execução. A homologação formal permanece bloqueada pela revisão independente não realizada; nenhum serviço foi reiniciado e nenhuma publicação foi feita.
+O código-fonte e as verificações direcionadas estão prontos. A execução solicitada a seguir reiniciou os workflows de desenvolvimento, identificou e corrigiu a recusa CORS da prévia local e confirmou a resposta esperada para credenciais sintéticas inválidas. A homologação formal permanece bloqueada pela revisão independente não realizada; produção não foi reiniciada nem publicada.
 
 ## 8. Verificação adicional — 30/11/2026
 
@@ -143,7 +143,7 @@ A primeira falha foi somente o texto renderizado em letras maiúsculas. A compar
 2. A recuperação de senha foi validada na interface com resposta simulada. Nenhuma mensagem real foi enviada.
 3. O Google foi coberto por testes de identidade simulada; nenhuma conta real foi usada.
 4. Nenhuma credencial real foi enviada; nenhuma chave ou segredo foi consultado ou alterado.
-5. Nenhum dado de cliente em produção foi lido ou alterado; nenhum serviço foi reiniciado; nenhuma publicação foi feita.
+5. Nenhum dado de cliente em produção foi lido ou alterado; nenhum serviço de produção foi reiniciado; nenhuma publicação foi feita.
 6. A nota do PADUA BRAIN sobre acesso e permissões respondeu `404` na tentativa pública de leitura e não pôde ser consultada.
 7. A revisão independente sequencial exigida pelo Código Paxter não foi realizada; os testes e a revisão do executor não a substituem. Estado formal: BLOQUEADO para homologação.
 
@@ -152,9 +152,48 @@ A primeira falha foi somente o texto renderizado em letras maiúsculas. A compar
 | Arquivo | Entraria na publicação? | Motivo |
 |---|---|---|
 | `artifacts/padcom/src/vitrines/paxmed/pages/Home.tsx` | Sim | Muda apenas o endereço do botão PADCON |
+| `artifacts/api-server/src/middleware/securityConfig.ts` | Sim | Adiciona uma única origem de prévia local, apenas quando `NODE_ENV=development`; a lista de produção não ganha essa origem |
 | `artifacts/api-server/src/tests/vitrine-publica-perimetro.test.ts` | Não é executado na publicação | Confere destino, navegação, perímetro e capturas de evidência |
+| `artifacts/api-server/src/tests/security-config-preview-origin.test.ts` | Não | Prova a origem local apenas em desenvolvimento e a recusa em produção |
 | `specs/paxmed-acesso-medico-clinica.md` | Não | Registra o requisito do novo destino |
 | `specs/evidencias-paxmed-subvitrine.md` | Não | Registra resultados, limites e evidências |
 | Seis imagens em `screenshots/` | Não são servidas pela aplicação | Capturas de teste |
 
 Nenhuma publicação foi iniciada. A alteração simultânea em `artifacts/mockup-sandbox/src/.generated/mockup-components.ts` não foi editada e permanece fora deste escopo.
+
+## 9. Reinício e reteste solicitados — 30/11/2026
+
+| Verificação | Resultado observado | Conclusão |
+|---|---|---|
+| Reinício de `artifacts/padcom: web` | O servidor de prévia iniciou e respondeu; a tela servida foi atualizada | Aprovado |
+| Reinício de `artifacts/api-server: API Server` | A compilação do servidor concluiu e a porta de desenvolvimento abriu | Aprovado |
+| `GET /api/healthz` pela prévia | `200`, sem `WWW-Authenticate` | Aprovado |
+| `GET /api/collaborator/bootstrap-status` pela prévia | `200`, sem `WWW-Authenticate` | Aprovado |
+| `POST /api/collaborator/login` pela tela, com identificador sintético inválido | `401` JSON “Usuário ou e-mail errado.”; sem `WWW-Authenticate` | Aprovado |
+| Caixa nativa do navegador | Não abriu; o erro permaneceu dentro da tela PAXMED | Aprovado |
+| Botão “Sou Paciente” | Navegou para `/area` | Aprovado |
+| `GET /api/clients` sem sessão | `401`; acesso protegido continua recusado | Aprovado |
+| Origem interna `http://127.0.0.1` | Permitida somente em desenvolvimento; recusada em produção | Aprovado |
+| Origem desconhecida | Continua recusada | Aprovado |
+| Domínio oficial `https://paxmed.com.br` | Continua permitido em produção | Aprovado |
+
+### 9.1 Causa e correção
+
+1. A prévia encaminha ao servidor a origem exata `http://127.0.0.1`.
+2. A lista CORS não continha essa origem; o middleware recusava o pedido do formulário e a resposta aparecia como `500`.
+3. A recusa CORS não continha o cabeçalho `WWW-Authenticate`; portanto, esse `500` não era a janela branca, embora impedisse o envio.
+4. A correção libera somente essa origem literal quando `NODE_ENV` é `development`; não há curinga nem exceção local em produção.
+5. A exceção de leitura de status continua limitada ao caminho exato; rotas de cliente, perfil, clínica e prontuário mantêm suas próprias proteções.
+
+### 9.2 Comandos e limites
+
+| Comando ou teste | Resultado |
+|---|---|
+| `pnpm --filter @workspace/api-server run typecheck` | Aprovado |
+| Compilação do servidor ao reiniciar o workflow | Aprovada |
+| `pnpm --filter @workspace/api-server exec vitest run src/tests/security-config-preview-origin.test.ts` | Dois testes aprovados |
+| Suíte de vitrine, saúde, clínicas e autenticação Google | Quatro arquivos; 86 testes aprovados |
+| `pnpm exec playwright test e2e/paxmed-login-subvitrine.spec.ts` | Dois testes aprovados; recuperação simulada |
+| Envio pela prévia atual | Identidade sintética inválida; recusa `401` JSON, sem desafio |
+
+O envio pela prévia comprovou o caminho até a autenticação, não uma entrada bem-sucedida. Nenhuma credencial válida real foi usada. Os testes isolados continuam sendo a prova de sessão sintética reconhecida e isolamento entre clínicas. A revisão independente continua pendente. Os avisos recorrentes de atualização da agenda nos registros do servidor são de outro fluxo e não foram alterados.

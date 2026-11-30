@@ -13,7 +13,7 @@ Ao abrir “Área do Médico / Clínica” na vitrine pública, a pessoa deve ve
 - Preservar recuperação de senha, acesso Google quando configurado e retorno seguro para a rota solicitada.
 - O botão “Conheça a PADCON Platform” aponta exatamente para `https://padcon.com.br`.
 - Não usar o endereço antigo do Railway encontrado no código original do Lovable; chamadas devem permanecer nas rotas relativas do Manager.
-- Não incluir credenciais reais, não ler nem alterar dados de produção, não publicar e não reiniciar serviços.
+- Não incluir credenciais reais, não ler nem alterar dados de produção e não publicar. Reiniciar somente workflows de desenvolvimento quando houver pedido explícito; nunca reiniciar produção nesta tarefa.
 - Não substituir configuração de destino antigo do Railway por uma nova URL presumida.
 - Não alterar arquivos de trabalho simultâneo fora do escopo deste acesso.
 
@@ -24,7 +24,8 @@ Ao abrir “Área do Médico / Clínica” na vitrine pública, a pessoa deve ve
 - A solicitação que dispara a janela nativa é `GET /api/collaborator/bootstrap-status`: uma resposta `401` com `WWW-Authenticate: Basic realm="Padaxor"` faz o navegador pedir usuário e senha fora da tela do PAXMED.
 - O código-fonte atual contém uma exceção somente para esse caminho, além dos caminhos exatos de recuperação; não libera o prefixo inteiro `/api/collaborator`.
 - O teste integrado com o código-fonte atual confirma resposta `200` para a consulta de status e ausência de desafio durante a abertura de `/login`.
-- A prévia que já estava em execução ainda devolve `401` JSON com `{"error":"Acesso restrito: faça login de colaborador"}` nessa consulta, mas sem `WWW-Authenticate`. O processo não foi reiniciado por instrução, então continua com código compilado anterior; a compilação e os testes usam o código-fonte atualizado.
+- Antes do reinício solicitado, a consulta de status da prévia antiga devolvia `401` JSON; depois do reinício, `/api/healthz` e `/api/collaborator/bootstrap-status` responderam `200` sem `WWW-Authenticate`.
+- O envio sintético pelo navegador da prévia reiniciada chegou a `POST /api/collaborator/login`, mas recebeu `500` porque o proxy encaminhou `Origin: http://127.0.0.1`, origem de prévia não permitida pela lista CORS atual. O log confirmou a recusa em `securityConfig.ts`; a causa não era senha nem autenticação de colaborador.
 - A ordem anterior de módulos permitia que uma proteção geral de outro módulo interceptasse caminhos posteriores. No código-fonte atual, as proteções gerais estão limitadas aos caminhos de cada módulo; o teste integrado verifica esse comportamento.
 - O antigo endereço do serviço de API no Railway respondeu `404` (“Application not found”) na mesma leitura. Esse destino antigo não equivale ao serviço acessível pelo domínio público do PAXMED.
 - A página `/login` e o envio de credenciais já usam as rotas de colaborador do Manager. A sessão é guardada pelo cliente e reapresentada como token nominal; a rota profissional continua protegida.
@@ -32,7 +33,7 @@ Ao abrir “Área do Médico / Clínica” na vitrine pública, a pessoa deve ve
 
 ## 4. Mudança delimitada
 
-Manter a exceção somente para `/api/collaborator/bootstrap-status` e os dois caminhos exatos de recuperação. Restringir cada controle geral ao prefixo das rotas do próprio módulo, sem remover autenticação, perfil, autoridade administrativa ou vínculo de clínica. As rotas públicas do Portal do Paciente continuam com a validação própria de paciente.
+Manter a exceção somente para `/api/collaborator/bootstrap-status` e os dois caminhos exatos de recuperação. Restringir cada controle geral ao prefixo das rotas do próprio módulo, sem remover autenticação, perfil, autoridade administrativa ou vínculo de clínica. Em desenvolvimento, aceitar somente a origem exata `http://127.0.0.1` usada pela prévia do Replit; não permitir origem local em produção nem adicionar curingas. As rotas públicas do Portal do Paciente continuam com a validação própria de paciente.
 
 Portar a subvitrine do commit Lovable fixado, com fundos e marcas locais. O formulário continua enviando ao Manager, armazenando a sessão profissional reconhecida e respeitando `returnTo`; “Sou Paciente” abre `/area`. Nenhum endereço do Railway foi copiado para o fluxo.
 
@@ -48,6 +49,7 @@ Manter a resposta de status atual, sem dados pessoais. Não liberar o prefixo `/
 | Acessar dados clínicos sem sessão | Acesso recusado |
 | Enviar token inválido ou expirado | `401` limpo, sem desafio de autenticação básica |
 | Acessar outra clínica sem autorização | Acesso recusado, sem revelar dados da outra clínica |
+| Enviar o formulário pela prévia local de desenvolvimento | A origem exata `http://127.0.0.1` é aceita somente em desenvolvimento; origens desconhecidas e a origem local em produção continuam recusadas |
 | Abrir a vitrine pública | Mesmo conteúdo, mesmos rótulos e mesmos destinos de antes |
 | Abrir `/area` | Fluxo do Portal do Paciente continua disponível e sem alteração |
 
@@ -58,7 +60,7 @@ Manter a resposta de status atual, sem dados pessoais. Não liberar o prefixo `/
 3. Executar os testes de login, sessão, perfil e isolamento por clínica com dados sintéticos.
 4. Conferir os testes existentes do Portal do Paciente e os rótulos e caminhos da vitrine.
 5. Registrar capturas, resultados, comandos, limitações e a revisão independente sequencial.
-6. Não reiniciar os serviços existentes durante esta entrega.
+6. Reiniciar somente os workflows de desenvolvimento explicitamente solicitados; não reiniciar produção.
 
 ## 7. Referência original fixada
 
@@ -81,10 +83,11 @@ Os resultados, capturas e limitações desta execução estão em `specs/evidenc
 4. “Sou Paciente” navega para `/area`, sem reaproveitar a autenticação de cliente do Lovable.
 5. Recuperação de senha e login Google permanecem ligados às rotas atuais do Manager.
 6. Credencial inválida não produz cabeçalho `WWW-Authenticate`; rotas de prontuário e de outra clínica continuam protegidas.
-7. Compilação e testes usam ambiente de teste; a prévia visual é conferida em computador e celular sem reiniciar o serviço ativo.
+7. Compilação e testes usam ambiente de teste; a prévia visual é conferida em computador e celular após o reinício explicitamente solicitado dos workflows de desenvolvimento.
 8. A vitrine inicial exibe o CTA da PADCON com o destino exato `https://padcon.com.br`.
-9. Revisão independente, arquivos não recuperados, erros de console ou cenários sem prova bloqueiam a homologação e são descritos no relatório.
+9. O teste da origem local confirma permissão somente em desenvolvimento e mantém a recusa em produção para a mesma origem e para origens desconhecidas.
+10. Revisão independente, arquivos não recuperados, erros de console ou cenários sem prova bloqueiam a homologação e são descritos no relatório.
 
 ## 10. Estado desta homologação
 
-A tela e os testes estão prontos no código-fonte; a compilação e os testes direcionados passaram. A prévia visual foi conferida sem reiniciar os serviços. A prévia atual ainda atende pelo processo antigo, que responde `401` JSON na consulta de status; por isso, a correção não foi ativada nesse processo. A revisão independente obrigatória também não pôde ser feita nesta sessão. Estado: BLOQUEADO para homologação; não publicar nem reiniciar continua sendo a instrução vigente.
+A tela e os testes anteriores estavam prontos no código-fonte, mas o envio real pela prévia revelou uma recusa CORS da origem interna do proxy. Nesta execução, a origem exata foi liberada somente em desenvolvimento; os workflows de desenvolvimento do Manager e do servidor foram reiniciados a pedido do CEO. O envio sintético inválido agora chega à autenticação e recebe `401` JSON, sem desafio nativo. A revisão independente obrigatória e um login válido na prévia continuam sem prova. Estado: BLOQUEADO para homologação; não publicar nem reiniciar produção.
