@@ -740,7 +740,7 @@ function Ecosystem() {
           </p>
           <div className="mt-10">
             <a
-              href="https://padcon.replit.app/"
+              href="https://padcon.com.br"
               target="_blank"
               rel="noopener noreferrer"
               className="parxis-btn parxis-btn-ghost"

@@ -1838,3 +1838,87 @@ mtime_ms = 1796003564538
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/2eebc4e5-579b-4ad0-9fef-2e1c0f47a034/ba2af991-9ecd-4666-8719-2a5d13bdc567"
 storage_version_token = "1796003764408417"
 content_type = "image/png"
+
+[[outputs]]
+id = "TGSpYFZdvR614wRmr-8cN"
+uri = "file://screenshots/paxmed-login-subvitrine-2026-11-30-desktop.jpg"
+type = "image"
+title = "Login PAXMED — computador"
+description = "Subvitrine profissional conferida na prévia em computador."
+logical_id = "017be2f8-a720-4b56-8b71-acab8f6c1b5f"
+content_hash = "sha256:0a2ef25066162957fb7410223cbdc908e99a7e364da06fa3b09d40a06c265393"
+size = 171417
+mtime_ms = 1796028908219
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/017be2f8-a720-4b56-8b71-acab8f6c1b5f/7ecfcdf6-a832-41b3-8031-4caf67d986a5"
+storage_version_token = "1796029230253895"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "WGhPv0v5i_hh1R0mlV9gd"
+uri = "file://screenshots/paxmed-login-subvitrine-2026-11-30-mobile.jpg"
+type = "image"
+title = "Login PAXMED — celular"
+description = "Subvitrine profissional conferida na prévia em celular."
+logical_id = "72f9fb87-9e09-4893-9077-480eb247d571"
+content_hash = "sha256:c09ca46556e05d0a334138f8c1cc55428750ffc7e31710d19fcdd723be08deef"
+size = 46279
+mtime_ms = 1796028910175
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/72f9fb87-9e09-4893-9077-480eb247d571/e05e521c-4386-4b88-acc9-76156a997dfe"
+storage_version_token = "1796029230663636"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "qjjFRKweBIMd8OhkaF5PU"
+uri = "file://screenshots/paxmed-vitrine-publica-2026-11-30-desktop.jpg"
+type = "image"
+title = "Vitrine PAXMED — computador"
+description = "Vitrine pública conferida no domínio de homologação em computador."
+logical_id = "14f88853-aba2-4ccc-b8bb-9a7d27958fc4"
+content_hash = "sha256:1d18613ecac539dbb0f63c4010dc3c27b2b6587a19781e15b58d34a2df2d4c59"
+size = 143451
+mtime_ms = 1796028887315
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/14f88853-aba2-4ccc-b8bb-9a7d27958fc4/39cf5a5b-1a97-43fc-8987-8d7d11cacbe2"
+storage_version_token = "1796029231017767"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "rr0_C1ylt0J7DcuriJzGY"
+uri = "file://screenshots/paxmed-vitrine-publica-2026-11-30-mobile.jpg"
+type = "image"
+title = "Vitrine PAXMED — celular"
+description = "Vitrine pública conferida no domínio de homologação em celular."
+logical_id = "4e4f1fd3-93e7-4289-9c90-16c0176f7c28"
+content_hash = "sha256:eb44d1790dc19dfc048531519cd35f2a6c0625d975552deea5fa894745d47bd6"
+size = 57761
+mtime_ms = 1796028887352
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4e4f1fd3-93e7-4289-9c90-16c0176f7c28/85904a35-4d68-427d-8eb2-f9714be2caa9"
+storage_version_token = "1796029231417252"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "hRDxsHtu8JSOFOPrB8AkQ"
+uri = "file://screenshots/paxmed-cta-padcon-2026-11-30-desktop.jpg"
+type = "image"
+title = "Botão PADCON — computador"
+description = "Seção do botão PADCON e seu endereço conferidos em computador."
+logical_id = "d4e4f139-7a13-4589-9f47-d995f57f8cc1"
+content_hash = "sha256:cb38e30f1e8d5e16e1ff45785b0d3d26a4ef5e1904a8df610b3bb9a701af7147"
+size = 84670
+mtime_ms = 1796028887337
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/d4e4f139-7a13-4589-9f47-d995f57f8cc1/26367b3a-a134-4afd-8ef2-4884c927bf6a"
+storage_version_token = "1796029231842751"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "knD0oZMe3DHSCzLc8LSWp"
+uri = "file://screenshots/paxmed-cta-padcon-2026-11-30-mobile.jpg"
+type = "image"
+title = "Botão PADCON — celular"
+description = "Seção do botão PADCON e seu endereço conferidos em celular."
+logical_id = "ea635efd-307d-4ca6-90f0-a9c94db2132d"
+content_hash = "sha256:36bccc0ef08d7b66f2a6638c5c9d86a2df8bac6af1fdc847600f5aade4662a3e"
+size = 46587
+mtime_ms = 1796028887368
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/ea635efd-307d-4ca6-90f0-a9c94db2132d/b9703458-86d9-4657-8519-5436234c28ac"
+storage_version_token = "1796029232216521"
+content_type = "image/jpeg"

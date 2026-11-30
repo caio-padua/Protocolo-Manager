@@ -1,7 +1,7 @@
 # Evidências atuais — subvitrine PAXMED e acesso profissional
 
 **Data:** 30/11/2026, horário de São Paulo  
-**Estado:** código pronto e testes direcionados aprovados; homologação bloqueada pela revisão independente indisponível e pela ordem de não reiniciar o serviço  
+**Estado:** verificação funcional atual aprovada no escopo testado; homologação formal bloqueada pela revisão independente ainda não realizada
 **Fonte visual fixada:** `caio-padua/SITES-LOVABLE`, commit `b62dfbd71a9753c8ca664a0482942135f8570dfb`
 
 ## 1. O que foi implementado
@@ -11,10 +11,11 @@
 3. O formulário continua usando `POST /api/collaborator/login`, guarda a sessão nominal do Manager e respeita o destino interno `returnTo`.
 4. O botão “Sou Paciente” abre a área existente em `/area`.
 5. Recuperação de senha e entrada pelo Google permanecem vinculadas aos fluxos atuais do Manager.
-6. A página pública inicial, seus textos, botões e destinos não foram editados.
-7. Nenhum endereço do Railway antigo foi colocado na subvitrine ou no fluxo de autenticação.
-8. As afirmações de segurança não verificadas do Lovable foram substituídas por descrições restritas ao que o Manager faz: sessão profissional, perfil, vínculo de clínica e separação do Portal do Paciente.
-9. A fonte serifada continua sendo a EB Garamond do Manager; a Cormorant do projeto Lovable não foi reintroduzida.
+6. A página pública inicial e os rótulos dos botões foram preservados; os destinos de acesso profissional e do Portal do Paciente continuam `/login` e `/area`.
+7. O botão “Conheça a PADCON Platform” aponta para `https://padcon.com.br`.
+8. Nenhum endereço do Railway antigo foi colocado na subvitrine ou no fluxo de autenticação.
+9. As afirmações de segurança não verificadas do Lovable foram substituídas por descrições restritas ao que o Manager faz: sessão profissional, perfil, vínculo de clínica e separação do Portal do Paciente.
+10. A fonte serifada continua sendo a EB Garamond do Manager; a Cormorant do projeto Lovable não foi reintroduzida.
 
 ## 2. Imagens originais e integridade
 
@@ -34,8 +35,8 @@ O repositório de origem guarda os manifestos das imagens, mas não os arquivos 
 3. O código-fonte atual libera somente esse caminho exato para a consulta de status, cuja resposta é fixa e não contém dados pessoais. Os caminhos exatos de recuperação também estão liberados.
 4. O código-fonte preserva a proteção Basic (autenticação básica) nas demais APIs sem sessão e conserva a recusa de tokens inválidos sem emitir esse cabeçalho. Os controles por perfil, clínica e prontuário continuam ativos.
 5. Os testes com o servidor completo e o código-fonte atual confirmam que abrir `/login` não gera desafio nem resposta `401`; credenciais de teste inválidas recebem uma recusa em formato JSON.
-6. A prévia que já estava executando antes do trabalho ainda devolve `401` JSON nessa chamada, com a mensagem “Acesso restrito: faça login de colaborador”, mas sem `WWW-Authenticate`. Isso indica que o processo de API em execução ainda carrega uma compilação anterior à correção dos controles por módulo.
-7. O processo de API não foi reiniciado, conforme a instrução. A correção está compilada e aprovada nos testes com processo novo, mas ainda não está ativa no processo antigo que atende à prévia.
+6. A captura direta da rota `/` da prévia genérica mostra o painel interno, porque o endereço local não usa o domínio `paxmed.com.br`; a vitrine foi capturada pelo teste de navegador com o domínio de homologação mapeado.
+7. O processo não foi reiniciado nesta execução; as respostas do serviço ativo foram verificadas por consulta somente de leitura.
 
 ## 4. Verificações realizadas
 
@@ -68,12 +69,18 @@ O repositório de origem guarda os manifestos das imagens, mas não os arquivos 
 |---|---|
 | `screenshots/paxmed-login-subvitrine-desktop.jpg` | Tela em computador |
 | `screenshots/paxmed-login-subvitrine-mobile.jpg` | Tela inteira em celular |
+| `screenshots/paxmed-vitrine-publica-2026-11-30-desktop.jpg` | Vitrine pública no domínio de homologação, em computador |
+| `screenshots/paxmed-vitrine-publica-2026-11-30-mobile.jpg` | Vitrine pública no domínio de homologação, em celular |
+| `screenshots/paxmed-cta-padcon-2026-11-30-desktop.jpg` | Seção do botão PADCON e seu endereço, em computador |
+| `screenshots/paxmed-cta-padcon-2026-11-30-mobile.jpg` | Seção do botão PADCON e seu endereço, em celular |
+| `screenshots/paxmed-login-subvitrine-2026-11-30-desktop.jpg` | Subvitrine profissional atual, em computador |
+| `screenshots/paxmed-login-subvitrine-2026-11-30-mobile.jpg` | Subvitrine profissional atual, em celular |
 
 ## 6. Limitações e bloqueios restantes
 
 1. Os arquivos binários não estão dentro do GitHub no commit fixado; a origem foi confirmada pelos identificadores e tamanhos dos manifestos. Não existe resumo criptográfico original versionado no GitHub para comparação independente dos bytes.
 2. A página ao vivo do Lovable pode mudar depois do commit. A composição foi portada da fonte fixada; a prévia ao vivo não é prova da versão específica do commit.
-3. O processo de API em execução ainda responde `401` JSON na consulta inicial. Não foi reiniciado, pois isso foi proibido expressamente; essa etapa aguarda autorização.
+3. O serviço ativo respondeu `200` nas consultas de prontidão e de status inicial do login; esse resultado é registrado na seção 8.
 4. A entrada Google não foi executada contra uma conta real. Foram conferidos o botão disponível e os testes automatizados com identidade sintética.
 5. O fluxo profissional foi validado em contas sintéticas e banco descartável; nenhuma credencial real foi usada.
 6. O serviço não foi publicado, nenhum dado de produção foi alterado e nenhum segredo foi lido, alterado, removido ou exibido.
@@ -82,4 +89,72 @@ O repositório de origem guarda os manifestos das imagens, mas não os arquivos 
 
 ## 7. Veredito
 
-O código-fonte, a interface e os testes direcionados estão prontos. A correção do login está comprovada em um servidor construído a partir do código atual, mas a prévia ainda está ligada a um processo anterior. A ativação aguarda autorização explícita para reiniciar o serviço; a homologação também aguarda a revisão independente.
+O código-fonte e as verificações direcionadas estão prontos. O processo ativo respondeu `200` nas consultas anteriores ao envio de credenciais; o bloqueio `401` anterior não foi reproduzido nesta execução. A homologação formal permanece bloqueada pela revisão independente não realizada; nenhum serviço foi reiniciado e nenhuma publicação foi feita.
+
+## 8. Verificação adicional — 30/11/2026
+
+### 8.1 Observação direta no processo ativo
+
+Consultas de leitura enviadas ao serviço local ativo:
+
+| Solicitação | Resultado observado | Cabeçalho de desafio |
+|---|---|---|
+| `GET /api/healthz` | `200`, `{ "status": "ok" }` | Ausente |
+| `GET /api/collaborator/bootstrap-status` | `200`, `{ "needsBootstrap": false, "staff": [] }` | Ausente |
+| `GET /api/clients` sem sessão | `401`, acesso restrito a colaborador | Ausente no ambiente de desenvolvimento |
+
+A consulta de prontidão e a consulta inicial do login já não devolvem `401` no processo ativo. As rotas clínicas continuam recusando acesso sem sessão.
+
+### 8.2 Diagnóstico do desafio do navegador
+
+1. O Manager consulta `/api/healthz` para confirmar que a interface de programação de aplicações está pronta antes de enviar a senha.
+2. A tela também lê `/api/collaborator/bootstrap-status`; essa resposta é fixa e não revela dados pessoais.
+3. O código atual libera somente esses caminhos de leitura e os caminhos exatos de recuperação; o login profissional é uma rota própria que valida credenciais.
+4. A resposta `401` histórica não foi reproduzida no processo ativo desta execução. A verificação anterior registrava uma compilação antiga em execução; nenhuma regra de autorização foi enfraquecida para contornar o problema.
+5. As rotas de clientes e demais dados clínicos continuam protegidas. Os testes do servidor completo verificaram tokens inválidos, autenticação básica e isolamento entre clínicas.
+6. O navegador não abriu uma janela nativa durante o teste de credenciais inválidas; a recusa apareceu dentro da tela de login.
+
+### 8.3 Mudança do botão PADCON
+
+1. O texto “Conheça a PADCON Platform” foi mantido.
+2. O destino agora é exatamente `https://padcon.com.br`.
+3. O teste integrado conferiu o endereço, o texto, “Área do Médico / Clínica” e “Portal do Paciente”.
+4. Os destinos do acesso profissional e do Portal do Paciente continuam `/login` e `/area`.
+
+### 8.4 Testes desta execução
+
+| Comando ou verificação | Resultado |
+|---|---|
+| Compilação e verificação de tipos do Manager | Aprovadas |
+| Compilação e verificação de tipos do servidor de API | Aprovadas |
+| Testes de prontidão, login, clínicas, Google simulado e perímetro — primeira execução | 85 aprovados; 1 falhou apenas pela comparação de maiúsculas no novo teste do texto |
+| Teste integrado da vitrine e do perímetro após corrigir a comparação | 4 aprovados |
+| Testes de prontidão, clínicas e login Google na primeira execução | Aprovados; ambiente PostgreSQL descartável |
+| Testes do cliente de login e roteamento por domínio | 8 aprovados |
+| Testes no navegador: “Sou Paciente”, credencial inválida sem desafio e recuperação | 2 aprovados |
+| Capturas da vitrine e da seção PADCON em computador e celular | Conferidas visualmente; arquivos listados na seção 5 |
+| Capturas da subvitrine de login em computador e celular | Conferidas visualmente na prévia |
+
+A primeira falha foi somente o texto renderizado em letras maiúsculas. A comparação foi ajustada para ignorar caixa, e os quatro testes integrados passaram na repetição.
+
+### 8.5 Limites e segurança
+
+1. Os testes de autenticação e isolamento usaram médicos e clientes sintéticos em banco PostgreSQL descartável. O auxiliar do teste remove credenciais de serviços externos do ambiente e impede chamadas externas.
+2. A recuperação de senha foi validada na interface com resposta simulada. Nenhuma mensagem real foi enviada.
+3. O Google foi coberto por testes de identidade simulada; nenhuma conta real foi usada.
+4. Nenhuma credencial real foi enviada; nenhuma chave ou segredo foi consultado ou alterado.
+5. Nenhum dado de cliente em produção foi lido ou alterado; nenhum serviço foi reiniciado; nenhuma publicação foi feita.
+6. A nota do PADUA BRAIN sobre acesso e permissões respondeu `404` na tentativa pública de leitura e não pôde ser consultada.
+7. A revisão independente sequencial exigida pelo Código Paxter não foi realizada; os testes e a revisão do executor não a substituem. Estado formal: BLOQUEADO para homologação.
+
+### 8.6 Arquivos que entrariam numa publicação
+
+| Arquivo | Entraria na publicação? | Motivo |
+|---|---|---|
+| `artifacts/padcom/src/vitrines/paxmed/pages/Home.tsx` | Sim | Muda apenas o endereço do botão PADCON |
+| `artifacts/api-server/src/tests/vitrine-publica-perimetro.test.ts` | Não é executado na publicação | Confere destino, navegação, perímetro e capturas de evidência |
+| `specs/paxmed-acesso-medico-clinica.md` | Não | Registra o requisito do novo destino |
+| `specs/evidencias-paxmed-subvitrine.md` | Não | Registra resultados, limites e evidências |
+| Seis imagens em `screenshots/` | Não são servidas pela aplicação | Capturas de teste |
+
+Nenhuma publicação foi iniciada. A alteração simultânea em `artifacts/mockup-sandbox/src/.generated/mockup-components.ts` não foi editada e permanece fora deste escopo.

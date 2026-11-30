@@ -13,7 +13,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import http from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import type { AddressInfo } from "node:net";
 import { subirServidorCompleto } from "./helpers/servidor-completo";
@@ -96,6 +96,27 @@ describe.skipIf(semDist)("vitrine paxmed.com.br e perímetro (servidor completo,
         expect((await p.content()).toLowerCase()).not.toContain("dashboard");
         expect((await p.locator('a[href="/login"]:visible').first().innerText()).toLocaleLowerCase()).toContain("área do médico / clínica");
         expect((await p.locator('a[href="/area"]:visible').first().innerText()).toLocaleLowerCase()).toContain("portal do paciente");
+        const padconCta = p.locator('a[href="https://padcon.com.br"]');
+        expect(await padconCta.count(), "CTA da PADCON aponta para o domínio oficial").toBe(1);
+        expect((await padconCta.innerText()).toLocaleLowerCase()).toContain("conheça a padcon platform");
+        const evidenceDir = process.env.PAXMED_PUBLIC_SCREENSHOT_DIR;
+        if (evidenceDir && host === "paxmed.com.br") {
+          mkdirSync(evidenceDir, { recursive: true });
+          await p.screenshot({ path: join(evidenceDir, "paxmed-publica-desktop.jpg"), type: "jpeg", quality: 80 });
+          await p.locator("#ecossistema").scrollIntoViewIfNeeded();
+          await p.screenshot({ path: join(evidenceDir, "paxmed-padcon-cta-desktop.jpg"), type: "jpeg", quality: 80 });
+          await p.evaluate("window.scrollTo(0, 0)");
+          const mobile = await nav.newPage({ viewport: { width: 402, height: 874 } });
+          try {
+            await mobile.goto(`http://${host}:${porta}/`, { waitUntil: "load", timeout: 90_000 });
+            await mobile.getByText("enquanto você cuida").first().waitFor({ timeout: 30_000 });
+            await mobile.screenshot({ path: join(evidenceDir, "paxmed-publica-mobile.jpg"), type: "jpeg", quality: 80 });
+            await mobile.locator("#ecossistema").scrollIntoViewIfNeeded();
+            await mobile.screenshot({ path: join(evidenceDir, "paxmed-padcon-cta-mobile.jpg"), type: "jpeg", quality: 80 });
+          } finally {
+            await mobile.close();
+          }
+        }
 
         const doc = respostas.find((r) => r.tipo === "document");
         expect(doc?.status, `${host}: documento`).toBe(200);

@@ -11,6 +11,7 @@ Ao abrir “Área do Médico / Clínica” na vitrine pública, a pessoa deve ve
 - Não trocar nem afrouxar a autenticação de colaborador, a autorização por perfil, o contexto de clínica ou as proteções de prontuários.
 - Reproduzir a composição e as artes originais do commit informado, incluindo fundos próprios de computador e celular, marca PAXMED e marca PADCON; não usar imagem substituta sem avisar.
 - Preservar recuperação de senha, acesso Google quando configurado e retorno seguro para a rota solicitada.
+- O botão “Conheça a PADCON Platform” aponta exatamente para `https://padcon.com.br`.
 - Não usar o endereço antigo do Railway encontrado no código original do Lovable; chamadas devem permanecer nas rotas relativas do Manager.
 - Não incluir credenciais reais, não ler nem alterar dados de produção, não publicar e não reiniciar serviços.
 - Não substituir configuração de destino antigo do Railway por uma nova URL presumida.
@@ -81,7 +82,8 @@ Os resultados, capturas e limitações desta execução estão em `specs/evidenc
 5. Recuperação de senha e login Google permanecem ligados às rotas atuais do Manager.
 6. Credencial inválida não produz cabeçalho `WWW-Authenticate`; rotas de prontuário e de outra clínica continuam protegidas.
 7. Compilação e testes usam ambiente de teste; a prévia visual é conferida em computador e celular sem reiniciar o serviço ativo.
-8. Revisão independente, arquivos não recuperados, erros de console ou cenários sem prova bloqueiam a homologação e são descritos no relatório.
+8. A vitrine inicial exibe o CTA da PADCON com o destino exato `https://padcon.com.br`.
+9. Revisão independente, arquivos não recuperados, erros de console ou cenários sem prova bloqueiam a homologação e são descritos no relatório.
 
 ## 10. Estado desta homologação
 
