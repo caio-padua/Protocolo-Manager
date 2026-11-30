@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   Select,
@@ -17,12 +16,19 @@ import {
   clearCollabSession,
   type CollabProfessional,
 } from "@/lib/collab-auth";
-import { PaxterSymbolGlass } from "@/components/layout/paxter-fx/PaxterSymbolGlass";
 import { clerkPublishableKey } from "@/lib/clerk-app";
-import { useScreenTheme } from "@/components/theme/useScreenTheme";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { isAppPasswordValid, PASSWORD_POLICY_MESSAGE } from "@workspace/password-policy";
 import { postCollaboratorLogin } from "./login-request";
+import "./paxmed-subvitrine.css";
+
+const LOGIN_ASSET_BASE = `${import.meta.env.BASE_URL}vitrines/paxmed/lovable-login/`;
+const LOGIN_ASSETS = {
+  desktopBackground: `${LOGIN_ASSET_BASE}login-stamp-refined-desktop.png`,
+  mobileBackground: `${LOGIN_ASSET_BASE}login-stamp-refined-mobile.png`,
+  paxmedSymbol: `${LOGIN_ASSET_BASE}paxmed-symbol-complete.png`,
+  paxmedWordmark: `${LOGIN_ASSET_BASE}paxmed_wordmark.png`,
+  padconMark: `${LOGIN_ASSET_BASE}padcon-login-brushed.png`,
+};
 
 interface BootstrapStatus {
   needsBootstrap: boolean;
@@ -60,7 +66,6 @@ function loginIdentifierForRequest(value: string): string {
 // Após autenticação, redireciona para `returnTo` (query param) ou para /.
 export default function LoginPage() {
   const [, navigate] = useLocation();
-  const { theme, toggle } = useScreenTheme("dark", "paxter.login-theme");
   const [status, setStatus] = useState<BootstrapStatus | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -287,387 +292,397 @@ export default function LoginPage() {
   }
 
   return (
-    <div className={`${theme === "dark" ? "dark bg-[#0f2440] text-[#f4e2a8]" : "bg-[#f3ecdd] text-[#16284a]"} relative isolate flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8`}>
-      <div className="leva-fabric leva-fabric-fixo pointer-events-none" aria-hidden="true" />
-      <div className="absolute right-4 top-4 z-20">
-        <ThemeToggle theme={theme} onToggle={toggle} />
-      </div>
-      <div className="relative z-10 flex w-full flex-col items-center">
+    <main
+      className="parxis-app parxis-login-page paxmed-subvitrine min-h-screen text-foreground"
+      style={{
+        ["--parxis-fixed-url" as string]: `url("${LOGIN_ASSETS.desktopBackground}")`,
+        ["--parxis-fixed-url-mobile" as string]: `url("${LOGIN_ASSETS.mobileBackground}")`,
+      }}
+      data-testid="paxmed-professional-login"
+    >
+      <div className="parxis-fixed-bg" aria-hidden="true" />
+      <div className="parxis-fixed-veil" aria-hidden="true" />
+      <div className="paxmed-login-extra-veil" aria-hidden="true" />
 
-      {/* ── Cabeçalho da marca ── */}
-      <div className="flex flex-col items-center gap-3 mb-8 select-none">
-        <PaxterSymbolGlass size={56} tone="dark" sharp />
-        <div className="text-center">
-          <p className="text-[28px] font-bold tracking-[0.18em] text-[#16284a] uppercase leading-none dark:text-[#f4e2a8]">
-            PAXMED
+      <header className="paxmed-login-header">
+        <a href="/" className="paxmed-login-brand" aria-label="PAXMED — voltar à página inicial">
+          <img src={LOGIN_ASSETS.paxmedSymbol} alt="" aria-hidden="true" />
+          <img src={LOGIN_ASSETS.paxmedWordmark} alt="PAXMED" />
+        </a>
+        <button type="button" className="paxmed-login-back" onClick={() => navigate("/")}>
+          ← <span>Página inicial</span>
+        </button>
+      </header>
+
+      <section className="paxmed-login-main">
+        <div className="paxmed-login-intro">
+          <p className="paxmed-login-eyebrow">Acesso reservado · PAXMED</p>
+          <h1>Entre no motor clínico.</h1>
+          <div className="parxis-gold-rule" aria-hidden="true" />
+          <p className="paxmed-login-lead">
+            Acesso profissional para médicos e clínicas cadastrados no Manager.
           </p>
-          <p className="text-[11px] tracking-[0.22em] text-[#916f32] uppercase mt-1 dark:text-[#d9bd78]">
-            Motor Clínico · PAWARDS
-          </p>
+          <ul className="paxmed-login-trust-list">
+            <li>Use o usuário, e-mail ou Cadastro de Pessoas Físicas já vinculado à sua conta.</li>
+            <li>A sessão respeita o perfil profissional e as clínicas autorizadas.</li>
+            <li>O Portal do Paciente permanece em uma área separada.</li>
+          </ul>
         </div>
-      </div>
 
-      {/* ── Card de login ── */}
-      <div className="w-full max-w-sm">
-        <div className="panel-3d-sub overflow-hidden">
-
-          {/* Topbar do card */}
-          <div className="login-card-topbar px-6 py-4 border-b border-border/60">
-            <h1 className="text-sm font-semibold uppercase tracking-widest text-[#16284a] dark:text-[#f4e2a8]">
+        <div className="paxmed-login-column">
+          <div className="parxis-login-card paxmed-login-card">
+            <img
+              src={LOGIN_ASSETS.paxmedWordmark}
+              alt="PAXMED"
+              width={1830}
+              height={316}
+              className="paxmed-login-wordmark"
+              draggable={false}
+            />
+            <h2>
               {recoveryToken
                 ? "Criar nova senha"
                 : recoveryRequestMode
                   ? "Recuperar acesso"
                   : isBootstrap
                     ? "Primeiro acesso"
-                    : "Acesso ao sistema"}
-            </h1>
-            <p className="text-xs text-[#16284a]/65 mt-0.5 dark:text-slate-300">
-              {recoveryToken
-                ? "Defina uma senha nova para sua conta profissional"
-                : recoveryRequestMode
-                  ? "Informe seu e-mail, CPF ou usuário atual"
-                  : isBootstrap
-                    ? "Crie a primeira credencial de acesso"
-                    : "Entre com seu e-mail, CPF ou usuário atual"}
-            </p>
-          </div>
+                    : "Entrar"}
+            </h2>
+            <div className="parxis-gold-rule paxmed-login-card-rule" aria-hidden="true" />
 
-          {/* Corpo do card */}
-          <div className="login-card-body px-6 py-6">
+            {!recoveryToken && !recoveryRequestMode && !isBootstrap ? (
+              <nav aria-label="Tipo de acesso" className="paxmed-login-access-tabs">
+                <span aria-current="page" className="paxmed-login-access-tab is-active">
+                  Sou Médico ou Clínica
+                </span>
+                <button
+                  type="button"
+                  className="paxmed-login-access-tab"
+                  onClick={() => navigate("/area")}
+                  data-testid="button-sou-paciente"
+                >
+                  Sou Paciente
+                </button>
+              </nav>
+            ) : null}
+
             {googleStatus === "unlinked" ? (
-                <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-                Esta conta Google ainda não está vinculada ao seu cadastro profissional.
-                Entre com seu e-mail, CPF ou usuário atual; depois, no rodapé do menu, escolha “Vincular Google”.
-              </div>
+              <p className="paxmed-login-notice" role="status">
+                Esta conta Google ainda não está vinculada ao seu cadastro profissional. Entre com seu usuário e depois escolha “Vincular Google” no menu.
+              </p>
             ) : null}
             {googleStatus === "link-session-expired" ? (
-                <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-                Sua sessão do sistema expirou. Entre com seu e-mail, CPF ou usuário atual antes de vincular o Google.
-              </div>
+              <p className="paxmed-login-notice" role="status">
+                Sua sessão expirou. Entre com seu usuário antes de vincular o Google.
+              </p>
             ) : null}
+
             {recoveryToken ? (
-              <form onSubmit={completePasswordRecovery} className="space-y-4">
-                <p className="text-xs leading-relaxed text-muted-foreground">
+              <form onSubmit={completePasswordRecovery} className="paxmed-login-form">
+                <p className="paxmed-login-help">
                   O link é de uso único. {PASSWORD_POLICY_MESSAGE}
                 </p>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recovery-password" className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                    Nova senha
-                  </Label>
-                  <PasswordInput id="recovery-password" value={recoveryPassword}
+                <label className="paxmed-login-label" htmlFor="recovery-password">Nova senha</label>
+                <div className="parxis-login-field">
+                  <PasswordInput
+                    id="recovery-password"
+                    value={recoveryPassword}
                     onChange={(event) => setRecoveryPassword(event.target.value)}
-                    autoComplete="new-password" required minLength={10} maxLength={128}
-                    visibilityLabel="nova senha" visibilityTestId="toggle-recovery-password"
-                    className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]" />
+                    autoComplete="new-password"
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    visibilityLabel="nova senha"
+                    visibilityTestId="toggle-recovery-password"
+                    className="paxmed-login-input"
+                  />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recovery-confirmation" className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                    Confirmar nova senha
-                  </Label>
-                  <PasswordInput id="recovery-confirmation" value={recoveryConfirmation}
+                <label className="paxmed-login-label" htmlFor="recovery-confirmation">
+                  Confirmar nova senha
+                </label>
+                <div className="parxis-login-field">
+                  <PasswordInput
+                    id="recovery-confirmation"
+                    value={recoveryConfirmation}
                     onChange={(event) => setRecoveryConfirmation(event.target.value)}
-                    autoComplete="new-password" required minLength={10} maxLength={128}
-                    visibilityLabel="confirmação da nova senha" visibilityTestId="toggle-recovery-confirmation"
-                    className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]" />
+                    autoComplete="new-password"
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    visibilityLabel="confirmação da nova senha"
+                    visibilityTestId="toggle-recovery-confirmation"
+                    className="paxmed-login-input"
+                  />
                 </div>
-                {recoveryError ? (
-                  <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-200"
-                    role="alert">{recoveryError}</p>
-                ) : null}
-                <Button type="submit" disabled={busy}
-                  className="btn-3d-gold w-full font-semibold tracking-wider uppercase text-xs h-11">
-                  {busy ? "Salvando…" : "Salvar nova senha"}
-                </Button>
-                <Button type="button" variant="ghost" disabled={busy}
+                {recoveryError ? <p className="paxmed-login-error" role="alert">{recoveryError}</p> : null}
+                <button type="submit" disabled={busy} className="parxis-btn parxis-btn-primary paxmed-login-submit">
+                  <span className="parxis-btn-inner">{busy ? "Salvando…" : "Salvar nova senha"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="paxmed-login-link"
                   onClick={() => {
                     setRecoveryToken("");
                     setRecoveryRequestMode(true);
                     setRecoveryError(null);
                     navigate("/login?recover=1", { replace: true });
                   }}
-                  className="w-full text-[#16284a] dark:text-slate-200">
+                >
                   Solicitar outro link
-                </Button>
+                </button>
               </form>
             ) : recoveryRequestMode ? (
-              <form onSubmit={requestPasswordRecovery} className="space-y-4">
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Por segurança, a tela não confirma se o cadastro existe. O link só pode ser enviado ao e-mail já salvo no cadastro profissional.
+              <form onSubmit={requestPasswordRecovery} className="paxmed-login-form">
+                <p className="paxmed-login-help">
+                  A tela não confirma se a conta existe. As instruções só podem ser enviadas ao e-mail já salvo no cadastro profissional.
                 </p>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recovery-identifier" className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                    E-mail, CPF ou usuário atual
-                  </Label>
-                  <Input id="recovery-identifier" value={recoveryIdentifier}
+                <label className="paxmed-login-label" htmlFor="recovery-identifier">
+                  E-mail, Cadastro de Pessoas Físicas ou usuário
+                </label>
+                <div className="parxis-login-field">
+                  <Input
+                    id="recovery-identifier"
+                    value={recoveryIdentifier}
                     onChange={(event) => setRecoveryIdentifier(formatLoginIdentifier(event.target.value))}
-                    autoComplete="username" required maxLength={254}
-                    placeholder="E-mail, CPF ou usuário atual"
-                    className="h-10 border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]" />
+                    autoComplete="username"
+                    required
+                    maxLength={254}
+                    placeholder="E-mail, Cadastro de Pessoas Físicas ou usuário"
+                    className="paxmed-login-input"
+                  />
                 </div>
-                {recoveryNotice ? (
-                  <p className="rounded-md border border-emerald-700/30 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100"
-                    role="status">{recoveryNotice}</p>
-                ) : null}
-                {recoveryError ? (
-                  <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-200"
-                    role="alert">{recoveryError}</p>
-                ) : null}
-                <Button type="submit" disabled={busy}
-                  className="btn-3d-gold w-full font-semibold tracking-wider uppercase text-xs h-11">
-                  {busy ? "Processando…" : "Enviar instruções"}
-                </Button>
-                <Button type="button" variant="ghost" disabled={busy}
+                {recoveryNotice ? <p className="paxmed-login-success" role="status">{recoveryNotice}</p> : null}
+                {recoveryError ? <p className="paxmed-login-error" role="alert">{recoveryError}</p> : null}
+                <button type="submit" disabled={busy} className="parxis-btn parxis-btn-primary paxmed-login-submit">
+                  <span className="parxis-btn-inner">{busy ? "Processando…" : "Enviar instruções"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="paxmed-login-link"
                   onClick={() => {
                     setRecoveryRequestMode(false);
                     setRecoveryNotice(null);
                     setRecoveryError(null);
                     navigate("/login", { replace: true });
                   }}
-                  className="w-full text-[#16284a] dark:text-slate-200">
+                >
                   Voltar ao acesso
-                </Button>
+                </button>
               </form>
             ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="paxmed-login-form">
+                {isBootstrap ? (
+                  <>
+                    <label className="paxmed-login-label" htmlFor="prof">Profissional</label>
+                    <Select value={professionalId} onValueChange={setProfessionalId}>
+                      <SelectTrigger id="prof" data-testid="select-profissional" className="paxmed-login-select">
+                        <SelectValue placeholder="Escolha o profissional" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(status?.staff ?? []).map((staff) => (
+                          <SelectItem key={staff.id} value={String(staff.id)}>{staff.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </>
+                ) : null}
 
-              {isBootstrap ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="prof" className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                    Profissional
-                  </Label>
-                  <Select value={professionalId} onValueChange={setProfessionalId}>
-                    <SelectTrigger id="prof" data-testid="select-profissional"
-                  className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] focus:ring-[#c2a05a]/50 dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]">
-                      <SelectValue placeholder="Escolha o profissional" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(status?.staff ?? []).map((s) => (
-                        <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <label className="paxmed-login-label" htmlFor="username">
+                  {isBootstrap ? "Usuário inicial" : "E-mail, Cadastro de Pessoas Físicas ou usuário"}
+                </label>
+                <div className="parxis-login-field">
+                  <Input
+                    id="username"
+                    value={username}
+                    onChange={(event) => setUsername(formatLoginIdentifier(event.target.value))}
+                    autoComplete="username"
+                    data-testid="input-username"
+                    placeholder={isBootstrap ? "Crie seu usuário inicial" : "usuario@clinica.com.br"}
+                    className="paxmed-login-input"
+                  />
                 </div>
-              ) : null}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="username"
-                  className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                  {isBootstrap ? "Usuário inicial" : "E-mail, CPF ou usuário atual"}
-                </Label>
-                <Input
-                  id="username"
-                  value={username}
-                  onChange={(e) => setUsername(formatLoginIdentifier(e.target.value))}
-                  autoComplete="username"
-                  autoFocus={!isBootstrap}
-                  data-testid="input-username"
-                  placeholder={isBootstrap ? "Crie seu usuário inicial" : "E-mail, CPF ou usuário atual"}
-                  className="h-10 border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] placeholder:text-slate-500 focus-visible:ring-[#c2a05a]/50 dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8] dark:placeholder:text-slate-400"
-                />
                 {!isBootstrap ? (
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Cadastros ainda sem e-mail ou CPF continuam usando o usuário atual.
+                  <p className="paxmed-login-help paxmed-login-help-tight">
+                    Cadastros sem e-mail ou Cadastro de Pessoas Físicas continuam usando o usuário atual.
                   </p>
                 ) : null}
-              </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="password"
-                  className="text-[#16284a] font-medium text-xs uppercase tracking-wide dark:text-slate-200">
-                  Senha {isBootstrap ? "(nova senha)" : ""}
-                </Label>
-                <PasswordInput
-                  id="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete={isBootstrap ? "new-password" : "current-password"}
-                  data-testid="input-password"
-                  visibilityLabel="senha"
-                  visibilityTestId="toggle-password-visibility-login"
-                  minLength={isBootstrap ? 10 : undefined}
-                  maxLength={isBootstrap ? 128 : undefined}
-                  className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] focus-visible:ring-[#c2a05a]/50 dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]"
-                />
-                {isBootstrap ? (
-                  <p className="text-xs text-muted-foreground">{PASSWORD_POLICY_MESSAGE}</p>
-                ) : null}
-              </div>
+                <div className="paxmed-login-password-heading">
+                  <label className="paxmed-login-label" htmlFor="password">
+                    Senha {isBootstrap ? "nova" : ""}
+                  </label>
+                  {!isBootstrap ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecoveryRequestMode(true);
+                        setRecoveryNotice(null);
+                        setRecoveryError(null);
+                      }}
+                      className="paxmed-login-forgot"
+                    >
+                      Esqueci minha senha
+                    </button>
+                  ) : null}
+                </div>
+                <div className="parxis-login-field">
+                  <PasswordInput
+                    id="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete={isBootstrap ? "new-password" : "current-password"}
+                    data-testid="input-password"
+                    visibilityLabel="senha"
+                    visibilityTestId="toggle-password-visibility-login"
+                    minLength={isBootstrap ? 10 : undefined}
+                    maxLength={isBootstrap ? 128 : undefined}
+                    className="paxmed-login-input"
+                  />
+                </div>
+                {isBootstrap ? <p className="paxmed-login-help">{PASSWORD_POLICY_MESSAGE}</p> : null}
 
-              {!isBootstrap ? (
-                <button type="button"
-                  onClick={() => {
-                    setRecoveryRequestMode(true);
-                    setRecoveryNotice(null);
-                    setRecoveryError(null);
-                  }}
-                  className="text-xs font-semibold text-[#916f32] underline underline-offset-4 dark:text-[#e0c77d]">
-                  Esqueci minha senha
+                {error ? <p className="paxmed-login-error" role="alert" data-testid="text-error">{error}</p> : null}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  data-testid="button-entrar"
+                  className="parxis-btn parxis-btn-primary paxmed-login-submit"
+                >
+                  <span className="parxis-btn-inner">
+                    {busy ? "Entrando…" : isBootstrap ? "Criar acesso" : "Acessar PAXMED"}
+                  </span>
                 </button>
-              ) : null}
-
-              {error ? (
-                <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-200"
-                  data-testid="text-error">
-                  {error}
-                </p>
-              ) : null}
-
-              <Button
-                type="submit"
-                disabled={busy}
-                data-testid="button-entrar"
-                className="btn-3d-gold w-full font-semibold tracking-wider uppercase text-xs h-11 mt-1"
-              >
-                {busy ? "Entrando…" : isBootstrap ? "Criar acesso" : "Entrar"}
-              </Button>
-            </form>
+              </form>
             )}
 
             {!recoveryToken && !recoveryRequestMode && !isBootstrap && status && clerkPublishableKey ? (
-              <div className="mt-5">
-                <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.18em] text-[#16284a]/45 dark:text-slate-400">
-                  <span className="h-px flex-1 bg-[#16284a]/15 dark:bg-white/20" />
-                  <span>ou</span>
-                  <span className="h-px flex-1 bg-[#16284a]/15 dark:bg-white/20" />
-                </div>
-                <Button
+              <div className="paxmed-login-google-wrap">
+                <div className="paxmed-login-divider"><span>ou</span></div>
+                <button
                   type="button"
-                  variant="outline"
                   disabled={busy}
                   onClick={beginGoogleLogin}
-                  className="btn-3d-soft w-full h-11 border-[#16284a]/25 text-[#16284a] font-semibold dark:border-[#c2a05a]/35 dark:text-[#f4e2a8]"
+                  className="parxis-login-google"
                   data-testid="button-entrar-google"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="mr-2 flex h-5 w-5 items-center justify-center rounded-full border border-[#16284a]/20 text-xs font-bold dark:border-[#c2a05a]/45"
-                  >
-                    G
-                  </span>
+                  <span className="paxmed-login-google-mark" aria-hidden="true">G</span>
                   Continuar com Google
-                </Button>
+                </button>
               </div>
             ) : null}
 
             {!recoveryToken && !recoveryRequestMode && !isBootstrap && import.meta.env.DEV ? (
-              <section className="mt-5 border-t border-[#16284a]/15 pt-4 dark:border-white/15"
-                aria-labelledby="dev-recovery-title">
+              <details className="paxmed-login-dev-recovery">
+                <summary>Acesso de desenvolvimento</summary>
                 {!devRecoveryChallenge ? (
                   <>
-                    <h2 id="dev-recovery-title"
-                      className="text-xs font-semibold uppercase tracking-wide text-[#16284a] dark:text-[#f4e2a8]">
-                      Acesso de desenvolvimento
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Recupera somente o cadastro único do médico principal neste ambiente privado.
-                    </p>
+                    <p>Recupera somente o cadastro do médico principal neste ambiente de teste.</p>
                     <Button
                       type="button"
                       variant="outline"
                       disabled={busy}
                       onClick={startDevelopmentRecovery}
-                      className="btn-3d-soft mt-3 w-full border-[#16284a]/25 text-[#16284a] dark:border-[#c2a05a]/35 dark:text-[#f4e2a8]"
+                      className="paxmed-login-dev-button"
                       data-testid="button-recuperar-acesso-medico-principal"
                     >
                       {busy ? "Preparando recuperação…" : "Recuperar acesso do médico principal"}
                     </Button>
                   </>
                 ) : (
-                  <form onSubmit={completeDevelopmentRecovery} className="space-y-3">
-                    <div>
-                      <h2 id="dev-recovery-title"
-                        className="text-xs font-semibold uppercase tracking-wide text-[#16284a] dark:text-[#f4e2a8]">
-                        Defina sua nova senha
-                      </h2>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {PASSWORD_POLICY_MESSAGE} Ao salvar, você entrará no cadastro existente do médico principal.
-                      </p>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="dev-recovery-password"
-                        className="text-xs font-medium uppercase tracking-wide text-[#16284a] dark:text-slate-200">
-                        Nova senha
-                      </Label>
+                  <form onSubmit={completeDevelopmentRecovery} className="paxmed-login-form">
+                    <p className="paxmed-login-help">
+                      {PASSWORD_POLICY_MESSAGE} Ao salvar, você entrará no cadastro existente do médico principal.
+                    </p>
+                    <label className="paxmed-login-label" htmlFor="dev-recovery-password">Nova senha</label>
+                    <div className="parxis-login-field">
                       <PasswordInput
                         id="dev-recovery-password"
                         value={devRecoveryPassword}
-                        onChange={(e) => setDevRecoveryPassword(e.target.value)}
+                        onChange={(event) => setDevRecoveryPassword(event.target.value)}
                         autoComplete="new-password"
                         data-testid="input-dev-recovery-password"
                         minLength={10}
                         maxLength={128}
                         visibilityLabel="nova senha"
                         visibilityTestId="toggle-dev-recovery-password"
-                        className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] focus-visible:ring-[#c2a05a]/50 dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]"
+                        className="paxmed-login-input"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="dev-recovery-confirmation"
-                        className="text-xs font-medium uppercase tracking-wide text-[#16284a] dark:text-slate-200">
-                        Confirme a nova senha
-                      </Label>
+                    <label className="paxmed-login-label" htmlFor="dev-recovery-confirmation">
+                      Confirme a nova senha
+                    </label>
+                    <div className="parxis-login-field">
                       <PasswordInput
                         id="dev-recovery-confirmation"
                         value={devRecoveryConfirmation}
-                        onChange={(e) => setDevRecoveryConfirmation(e.target.value)}
+                        onChange={(event) => setDevRecoveryConfirmation(event.target.value)}
                         autoComplete="new-password"
                         data-testid="input-dev-recovery-confirmation"
                         minLength={10}
                         maxLength={128}
                         visibilityLabel="confirmação da nova senha"
                         visibilityTestId="toggle-dev-recovery-confirmation"
-                        className="border-[#16284a]/30 bg-[#fffdf8] text-[#16284a] focus-visible:ring-[#c2a05a]/50 dark:border-[#c2a05a]/40 dark:bg-[#0b1d35] dark:text-[#f4e2a8]"
+                        className="paxmed-login-input"
                       />
                     </div>
-                    {devRecoveryError ? (
-                      <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-200"
-                        role="alert" data-testid="text-dev-recovery-error">
-                        {devRecoveryError}
-                      </p>
-                    ) : null}
-                    <Button
-                      type="submit"
-                      disabled={busy}
-                      className="btn-3d-gold w-full font-semibold tracking-wider uppercase text-xs h-11"
-                      data-testid="button-salvar-nova-senha"
-                    >
-                      {busy ? "Salvando e entrando…" : "Salvar senha e entrar"}
-                    </Button>
-                    <Button
+                    {devRecoveryError ? <p className="paxmed-login-error" role="alert">{devRecoveryError}</p> : null}
+                    <button type="submit" disabled={busy} className="parxis-btn parxis-btn-primary paxmed-login-submit">
+                      <span className="parxis-btn-inner">{busy ? "Salvando e entrando…" : "Salvar senha e entrar"}</span>
+                    </button>
+                    <button
                       type="button"
-                      variant="ghost"
                       disabled={busy}
+                      className="paxmed-login-link"
                       onClick={() => {
                         setDevRecoveryChallenge(null);
                         setDevRecoveryPassword("");
                         setDevRecoveryConfirmation("");
                         setDevRecoveryError(null);
                       }}
-                      className="w-full text-[#16284a] dark:text-slate-200"
                     >
                       Cancelar
-                    </Button>
+                    </button>
                   </form>
                 )}
                 {!devRecoveryChallenge && devRecoveryError ? (
-                  <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-200"
-                    role="alert" data-testid="text-dev-recovery-error">
+                  <p className="paxmed-login-error" role="alert" data-testid="text-dev-recovery-error">
                     {devRecoveryError}
                   </p>
                 ) : null}
-              </section>
+              </details>
             ) : null}
-
           </div>
-        </div>
 
-        {/* Rodapé discreto */}
-        <p className="mt-6 text-center text-[10px] tracking-wider text-[#16284a]/55 dark:text-slate-400">
-          PaxMed © {new Date().getFullYear()} · PAWARDS Sistemas
-        </p>
-      </div>
-      </div>
-    </div>
+          <section className="paxmed-login-security" aria-label="Como o acesso é protegido">
+            <p className="paxmed-login-security-eyebrow">Credenciais de segurança</p>
+            <h3>Proteção por perfil e clínica</h3>
+            <p className="paxmed-login-security-copy">
+              O acesso depende da sessão profissional reconhecida pelo Manager e dos vínculos autorizados.
+            </p>
+            <div className="paxmed-login-security-grid">
+              <div><strong>Sessão</strong><span>Conta profissional</span></div>
+              <div><strong>Perfil</strong><span>Permissões aplicadas</span></div>
+              <div><strong>Clínica</strong><span>Vínculos respeitados</span></div>
+              <div><strong>Paciente</strong><span>Portal separado</span></div>
+            </div>
+          </section>
+
+          <p className="paxmed-login-footer-copy">
+            Acesso profissional · sessão reconhecida pelo Manager
+          </p>
+        </div>
+      </section>
+
+      <footer className="paxmed-login-platform-footer">
+        <div className="paxmed-login-padcon-copy">
+          <span>Desenvolvido sob a plataforma</span>
+          <strong>PADCON<sup>®</sup> <i>Platform</i></strong>
+          <small>Advanced Systems Architecture</small>
+        </div>
+        <img src={LOGIN_ASSETS.padconMark} alt="PADCON" width={828} height={600} draggable={false} />
+      </footer>
+    </main>
   );
 }

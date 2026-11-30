@@ -1,5 +1,7 @@
 # Evidências — acesso do médico e da clínica no PAXMED
 
+> Registro histórico. O resultado desta implementação, as capturas atuais e o estado do processo de API estão em `specs/evidencias-paxmed-subvitrine.md`; as limitações abaixo retratam somente a revisão anterior.
+
 **Data:** 29/11/2026, horário de São Paulo  
 **Estado:** código e testes prontos; homologação bloqueada pela revisão independente indisponível  
 **Escopo:** autenticação do Manager, proteção por perfil e clínica, vitrine pública e Portal do Paciente

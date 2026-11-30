@@ -407,7 +407,7 @@ router.use(agentesIntegracoesRouter);
 router.use(agentesQuickrepliesRouter);
 router.use(prontuarioRouter);
 router.use(radarClinicoRouter);
-// Onboarding — POST /enviar-guia + GET /stats (ANTES do driveWatcherRouter que tem requireCollaborator sem caminho)
+// Onboarding — POST /enviar-guia + GET /stats; o watcher exige sessão somente em /drive-watcher.
 router.use("/onboarding", onboardingRouter);
 router.use(driveWatcherRouter);
 router.use(menuRouter);
