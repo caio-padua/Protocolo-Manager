@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ClientServiceAddresses } from "@/components/ClientServiceAddresses";
 import CategoriaCliente from "@/components/clients/categoria-cliente";
 import TelegramUnlinkButton from "../TelegramUnlinkButton";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 const API = import.meta.env.VITE_API_URL || "/api";
 
@@ -23,7 +24,10 @@ export default function CadastroPanel({ clientId }: Props) {
 
   const driveSetup = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`${API}/google-drive/setup-client/${clientId}`, { method: "POST" });
+      const res = await fetch(`${API}/google-drive/setup-client/${clientId}`, {
+        method: "POST",
+        headers: collabAuthHeaders(),
+      });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },

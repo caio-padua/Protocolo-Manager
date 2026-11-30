@@ -16,8 +16,11 @@ import { eq, inArray } from "drizzle-orm";
 import { enviarAssinatura } from "../lib/assinatura/service";
 import type { CanalDistribuicao } from "../lib/assinatura/types";
 import { resolverCodigosCadernos } from "../lib/cadernos-resolver";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 const CODIGOS_PADRAO = [
   "CGLO","CFOR","CIMU","CEND","CIMP","CSUB","TCLE","RAS-JUR",

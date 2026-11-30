@@ -10,6 +10,12 @@ vi.mock("@workspace/integrations-anthropic-ai", () => ({ anthropic: {} }));
 vi.mock("../middleware/moduleGuard", () => ({
   moduleGuard: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
+vi.mock("../middleware/tenantContext.js", () => ({
+  requirePlatformOwner: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+vi.mock("../routes/collaborator.js", () => ({
+  requireCollaborator: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 vi.mock("../routes/agentes-integracoes", () => ({ logIntegracao: mocks.log }));
 vi.mock("../lib/whatsapp", () => ({
   sendWhatsapp: mocks.send,

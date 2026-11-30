@@ -330,7 +330,9 @@ function VinculosDialog({ professional, onClose }: { professional: Professional 
   });
   const { data: agendas } = useQuery<{ calendars: AgendaCal[] }>({
     queryKey: ["agenda-calendars"],
-    queryFn: async () => (await fetch(`${apiBase}/agenda-calendars`)).json(),
+    queryFn: async () => (await fetch(`${apiBase}/agenda-calendars`, {
+      headers: collabAuthHeaders(),
+    })).json(),
     enabled: open,
   });
   const { data: vinculos = [] } = useQuery<Vinculo[]>({

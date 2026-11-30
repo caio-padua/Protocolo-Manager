@@ -6,8 +6,17 @@ import { Router, type IRouter } from "express";
 import { db, mensagensCatalogoTable, type MensagemCatalogo } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
 import { invalidarCacheCatalogo } from "../lib/mensageria-paxmed";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
 
 interface BlocoDTO {
   id: number;

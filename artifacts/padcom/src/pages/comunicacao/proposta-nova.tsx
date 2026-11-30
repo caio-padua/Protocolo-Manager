@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { ConsoleShell, BASE } from "./_shared";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 // ─── Planos pré-configurados ─────────────────────────────────────────────────
 
@@ -91,7 +92,7 @@ export default function PropostaNova() {
     try {
       const resp = await fetch(`${BASE}/api/dominios-comercial/propostas`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           clinica_nome: clinicaNome.trim(),
           clinica_cnpj: clinicaCnpj.trim() || null,
@@ -123,7 +124,7 @@ export default function PropostaNova() {
     try {
       const resp = await fetch(`${BASE}/api/dominios-comercial/propostas/${proposta.id}/gerar-cobranca`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error ?? "Erro ao gerar cobrança");
@@ -147,7 +148,7 @@ export default function PropostaNova() {
     try {
       const resp = await fetch(`${BASE}/api/dominios-comercial/propostas/${proposta.id}/ativar`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error ?? "Erro ao ativar");

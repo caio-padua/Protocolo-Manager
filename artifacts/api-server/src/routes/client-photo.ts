@@ -3,7 +3,7 @@ import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import { clientsTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createPhotoToken, verifyPhotoToken } from "../lib/portal-token.js";
 import { lerTokenDeLink, protegerRespostaLink, auditarAcessoLink } from "../lib/link-acesso.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -13,6 +13,7 @@ import { ensureClientFolderStructure, uploadFileToDrive, formatCpfDisplay, remov
 import { sendTelegram } from "../lib/telegram.js";
 import { chatAlertaOuNull } from "../lib/telegram-config.js";
 import { brtNow } from "../lib/brt.js";
+import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -259,6 +260,7 @@ async function afterPhotoSaved(
 // ── POST /client-photo/send-link/:id (equipe — requireCollaborator) ───────────
 router.post("/client-photo/send-link/:id", requireCollaborator, async (req: Request, res: Response): Promise<void> => {
   const id = Number(req.params.id);
+  const empresaId = resolveEmpresaId(req);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "id inválido" }); return; }
 
   const [client] = await db
@@ -270,7 +272,10 @@ router.post("/client-photo/send-link/:id", requireCollaborator, async (req: Requ
       telegramChatId: clientsTable.telegramChatId,
     })
     .from(clientsTable)
-    .where(eq(clientsTable.id, id))
+    .where(and(
+      eq(clientsTable.id, id),
+      eq(clientsTable.empresaId, empresaId),
+    ))
     .limit(1);
   if (!client) { res.status(404).json({ error: "Cliente não encontrado" }); return; }
 

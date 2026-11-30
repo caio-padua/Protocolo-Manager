@@ -12,7 +12,8 @@
  */
 
 import { Router, type Request, type Response } from "express";
-import { requireCeoInstance } from "../middleware/tenantContext";
+import { requireCeoInstance, requirePlatformOwner } from "../middleware/tenantContext";
+import { requireCollaborator } from "./collaborator.js";
 import { buildLlmReport, formatarRelatorioSlack, listarCanaisSlack, postSlackReport, postTelegramReport, salvarHistorico, consultarHistorico, slackGet, escreverCampoPlanilha } from "../lib/slack-reporter";
 import { GLOSSARIO } from "../lib/slack-glossario";
 import { getGoogleDriveClientRaw, getGoogleSheetsClient } from "../lib/google-drive";
@@ -26,8 +27,8 @@ import { sendWhatsapp } from "../lib/whatsapp.js";
 
 const router = Router();
 
-// Todos os endpoints exigem instância CEO (PADAXOR_AI_BYPASS=true)
-router.use(requireCeoInstance);
+// Exige identidade nominal, autoridade global e a trava da instância central.
+router.use(requireCollaborator, requirePlatformOwner, requireCeoInstance);
 
 // ---------------------------------------------------------------------------
 // Slack — listar canais para encontrar o ID do #padaxor-projeto

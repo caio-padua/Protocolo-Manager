@@ -196,5 +196,4 @@
 - [Lei do lugar fixo (TDAH)](lei-lugar-fixo-tdah.md) — botão não muda de lugar/texto; confirmar em slot reservado; aviso junto do mouse; ler a skill antes de toda tela.
 - [Formatador da Helena e cérebro global](helena-formatador-global.md) — formato aplicado no envio; base global anonimizada com consentimento.
 - [Teste real Telegram Dayana/Carlúcia](teste-telegram-dayana-carlucia.md) — rota enviar-teste + três listas de autorização distintas; envio pelo Cockpit pausa a IA.
-- [Primeiro acesso e acolhimento](acolhimento-primeiro-acesso.md) — só login real conta; sem registro ≠ nunca acessou; mensagens manuais, nada enviado.
-- [Trava de tarefas: falha só alerta](trava-tarefas-falha-alerta.md) — opção C: manter carimbo, alertar falha sem dado sensível; nunca apagar carimbo nem reenviar.
+- [Acolhimento e falhas de tarefa](acolhimento-primeiro-acesso.md) · [trava de tarefa](trava-tarefas-falha-alerta.md) — só login real conta; falha alerta sem apagar carimbo nem reenviar.

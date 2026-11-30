@@ -2,8 +2,17 @@ import { Router, type IRouter } from "express";
 import { db, catalogOptionsTable } from "@workspace/db";
 import { eq, and, asc, ne, sql } from "drizzle-orm";
 import { CreateCatalogOptionBody } from "@workspace/api-zod";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
 
 // Verifica se ja existe opcao com mesmo kind + label (comparacao
 // insensivel a maiusculas/minusculas e a espacos nas pontas), opcionalmente

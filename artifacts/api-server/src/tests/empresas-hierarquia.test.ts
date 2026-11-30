@@ -145,6 +145,12 @@ vi.mock("../lib/google-drive", () => ({
 vi.mock("googleapis", () => ({ google: { auth: { OAuth2: vi.fn() }, drive: vi.fn() } }));
 vi.mock("@workspace/integrations-gemini-ai", () => ({ ai: { models: { generateContent: vi.fn() } } }));
 vi.mock("../lib/ai-central", () => ({ requireAiTenant: vi.fn(), logAiUsage: vi.fn() }));
+vi.mock("../middleware/tenantContext.js", () => ({
+  requirePlatformOwner: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+vi.mock("../routes/collaborator.js", () => ({
+  requireCollaborator: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 
 const FIXTURES = [
   {

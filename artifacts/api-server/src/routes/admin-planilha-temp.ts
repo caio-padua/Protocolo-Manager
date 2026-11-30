@@ -11,13 +11,14 @@
  */
 
 import { Router, type Request, type Response } from "express";
-import { requireCeoInstance } from "../middleware/tenantContext";
+import { requireCeoInstance, requirePlatformOwner } from "../middleware/tenantContext";
+import { requireCollaborator } from "./collaborator.js";
 import { getGoogleDriveClientRaw, getGoogleSheetsClient } from "../lib/google-drive";
 import { logger } from "../lib/logger";
 import { sincronizarDicionarioSheets } from "../lib/sheets-dicionario";
 
 const router = Router();
-router.use(requireCeoInstance);
+router.use(requireCollaborator, requirePlatformOwner, requireCeoInstance);
 
 // ---------------------------------------------------------------------------
 // Valores de estado aceitos pela planilha de produção.

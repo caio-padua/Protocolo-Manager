@@ -13,6 +13,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { X, Mic, Video, Play, Loader2, CheckCircle2, Volume2 } from "lucide-react";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -80,7 +81,7 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
 
   const { data: vozesData, isLoading: loadingVozes, error: erroFetchVozes } = useQuery<{ vozes: ElevenLabsVoz[] }>({
     queryKey: ["elevenlabs-vozes"],
-    queryFn:  () => fetch("/api/avatares/vozes", { credentials: "include" }).then(r => r.json()),
+    queryFn:  () => fetch("/api/avatares/vozes", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     staleTime: 300_000,
   });
 
@@ -88,7 +89,7 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
 
   const { data: hgData, isLoading: loadingHg } = useQuery<{ avatares: HeyGenAvatar[] }>({
     queryKey: ["heygen-avatares"],
-    queryFn:  () => fetch("/api/avatares/hg-avatars", { credentials: "include" }).then(r => r.json()),
+    queryFn:  () => fetch("/api/avatares/hg-avatars", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     staleTime: 300_000,
   });
 
@@ -101,7 +102,10 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
     if (!videoId || videoStatus === "completed" || videoStatus === "failed") return;
     const timer = setInterval(async () => {
       try {
-        const r = await fetch(`/api/avatares/video/${videoId}/status`, { credentials: "include" });
+        const r = await fetch(`/api/avatares/video/${videoId}/status`, {
+          credentials: "include",
+          headers: collabAuthHeaders(),
+        });
         const d = await r.json();
         setVideoStatus(d.status ?? null);
         if (d.videoUrl) setVideoUrl(d.videoUrl);
@@ -126,7 +130,7 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
       const r = await fetch("/api/avatares/voz/gerar", {
         method:      "POST",
         credentials: "include",
-        headers:     { "Content-Type": "application/json" },
+        headers:     collabAuthHeaders({ "Content-Type": "application/json" }),
         body:        JSON.stringify({ texto: textoTeste, voiceId }),
       });
       if (!r.ok) {
@@ -155,7 +159,7 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
       const r = await fetch("/api/avatares/video/gerar", {
         method:      "POST",
         credentials: "include",
-        headers:     { "Content-Type": "application/json" },
+        headers:     collabAuthHeaders({ "Content-Type": "application/json" }),
         body:        JSON.stringify({ avatarId: heygenAvatarId, texto: textoTeste, voiceId: voiceId || undefined }),
       });
       if (!r.ok) {
@@ -178,7 +182,7 @@ export default function AvatarConfig({ avatar, onClose, onSaved }: Props) {
       const r = await fetch(`/api/avatares/${avatar.id}`, {
         method:      "PUT",
         credentials: "include",
-        headers:     { "Content-Type": "application/json" },
+        headers:     collabAuthHeaders({ "Content-Type": "application/json" }),
         body:        JSON.stringify({
           nomeExibido:       nomeExibido.trim() || avatar.nomeExibido,
           descricao:         descricao.trim() || null,

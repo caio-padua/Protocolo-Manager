@@ -11,8 +11,11 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 // ─── Init: criar tabelas ──────────────────────────────────────────────────────
 

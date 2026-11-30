@@ -13,8 +13,11 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { sendWhatsapp, isWhatsappConfigured, buildWhatsappLink } from "../lib/whatsapp";
 import { logger } from "../lib/logger";
 import { logIntegracao } from "./agentes-integracoes";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 router.use(moduleGuard("comunicacao"));
 
 // ─── GET /agentes-wpp/status ──────────────────────────────────────────────────

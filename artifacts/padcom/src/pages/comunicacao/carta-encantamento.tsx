@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { BASE, ConsoleShell, BlockTitle } from "./_shared";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 // ===========================================================================
 // CARTA DE ENCANTAMENTO (Mensageria PAXMED) — compositor editável da mensagem
@@ -140,7 +141,7 @@ function CampoEditavel({
       const novoConteudo = { ...bloco.conteudo, [campo]: valor };
       const r = await fetch(`${BASE}/api/mensagens-catalogo/${bloco.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ conteudo: novoConteudo }),
       });
       if (r.ok) {

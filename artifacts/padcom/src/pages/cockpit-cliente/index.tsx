@@ -13,7 +13,7 @@ import {
   getListPaymentsQueryKey,
   getGetClientQueryKey,
 } from "@workspace/api-client-react";
-import { getCollabToken } from "@/lib/collab-auth";
+import { collabAuthHeaders, getCollabToken } from "@/lib/collab-auth";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
 import { ClientServiceAddresses } from "@/components/ClientServiceAddresses";
 import TelegramUnlinkButton from "./TelegramUnlinkButton";
@@ -436,7 +436,10 @@ export default function CockpitCliente({ initialClientId }: { initialClientId?: 
 
   const driveSetup = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`${apiBase}/google-drive/setup-client/${clienteId}`, { method: "POST" });
+      const res = await fetch(`${apiBase}/google-drive/setup-client/${clienteId}`, {
+        method: "POST",
+        headers: collabAuthHeaders(),
+      });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },

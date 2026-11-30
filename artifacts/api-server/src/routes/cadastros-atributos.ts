@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -11,6 +12,13 @@ import multer from "multer";
 // Nada aqui altera o cerebro clinico (blocos/graus/gatilhos de anamnese).
 // =============================================================================
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requirePlatformOwner(req, res, next);
+});
 
 const TIPOS = ["natureza", "metodo", "eixo", "regiao", "material", "gatilho", "diretriz"] as const;
 const tipoSchema = z.enum(TIPOS);

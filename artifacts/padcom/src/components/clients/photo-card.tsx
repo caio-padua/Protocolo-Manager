@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { getCollabToken } from "@/lib/collab-auth";
+import { collabAuthHeaders, getCollabToken } from "@/lib/collab-auth";
 import { Button } from "@/components/ui/button";
 import {
   Camera,
@@ -284,7 +284,7 @@ export function ClientPhotoCard({ clientId, photoUrl, clientEmail, onUpdated }: 
     setSending(true);
     setLastResultados([]);
     try {
-      const res = await fetch(`${apiBase}/client-photo/send-link/${clientId}`, { method: "POST" });
+      const res = await fetch(`${apiBase}/client-photo/send-link/${clientId}`, { method: "POST", headers: collabAuthHeaders() });
       if (!res.ok) { toast.error("Não foi possível gerar o link."); return; }
       const data = (await res.json()) as SendLinkResponse;
       setLastLink(data.link);
@@ -306,7 +306,7 @@ export function ClientPhotoCard({ clientId, photoUrl, clientEmail, onUpdated }: 
     setSendingReg(true);
     setLastResultados([]);
     try {
-      const res = await fetch(`${apiBase}/client-registration/send-link/${clientId}`, { method: "POST" });
+      const res = await fetch(`${apiBase}/client-registration/send-link/${clientId}`, { method: "POST", headers: collabAuthHeaders() });
       if (!res.ok) { toast.error("Não foi possível gerar o link de cadastro."); return; }
       const data = (await res.json()) as SendLinkResponse;
       setLastLink(data.link);

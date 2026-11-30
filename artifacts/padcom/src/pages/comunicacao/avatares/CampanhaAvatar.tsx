@@ -100,7 +100,10 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   }>({
     queryKey:  ["campanhas-historico"],
     queryFn:   () =>
-      fetch(`${apiBase}/api/avatares/campanhas?limite=20`, { credentials: "include" })
+      fetch(`${apiBase}/api/avatares/campanhas?limite=20`, {
+        credentials: "include",
+        headers: collabAuthHeaders(),
+      })
         .then(r => r.json()),
     enabled:   historicoAberto,
     staleTime: 30_000,
@@ -110,7 +113,10 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   const { data: progresso, refetch: refetchProgresso } = useQuery<CampanhaProgresso>({
     queryKey:       ["campanha-progresso", campaignId],
     queryFn:        () =>
-      fetch(`${apiBase}/api/avatares/campanha/${campaignId}`, { credentials: "include" })
+      fetch(`${apiBase}/api/avatares/campanha/${campaignId}`, {
+        credentials: "include",
+        headers: collabAuthHeaders(),
+      })
         .then(r => r.json()),
     enabled:        !!campaignId,
     refetchInterval: (query) => {
@@ -132,7 +138,7 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
       const r = await fetch(`${apiBase}/api/avatares/campanha`, {
         method:      "POST",
         credentials: "include",
-        headers:     { "Content-Type": "application/json" },
+        headers:     collabAuthHeaders({ "Content-Type": "application/json" }),
         body:        JSON.stringify({
           avatarId,
           canal,
@@ -163,6 +169,7 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
       const r = await fetch(`${apiBase}/api/avatares/campanha/${srcCampaignId}/reenviar-erros`, {
         method:      "POST",
         credentials: "include",
+        headers:     collabAuthHeaders(),
       });
       const d = await r.json();
       if (!r.ok) { setErro(d.error ?? "Erro ao reenviar falhas"); return; }

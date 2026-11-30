@@ -7,8 +7,11 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { agent_integration_log } from "@workspace/db/schema/agent-integration-log";
 import { desc, gte } from "drizzle-orm";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 // Garante que a tabela existe (boot-safe)
 async function ensureTables() {

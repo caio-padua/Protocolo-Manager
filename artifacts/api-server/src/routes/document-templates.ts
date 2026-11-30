@@ -1,8 +1,17 @@
 import { Router, type IRouter } from "express";
 import { db, documentTemplatesTable, insertDocumentTemplateSchema } from "@workspace/db";
 import { eq, desc, and } from "drizzle-orm";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
 
 // Corpos-semente com variáveis {{...}} (espelham o catálogo de doc-variaveis do front).
 const SEED_ATESTADO_COMPARECIMENTO = [

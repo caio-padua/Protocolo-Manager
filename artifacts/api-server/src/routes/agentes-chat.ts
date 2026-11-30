@@ -9,8 +9,11 @@ import { sql } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "../lib/logger";
 import { requireAiTenant, logAiUsage } from "../lib/ai-central";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 // ─── Custo real por 1M tokens (jul/2026, referência mercado) ─────────────────
 const CUSTO_MODELO: Record<string, { input: number; output: number }> = {

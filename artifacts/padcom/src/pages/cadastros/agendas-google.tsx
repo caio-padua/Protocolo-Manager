@@ -13,6 +13,7 @@ import { CalendarDays, Plus, Loader2, Save, Pencil, Trash2, Link2, Link2Off, Unl
 import { toast } from "sonner";
 import { ReconciliacaoGoogle } from "@/components/agenda/ReconciliacaoGoogle";
 import { ConflitosGoogle } from "@/components/agenda/ConflitosGoogle";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 const apiBase = import.meta.env.VITE_API_URL || "/api";
 
@@ -77,14 +78,14 @@ export default function CadastroAgendasGoogle() {
   const { data, isLoading } = useQuery<AgendasResponse>({
     queryKey: ["agenda-calendars"],
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/agenda-calendars`);
+      const res = await fetch(`${apiBase}/agenda-calendars`, { headers: collabAuthHeaders() });
       if (!res.ok) throw new Error("Erro ao carregar agendas");
       return res.json();
     },
   });
   const { data: clinicas = [] } = useQuery<Clinica[]>({
     queryKey: ["clinicas"],
-    queryFn: async () => (await fetch(`${apiBase}/locations`)).json(),
+    queryFn: async () => (await fetch(`${apiBase}/locations`, { headers: collabAuthHeaders() })).json(),
   });
 
   const calendars = data?.calendars ?? [];
@@ -108,7 +109,7 @@ export default function CadastroAgendasGoogle() {
       const url = editingId ? `${apiBase}/agenda-calendars/${editingId}` : `${apiBase}/agenda-calendars`;
       const res = await fetch(url, {
         method: editingId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -129,7 +130,7 @@ export default function CadastroAgendasGoogle() {
     mutationFn: async (values: ImportValues) => {
       const res = await fetch(`${apiBase}/agenda-calendars/import`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           googleCalendarId: values.googleCalendarId,
           kind: values.kind,
@@ -153,7 +154,10 @@ export default function CadastroAgendasGoogle() {
   const deleteMutation = useMutation({
     mutationFn: async ({ cal, mode }: { cal: AgendaCal; mode: "delete" | "unlink" }) => {
       const qs = mode === "unlink" ? "?keepGoogle=1" : "";
-      const res = await fetch(`${apiBase}/agenda-calendars/${cal.id}${qs}`, { method: "DELETE" });
+      const res = await fetch(`${apiBase}/agenda-calendars/${cal.id}${qs}`, {
+        method: "DELETE",
+        headers: collabAuthHeaders(),
+      });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         throw new Error(e.error || "Erro ao apagar");
@@ -175,7 +179,7 @@ export default function CadastroAgendasGoogle() {
     mutationFn: async (cal: AgendaCal) => {
       const res = await fetch(`${apiBase}/agenda-calendars/${cal.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ managedBySystem: true }),
       });
       if (!res.ok) {

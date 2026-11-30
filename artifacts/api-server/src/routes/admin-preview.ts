@@ -3,8 +3,11 @@ import { z } from "zod/v4";
 import { db, clientsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { createPortalToken } from "../lib/portal-token";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 const ParamsSchema = z.object({ clientId: z.coerce.number().int().positive() });
 

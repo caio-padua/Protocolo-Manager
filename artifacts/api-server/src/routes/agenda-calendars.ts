@@ -8,8 +8,11 @@ import {
   shareCalendar,
   listCalendars,
 } from "../lib/google-calendar";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 const KINDS = ["geral", "medico", "enfermagem", "outro"] as const;
 type Kind = (typeof KINDS)[number];

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
@@ -107,7 +108,7 @@ export function NursingAssessmentForm({ open, onOpenChange, session, onSuccess }
   useEffect(() => {
     if (open && session) {
       setCheckingExisting(true);
-      fetch(`/api/nursing-assessments/by-session/${session.id}`)
+      fetch(`/api/nursing-assessments/by-session/${session.id}`, { headers: collabAuthHeaders() })
         .then(r => r.json())
         .then(data => {
           if (data && data.id) {
@@ -181,12 +182,11 @@ export function NursingAssessmentForm({ open, onOpenChange, session, onSuccess }
     try {
       const res = await fetch("/api/nursing-assessments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           sessionId: session.id,
           clientId: session.clientId,
           protocolId: session.protocolId,
-          professionalId: session.professionalId ?? 1,
           weeklyQuestion,
           alertColor,
           observation: observation || null,

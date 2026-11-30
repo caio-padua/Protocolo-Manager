@@ -8,13 +8,30 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 import {
   createCard, addComment, listLists, getCard,
 } from "../lib/trello";
 import { logger } from "../lib/logger";
 import { logIntegracao } from "./agentes-integracoes";
+import { validarAssinaturaWebhookTrello } from "../lib/trello-webhook-auth.js";
 
 const router: IRouter = Router();
+const WEBHOOK_PATHS = new Set([
+  "/agentes-trello/webhook",
+  "/agentes-trello/webhook-externo",
+]);
+
+// Os endpoints de administração são exclusivos do proprietário autenticado.
+// Somente callbacks e HEAD de validação do Trello passam por esta exceção.
+router.use((req, res, next) => {
+  if (WEBHOOK_PATHS.has(req.path) && (req.method === "POST" || req.method === "HEAD")) {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -32,6 +49,22 @@ function webhookUrl(tipo: "interno" | "externo" = "interno"): string {
   const base = domain.startsWith("http") ? domain : `https://${domain}`;
   const path = tipo === "externo" ? "webhook-externo" : "webhook";
   return `${base.replace(/\/$/, "")}/api/agentes-trello/${path}`;
+}
+
+function validarWebhook(tipo: "interno" | "externo") {
+  return (req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void => {
+    const segredo = process.env.TRELLO_API_SECRET ?? "";
+    const assinatura = req.get("x-trello-webhook") ?? "";
+    if (!segredo) {
+      res.status(503).json({ error: "A validação segura do webhook Trello não está configurada." });
+      return;
+    }
+    if (!validarAssinaturaWebhookTrello(req.body, webhookUrl(tipo), segredo, assinatura)) {
+      res.status(401).json({ error: "Assinatura do webhook Trello inválida." });
+      return;
+    }
+    next();
+  };
 }
 
 async function ensureConfigCols(): Promise<void> {
@@ -332,7 +365,7 @@ router.get("/agentes-trello/board-cliente/:clientId", async (req, res): Promise<
 
 // ─── POST /agentes-trello/webhook — webhook INTERNO (sem auth) ────────────────
 // IMPORTANTE: esta rota deve ser registrada ANTES do collaboratorGuard
-router.post("/agentes-trello/webhook", async (req, res): Promise<void> => {
+router.post("/agentes-trello/webhook", validarWebhook("interno"), async (req, res): Promise<void> => {
   // Trello envia HEAD para validar o endpoint — responder 200
   res.status(200).json({ ok: true });
 
@@ -402,7 +435,7 @@ Contexto da conversa anterior:\n${contexto}`;
 });
 
 // ─── POST /agentes-trello/webhook-externo — webhook EXTERNO (sem auth) ────────
-router.post("/agentes-trello/webhook-externo", async (req, res): Promise<void> => {
+router.post("/agentes-trello/webhook-externo", validarWebhook("externo"), async (req, res): Promise<void> => {
   res.status(200).json({ ok: true });
 
   const action = req.body?.action as Record<string, unknown> | undefined;

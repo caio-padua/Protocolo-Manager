@@ -1,12 +1,23 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { timingSafeEqual } from "node:crypto";
 import {
   asaasCreateCustomer,
   asaasCreateCharge,
 } from "../lib/asaas.js";
+import { getSecret } from "../lib/secure-settings.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (req.method === "POST" && req.path === "/dominios-comercial/webhook-pago") {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
 
 // ─── Inicializar tabela proposta_dominio ──────────────────────────────────────
 async function initTable() {
@@ -268,51 +279,55 @@ router.post("/dominios-comercial/propostas/:id/gerar-cobranca", async (req, res)
 
 // ─── POST /api/dominios-comercial/propostas/:id/ativar ───────────────────────
 // Ativação manual (CEO confirma pagamento ou dispensa adesão).
+async function ativarProposta(id: number): Promise<number | null> {
+  const rows = await db.execute(sql`SELECT * FROM proposta_dominio WHERE id = ${id}`);
+  if (!rows.rows.length) return null;
+  const p = rows.rows[0] as Record<string, unknown>;
+  const dom = p.dominio as string;
+
+  const existing = await db.execute(sql`SELECT id FROM dominios WHERE dominio = ${dom}`);
+  let dominioId: number;
+  if (existing.rows.length) {
+    dominioId = Number((existing.rows[0] as Record<string, unknown>).id);
+    await db.execute(sql`
+      UPDATE dominios SET
+        modulo_pago = true,
+        valor_mensal_centavos = ${Number(p.valor_mensal_centavos)},
+        atualizado_em = NOW()
+      WHERE id = ${dominioId}
+    `);
+  } else {
+    const ins = await db.execute(sql`
+      INSERT INTO dominios (dominio, registrador, status, modulo_pago, valor_mensal_centavos,
+        titular_nome, zoho_auto_alias, dns_provider)
+      VALUES (${dom}, 'manual', 'ativo', true, ${Number(p.valor_mensal_centavos)},
+        ${p.clinica_nome as string}, false, 'outro')
+      ON CONFLICT (dominio) DO UPDATE SET
+        modulo_pago = true, valor_mensal_centavos = ${Number(p.valor_mensal_centavos)},
+        atualizado_em = NOW()
+      RETURNING id
+    `);
+    dominioId = Number((ins.rows[0] as Record<string, unknown>).id);
+  }
+
+  await db.execute(sql`
+    UPDATE proposta_dominio SET
+      status        = 'ativa',
+      dominio_id    = ${dominioId},
+      ativo_em      = NOW(),
+      pago_em       = COALESCE(pago_em, NOW()),
+      atualizado_em = NOW()
+    WHERE id = ${id}
+  `);
+  return dominioId;
+}
+
 router.post("/dominios-comercial/propostas/:id/ativar", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
   try {
-    const rows = await db.execute(sql`SELECT * FROM proposta_dominio WHERE id = ${id}`);
-    if (!rows.rows.length) { res.status(404).json({ error: "Não encontrado" }); return; }
-    const p = rows.rows[0] as Record<string, unknown>;
-    const dom = p.dominio as string;
-
-    // Ativa ou cria o domínio na tabela dominios com modulo_pago=true
-    const existing = await db.execute(sql`SELECT id FROM dominios WHERE dominio = ${dom}`);
-    let dominioId: number;
-    if (existing.rows.length) {
-      dominioId = (existing.rows[0] as Record<string, unknown>).id as number;
-      await db.execute(sql`
-        UPDATE dominios SET
-          modulo_pago = true,
-          valor_mensal_centavos = ${Number(p.valor_mensal_centavos)},
-          atualizado_em = NOW()
-        WHERE id = ${dominioId}
-      `);
-    } else {
-      const ins = await db.execute(sql`
-        INSERT INTO dominios (dominio, registrador, status, modulo_pago, valor_mensal_centavos,
-          titular_nome, zoho_auto_alias, dns_provider)
-        VALUES (${dom}, 'manual', 'ativo', true, ${Number(p.valor_mensal_centavos)},
-          ${p.clinica_nome as string}, false, 'outro')
-        ON CONFLICT (dominio) DO UPDATE SET
-          modulo_pago = true, valor_mensal_centavos = ${Number(p.valor_mensal_centavos)},
-          atualizado_em = NOW()
-        RETURNING id
-      `);
-      dominioId = (ins.rows[0] as Record<string, unknown>).id as number;
-    }
-
-    await db.execute(sql`
-      UPDATE proposta_dominio SET
-        status       = 'ativa',
-        dominio_id   = ${dominioId},
-        ativo_em     = NOW(),
-        pago_em      = COALESCE(pago_em, NOW()),
-        atualizado_em = NOW()
-      WHERE id = ${id}
-    `);
-
+    const dominioId = await ativarProposta(id);
+    if (dominioId === null) { res.status(404).json({ error: "Não encontrado" }); return; }
     res.json({ ok: true, dominio_id: dominioId, message: "Proposta ativada. Domínio marcado como módulo pago." });
   } catch (e: unknown) {
     res.status(500).json({ error: e instanceof Error ? e.message : "Erro ao ativar" });
@@ -339,6 +354,19 @@ router.post("/dominios-comercial/propostas/:id/cancelar", async (req, res): Prom
 // O campo externalReference deve ser "proposta_<id>_adesao" ou "proposta_<id>_mensal".
 router.post("/dominios-comercial/webhook-pago", async (req, res): Promise<void> => {
   try {
+    const expected = await getSecret("asaas.webhookToken");
+    const token = req.header("asaas-access-token") ?? "";
+    if (!expected) {
+      res.status(503).json({ error: "Webhook Asaas sem segredo configurado" });
+      return;
+    }
+    const expectedBytes = Buffer.from(expected);
+    const tokenBytes = Buffer.from(token);
+    if (expectedBytes.length !== tokenBytes.length || !timingSafeEqual(expectedBytes, tokenBytes)) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+
     const body = req.body ?? {};
     const event = body.event as string ?? "";
     const ref = (body.payment?.externalReference as string) ?? (body.subscription?.externalReference as string) ?? "";
@@ -355,10 +383,7 @@ router.post("/dominios-comercial/webhook-pago", async (req, res): Promise<void> 
       // Auto-ativa se ainda não ativa
       const rows = await db.execute(sql`SELECT status FROM proposta_dominio WHERE id = ${propId}`);
       if (rows.rows.length && (rows.rows[0] as Record<string, unknown>).status !== "ativa") {
-        await fetch(`http://localhost:${process.env.PORT ?? 8080}/api/dominios-comercial/propostas/${propId}/ativar`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        }).catch(() => {});
+        await ativarProposta(propId);
       }
     }
     res.json({ ok: true });

@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { clientsTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   ensureClientFolderStructure,
   createClientSpreadsheet,
@@ -15,8 +15,49 @@ import {
   migrateExistingCadastros,
 } from "../lib/google-drive";
 import { renameAllClientFiles, diagnosePdfContent } from "../lib/drive-file-renamer";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router = Router();
+
+router.use(requireCollaborator);
+
+// Operações por cliente ficam restritas à empresa resolvida no servidor.
+// Todas as rotas de manutenção ou sem cliente identificado exigem proprietário global.
+router.use((req, res, next) => {
+  if (req.method === "GET" && req.path === "/status") {
+    next();
+    return;
+  }
+
+  const clientRoute = req.path.match(/^\/(?:setup-client|upload-protocol|upload-ras)\/(\d+)$/);
+  if (clientRoute) {
+    const clientId = parseClientId(clientRoute[1]);
+    if (clientId === null) {
+      res.status(400).json({ error: "ID inválido" });
+      return;
+    }
+    void db
+      .select({ id: clientsTable.id })
+      .from(clientsTable)
+      .where(and(
+        eq(clientsTable.id, clientId),
+        eq(clientsTable.empresaId, req.tenantContext.empresaId),
+      ))
+      .limit(1)
+      .then(([client]) => {
+        if (!client) {
+          res.status(404).json({ error: "Cliente não encontrado" });
+          return;
+        }
+        next();
+      })
+      .catch(next);
+    return;
+  }
+
+  requirePlatformOwner(req, res, next);
+});
 
 function parseClientId(raw: string | string[] | undefined): number | null {
   if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;

@@ -8,8 +8,16 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { GRADES_EXAME, montarCodigoExame, nickUnico } from "../lib/codigo-semantico-exame";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requirePlatformOwner(req, res, next);
+});
 
 class ConflitoCadastro extends Error {}
 

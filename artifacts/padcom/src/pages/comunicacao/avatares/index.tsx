@@ -19,6 +19,7 @@ import {
 import AvatarConfig from "./AvatarConfig";
 import { DisparadorAvatar } from "./DisparadorAvatar";
 import { CampanhaAvatar } from "./CampanhaAvatar";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -319,7 +320,7 @@ function DisparadorVoz({ avatares }: { avatares: ClinicAvatar[] }) {
       const r = await fetch("/api/avatares/enviar-voz", {
         method:      "POST",
         credentials: "include",
-        headers:     { "Content-Type": "application/json" },
+        headers:     collabAuthHeaders({ "Content-Type": "application/json" }),
         body:        JSON.stringify({ telefone: telefone.trim(), texto, avatarId }),
       });
       const d = await r.json();
@@ -445,7 +446,7 @@ function FilaVideoPanel() {
   const { data, isLoading } = useQuery<{ fila: FilaVideoItem[] }>({
     queryKey:       ["fila-video"],
     queryFn:        () =>
-      fetch("/api/avatares/fila-video", { credentials: "include" }).then(r => r.json()),
+      fetch("/api/avatares/fila-video", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     refetchInterval: 10_000,   // atualiza a cada 10 segundos
     staleTime:       5_000,
   });
@@ -548,7 +549,10 @@ function HistoricoAvatares({ avatares }: { avatares: ClinicAvatar[] }) {
   const { data, isLoading } = useQuery<{ historico: EnvioHistorico[] }>({
     queryKey:  ["avatar-historico", avatarId],
     queryFn:   () => avatarId
-      ? fetch(`/api/avatares/${avatarId}/historico?limite=50`, { credentials: "include" }).then(r => r.json())
+      ? fetch(`/api/avatares/${avatarId}/historico?limite=50`, {
+          credentials: "include",
+          headers: collabAuthHeaders(),
+        }).then(r => r.json())
       : Promise.resolve({ historico: [] }),
     staleTime: 30_000,
     enabled:   !!avatarId,
@@ -647,19 +651,19 @@ export default function AvatarManager() {
 
   const { data: avatarData, isLoading: loadingAvatares } = useQuery<{ avatares: ClinicAvatar[] }>({
     queryKey: ["avatares"],
-    queryFn:  () => fetch("/api/avatares", { credentials: "include" }).then(r => r.json()),
+    queryFn:  () => fetch("/api/avatares", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
   });
 
   const { data: statusData } = useQuery<StatusResult>({
     queryKey:  ["avatares-status"],
-    queryFn:   () => fetch("/api/avatares/status", { credentials: "include" }).then(r => r.json()),
+    queryFn:   () => fetch("/api/avatares/status", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     staleTime: 60_000,
     retry:     false,
   });
 
   const { data: usoData } = useQuery<UsoMes>({
     queryKey:  ["avatares-uso"],
-    queryFn:   () => fetch("/api/avatares/uso", { credentials: "include" }).then(r => r.json()),
+    queryFn:   () => fetch("/api/avatares/uso", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     staleTime: 120_000,
     retry:     false,
   });
@@ -668,7 +672,7 @@ export default function AvatarManager() {
   const { data: filaData } = useQuery<{ fila: FilaVideoItem[] }>({
     queryKey:        ["fila-video"],
     queryFn:         () =>
-      fetch("/api/avatares/fila-video", { credentials: "include" }).then(r => r.json()),
+      fetch("/api/avatares/fila-video", { credentials: "include", headers: collabAuthHeaders() }).then(r => r.json()),
     refetchInterval: 10_000,
     staleTime:       5_000,
     retry:           false,

@@ -17,6 +17,8 @@ import {
   DEFAULT_ENDOVENOSOS_URL,
 } from "../lib/transmutacao-motor";
 import { computeMotor, gatilhoBate, type RespostaMotor } from "../lib/motor-anamnese";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
 
@@ -59,6 +61,10 @@ router.post("/motor/transmutacao/import", async (req, res): Promise<void> => {
     res.status(500).json({ error: err instanceof Error ? err.message : "Erro desconhecido" });
   }
 });
+
+// O restante do motor contém regras clínicas e previsões internas; não expor
+// esse catálogo de raciocínio em chamadas públicas sem uma sessão profissional.
+router.use(requireCollaborator);
 
 // ---- Contagens por colecao (conferencia anti-ectoplasma) ----
 router.get("/motor/stats", async (_req, res): Promise<void> => {
@@ -300,7 +306,7 @@ router.post("/motor/craniotomia/simular", async (req, res): Promise<void> => {
 });
 
 // ---- PATCH: editar o peso de um axonio (ligacao doenca->saida) in situ (Req 4) ----
-router.patch("/motor/axonio/:id/peso", async (req, res): Promise<void> => {
+router.patch("/motor/axonio/:id/peso", requirePlatformOwner, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "id invalido" });

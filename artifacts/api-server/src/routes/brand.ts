@@ -4,6 +4,8 @@
 // e-mail ao renderizar o cabeçalho. Registradas ANTES do portão de colaborador
 // no barril de rotas.
 import { Router, type IRouter } from "express";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderPaxterBannerPng, renderPaxterBannerGif, renderPaxterBannerMp4, renderPaxterStickerWebp } from "../lib/messaging/banner.js";
@@ -137,7 +139,7 @@ router.get("/brand/email-preview", (req, res): void => {
 //   - sem corpo: AUTOENVIO de e-mail para a própria conta Gmail conectada.
 //   - { to }: e-mail para o endereço informado (validação do CEO).
 //   - { whats }: WhatsApp para o telefone informado (formato E.164, ex.: +55119...).
-router.post("/brand/email-test", async (req, res): Promise<void> => {
+router.post("/brand/email-test", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   if (process.env.NODE_ENV === "production") {
     res.status(404).end();
     return;
@@ -229,7 +231,7 @@ function maskTail(s: string): string {
   const d = s.replace(/\D/g, "");
   return d.length <= 4 ? "****" : `…${d.slice(-4)}`;
 }
-router.get("/brand/whatsapp-status", async (req, res): Promise<void> => {
+router.get("/brand/whatsapp-status", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   if (process.env.NODE_ENV === "production") {
     res.status(404).end();
     return;

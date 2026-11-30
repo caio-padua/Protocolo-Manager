@@ -8,10 +8,13 @@ import { google } from "googleapis";
 import { ai } from "@workspace/integrations-gemini-ai";
 import { requireAiTenant, logAiUsage } from "../lib/ai-central";
 import { brtDateStr, brtNow } from "../lib/brt";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 const router = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 // ── CAMPOS SENSÍVEIS — nunca retornam no GET público ──────────────────────────
 // Falha 1 (IHE audit): tokens de integração vazavam via GET sem auth.

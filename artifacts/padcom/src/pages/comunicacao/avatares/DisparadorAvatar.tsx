@@ -60,7 +60,7 @@ export function DisparadorAvatar({ avatares, apiBase }: Props) {
     try {
       const r = await fetch(`${apiBase}/api/avatares/voz/gerar`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ avatarId, texto }),
       });
       if (!r.ok) { setResultado({ ok: false, msg: "Falha ao gerar prévia" }); return; }
@@ -82,7 +82,7 @@ export function DisparadorAvatar({ avatares, apiBase }: Props) {
     try {
       const r = await fetch(`${apiBase}/api/avatares/${avatarId}/disparar`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ clienteId, texto, canal }),
       });
       const d = await r.json();

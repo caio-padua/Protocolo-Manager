@@ -1,7 +1,7 @@
 # Auditoria e correção do isolamento entre clínicas
 
 Data: 29/11/2026
-Status: EM ESPECIFICAÇÃO — autorização vigente para retomar isolamento completo
+Status: EM CONSTRUÇÃO — autorização vigente para retomar isolamento completo
 Autoridade: decisão do CEO de 30/10/2026, reiterada ao iniciar a Task #850
 
 ## Objetivo
@@ -37,15 +37,78 @@ O encadeamento em `artifacts/api-server/src/app.ts` aceita um token válido de c
 
 Correção delimitada: exigir token nominal de colaborador e autoridade `platform_owner` autenticada no próprio roteador antes de qualquer rota administrativa de Drive ou Planilhas. Os testes devem provar 401 para ausência de token, 403 para colaborador sem autoridade global e ausência de chamadas externas ou gravações nesses dois caminhos negados. Não executar a chamada real de Drive ou Planilhas como teste.
 
+Outras rotas administrativas encontradas na mesma revisão também dependiam apenas de `requireCeoInstance`, que valida configuração da instância, mas não a identidade nominal de quem fez a chamada: `/admin/planilha/*` e `/padaxor/*`. Elas serão mantidas atrás da trava da instância e receberão, antes dela, as guardas de colaborador e proprietário global.
+
+Os roteadores `/agentes*` também estavam sem guarda nominal própria. A porta geral aceita tokens de colaborador, então essa ausência permitia chegar a funções de inteligência artificial, configurações globais e integrações sem comprovar autoridade global. A regra corrigida será colaborador autenticado mais proprietário global nesses módulos centrais.
+
+Os callbacks Trello são exceções públicas necessárias para o provedor externo. A documentação oficial da Atlassian confirma assinatura `X-Trello-Webhook` baseada em `HMAC-SHA1` do JSON do pedido concatenado com a URL de callback. Eles devem validar essa assinatura antes de ler o banco, chamar inteligência artificial ou publicar comentários; sem o segredo configurado, devem falhar fechados. As chamadas `HEAD` de validação do Trello continuam públicas e sem efeitos.
+
+Mais rotas globais sem autenticação nominal foram confirmadas: `/empresas/*` pode ler ou alterar cadastro empresarial e integrações; `/agenda-calendars/*` altera agendas da conta Google compartilhada; `/prova-de-valor/*` agrega métricas de várias clínicas; `/admin/preview-client/:id` cria um token de pré-visualização para qualquer cliente. Essas superfícies passam a exigir colaborador autenticado e proprietário global.
+
+`/google-drive/*` também permitia operações globais e leituras de clientes por identificador sem provar a clínica. A correção exige colaborador em todo o roteador, limita configuração e envio de arquivos ao cliente pertencente à clínica resolvida no servidor e exige proprietário global para manutenção em lote e upload para pastas arbitrárias. As duas telas clínicas que acionam a configuração do Drive passarão o token nominal.
+
+O módulo de avatares permitia gerar áudio e vídeo, enviar campanhas e alterar configuração sem autenticação nominal; parte das consultas ainda usava empresa padrão da sessão ou não filtrava por clínica. As ações de gestão e envio passam a exigir proprietário global, os clientes e avatares são conferidos pela clínica ativa e somente a URL do áudio temporário permanece pública com chave aleatória de validade curta, necessária ao provedor de mensagens.
+
+Os cartões de tarefas e códigos de validação de sessão exibiam ou alteravam registros por identificador sem conferir a clínica. Agora exigem colaborador autenticado e escopam a clínica no banco; a conclusão do cartão registra o profissional autenticado, e o código de presença usa sorteio criptográfico e consumo atômico para não aceitar reutilização concorrente.
+
+O fluxo comercial de domínios permitia listar propostas, gerar cobranças no Asaas e ativar domínio sem autoridade nominal; o callback de pagamento não validava a origem. As operações internas passam a exigir proprietário global; o callback público valida `asaas-access-token` contra o segredo cadastrado e ativa pelo mesmo serviço interno, sem chamar uma rota local desprotegida. A galeria de demonstração que envia mensagens reais fica limitada ao proprietário e à clínica do cliente, mesmo em desenvolvimento.
+
+O cadastro de domínios, os dados de acesso do registrador, os comandos de compra, os aliases de e-mail e a ativação do Zoho também estavam expostos sem guarda local. O roteador de domínios passa a exigir colaborador e proprietário global em todas as rotas; as telas de administração enviam o token nominal.
+
+Os cadastros compartilhados de exames, atributos e relações clínicas eram protegidos apenas por validação na tela. As leituras permanecem disponíveis para o trabalho clínico, mas qualquer escrita passa a exigir proprietário global autenticado; as telas administrativas já enviam o token nominal.
+
+O painel global expunha agenda, identificadores de clientes, pagamentos e estoque sem autenticação; agora exige colaborador e proprietário global. A emissão em lote de documentos jurídicos também fica restrita ao proprietário. Endereços de atendimento agora exigem sessão e são conferidos pela clínica do cliente em leitura, criação, alteração e exclusão.
+
+As listas compartilhadas de substâncias e os modelos documentais também só podem ser alterados pelo proprietário autenticado. A simulação do motor clínico exige sessão; a edição de pesos de regras exige proprietário.
+
+As indicações e prescrições de treino não conferiam a clínica do cliente informado. Agora exigem colaborador autenticado, filtram os registros pela clínica ativa e não aceitam que o corpo da requisição escolha o profissional responsável; catálogos globais de treino só podem ser alterados pelo proprietário.
+
+O catálogo de mensagens, o envio de amostras por e-mail ou WhatsApp e a consulta de status das mensagens externas agora exigem autoridade do proprietário; a tela de edição envia o token autenticado.
+
+O envio de links de cadastro e foto agora exige sessão de colaborador e só localiza clientes da clínica ativa; as telas enviam a credencial da sessão.
+
+As rotas internas de simulação e consulta do motor clínico passaram a exigir sessão profissional; a alteração de pesos continua limitada ao proprietário. O importador permanece protegido pelo token administrativo próprio.
+
+As avaliações de enfermagem não filtravam os registros por clínica e aceitavam o profissional enviado pelo navegador. Agora as consultas e gravações verificam a empresa do cliente pela sessão e registram o profissional autenticado.
+
+As faixas e saldos de receituários controlados estavam expostos entre profissionais, e o cadastro aceitava informar outro profissional. As rotas agora exigem sessão e usam apenas a identidade autenticada.
+
 ## Critérios de pronto
 
 - Todos os módulos de rota foram inventariados e classificados; nenhuma exclusão clínica ficou sem justificativa.
 - Cada rota clínica protegida e cada tabela acessada têm evidência de escopo ou defeito documentado.
 - Todos os defeitos críticos e altos encontrados dentro deste escopo foram corrigidos e testados em ambiente isolado.
 - Testes demonstram tanto o caminho permitido quanto a recusa de acesso entre clínicas para as operações aplicáveis.
+- Rotas globais administrativas e de agentes negam sessões sem colaborador e colaboradores sem autoridade global.
+- Empresas, agendas Google compartilhadas, métricas globais, pré-visualização de cliente e manutenção do Drive exigem autoridade global autenticada.
+- Operações do Drive por cliente aceitam somente clientes da clínica selecionada e recusam identificadores de outra clínica antes de chamar o Google.
+- Avatares e campanhas só leem ou enviam para a clínica ativa; o áudio de curta validade continua acessível ao provedor externo.
+- Cartões clínicos e códigos de sessão respeitam a clínica; códigos são imprevisíveis e aceitos uma única vez.
+- Cobranças e ativações de domínio exigem proprietário global; webhook sem segredo ou com token inválido não toca nas propostas.
+- Gestão de domínios, credenciais do registrador, compras e aliases de e-mail exigem proprietário global autenticado.
+- Catálogos compartilhados continuam disponíveis para leitura, mas só o proprietário global pode alterá-los.
+- Painéis globais e emissão de documentos jurídicos exigem colaborador autenticado e proprietário global.
+- Endereços de atendimento são limitados à empresa ativa do colaborador; identificadores de outras empresas não permitem leitura nem alteração.
+- Listas compartilhadas, modelos documentais e pesos de regras clínicas não podem ser alterados por chamadas sem autoridade.
+- Indicações e prescrições de treino só podem ler ou alterar dados de clientes da clínica ativa.
+- Mensagens globais só são editadas pelo proprietário; envio de teste e consulta de status de provedor ficam protegidos.
+- Links pessoais de cadastro e foto só podem ser enviados por colaborador para clientes da própria clínica.
+- O motor clínico não é consultável sem sessão profissional; mudanças estruturais exigem proprietário ou o token administrativo específico.
+- Avaliações de enfermagem exigem sessão, respeitam a clínica do cliente e usam a identidade do profissional autenticado.
+- Faixas e saldos SNCR são privados por profissional; o identificador do responsável vem da sessão autenticada.
+- A galeria de demonstração não pode ler ou enviar mensagens de clientes de outra clínica.
+- Callbacks Trello rejeitam assinatura ausente, inválida ou sem segredo configurado; a assinatura sintética válida passa sem chamar serviços externos.
 - A verificação manual final revisa o diff contra esta especificação e os casos de falha.
 - Nenhuma escrita em banco de produção, publicação, envio externo real ou alteração de cobrança ocorreu.
 - A resposta final apresenta nível, esperado, obtido e passou, além da cobertura e dos limites.
+
+## Evidências atuais — 30/11/2026
+
+- Onze arquivos de teste focados passaram, totalizando 183 testes; há também prova de isolamento de enfermagem e faixas SNCR em banco descartável com dados sintéticos.
+- A verificação de tipos da API e da interface Padcom passou; `git diff --check` não encontrou erro de formatação.
+- Os serviços de desenvolvimento da API e da interface reiniciaram; a tela pública de pré-visualização abre, mas o navegador de captura não tem sessão autenticada. Os pedidos protegidos retornam 401 e a interface após login permanece sem validação visual.
+- O ambiente de desenvolvimento informou que `APP_ENCRYPTION_KEY` está ausente e usa fallback derivado de `SESSION_SECRET`, explicitamente impróprio para produção. O segredo do callback Trello também não está configurado; o callback permanece fechado e indisponível até configuração segura.
+- A auditoria ainda não completou o inventário de todas as rotas, tabelas e integrações; esta evidência não certifica o sistema inteiro nem libera as fases de desempenho e peso de imagens.
 
 ## Fora do escopo e linhas vermelhas
 

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { ConsoleShell, BlockTitle, ExplainRow, BASE } from "./_shared";
 import { PaxterLogo } from "@/components/branding/PaxterLogo";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tipos
@@ -269,7 +270,7 @@ export default function PainelDominios() {
       const dados = creds[regId] ?? {};
       const r = await fetch(`${BASE}/api/registradores/credenciais/${regId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ dados }),
       });
       if (r.ok) {
@@ -282,7 +283,7 @@ export default function PainelDominios() {
   const fetchDominios = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${BASE}/api/dominios`);
+      const r = await fetch(`${BASE}/api/dominios`, { headers: collabAuthHeaders() });
       if (r.ok) { const d = await r.json(); setDominios(d.items ?? []); }
     } catch { /* silencioso */ } finally { setLoading(false); }
   }, []);
@@ -290,7 +291,9 @@ export default function PainelDominios() {
   const fetchPropostas = useCallback(async () => {
     setLoadingPropostas(true);
     try {
-      const r = await fetch(`${BASE}/api/dominios-comercial/propostas`);
+      const r = await fetch(`${BASE}/api/dominios-comercial/propostas`, {
+        headers: collabAuthHeaders(),
+      });
       if (r.ok) { const d = await r.json(); setPropostas(d.items ?? []); }
     } catch { /* silencioso */ } finally { setLoadingPropostas(false); }
   }, []);
@@ -299,7 +302,10 @@ export default function PainelDominios() {
 
   async function handleDelete(id: number, dominio: string) {
     if (!window.confirm(`Remover "${dominio}" do painel?\n\nO domínio em si não será cancelado.`)) return;
-    await fetch(`${BASE}/api/dominios/${id}`, { method: "DELETE" });
+    await fetch(`${BASE}/api/dominios/${id}`, {
+      method: "DELETE",
+      headers: collabAuthHeaders(),
+    });
     if (dominioEmail?.id === id) setDominioEmail(null);
     await fetchDominios();
   }
@@ -317,7 +323,9 @@ export default function PainelDominios() {
       "com.br", "com", "net.br", "io", "org.br", "net", "org",
     ].map(t => ({ dominio: `${base}.${t}`, status: "verificando" })));
     try {
-      const r = await fetch(`${BASE}/api/dominios/check?base=${encodeURIComponent(base)}`);
+      const r = await fetch(`${BASE}/api/dominios/check?base=${encodeURIComponent(base)}`, {
+        headers: collabAuthHeaders(),
+      });
       const j = await r.json();
       if (r.ok && Array.isArray(j.resultados)) {
         setResultados(j.resultados);
@@ -336,7 +344,7 @@ export default function PainelDominios() {
     try {
       const r = await fetch(`${BASE}/api/dominios/${dominioEmail.id}/emails`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ accountName: emailPrefixo, displayName: emailDisplay || emailPrefixo, password: emailSenha }),
       });
       const j = await r.json();

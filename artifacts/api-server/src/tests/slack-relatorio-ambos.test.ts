@@ -23,7 +23,12 @@ vi.mock("@workspace/db", () => ({
 
 vi.mock("../middleware/tenantContext", () => ({
   requireCeoInstance:      (_req: unknown, _res: unknown, next: () => void) => next(),
+  requirePlatformOwner:    (_req: unknown, _res: unknown, next: () => void) => next(),
   tenantContextMiddleware:  (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
+vi.mock("../routes/collaborator.js", () => ({
+  requireCollaborator: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 vi.mock("../lib/slack-reporter", () => ({

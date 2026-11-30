@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { MapPin, Plus, Pencil, Trash2, Star, Home } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 interface ServiceAddress {
   id: number;
@@ -54,7 +55,7 @@ export function ClientServiceAddresses({ clientId }: { clientId: number }) {
   const { data: addresses, isLoading } = useQuery<ServiceAddress[]>({
     queryKey: ["client-service-addresses", clientId],
     queryFn: async () => {
-      const r = await fetch(`${base}/client-service-addresses?clientId=${clientId}`);
+      const r = await fetch(`${base}/client-service-addresses?clientId=${clientId}`, { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Erro ao buscar endereços");
       return r.json();
     },
@@ -67,7 +68,7 @@ export function ClientServiceAddresses({ clientId }: { clientId: number }) {
       if (editingId != null) {
         const r = await fetch(`${base}/client-service-addresses/${editingId}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: collabAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(payload),
         });
         if (!r.ok) throw new Error(await r.text());
@@ -75,7 +76,7 @@ export function ClientServiceAddresses({ clientId }: { clientId: number }) {
       }
       const r = await fetch(`${base}/client-service-addresses`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!r.ok) throw new Error(await r.text());
@@ -93,7 +94,7 @@ export function ClientServiceAddresses({ clientId }: { clientId: number }) {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      const r = await fetch(`${base}/client-service-addresses/${id}`, { method: "DELETE" });
+      const r = await fetch(`${base}/client-service-addresses/${id}`, { method: "DELETE", headers: collabAuthHeaders() });
       if (!r.ok) throw new Error(await r.text());
     },
     onSuccess: () => {

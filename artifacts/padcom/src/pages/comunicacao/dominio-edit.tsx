@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BASE } from "./_shared";
 import { toast } from "sonner";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tipos
@@ -161,7 +162,7 @@ export default function DominioEditPage() {
     }
     if (!id) return;
     setLoading(true);
-    fetch(`${BASE}/api/dominios/${id}`)
+    fetch(`${BASE}/api/dominios/${id}`, { headers: collabAuthHeaders() })
       .then(r => r.ok ? r.json() : Promise.reject("Não encontrado"))
       .then((d: DominioData) => {
         setDominio(d);
@@ -207,7 +208,7 @@ export default function DominioEditPage() {
         isNew ? `${BASE}/api/dominios` : `${BASE}/api/dominios/${id}`,
         {
           method: isNew ? "POST" : "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: collabAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(isNew ? { ...payload, dominio: dominioNome } : payload),
         }
       );

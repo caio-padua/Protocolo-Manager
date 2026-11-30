@@ -1,25 +1,43 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, exists } from "drizzle-orm";
 import {
   db,
   nursingAssessmentsTable,
   sessionsTable,
   clientsTable,
-  protocolsTable,
   professionalsTable,
   taskCardsTable,
 } from "@workspace/db";
+import { requireCollaborator } from "./collaborator.js";
+import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator);
+
+function assessmentBelongsToTenant(empresaId: number) {
+  return exists(
+    db
+      .select({ id: clientsTable.id })
+      .from(clientsTable)
+      .where(and(
+        eq(clientsTable.id, nursingAssessmentsTable.clientId),
+        eq(clientsTable.empresaId, empresaId),
+      )),
+  );
+}
 
 router.get("/nursing-assessments", async (req, res): Promise<void> => {
+  const empresaId = resolveEmpresaId(req);
   const { sessionId, clientId, protocolId } = req.query as Record<string, string>;
 
-  let assessments = await db.select().from(nursingAssessmentsTable);
-
-  if (sessionId) assessments = assessments.filter(a => a.sessionId === parseInt(sessionId));
-  if (clientId) assessments = assessments.filter(a => a.clientId === parseInt(clientId));
-  if (protocolId) assessments = assessments.filter(a => a.protocolId === parseInt(protocolId));
+  const filters = [assessmentBelongsToTenant(empresaId)];
+  if (sessionId) filters.push(eq(nursingAssessmentsTable.sessionId, parseInt(sessionId)));
+  if (clientId) filters.push(eq(nursingAssessmentsTable.clientId, parseInt(clientId)));
+  if (protocolId) filters.push(eq(nursingAssessmentsTable.protocolId, parseInt(protocolId)));
+  const assessments = await db
+    .select()
+    .from(nursingAssessmentsTable)
+    .where(and(...filters));
 
   const results = await Promise.all(assessments.map(async (a) => {
     const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, a.professionalId));
@@ -34,10 +52,14 @@ router.get("/nursing-assessments", async (req, res): Promise<void> => {
 });
 
 router.get("/nursing-assessments/:id", async (req, res): Promise<void> => {
+  const empresaId = resolveEmpresaId(req);
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [assessment] = await db.select().from(nursingAssessmentsTable).where(eq(nursingAssessmentsTable.id, id));
+  const [assessment] = await db.select().from(nursingAssessmentsTable).where(and(
+    eq(nursingAssessmentsTable.id, id),
+    assessmentBelongsToTenant(empresaId),
+  ));
   if (!assessment) { res.status(404).json({ error: "Not found" }); return; }
 
   const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, assessment.professionalId));
@@ -46,23 +68,42 @@ router.get("/nursing-assessments/:id", async (req, res): Promise<void> => {
 
 router.post("/nursing-assessments", async (req, res): Promise<void> => {
   const {
-    sessionId, clientId, protocolId, professionalId,
+    sessionId, clientId, protocolId,
     weeklyQuestion, alertColor, observation, adherenceLevel,
     tolerance, symptoms, needsTeamContact, startTime, endTime,
     weight, height, bodyFatPercent, fatMass, muscleMass,
     skinfolds, circumferences,
   } = req.body;
+  const empresaId = resolveEmpresaId(req);
+  const professionalId = req.collaborator?.professionalId;
 
-  if (!sessionId || !clientId || !protocolId || !professionalId || !weeklyQuestion) {
-    res.status(400).json({ error: "Campos obrigatórios: sessionId, clientId, protocolId, professionalId, weeklyQuestion" });
+  if (!sessionId || !clientId || !protocolId || !weeklyQuestion) {
+    res.status(400).json({ error: "Campos obrigatórios: sessionId, clientId, protocolId, weeklyQuestion" });
+    return;
+  }
+  if (!professionalId) {
+    res.status(403).json({ error: "O profissional autenticado não pode registrar esta avaliação." });
     return;
   }
 
-  const [session] = await db.select().from(sessionsTable).where(eq(sessionsTable.id, sessionId));
+  const [session] = await db
+    .select({ id: sessionsTable.id })
+    .from(sessionsTable)
+    .innerJoin(clientsTable, eq(clientsTable.id, sessionsTable.clientId))
+    .where(and(
+      eq(sessionsTable.id, sessionId),
+      eq(sessionsTable.clientId, clientId),
+      eq(sessionsTable.protocolId, protocolId),
+      eq(clientsTable.empresaId, empresaId),
+    ))
+    .limit(1);
   if (!session) { res.status(404).json({ error: "Sessão não encontrada" }); return; }
 
   const existing = await db.select().from(nursingAssessmentsTable)
-    .where(eq(nursingAssessmentsTable.sessionId, sessionId));
+    .where(and(
+      eq(nursingAssessmentsTable.sessionId, sessionId),
+      assessmentBelongsToTenant(empresaId),
+    ));
   if (existing.length > 0) {
     res.status(409).json({ error: "Avaliação de enfermagem já registrada para esta sessão" });
     return;
@@ -92,7 +133,10 @@ router.post("/nursing-assessments", async (req, res): Promise<void> => {
   }).returning();
 
   const color = alertColor ?? "green";
-  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId));
+  const [client] = await db.select().from(clientsTable).where(and(
+    eq(clientsTable.id, clientId),
+    eq(clientsTable.empresaId, empresaId),
+  ));
   const clientName = client?.name ?? "Cliente";
 
   if (color === "yellow") {
@@ -144,11 +188,15 @@ router.post("/nursing-assessments", async (req, res): Promise<void> => {
 });
 
 router.get("/nursing-assessments/by-session/:sessionId", async (req, res): Promise<void> => {
+  const empresaId = resolveEmpresaId(req);
   const sessionId = parseInt(req.params.sessionId);
   if (isNaN(sessionId)) { res.status(400).json({ error: "Invalid sessionId" }); return; }
 
   const [assessment] = await db.select().from(nursingAssessmentsTable)
-    .where(eq(nursingAssessmentsTable.sessionId, sessionId));
+    .where(and(
+      eq(nursingAssessmentsTable.sessionId, sessionId),
+      assessmentBelongsToTenant(empresaId),
+    ));
 
   if (!assessment) { res.json(null); return; }
 

@@ -3,6 +3,7 @@ import {
   FileText, Plus, Save, Trash2, Eye, Tag, FilePlus2, Sparkles, Pencil, X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 import {
   VARIAVEIS_DOC, aplicarVariaveis, type VariavelDoc,
 } from "@/lib/doc-variaveis";
@@ -139,7 +140,7 @@ export default function ModelosDocumentoPage() {
         : `${BASE}/api/document-templates`;
       const r = await fetch(url, {
         method: editando ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!r.ok) throw new Error("falha");
@@ -156,7 +157,7 @@ export default function ModelosDocumentoPage() {
   const excluir = async (m: DocumentTemplate) => {
     if (!window.confirm(`Excluir o modelo "${m.nome}"?`)) return;
     try {
-      const r = await fetch(`${BASE}/api/document-templates/${m.id}`, { method: "DELETE" });
+      const r = await fetch(`${BASE}/api/document-templates/${m.id}`, { method: "DELETE", headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("falha");
       toast({ title: "Modelo excluído" });
       if (form.id === m.id) setForm(FORM_VAZIO);

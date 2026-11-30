@@ -443,7 +443,7 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
   const { data: cargos = [], isLoading: loadCargos } = useQuery<Cargo[]>({
     queryKey: ["cargos", empresa.id],
     queryFn: async () => {
-      const r = await fetch(`${apiBase}/empresas/${empresa.id}/cargos`);
+      const r = await fetch(`${apiBase}/empresas/${empresa.id}/cargos`, { headers: collabAuthHeaders() });
       return r.json();
     },
   });
@@ -451,7 +451,7 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
   const { data: colaboradores = [], isLoading: loadColab } = useQuery<Colaborador[]>({
     queryKey: ["colaboradores", empresa.id],
     queryFn: async () => {
-      const r = await fetch(`${apiBase}/empresas/${empresa.id}/colaboradores`);
+      const r = await fetch(`${apiBase}/empresas/${empresa.id}/colaboradores`, { headers: collabAuthHeaders() });
       return r.json();
     },
   });
@@ -615,7 +615,7 @@ function ContratosList({ empresaId }: { empresaId: number }) {
     queryKey: ["empresa-contratos", empresaId],
     queryFn: async () => {
       if (!empresaId) return [];
-      const r = await fetch(`${apiBase}/empresas/${empresaId}/contratos`);
+      const r = await fetch(`${apiBase}/empresas/${empresaId}/contratos`, { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Erro ao carregar contratos");
       return r.json();
     },
@@ -631,7 +631,11 @@ function ContratosList({ empresaId }: { empresaId: number }) {
       fd.append("file", file);
       fd.append("tipo", tipo);
       if (obs) fd.append("observacao", obs);
-      const r = await fetch(`${apiBase}/empresas/${empresaId}/contratos`, { method: "POST", body: fd });
+      const r = await fetch(`${apiBase}/empresas/${empresaId}/contratos`, {
+        method: "POST",
+        headers: collabAuthHeaders(),
+        body: fd,
+      });
       if (!r.ok) throw new Error("Erro no upload");
       toast.success("Documento enviado com sucesso!");
       queryClient.invalidateQueries({ queryKey: ["empresa-contratos", empresaId] });
@@ -646,7 +650,10 @@ function ContratosList({ empresaId }: { empresaId: number }) {
 
   async function handleDelete(docId: number, nome: string) {
     if (!confirm(`Remover "${nome}" do sistema?`)) return;
-    await fetch(`${apiBase}/empresas/${empresaId}/contratos/${docId}`, { method: "DELETE" });
+    await fetch(`${apiBase}/empresas/${empresaId}/contratos/${docId}`, {
+      method: "DELETE",
+      headers: collabAuthHeaders(),
+    });
     queryClient.invalidateQueries({ queryKey: ["empresa-contratos", empresaId] });
     toast.success("Documento removido.");
   }
@@ -787,7 +794,9 @@ function DriveImportModal({ open, onClose }: { open: boolean; onClose: () => voi
     setSelecionados(new Set());
     try {
       const folderId = extractFolderId(folderUrl);
-      const r = await fetch(`${apiBase}/empresas/drive-scan?folderId=${encodeURIComponent(folderId)}`);
+      const r = await fetch(`${apiBase}/empresas/drive-scan?folderId=${encodeURIComponent(folderId)}`, {
+        headers: collabAuthHeaders(),
+      });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error ?? "Erro ao escanear"); }
       const data = await r.json();
       setArquivos(data.arquivos);
@@ -828,7 +837,7 @@ function DriveImportModal({ open, onClose }: { open: boolean; onClose: () => voi
       if (!itens.length) { toast.error("Selecione ao menos um arquivo com empresa definida."); return; }
       const r = await fetch(`${apiBase}/empresas/drive-import`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ itens }),
       });
       if (!r.ok) throw new Error("Erro ao importar");

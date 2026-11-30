@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { db } from "@workspace/db";
 import { sinapsesClinicasPropostasTable } from "@workspace/db/schema";
 import { sql } from "drizzle-orm";
@@ -13,6 +14,13 @@ import { gerarPropostasSinapsesIniciais, type CategoriaSinapse } from "../lib/si
 // NAO liga nada ao Cockpit da Consulta: esta tela so cadastra as ligacoes.
 // =============================================================================
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    next();
+    return;
+  }
+  requirePlatformOwner(req, res, next);
+});
 
 export const CATEGORIAS_SINAPSE = [
   "EXAME",

@@ -3,7 +3,7 @@ import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import { clientsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   createRegistrationToken,
   verifyRegistrationToken,
@@ -15,6 +15,8 @@ import { ai } from "@workspace/integrations-gemini-ai";
 import { requireAiTenant, logAiUsage } from "../lib/ai-central";
 import { RubricaImagemError, prepararRubrica, type RubricaPronta } from "../lib/client-rubrica-imagem";
 import { salvarRubricaCliente, temRubricaAtiva } from "../lib/client-rubrica";
+import { requireCollaborator } from "./collaborator.js";
+import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -108,8 +110,9 @@ function docCadastro(clientName: string, link: string): PaxterDoc {
  * Gera um token de CADASTRO (HMAC, 7 dias) e envia ao cliente o e-mail Hermes
  * com o link da tela pública de cadastro completo. Ação do médico/equipe (admin).
  */
-router.post("/client-registration/send-link/:id", async (req: Request, res: Response): Promise<void> => {
+router.post("/client-registration/send-link/:id", requireCollaborator, async (req: Request, res: Response): Promise<void> => {
   const id = Number(req.params.id);
+  const empresaId = resolveEmpresaId(req);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "id inválido" });
     return;
@@ -124,7 +127,7 @@ router.post("/client-registration/send-link/:id", async (req: Request, res: Resp
       telegramChatId: clientsTable.telegramChatId,
     })
     .from(clientsTable)
-    .where(eq(clientsTable.id, id))
+    .where(and(eq(clientsTable.id, id), eq(clientsTable.empresaId, empresaId)))
     .limit(1);
   if (!client) {
     res.status(404).json({ error: "Cliente não encontrado" });

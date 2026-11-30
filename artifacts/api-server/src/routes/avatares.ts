@@ -25,15 +25,24 @@ import { buscarHistoricoAvatar } from "../lib/avatar-envios";
 import { enviarMensagemPaxter } from "../lib/messaging/engine";
 import { criarCampanha, buscarProgressoCampanha, ensureCampanhaSchema, VELOCIDADE_LOTE } from "../lib/avatar-campanha-worker";
 import { logger }              from "../lib/logger";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 
 const router = Router();
 
+router.use((req, res, next) => {
+  // O provedor de mensagens busca o áudio por uma chave aleatória de curta duração.
+  if (req.method === "GET" && /^\/api\/avatares\/audio-temp\/[^/]+$/.test(req.path)) {
+    next();
+    return;
+  }
+  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function empresaIdFromReq(req: any): number {
-  // O Instituto Pádua é apenas o tenant inicial de desenvolvimento deste módulo.
-  // A autoridade global do CEO pertence ao cadastro profissional, não a uma empresa-mãe.
-  return Number(req.session?.user?.empresaId ?? 5);
+function empresaIdFromReq(req: { tenantContext?: { empresaId?: number } }): number {
+  return Number(req.tenantContext?.empresaId);
 }
 
 // ─── GET /api/avatares ───────────────────────────────────────────────────────
@@ -130,14 +139,21 @@ router.put("/api/avatares/:id", async (req, res) => {
     await db
       .update(clinicAvatarsTable)
       .set(setObj)
-      .where(eq(clinicAvatarsTable.id, id));
+      .where(and(
+        eq(clinicAvatarsTable.id, id),
+        eq(clinicAvatarsTable.empresaId, empresaIdFromReq(req)),
+      ));
 
     const [updated] = await db
       .select()
       .from(clinicAvatarsTable)
-      .where(eq(clinicAvatarsTable.id, id))
+      .where(and(
+        eq(clinicAvatarsTable.id, id),
+        eq(clinicAvatarsTable.empresaId, empresaIdFromReq(req)),
+      ))
       .limit(1);
 
+    if (!updated) return res.status(404).json({ error: "Avatar não encontrado" });
     return res.json({ avatar: updated });
   } catch (e: any) {
     if (e?.name === "ZodError") return res.status(400).json({ error: "Dados inválidos", details: e.issues });
@@ -266,6 +282,19 @@ router.post("/api/avatares/enviar-voz", async (req, res) => {
     let telefone: string;
     let clienteId: number | undefined;
     let empresaId = empresaIdFromSession;
+    let clienteComEscopo: { phone: string | null; empresaId: number | null; name: string | null } | undefined;
+
+    if (parsed.clienteId) {
+      [clienteComEscopo] = await db
+        .select({ phone: clientsTable.phone, empresaId: clientsTable.empresaId, name: clientsTable.name })
+        .from(clientsTable)
+        .where(and(
+          eq(clientsTable.id, parsed.clienteId),
+          eq(clientsTable.empresaId, empresaIdFromSession),
+        ))
+        .limit(1);
+      if (!clienteComEscopo) return res.status(404).json({ error: "Cliente não encontrado" });
+    }
 
     if ("telefone" in parsed && parsed.telefone) {
       // Disparo direto com telefone
@@ -273,16 +302,11 @@ router.post("/api/avatares/enviar-voz", async (req, res) => {
       clienteId = parsed.clienteId;
     } else if ("clienteId" in parsed) {
       // Busca o telefone pelo clienteId
-      const [cliente] = await db
-        .select({ phone: clientsTable.phone, empresaId: clientsTable.empresaId, name: clientsTable.name })
-        .from(clientsTable)
-        .where(eq(clientsTable.id, parsed.clienteId!))
-        .limit(1);
+      const cliente = clienteComEscopo;
       if (!cliente)       return res.status(404).json({ error: "Cliente não encontrado" });
       if (!cliente.phone) return res.status(400).json({ error: "Cliente sem telefone cadastrado" });
       telefone  = cliente.phone;
       clienteId = parsed.clienteId;
-      empresaId = cliente.empresaId ?? empresaIdFromSession;
     } else {
       return res.status(400).json({ error: "Forneça telefone ou clienteId" });
     }
@@ -325,12 +349,25 @@ router.post("/api/avatares/:id/disparar", async (req, res) => {
     const parsed = dispararSchema.parse(req.body);
     const empresaId = empresaIdFromReq(req);
 
+    const [avatar] = await db
+      .select({ id: clinicAvatarsTable.id })
+      .from(clinicAvatarsTable)
+      .where(and(
+        eq(clinicAvatarsTable.id, avatarId),
+        eq(clinicAvatarsTable.empresaId, empresaId),
+      ))
+      .limit(1);
+    if (!avatar) return res.status(404).json({ error: "Avatar não encontrado" });
+
     // Buscar dados do cliente
     const [cliente] = await db
       .select({ phone: clientsTable.phone, email: clientsTable.email,
                 name: clientsTable.name, empresaId: clientsTable.empresaId })
       .from(clientsTable)
-      .where(eq(clientsTable.id, parsed.clienteId))
+      .where(and(
+        eq(clientsTable.id, parsed.clienteId),
+        eq(clientsTable.empresaId, empresaId),
+      ))
       .limit(1);
 
     if (!cliente) return res.status(404).json({ error: "Cliente não encontrado" });
@@ -350,7 +387,7 @@ router.post("/api/avatares/:id/disparar", async (req, res) => {
       destino,
       [parsed.canal as any],
       {
-        empresaId: cliente.empresaId ?? empresaId,
+        empresaId,
         avatarId,
         clienteId: parsed.clienteId,
         contexto:  "disparar_manual",
@@ -485,6 +522,16 @@ router.get("/api/avatares/:id/historico", async (req, res) => {
   try {
     const avatarId = parseInt(req.params.id);
     if (isNaN(avatarId)) return res.status(400).json({ error: "avatarId inválido" });
+
+    const [avatar] = await db
+      .select({ id: clinicAvatarsTable.id })
+      .from(clinicAvatarsTable)
+      .where(and(
+        eq(clinicAvatarsTable.id, avatarId),
+        eq(clinicAvatarsTable.empresaId, empresaIdFromReq(req)),
+      ))
+      .limit(1);
+    if (!avatar) return res.status(404).json({ error: "Avatar não encontrado" });
 
     const limite = Math.min(Number(req.query.limite ?? 50), 200);
     const historico = await buscarHistoricoAvatar(avatarId, limite);

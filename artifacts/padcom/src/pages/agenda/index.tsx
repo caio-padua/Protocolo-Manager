@@ -679,7 +679,7 @@ export default function Agenda() {
     setGeneratedCode(null); setCodeLoading(true);
     try {
       const res = await fetch("/api/validation-codes/generate", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ sessionId: session.id }),
       });
       const data = await res.json();
@@ -694,7 +694,7 @@ export default function Agenda() {
     setVerifyLoading(true); setVerifyResult(null);
     try {
       const res = await fetch("/api/validation-codes/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ sessionId: verifySession.id, code: verifyInput }),
       });
       const data = await res.json();

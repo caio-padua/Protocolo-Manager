@@ -156,7 +156,7 @@ function MontarFicha() {
   const { data: exercicios } = useQuery<Exercicio[]>({
     queryKey: ["treino", "exercicios"],
     queryFn: async () => {
-      const r = await fetch("/api/treino/catalogo/exercicios");
+      const r = await fetch("/api/treino/catalogo/exercicios", { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Falha ao carregar exercícios");
       return r.json();
     },
@@ -256,7 +256,7 @@ function MontarFicha() {
       };
       const r = await fetch("/api/treino/prescricoes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
       });
       if (!r.ok) {
@@ -527,7 +527,7 @@ function FilaIndicacao() {
   const { data, isLoading, isError } = useQuery<Array<Record<string, unknown>>>({
     queryKey: ["treino", "indicacoes", "pendente"],
     queryFn: async () => {
-      const r = await fetch("/api/treino/indicacoes?status=pendente");
+      const r = await fetch("/api/treino/indicacoes?status=pendente", { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Falha ao carregar fila");
       return r.json();
     },
@@ -535,7 +535,7 @@ function FilaIndicacao() {
 
   const descartar = useMutation({
     mutationFn: async (id: number) => {
-      const r = await fetch(`/api/treino/indicacoes/${id}/descartar`, { method: "POST" });
+      const r = await fetch(`/api/treino/indicacoes/${id}/descartar`, { method: "POST", headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Falha ao descartar");
       return r.json();
     },

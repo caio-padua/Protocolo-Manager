@@ -7,9 +7,9 @@ import {
   treinoPrescricaoItemTable,
   treinoIndicacaoTable,
   clientsTable,
-  professionalsTable,
+  anamneseSessionsTable,
 } from "@workspace/db";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, exists } from "drizzle-orm";
 import { z } from "zod";
 import {
   calcularItemVolume,
@@ -17,6 +17,8 @@ import {
   metDoExercicio,
 } from "../lib/treino-calc";
 import { computeMotor, type RespostaMotor } from "../lib/motor-anamnese";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner, resolveEmpresaId } from "../middleware/tenantContext.js";
 
 // ============================================================================
 // ORGAO TREINO (nativo) — ONDA C do Master Loop Paxter.
@@ -25,6 +27,52 @@ import { computeMotor, type RespostaMotor } from "../lib/motor-anamnese";
 // ============================================================================
 
 const router: IRouter = Router();
+router.use(requireCollaborator);
+
+function indicationBelongsToTenant(empresaId: number) {
+  return exists(
+    db
+      .select({ id: clientsTable.id })
+      .from(clientsTable)
+      .where(and(
+        eq(clientsTable.id, treinoIndicacaoTable.clientId),
+        eq(clientsTable.empresaId, empresaId),
+      )),
+  );
+}
+
+function prescriptionBelongsToTenant(empresaId: number) {
+  return exists(
+    db
+      .select({ id: clientsTable.id })
+      .from(clientsTable)
+      .where(and(
+        eq(clientsTable.id, treinoPrescricaoTable.clientId),
+        eq(clientsTable.empresaId, empresaId),
+      )),
+  );
+}
+
+async function clientIsInEmpresa(clientId: number, empresaId: number): Promise<boolean> {
+  const [client] = await db
+    .select({ id: clientsTable.id })
+    .from(clientsTable)
+    .where(and(eq(clientsTable.id, clientId), eq(clientsTable.empresaId, empresaId)))
+    .limit(1);
+  return Boolean(client);
+}
+
+async function anamneseSessionBelongsToClient(sessionId: number, clientId: number): Promise<boolean> {
+  const [session] = await db
+    .select({ id: anamneseSessionsTable.id })
+    .from(anamneseSessionsTable)
+    .where(and(
+      eq(anamneseSessionsTable.id, sessionId),
+      eq(anamneseSessionsTable.clientId, clientId),
+    ))
+    .limit(1);
+  return Boolean(session);
+}
 
 // ---------------------------------------------------------------------------
 // 1) CATALOGO — a sala de exercicios.
@@ -55,7 +103,7 @@ const ExercicioSchema = z.object({
   observacao: z.string().optional().nullable(),
 });
 
-router.post("/treino/catalogo/exercicios", async (req, res): Promise<void> => {
+router.post("/treino/catalogo/exercicios", requirePlatformOwner, async (req, res): Promise<void> => {
   const parsed = ExercicioSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Dados invalidos", details: parsed.error.flatten() });
@@ -90,7 +138,7 @@ const ProtocoloSchema = z.object({
   descricao: z.string().optional().nullable(),
 });
 
-router.post("/treino/protocolos", async (req, res): Promise<void> => {
+router.post("/treino/protocolos", requirePlatformOwner, async (req, res): Promise<void> => {
   const parsed = ProtocoloSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Dados invalidos", details: parsed.error.flatten() });
@@ -104,6 +152,7 @@ router.post("/treino/protocolos", async (req, res): Promise<void> => {
 // 2) FILA DE INDICACAO — o Cerebro (motor) escreve aqui; aguarda validacao.
 // ---------------------------------------------------------------------------
 router.get("/treino/indicacoes", async (req, res): Promise<void> => {
+  const empresaId = resolveEmpresaId(req);
   const status = typeof req.query.status === "string" ? req.query.status : "pendente";
   const rows = await db
     .select({
@@ -122,8 +171,11 @@ router.get("/treino/indicacoes", async (req, res): Promise<void> => {
       createdAt: treinoIndicacaoTable.createdAt,
     })
     .from(treinoIndicacaoTable)
-    .leftJoin(clientsTable, eq(clientsTable.id, treinoIndicacaoTable.clientId))
-    .where(eq(treinoIndicacaoTable.status, status))
+    .innerJoin(clientsTable, eq(clientsTable.id, treinoIndicacaoTable.clientId))
+    .where(and(
+      eq(treinoIndicacaoTable.status, status),
+      eq(clientsTable.empresaId, empresaId),
+    ))
     .orderBy(desc(treinoIndicacaoTable.createdAt));
   res.json(rows);
 });
@@ -144,6 +196,15 @@ router.post("/treino/indicacoes", async (req, res): Promise<void> => {
   const parsed = IndicacaoSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Dados invalidos", details: parsed.error.flatten() });
+    return;
+  }
+  const empresaId = resolveEmpresaId(req);
+  if (!(await clientIsInEmpresa(parsed.data.clientId, empresaId))) {
+    res.status(404).json({ error: "Cliente não encontrado nesta clínica" });
+    return;
+  }
+  if (parsed.data.anamneseSessionId != null && !(await anamneseSessionBelongsToClient(parsed.data.anamneseSessionId, parsed.data.clientId))) {
+    res.status(404).json({ error: "Anamnese não encontrada para este cliente" });
     return;
   }
   const [row] = await db.insert(treinoIndicacaoTable).values(parsed.data).returning();
@@ -174,13 +235,14 @@ router.post("/treino/indicacoes/from-motor", async (req, res): Promise<void> => 
     return;
   }
   const { clientId, anamneseSessionId, respostas } = parsed.data;
+  const empresaId = resolveEmpresaId(req);
 
-  const [cliente] = await db
-    .select({ id: clientsTable.id })
-    .from(clientsTable)
-    .where(eq(clientsTable.id, clientId));
-  if (!cliente) {
-    res.status(400).json({ error: "Cliente inexistente", clientId });
+  if (!(await clientIsInEmpresa(clientId, empresaId))) {
+    res.status(404).json({ error: "Cliente não encontrado nesta clínica" });
+    return;
+  }
+  if (anamneseSessionId != null && !(await anamneseSessionBelongsToClient(anamneseSessionId, clientId))) {
+    res.status(404).json({ error: "Anamnese não encontrada para este cliente" });
     return;
   }
 
@@ -245,10 +307,11 @@ router.post("/treino/indicacoes/:id/descartar", async (req, res): Promise<void> 
     res.status(400).json({ error: "id invalido" });
     return;
   }
+  const empresaId = resolveEmpresaId(req);
   const [row] = await db
     .update(treinoIndicacaoTable)
     .set({ status: "descartada" })
-    .where(eq(treinoIndicacaoTable.id, id))
+    .where(and(eq(treinoIndicacaoTable.id, id), indicationBelongsToTenant(empresaId)))
     .returning();
   if (!row) {
     res.status(404).json({ error: "Indicacao nao encontrada" });
@@ -277,7 +340,6 @@ const ItemSchema = z.object({
 const PrescricaoSchema = z.object({
   clientId: z.number().int().positive(),
   protocoloId: z.number().int().positive().optional().nullable(),
-  professionalId: z.number().int().positive().optional().nullable(),
   indicacaoId: z.number().int().positive().optional().nullable(),
   objetivo: z.string().optional().nullable(),
   divisao: z.string().optional().nullable(),
@@ -299,10 +361,15 @@ router.post("/treino/prescricoes", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
+  const empresaId = resolveEmpresaId(req);
 
-  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, body.clientId));
-  if (!client) {
+  if (!(await clientIsInEmpresa(body.clientId, empresaId))) {
     res.status(404).json({ error: "Cliente nao encontrado" });
+    return;
+  }
+  const professionalId = req.collaborator?.professionalId;
+  if (!professionalId) {
+    res.status(403).json({ error: "O profissional autenticado não pode emitir esta prescrição." });
     return;
   }
 
@@ -335,21 +402,15 @@ router.post("/treino/prescricoes", async (req, res): Promise<void> => {
       return;
     }
   }
-  if (body.professionalId != null) {
-    const [p] = await db
-      .select({ id: professionalsTable.id })
-      .from(professionalsTable)
-      .where(eq(professionalsTable.id, body.professionalId));
-    if (!p) {
-      res.status(400).json({ error: "Profissional inexistente", professionalId: body.professionalId });
-      return;
-    }
-  }
   if (body.indicacaoId != null) {
     const [ind] = await db
       .select({ id: treinoIndicacaoTable.id })
       .from(treinoIndicacaoTable)
-      .where(eq(treinoIndicacaoTable.id, body.indicacaoId));
+      .where(and(
+        eq(treinoIndicacaoTable.id, body.indicacaoId),
+        eq(treinoIndicacaoTable.clientId, body.clientId),
+        indicationBelongsToTenant(empresaId),
+      ));
     if (!ind) {
       res.status(400).json({ error: "Indicacao inexistente", indicacaoId: body.indicacaoId });
       return;
@@ -377,7 +438,7 @@ router.post("/treino/prescricoes", async (req, res): Promise<void> => {
         .values({
           clientId: body.clientId,
           protocoloId: body.protocoloId ?? null,
-          professionalId: body.professionalId ?? null,
+          professionalId,
           objetivo: body.objetivo ?? null,
           divisao: body.divisao ?? null,
           frequenciaSemanal: body.frequenciaSemanal ?? null,
@@ -427,7 +488,11 @@ router.post("/treino/prescricoes", async (req, res): Promise<void> => {
         await tx
           .update(treinoIndicacaoTable)
           .set({ status: "prescrita", prescricaoId: prescricao.id })
-          .where(eq(treinoIndicacaoTable.id, body.indicacaoId));
+          .where(and(
+            eq(treinoIndicacaoTable.id, body.indicacaoId),
+            eq(treinoIndicacaoTable.clientId, body.clientId),
+            indicationBelongsToTenant(empresaId),
+          ));
       }
 
       const itens = await tx
@@ -462,10 +527,14 @@ router.get("/treino/prescricoes", async (req, res): Promise<void> => {
     res.status(400).json({ error: "clientId obrigatorio" });
     return;
   }
+  const empresaId = resolveEmpresaId(req);
   const rows = await db
     .select()
     .from(treinoPrescricaoTable)
-    .where(eq(treinoPrescricaoTable.clientId, clientId))
+    .where(and(
+      eq(treinoPrescricaoTable.clientId, clientId),
+      prescriptionBelongsToTenant(empresaId),
+    ))
     .orderBy(desc(treinoPrescricaoTable.createdAt));
   res.json(rows);
 });
@@ -476,10 +545,14 @@ router.get("/treino/prescricoes/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "id invalido" });
     return;
   }
+  const empresaId = resolveEmpresaId(req);
   const [prescricao] = await db
     .select()
     .from(treinoPrescricaoTable)
-    .where(eq(treinoPrescricaoTable.id, id));
+    .where(and(
+      eq(treinoPrescricaoTable.id, id),
+      prescriptionBelongsToTenant(empresaId),
+    ));
   if (!prescricao) {
     res.status(404).json({ error: "Prescricao nao encontrada" });
     return;
@@ -498,6 +571,7 @@ router.patch("/treino/prescricoes/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "id invalido" });
     return;
   }
+  const empresaId = resolveEmpresaId(req);
   const StatusSchema = z.object({ status: z.enum(["rascunho", "ativa", "encerrada"]) });
   const parsed = StatusSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -507,7 +581,10 @@ router.patch("/treino/prescricoes/:id", async (req, res): Promise<void> => {
   const [row] = await db
     .update(treinoPrescricaoTable)
     .set({ status: parsed.data.status })
-    .where(eq(treinoPrescricaoTable.id, id))
+    .where(and(
+      eq(treinoPrescricaoTable.id, id),
+      prescriptionBelongsToTenant(empresaId),
+    ))
     .returning();
   if (!row) {
     res.status(404).json({ error: "Prescricao nao encontrada" });

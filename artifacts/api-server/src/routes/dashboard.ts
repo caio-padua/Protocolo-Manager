@@ -1,8 +1,11 @@
 import { Router, type IRouter } from "express";
 import { eq, gte, lte } from "drizzle-orm";
 import { db, clientsTable, protocolsTable, sessionsTable, paymentsTable, stockItemsTable, substancesTable, protocolItemsTable } from "@workspace/db";
+import { requireCollaborator } from "./collaborator.js";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   const today = new Date().toISOString().split("T")[0];

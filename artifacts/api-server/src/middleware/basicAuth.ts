@@ -67,11 +67,16 @@ const BYPASS_PREFIXES = [
   "/api/onboarding/evento",  // POST analytics — paciente dispara ao abrir seção
   "/api/onboarding/config",  // GET config de UI por ?tenant=slug — sem dado sensível
   "/api/recipes/share",      // QR impresso abre a cópia exata da receita sem login
+  "/api/avatares/audio-temp", // Twilio busca áudio por chave aleatória com validade de cinco minutos
 ];
 
 const BYPASS_EXACT_PATHS = new Set([
   "/api/collaborator/password-recovery/request",
   "/api/collaborator/password-recovery/complete",
+  // Callbacks Trello autenticam a origem por assinatura própria do provedor.
+  "/api/agentes-trello/webhook",
+  "/api/agentes-trello/webhook-externo",
+  "/api/dominios-comercial/webhook-pago",
 ]);
 
 function isPublicPath(path: string): boolean {

@@ -6,6 +6,8 @@
 // NUNCA disponivel em producao (retorna 404). Idempotencia nao se aplica: cada
 // chamada reenviada manda a galeria de novo, de proposito (e uma demonstracao).
 import { Router, type IRouter } from "express";
+import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { requireCollaborator } from "./collaborator.js";
 import {
   db,
   clientsTable,
@@ -25,6 +27,7 @@ import { sincronizarLembretePrescricao } from "../lib/lembrete-periodo";
 import { derivarFormulasLembrete } from "../lib/formula-manipulada";
 
 const router: IRouter = Router();
+router.use(requireCollaborator, requirePlatformOwner);
 
 const ehProd = process.env.NODE_ENV === "production";
 
@@ -100,7 +103,10 @@ router.post("/demo/galeria/:clientId", async (req, res): Promise<void> => {
     return;
   }
 
-  const [cliente] = await db.select().from(clientsTable).where(eq(clientsTable.id, clienteId));
+  const [cliente] = await db.select().from(clientsTable).where(and(
+    eq(clientsTable.id, clienteId),
+    eq(clientsTable.empresaId, req.tenantContext.empresaId),
+  ));
   if (!cliente) {
     res.status(404).json({ error: "cliente nao encontrado" });
     return;

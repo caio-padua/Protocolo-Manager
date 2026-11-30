@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Building2, Network, RefreshCw } from "lucide-react";
 import { ConsoleShell } from "@/pages/comunicacao/_shared";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -22,7 +23,9 @@ export default function VisaoEmpresasIndependentes() {
     setCarregando(true);
     setErro("");
     try {
-      const resposta = await fetch(`${BASE}/api/empresas/hierarquia`);
+      const resposta = await fetch(`${BASE}/api/empresas/hierarquia`, {
+        headers: collabAuthHeaders(),
+      });
       if (!resposta.ok) throw new Error("Não foi possível carregar a visão de empresas.");
       const dados = await resposta.json();
       setEmpresas(Array.isArray(dados.raizes) ? dados.raizes : []);

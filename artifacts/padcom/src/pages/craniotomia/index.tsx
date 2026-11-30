@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 import PaxterLogo from "@/components/branding/PaxterLogo";
 import {
   BrainCircuit,
@@ -137,7 +138,7 @@ export default function Craniotomia() {
   const { data, isLoading } = useQuery<Grafo>({
     queryKey: ["craniotomia"],
     queryFn: async () => {
-      const r = await fetch("/api/motor/craniotomia");
+      const r = await fetch("/api/motor/craniotomia", { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Falha ao carregar o Cérebro");
       return r.json();
     },
@@ -151,7 +152,7 @@ export default function Craniotomia() {
     mutationFn: async (respostas: { perguntaId: string; valor: string | number }[]) => {
       const r = await fetch("/api/motor/craniotomia/simular", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ respostas }),
       });
       if (!r.ok) throw new Error("Falha ao simular");
@@ -186,7 +187,7 @@ export default function Craniotomia() {
     mutationFn: async ({ id, peso }: { id: number; peso: number }) => {
       const r = await fetch(`/api/motor/axonio/${id}/peso`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ peso }),
       });
       if (!r.ok) throw new Error("Falha ao salvar peso");
