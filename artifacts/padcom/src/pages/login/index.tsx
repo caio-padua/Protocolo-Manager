@@ -87,6 +87,11 @@ export default function LoginPage() {
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [recoveryPassword, setRecoveryPassword] = useState("");
   const [recoveryConfirmation, setRecoveryConfirmation] = useState("");
+  // Senha provisoria: o servidor devolve { mustChangePassword: true } e so libera a sessao apos a troca.
+  const [provisional, setProvisional] = useState<{ identifier: string; currentPassword: string } | null>(null);
+  const [firstPassword, setFirstPassword] = useState("");
+  const [firstPasswordConfirmation, setFirstPasswordConfirmation] = useState("");
+  const [firstPasswordError, setFirstPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!recoveryToken) return;
@@ -225,10 +230,50 @@ export default function LoginPage() {
       }
       const data = await res.json();
       if (!res.ok) { setError(data?.error ?? "Credenciais incorretas."); setBusy(false); return; }
+      if (data?.mustChangePassword === true) {
+        setProvisional({ identifier: loginIdentifierForRequest(username), currentPassword: password });
+        setPassword("");
+        setBusy(false);
+        return;
+      }
       setCollabSession(data.token, data.professional);
       navigate(getReturnTo(), { replace: true });
     } catch {
       setError("O serviço de acesso não respondeu. Aguarde e tente novamente.");
+      setBusy(false);
+    }
+  }
+
+  async function completeFirstPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setFirstPasswordError(null);
+    if (!provisional) return;
+    if (!isAppPasswordValid(firstPassword)) {
+      setFirstPasswordError(PASSWORD_POLICY_MESSAGE);
+      return;
+    }
+    if (firstPassword !== firstPasswordConfirmation) {
+      setFirstPasswordError("As senhas não coincidem.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await postJson("/api/collaborator/first-password", {
+        identifier: provisional.identifier,
+        currentPassword: provisional.currentPassword,
+        newPassword: firstPassword,
+      });
+      const data = await res.json();
+      if (!res.ok || typeof data?.token !== "string" || !data?.professional) {
+        setFirstPasswordError(data?.error ?? "Não foi possível salvar a senha.");
+        return;
+      }
+      setCollabSession(data.token, data.professional);
+      setProvisional(null);
+      navigate(getReturnTo(), { replace: true });
+    } catch {
+      setFirstPasswordError("Erro de conexão. Tente novamente.");
+    } finally {
       setBusy(false);
     }
   }
@@ -377,7 +422,47 @@ export default function LoginPage() {
               </p>
             ) : null}
 
-            {recoveryToken ? (
+            {provisional ? (
+              <form onSubmit={completeFirstPassword} className="paxmed-login-form" data-testid="form-primeira-senha">
+                <p className="paxmed-login-help">
+                  Por segurança, troque a senha provisória antes de continuar. {PASSWORD_POLICY_MESSAGE}
+                </p>
+                <label className="paxmed-login-label" htmlFor="first-password">Nova senha</label>
+                <div className="parxis-login-field">
+                  <PasswordInput
+                    id="first-password"
+                    value={firstPassword}
+                    onChange={(event) => setFirstPassword(event.target.value)}
+                    autoComplete="new-password"
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    visibilityLabel="nova senha"
+                    visibilityTestId="toggle-first-password"
+                    className="paxmed-login-input"
+                  />
+                </div>
+                <label className="paxmed-login-label" htmlFor="first-password-confirmation">Confirmar nova senha</label>
+                <div className="parxis-login-field">
+                  <PasswordInput
+                    id="first-password-confirmation"
+                    value={firstPasswordConfirmation}
+                    onChange={(event) => setFirstPasswordConfirmation(event.target.value)}
+                    autoComplete="new-password"
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    visibilityLabel="confirmação da nova senha"
+                    visibilityTestId="toggle-first-password-confirmation"
+                    className="paxmed-login-input"
+                  />
+                </div>
+                {firstPasswordError ? <p className="paxmed-login-error" role="alert">{firstPasswordError}</p> : null}
+                <button type="submit" disabled={busy} className="parxis-btn parxis-btn-primary paxmed-login-submit">
+                  <span className="parxis-btn-inner">{busy ? "Salvando…" : "Salvar senha"}</span>
+                </button>
+              </form>
+            ) : recoveryToken ? (
               <form onSubmit={completePasswordRecovery} className="paxmed-login-form">
                 <p className="paxmed-login-help">
                   O link é de uso único. {PASSWORD_POLICY_MESSAGE}

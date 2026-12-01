@@ -13,6 +13,7 @@ describe("senha provisoria nas rotas", () => {
     await s.pool.query(`INSERT INTO professionals (id,name,email,password_hash,is_platform_owner,registration_number,empresa_id) VALUES
       (1,'Titular Sintetico','titular@teste.com',$1,true,'111111',5)`, [hashPassword("Senha-Teste-9a!")]);
     await s.pool.query(`SELECT setval(pg_get_serial_sequence('professionals','id'), 10)`);
+    await (await import("../lib/area-paciente-conta.js")).criarTabelaContasExcluidas(s.pool);
     const srv = s.app.listen(0, "127.0.0.1");
     await new Promise((r) => srv.once("listening", r));
     const base = `http://127.0.0.1:${(srv.address() as any).port}/api`;
@@ -41,6 +42,16 @@ describe("senha provisoria nas rotas", () => {
       expect((await post("/collaborator/first-password", { identifier: "fulana@teste.com", currentPassword: "Nova-Senha-77!", newPassword: "Outra-Senha-88!" })).status).toBe(401);
 
       // a tentativa recusada de first-password acima ja contou 1 erro
+      // Cliente: senha provisoria = 6 primeiros digitos do CPF; troca obrigatoria; bloqueio por tentativas.
+      const cc = await post("/clients", { name: "Cliente Sintetico", cpf: "529.982.247-25", email: "c@teste.com", phone: "11999990000", status: "active" }, token);
+      expect(cc.status, await cc.clone().text()).toBe(201);
+      const cr = (await s.pool.query(`SELECT must_change_password m FROM clients WHERE cpf='529.982.247-25'`)).rows[0];
+      expect(cr).toEqual({ m: true });
+      const lc = await post("/area-paciente/login", { cpf: "52998224725", password: "529982" });
+      expect(await lc.json()).toEqual({ mustChangePassword: true });
+      for (let i = 0; i < 5; i++) expect((await post("/area-paciente/login", { cpf: "52998224725", password: "errada" })).status).toBe(401);
+      expect((await post("/area-paciente/login", { cpf: "52998224725", password: "529982" })).status).toBe(429);
+
       for (let i = 0; i < 4; i++) expect((await post("/collaborator/login", { identifier: "fulana@teste.com", password: "errada" })).status).toBe(401);
       expect((await post("/collaborator/login", { identifier: "fulana@teste.com", password: "Nova-Senha-77!" })).status).toBe(429);
     } finally { srv.close(); await s.parar(); }

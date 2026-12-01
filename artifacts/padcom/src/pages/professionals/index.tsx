@@ -5,6 +5,7 @@ import {
   useListProfessionalAreas,
   useListProfessionalSpecialties,
 } from "@workspace/api-client-react";
+import { senhaProvisoriaProfissional } from "@workspace/password-policy";
 import type { Professional } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -881,8 +882,14 @@ export default function Professionals() {
 
   const createMutation = useCreateProfessional({
     mutation: {
-      onSuccess: () => {
-        toast({ title: "Profissional cadastrado!" });
+      onSuccess: (_criado, variaveis) => {
+        const provisoria = senhaProvisoriaProfissional((variaveis as { data?: { name?: string } })?.data?.name);
+        toast({
+          title: "Profissional cadastrado!",
+          description: provisoria
+            ? `Senha provisória: ${provisoria}. A troca é obrigatória no primeiro acesso.`
+            : undefined,
+        });
         closeDialog();
         refetch();
       },

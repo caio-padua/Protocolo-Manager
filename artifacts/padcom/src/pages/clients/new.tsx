@@ -1,4 +1,5 @@
 import { useLocation } from "wouter";
+import { senhaProvisoriaCliente } from "@workspace/password-policy";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -172,7 +173,12 @@ export default function NewClient() {
       {
         onSuccess: (client) => {
           queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
-          toast.success("Cliente cadastrado com sucesso!");
+          const temSenha = senhaProvisoriaCliente(values.cpf) !== null;
+          toast.success(
+            temSenha
+              ? "Cliente cadastrado! Senha provisória: os 6 primeiros números do CPF. A troca é obrigatória no primeiro acesso."
+              : "Cliente cadastrado com sucesso!",
+          );
           setLocation(`/clients/${client.id}`);
         },
         onError: () => {
