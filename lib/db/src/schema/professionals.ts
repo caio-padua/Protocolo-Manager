@@ -40,6 +40,10 @@ export const professionalsTable = pgTable(
     // (scrypt+salt), nunca texto puro. Nulo = colaborador ainda sem acesso.
     loginUsername: text("login_username"),
     passwordHash: text("password_hash"),
+    // Senha provisoria: exige troca antes de liberar a sessao. Bloqueio temporario por tentativas erradas.
+    mustChangePassword: boolean("must_change_password").notNull().default(false),
+    failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
     // Incrementado ao trocar/resetar senha; tokens de sessoes anteriores ficam invalidos.
     credentialVersion: integer("credential_version").notNull().default(0),
     // Identidade Google gerenciada pela Replit. Desenvolvimento e producao

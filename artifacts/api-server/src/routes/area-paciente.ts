@@ -18,7 +18,7 @@ import {
 } from "@workspace/db";
 import { verifyPortalToken, createPortalToken } from "../lib/portal-token";
 import { dosePrescritaParaDocumento, nomeSubstanciaNoProtocolo } from "../lib/protocol-dose-presentation";
-import { isAppPasswordValid, PASSWORD_POLICY_MESSAGE } from "@workspace/password-policy";
+import { isAppPasswordValid, PASSWORD_POLICY_MESSAGE, LOGIN_MAX_FAILED_ATTEMPTS, LOGIN_LOCK_MINUTES } from "@workspace/password-policy";
 import { verifyPassword, hashPassword } from "../lib/patient-auth.js";
 import { revogarSessoesDoCliente } from "../lib/area-paciente-sessao.js";
 import { contaExcluida } from "../lib/area-paciente-conta.js";
@@ -156,7 +156,23 @@ router.post("/area-paciente/login", async (req: Request, res: Response): Promise
     if (!client) { badCredentials(res); return; }
     if (await contaExcluida(pool, client.id)) { badCredentials(res); return; }
     if (!client.passwordHash) { semSenhaCadastrada(res); return; }
-    if (!verifyPassword(password, client.passwordHash)) { badCredentials(res, "senha"); return; }
+    if (client.lockedUntil && client.lockedUntil.getTime() > Date.now()) {
+      res.status(429).json({ error: `Acesso bloqueado por tentativas erradas. Tente novamente em ${LOGIN_LOCK_MINUTES} minutos.` });
+      return;
+    }
+    if (!verifyPassword(password, client.passwordHash)) {
+      const tentativas = (client.failedLoginAttempts ?? 0) + 1;
+      const bloquear = tentativas >= LOGIN_MAX_FAILED_ATTEMPTS;
+      await db.update(clientsTable).set({
+        failedLoginAttempts: bloquear ? 0 : tentativas,
+        lockedUntil: bloquear ? new Date(Date.now() + LOGIN_LOCK_MINUTES * 60_000) : client.lockedUntil,
+      }).where(eq(clientsTable.id, client.id));
+      badCredentials(res, "senha");
+      return;
+    }
+    if (client.failedLoginAttempts || client.lockedUntil) {
+      await db.update(clientsTable).set({ failedLoginAttempts: 0, lockedUntil: null }).where(eq(clientsTable.id, client.id));
+    }
 
     if (client.mustChangePassword) {
       // Senha provisoria valida: exige troca antes de liberar a Area (sem token).

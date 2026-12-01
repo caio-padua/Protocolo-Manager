@@ -1,4 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { senhaProvisoriaCliente } from "@workspace/password-policy";
+import { hashPassword } from "../lib/patient-auth";
 import { codigoTelegramSemantico } from "../lib/telegram-codigo";
 import { contarCadastrosComCodigo } from "../lib/telegram-contato";
 import { carregarHorarioPadraoDaAgenda } from "../lib/agenda-horario-padrao";
@@ -504,7 +506,11 @@ router.post("/clients", requireClientWriter, async (req, res): Promise<void> => 
       await validateDefaultAgenda(tx, empresaId, clinicaOrigemEmpresaId, agendaMedicoPadraoId, "medico");
       if (locationId !== null && clinicaOrigemEmpresaId !== empresaId) throw new InvalidPreferredAgendas("O local deve pertencer à clínica autorizada.");
       const [created] = await tx.insert(clientsTable)
-        .values({ ...clientData, empresaId, locationId, clinicaOrigemEmpresaId, agendaEnfermagemPadraoId, agendaMedicoPadraoId }).returning();
+        .values({
+          ...clientData, empresaId, locationId, clinicaOrigemEmpresaId, agendaEnfermagemPadraoId, agendaMedicoPadraoId,
+          // Senha provisoria (6 primeiros digitos do CPF) com troca obrigatoria; sem CPF completo nao cria senha.
+          ...(senhaProvisoriaCliente(clientData.cpf) ? { passwordHash: hashPassword(senhaProvisoriaCliente(clientData.cpf)!), mustChangePassword: true } : {}),
+        }).returning();
       if (!created) throw new Error("Falha ao criar cliente");
       await validateClientLocation(tx, empresaId, created.locationId);
       await setPreferredAgendas(tx, created, preferredAgendaResourceIds);

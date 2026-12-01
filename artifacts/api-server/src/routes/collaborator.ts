@@ -3,6 +3,8 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import {
   isAppPasswordValid,
   PASSWORD_POLICY_MESSAGE,
+  LOGIN_MAX_FAILED_ATTEMPTS,
+  LOGIN_LOCK_MINUTES,
 } from "@workspace/password-policy";
 import {
   createHash,
@@ -769,20 +771,7 @@ router.post(
   },
 );
 
-// POST /api/collaborator/login — usuario + senha -> token de 12h.
-router.post("/collaborator/login", async (req, res): Promise<void> => {
-  const identifierInput =
-    typeof req.body?.identifier === "string"
-      ? req.body.identifier
-      : typeof req.body?.username === "string"
-        ? req.body.username
-        : "";
-  const identifier = identifierInput.trim();
-  const password = typeof req.body?.password === "string" ? req.body.password : "";
-  if (!identifier || !password) {
-    res.status(400).json({ error: "E-mail, CPF ou usuário atual e senha são obrigatórios" });
-    return;
-  }
+async function findProfessionalsByIdentifier(identifier: string) {
   const normalizedIdentifier = identifier.toLowerCase();
   const rawCpfDigits = normalizeCpf(identifier);
   const cpfDigits = rawCpfDigits.length === 11 ? rawCpfDigits : "";
@@ -805,10 +794,42 @@ router.post("/collaborator/login", async (req, res): Promise<void> => {
       )
     `)
     .limit(2);
+  return { matches, cpfDigits };
+}
+
+// POST /api/collaborator/login — usuario + senha -> token de 12h.
+router.post("/collaborator/login", async (req, res): Promise<void> => {
+  const identifierInput =
+    typeof req.body?.identifier === "string"
+      ? req.body.identifier
+      : typeof req.body?.username === "string"
+        ? req.body.username
+        : "";
+  const identifier = identifierInput.trim();
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!identifier || !password) {
+    res.status(400).json({ error: "E-mail, CPF ou usuário atual e senha são obrigatórios" });
+    return;
+  }
+  const { matches, cpfDigits } = await findProfessionalsByIdentifier(identifier);
   const prof = matches.length === 1 ? matches[0] : null;
+  if (prof?.lockedUntil && prof.lockedUntil.getTime() > Date.now()) {
+    // Bloqueio temporario por tentativas erradas: nem confere a senha.
+    await recordAudit({ professionalId: prof.id, professionalName: prof.name, action: "login_blocked", ip: clientIp(req) });
+    res.status(429).json({ error: `Acesso bloqueado por tentativas erradas. Tente novamente em ${LOGIN_LOCK_MINUTES} minutos ou recupere a senha.` });
+    return;
+  }
   const senhaConfere = prof ? verifyPassword(password, prof.passwordHash) : false;
   const ok = prof && prof.active && senhaConfere;
   if (!ok) {
+    if (prof && prof.active) {
+      const tentativas = (prof.failedLoginAttempts ?? 0) + 1;
+      const bloquear = tentativas >= LOGIN_MAX_FAILED_ATTEMPTS;
+      await db.update(professionalsTable).set({
+        failedLoginAttempts: bloquear ? 0 : tentativas,
+        lockedUntil: bloquear ? new Date(Date.now() + LOGIN_LOCK_MINUTES * 60_000) : prof.lockedUntil,
+      }).where(eq(professionalsTable.id, prof.id));
+    }
     // Nao guardar o identificador (e-mail/CPF/usuario), a senha ou seu tamanho.
     await recordAudit({
       professionalId: null,
@@ -824,6 +845,15 @@ router.post("/collaborator/login", async (req, res): Promise<void> => {
     res.status(401).json({ error: motivo });
     return;
   }
+  if (prof.failedLoginAttempts || prof.lockedUntil) {
+    await db.update(professionalsTable).set({ failedLoginAttempts: 0, lockedUntil: null }).where(eq(professionalsTable.id, prof.id));
+  }
+  if (prof.mustChangePassword) {
+    // Senha provisoria valida: NAO emite sessao; o front exige a troca antes de entrar.
+    await recordAudit({ professionalId: prof.id, professionalName: prof.name, action: "login_must_change_password", ip: clientIp(req) });
+    res.json({ mustChangePassword: true });
+    return;
+  }
   await recordAudit({
     professionalId: prof.id,
     professionalName: prof.name,
@@ -831,6 +861,62 @@ router.post("/collaborator/login", async (req, res): Promise<void> => {
     ip: clientIp(req),
   });
   res.json(sessionForProfessional(prof));
+});
+
+// POST /api/collaborator/first-password — troca da senha provisoria (sem sessao ainda).
+// Confere identificador + senha provisoria, grava a nova, zera a marca e emite a sessao.
+router.post("/collaborator/first-password", async (req, res): Promise<void> => {
+  const identifier = typeof req.body?.identifier === "string" ? req.body.identifier.trim() : "";
+  const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+  if (!identifier || !currentPassword || currentPassword.length > 512) {
+    res.status(400).json({ error: "Informe o acesso e a senha provisória." });
+    return;
+  }
+  const { matches } = await findProfessionalsByIdentifier(identifier);
+  const prof = matches.length === 1 ? matches[0] : null;
+  if (prof?.lockedUntil && prof.lockedUntil.getTime() > Date.now()) {
+    res.status(429).json({ error: `Acesso bloqueado por tentativas erradas. Tente novamente em ${LOGIN_LOCK_MINUTES} minutos.` });
+    return;
+  }
+  if (!prof || !prof.active || !prof.mustChangePassword || !verifyPassword(currentPassword, prof.passwordHash)) {
+    if (prof && prof.active) {
+      const tentativas = (prof.failedLoginAttempts ?? 0) + 1;
+      const bloquear = tentativas >= LOGIN_MAX_FAILED_ATTEMPTS;
+      await db.update(professionalsTable).set({
+        failedLoginAttempts: bloquear ? 0 : tentativas,
+        lockedUntil: bloquear ? new Date(Date.now() + LOGIN_LOCK_MINUTES * 60_000) : prof.lockedUntil,
+      }).where(eq(professionalsTable.id, prof.id));
+    }
+    res.status(401).json({ error: "Credenciais inválidas" });
+    return;
+  }
+  if (!isAppPasswordValid(newPassword)) {
+    res.status(400).json({ error: PASSWORD_POLICY_MESSAGE });
+    return;
+  }
+  if (verifyPassword(newPassword, prof.passwordHash)) {
+    res.status(400).json({ error: "A nova senha precisa ser diferente da provisória." });
+    return;
+  }
+  const nextVersion = (prof.credentialVersion ?? 0) + 1;
+  const updated = await db
+    .update(professionalsTable)
+    .set({
+      passwordHash: hashPassword(newPassword),
+      mustChangePassword: false,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      credentialVersion: nextVersion,
+    })
+    .where(and(eq(professionalsTable.id, prof.id), eq(professionalsTable.credentialVersion, prof.credentialVersion ?? 0), eq(professionalsTable.mustChangePassword, true)))
+    .returning();
+  if (updated.length !== 1) {
+    res.status(409).json({ error: "A senha mudou durante a operação. Entre novamente." });
+    return;
+  }
+  await recordAudit({ professionalId: prof.id, professionalName: prof.name, action: "password_changed_first_access", ip: clientIp(req) });
+  res.json(sessionForProfessional(updated[0]));
 });
 
 const PASSWORD_RECOVERY_GENERIC_RESPONSE = {

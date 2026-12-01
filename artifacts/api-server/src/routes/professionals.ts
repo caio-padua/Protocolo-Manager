@@ -1,4 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { senhaProvisoriaProfissional } from "@workspace/password-policy";
+import { hashPassword } from "../lib/collaborator-auth";
 import multer, { MulterError } from "multer";
 import { randomUUID } from "node:crypto";
 import { db, professionalsTable, locationProfessionalsTable, locationsTable, agendaCalendarsTable, professionalAreasTable, professionalSpecialtiesTable, professionalEmpresasTable, empresasTable, professionalWorkAreasTable, professionalCategoryHistoryTable } from "@workspace/db";
@@ -515,6 +517,7 @@ router.post("/professionals", requireCollaborator, requirePlatformOwner, async (
   if (workAreaIds !== undefined && !workAreaIdsSchema.safeParse(workAreaIds).success) {
     res.status(400).json({ error: "Áreas de atuação inválidas ou repetidas." }); return;
   }
+  const senhaProvisoria = senhaProvisoriaProfissional(parsed.data.name);
   const values = {
     ...professionalData,
     email: normalizedEmail,
@@ -528,6 +531,8 @@ router.post("/professionals", requireCollaborator, requirePlatformOwner, async (
     empresaId: empresaOriginariaId,
     isPlatformOwner: false,
     credentialVersion: 0,
+    // Senha provisoria (ultimo sobrenome + 1234@) com troca obrigatoria no 1o acesso.
+    ...(senhaProvisoria ? { passwordHash: hashPassword(senhaProvisoria), mustChangePassword: true } : {}),
     ...(parsed.data.professionalType !== undefined && parsed.data.professionalType !== null
       ? { professionalType: String(parsed.data.professionalType) }
       : {}),

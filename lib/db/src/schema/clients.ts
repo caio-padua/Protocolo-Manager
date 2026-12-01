@@ -32,6 +32,8 @@ export const clientsTable = pgTable("clients", {
   // troca obrigatoria no 1o acesso, e um token de definicao/reset com validade.
   passwordHash: text("password_hash"),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
   passwordSetToken: text("password_set_token"),
   passwordSetTokenExpiresAt: timestamp("password_set_token_expires_at", { withTimezone: true }),
   examRequestsFolderId: text("exam_requests_folder_id"),
