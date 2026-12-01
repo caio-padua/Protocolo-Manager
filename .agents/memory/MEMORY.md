@@ -197,3 +197,4 @@
 - [Formatador da Helena e cérebro global](helena-formatador-global.md) — formato aplicado no envio; base global anonimizada com consentimento.
 - [Teste real Telegram Dayana/Carlúcia](teste-telegram-dayana-carlucia.md) — rota enviar-teste + três listas de autorização distintas; envio pelo Cockpit pausa a IA.
 - [Acolhimento e falhas de tarefa](acolhimento-primeiro-acesso.md) · [trava de tarefa](trava-tarefas-falha-alerta.md) — só login real conta; falha alerta sem apagar carimbo nem reenviar.
+- [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
