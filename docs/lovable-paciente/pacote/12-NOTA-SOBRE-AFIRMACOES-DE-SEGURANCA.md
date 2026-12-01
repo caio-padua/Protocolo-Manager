@@ -1,0 +1,1 @@
+Nota interna (não enviar ao Lovable): os cartões afirmam HIBP, TLS 1.3 e RLS. No Manager atual, o Dr. Replit NÃO encontrou verificação HIBP nem políticas RLS no código. O texto será PRESERVADO no desenho, mas só será publicado no Manager após cada afirmação ser verificada ou implementada. TLS 1.3 depende da hospedagem e precisa ser conferido no domínio real.
