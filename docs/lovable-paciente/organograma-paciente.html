@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Organograma - Entrada do paciente PAXMED</title>
+<style>
+body{margin:0;background:#120d08;color:#f4ead6;font:15px/1.4 Inter,Arial,sans-serif;padding:24px}
+h1{font-family:Georgia,serif;color:#fbe9b1;font-weight:500}h2{color:#f2b817;font-size:15px;letter-spacing:.12em;text-transform:uppercase;margin:32px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.b{border:1px solid #f2b81780;border-radius:8px;background:#2a1e18;padding:10px 14px;min-width:150px;flex:1}
+.b b{display:block;color:#fbe9b1;margin-bottom:3px}.b small{color:#cdbf9f}
+.a{align-self:center;color:#f2b817;font-size:22px}
+.l{background:#3a2a10;border-color:#f2b817}.s{background:#10261a;border-color:#4cae7a}.r{background:#2e1313;border-color:#d9574c}
+table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #f2b81760;padding:8px 10px;text-align:left;vertical-align:top}th{background:#3a2a10;color:#fbe9b1}tr:nth-child(2) td{background:#2a1e18}
+.leg span{display:inline-block;padding:3px 10px;border-radius:6px;margin-right:8px;border:1px solid}
+</style>
+<h1>Entrada do paciente PAXMED: organograma completo</h1>
+<div class="leg"><span class="l">Lovable faz (visual)</span><span class="s">Dr. Replit faz (sistema)</span><span class="r">Segurança / aviso</span></div>
+
+<h2>1. Caminho do cliente</h2>
+<div class="row">
+<div class="b l"><b>Vitrine principal</b><small>Botão "Portal do Paciente"</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Tela 1: Entrada</b><small>CPF ou e-mail, depois senha OU data de nascimento (conforme a escolha dele)</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Área do cliente</b><small>/area (existente, preservada)</small></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="b l"><b>Tela 1: "Primeiro acesso"</b></div><div class="a">&rarr;</div>
+<div class="b l"><b>Tela 2: Cadastro mínimo</b><small>+ escolha: Senha ou Data de nascimento</small></div><div class="a">&rarr;</div>
+<div class="b r"><b>Tela 9: Pop-up do Termo</b><small>só se escolher data de nascimento</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Tela 3: Código</b><small>E-mail, WhatsApp ou Telegram</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Tela 7: Anamnese</b><small>já ligada ao cadastro</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Área do cliente</b></div>
+</div>
+
+<h2>2. A escolha de entrada (decisão do CLIENTE)</h2>
+<div class="row">
+<div class="b"><b>No cadastro</b><small>Cartões "Senha" (padrão) e "Data de nascimento"</small></div><div class="a">+</div>
+<div class="b"><b>Depois, em "Meu acesso" (Tela 8)</b><small>pode trocar quando quiser, com código de confirmação</small></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="b r"><b>Escolheu data de nascimento</b><small>abre o pop-up do termo; só vale se marcar "Li e concordo" e clicar "Aceitar e ativar"</small></div><div class="a">&rarr;</div>
+<div class="b s"><b>Sistema grava</b><small>método, versão do termo, data, hora, rede, aparelho</small></div><div class="a">&rarr;</div>
+<div class="b s"><b>E-mail automático</b><small>cópia do termo enviada ao cliente (também na volta para senha)</small></div><div class="a">&rarr;</div>
+<div class="b l"><b>Termo fica sempre visível</b><small>em "Meu acesso", ligado ou desligado</small></div>
+</div>
+
+<h2>3. Senhas padrão (aprovadas, opção A)</h2>
+<table><tr><th>Quem</th><th>Senha inicial</th><th>Regra de segurança</th></tr>
+<tr><td>Cliente existente</td><td>Definida por você (ex.: cinco zeros)</td><td>Troca obrigatória no primeiro acesso; bloqueio por tentativas</td></tr>
+<tr><td>Profissional</td><td>Último sobrenome com maiúscula + 1234@</td><td>Troca obrigatória no primeiro login</td></tr>
+<tr><td>Cliente novo (autocadastro)</td><td>A que ele mesmo criar</td><td>Regra: maiúscula inicial + caractere especial</td></tr></table>
+
+<h2>4. Banco de dados (Dr. Replit, só mostro e aplico com seu "pode aplicar")</h2>
+<table><tr><th>Tabela / coluna</th><th>Guarda</th></tr>
+<tr><td>clients: método de acesso</td><td>"senha" ou "nascimento" (padrão: senha)</td></tr>
+<tr><td>clients: troca de senha obrigatória</td><td>Verdadeiro para quem recebe senha padrão</td></tr>
+<tr><td>termos_acesso_aceites (nova)</td><td>cliente, versão do termo, aceite ou revogação, data/hora, rede, aparelho, e-mail enviado</td></tr>
+<tr><td>autocadastro_solicitacoes (nova)</td><td>campos mínimos, código protegido, validade, canal, situação</td></tr></table>
+
+<h2>5. Segurança</h2>
+<div class="row"><div class="b r"><b>Bloqueio por tentativas</b><small>vale para senha e data de nascimento</small></div>
+<div class="b r"><b>Troca de método exige código</b><small>e cliente logado</small></div>
+<div class="b r"><b>Mensagem única de erro</b><small>não revela se o cadastro existe</small></div>
+<div class="b r"><b>Termo é rascunho</b><small>só publica após revisão do advogado</small></div></div>

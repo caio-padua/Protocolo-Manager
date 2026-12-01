@@ -1922,3 +1922,45 @@ mtime_ms = 1796028887368
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/ea635efd-307d-4ca6-90f0-a9c94db2132d/b9703458-86d9-4657-8519-5436234c28ac"
 storage_version_token = "1796029232216521"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "osJffLkeEHGTlsS1W49_r"
+uri = "file://docs/lovable-paciente/organograma-paciente.html"
+type = "html"
+title = "Organograma da entrada do paciente"
+description = "Caminho do cliente, escolha de acesso, termo, banco e segurança."
+logical_id = "6143015f-61fe-4785-95bb-a30ab051b685"
+content_hash = "sha256:d741a23efca0cf6a95bc6cc8d6191f1be4529d8e402f6ab0127a1d5ce11545f7"
+size = 5096
+mtime_ms = 1796143709640
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/6143015f-61fe-4785-95bb-a30ab051b685/283a6e14-a638-4d4c-af8b-288f3909aefc"
+storage_version_token = "1796143711608338"
+content_type = "text/html"
+
+[[outputs]]
+id = "-XC6hZDCk36tFNwHBQ1b7"
+uri = "file://docs/lovable-paciente/pacote-lovable-paciente.zip"
+type = "unspecified"
+title = "Pacote para o Lovable (zip)"
+description = "Regras comuns, 8 telas e rascunho do termo jurídico."
+logical_id = "d0edaa46-8717-4888-85ef-52acfd62c1bb"
+content_hash = "sha256:db0d6785c0383fdcc5be3222b2a2cb3cc49ca49f38651dbad7cff33f9fa9b1a9"
+size = 5947
+mtime_ms = 1796143692705
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/d0edaa46-8717-4888-85ef-52acfd62c1bb/a77fcfc6-1086-47cc-942e-e911b475416b"
+storage_version_token = "1796143712065647"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4IB0fY6y3RllwC_eO7jwu"
+uri = "file://docs/lovable-paciente/PEDIDO-LOVABLE-COMPLETO.md"
+type = "text"
+title = "Pedido completo (um arquivo só)"
+description = "Mesmo conteúdo do zip, num único texto para copiar e colar."
+logical_id = "5eece5db-0c7a-4e6a-92a7-f4793d285093"
+content_hash = "sha256:9ffdee51e45621124b56cef0283b5caad77ef53c15f311d535666ef8fb893b3e"
+size = 7578
+mtime_ms = 1796143692217
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5eece5db-0c7a-4e6a-92a7-f4793d285093/6aa2d71b-322e-41fb-b9c9-77cc7cbd25f3"
+storage_version_token = "1796143712529273"
+content_type = "text/markdown"
