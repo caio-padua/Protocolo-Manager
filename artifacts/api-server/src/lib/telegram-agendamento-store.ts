@@ -252,6 +252,7 @@ export async function planejarAgendamentoCliente(e: {
   };
   const agora = new Date().toISOString();
   const r = await conduzirAgendamento(anterior, e.texto, { ehCliente: true, primeiroNome, nomeClinica: await nomeDaClinica(e.empresaId), perguntarSeJaPaciente: await perguntarSeJaPacienteLigado(e.empresaId) }, deps, agora);
+  if (!r.tratada && emAndamento && r.estado.etapa === "inicio" && !e.somenteLeitura) await gravarEstado(chave, r.estado);
   if (!r.tratada) return {
     tratada: false, pausa: null, alerta: null, resposta: null, desfecho: r.desfecho,
     caminhoResolucao: r.caminhoResolucao, interpreteChamado: e.usoIA?.interprete ?? r.interpreteChamado,

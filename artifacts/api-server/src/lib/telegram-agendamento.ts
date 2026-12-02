@@ -104,8 +104,14 @@ const PALAVRAS_EQUIPE = /\b(atendente|humano|pessoa|secretaria|equipe)\b/;
 const PALAVRAS_CANCELAR = /\b(cancel\w*|desmarc\w*|remarc\w*|reagend\w*|trocar o horario|mudar o horario)\b/;
 const PALAVRAS_REINICIAR = /\b(recomec\w*|reiniciar|comecar de novo|esquece|esquecer)\b/;
 
+const PALAVRAS_PRECO = /\b(quanto|preco|precos|valor|valores|custa|custo|pagamento|parcel\w*)\b/;
+const VERBO_AGENDAR = /\b(marc\w*|agend\w*|reserv\w*|vaga|vagas|horario|horarios|disponibilidade|encaixe)\b/;
+
 export function ehPedidoDeAgendamento(texto: string): boolean {
-  return PALAVRAS_AGENDAR.test(normalizar(texto));
+  const n = normalizar(texto);
+  // Pergunta de preço que só cita "consulta" não é pedido de marcação: segue para a resposta de preço.
+  if (PALAVRAS_PRECO.test(n) && !VERBO_AGENDAR.test(n)) return false;
+  return PALAVRAS_AGENDAR.test(n);
 }
 
 export function lerModalidade(texto: string): Modalidade | null {
@@ -344,6 +350,8 @@ export async function conduzirAgendamento(
 
   // Cliente vinculado que quer marcar consulta: recebe o link de marcação (quando configurado).
   if (ctx.ehCliente && deps.linkMarcacao && estado.etapa === "confirmar_paciente") {
+    // Outro assunto (protocolo, preço, dúvida): solta a conversa de agendamento e deixa os demais fluxos responderem.
+    if (!lerVinculo(texto) && !ehPedidoDeAgendamento(texto)) { estado.etapa = "inicio"; estado.tentativas = 0; return fim(null, "fora_do_assunto", false); }
     if (!lerVinculo(texto) && estado.tentativas < 1) { estado.tentativas++; return fim(F("vinculo_nao_entendido"), "vinculo_nao_entendido"); }
     estado.etapa = "concluido";
     return fim(ap(F("enviar_link_marcacao", { link: deps.linkMarcacao() })), "link_marcacao_enviado");
