@@ -159,6 +159,7 @@ const GuiaPaciente = lazy(() => import("@/pages/comunicacao/guia-paciente"));
 const PadteamHub = lazy(() => import("@/pages/padteam/index"));
 const NovaDemanda = lazy(() => import("@/pages/padteam/nova-demanda"));
 const ProvaDeValor = lazy(() => import("@/pages/prova-de-valor"));
+const InteressadosPage = lazy(() => import("@/pages/interessados"));
 const VitrineLeads = lazy(() => import("@/pages/vitrine-leads"));
 const VitrineContatosPage = lazy(() => import("@/pages/vitrine-contatos"));
 const AgentesHub = lazy(() => import("@/pages/agentes/index"));
@@ -418,6 +419,8 @@ function Router() {
             <Route path="/ceo/cabine" component={CabineComando} />
             <Route path="/ceo/concierge-penalidades" component={ConciergePenalidades} />
             <Route path="/prova-de-valor" component={ProvaDeValor} />
+            <Route path="/interessados"><CollaboratorGate><InteressadosPage /></CollaboratorGate></Route>
+            <Route path="/interessados/:aba"><CollaboratorGate><InteressadosPage /></CollaboratorGate></Route>
             <Route path="/vitrine-leads" component={VitrineLeads} />
             <Route path="/vitrine-contatos"><CollaboratorGate><VitrineContatosPage /></CollaboratorGate></Route>
             <Route path="/padteam/nova" component={NovaDemanda} />

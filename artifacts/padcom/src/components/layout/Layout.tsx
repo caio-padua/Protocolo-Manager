@@ -290,6 +290,15 @@ const navigation: NavEntry[] = [
     ],
   },
   {
+    name: "Interessados PAXMED",
+    icon: UserPlus,
+    children: [
+      { name: "Candidaturas", href: "/interessados/candidaturas", icon: Mail },
+      { name: "Convites", href: "/interessados/convites", icon: UserPlus },
+      { name: "Demonstrações", href: "/interessados/demonstracoes", icon: Sparkles },
+    ],
+  },
+  {
     name: "Estrutura & Governança",
     icon: Network,
     children: [
