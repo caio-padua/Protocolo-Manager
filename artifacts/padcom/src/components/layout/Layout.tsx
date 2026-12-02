@@ -56,6 +56,7 @@ import {
   PenTool,
   Stamp,
   Mail,
+  ClipboardCheck,
   MessagesSquare,
   Smartphone,
   Cloud,
@@ -296,6 +297,7 @@ const navigation: NavEntry[] = [
       { name: "Candidaturas", href: "/interessados/candidaturas", icon: Mail },
       { name: "Convites", href: "/interessados/convites", icon: UserPlus },
       { name: "Demonstrações", href: "/interessados/demonstracoes", icon: Sparkles },
+      { name: "Pré-cadastro do cliente", href: "/interessados/pre-cadastros", icon: ClipboardCheck },
     ],
   },
   {

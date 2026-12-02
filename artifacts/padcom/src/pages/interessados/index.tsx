@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
-import { Mail, UserPlus, Sparkles } from "lucide-react";
+import { Mail, UserPlus, Sparkles, ClipboardCheck } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
@@ -11,11 +11,12 @@ import { Switch } from "@/components/ui/switch";
 const API = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
-type Aba = "candidaturas" | "convites" | "demonstracoes";
-const ABAS: { chave: Aba; rotulo: string; icone: typeof Mail; ajuda: string }[] = [
-  { chave: "candidaturas", rotulo: "Candidaturas", icone: Mail, ajuda: "Formulário \"Quero contratar\" da página inicial do site." },
-  { chave: "convites", rotulo: "Convites", icone: UserPlus, ajuda: "Médicos e clínicas que pediram convite, com protocolo e etapa." },
-  { chave: "demonstracoes", rotulo: "Demonstrações", icone: Sparkles, ajuda: "Pessoas que preencheram o portão para ver a apresentação." },
+type Aba = "candidaturas" | "convites" | "demonstracoes" | "pre-cadastros";
+const ABAS: { chave: Aba; rotulo: string; curto: string; icone: typeof Mail; ajuda: string }[] = [
+  { chave: "candidaturas", rotulo: "Candidaturas", curto: "Candidat.", icone: Mail, ajuda: "Formulário \"Quero contratar\" da página inicial do site." },
+  { chave: "convites", rotulo: "Convites", curto: "Convites", icone: UserPlus, ajuda: "Médicos e clínicas que pediram convite, com protocolo e etapa." },
+  { chave: "demonstracoes", rotulo: "Demonstrações", curto: "Demos", icone: Sparkles, ajuda: "Pessoas que preencheram o portão para ver a apresentação." },
+  { chave: "pre-cadastros", rotulo: "Pré-cadastro", curto: "Pré-cad.", icone: ClipboardCheck, ajuda: "Clientes convidados que ainda completam (ou já completaram) o cadastro básico." },
 ];
 const STATUS = [
   { valor: "recebida", rotulo: "Recebida" },
@@ -32,6 +33,14 @@ type Item = {
 
 function paraItens(aba: Aba, d: Record<string, unknown>): Item[] {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (aba === "pre-cadastros") {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ((d.itens ?? []) as any[]).map((r) => ({
+      id: r.id, titulo: r.nome, selo: r.completoEm ? "CADASTRO COMPLETO" : "PRÉ-CADASTRO PENDENTE", data: r.completoEm ?? new Date().toISOString(),
+      texto: r.completoEm ? null : `Faltam: ${(r.faltam as string[]).join(", ") || "confirmação"}`,
+      linhas: [r.telefone, r.email].filter(Boolean),
+    }));
+  }
   const lista = ((aba === "candidaturas" ? d.contatos : aba === "convites" ? d.convites : d.leads) ?? []) as any[];
   return lista.map((r) => {
     if (aba === "candidaturas") return {
@@ -50,7 +59,7 @@ function paraItens(aba: Aba, d: Record<string, unknown>): Item[] {
   });
 }
 
-const CAMINHO: Record<Aba, string> = { candidaturas: "vitrine-contatos", convites: "vitrine-convites", demonstracoes: "vitrine-leads" };
+const CAMINHO: Record<Aba, string> = { candidaturas: "vitrine-contatos", convites: "vitrine-convites", demonstracoes: "vitrine-leads", "pre-cadastros": "onboarding/pre-cadastros" };
 
 export default function InteressadosPage() {
   const { toast } = useToast();
@@ -91,7 +100,7 @@ export default function InteressadosPage() {
   }
 
   const info = ABAS.find((a) => a.chave === aba)!;
-  const comFiltro = aba !== "demonstracoes";
+  const comFiltro = aba === "candidaturas" || aba === "convites";
 
   return (
     <div className="space-y-4 max-w-4xl" data-testid="interessados">
@@ -103,14 +112,14 @@ export default function InteressadosPage() {
         </div>
       </header>
 
-      <nav aria-label="Origem do interessado" className="grid grid-cols-3 gap-2 sm:gap-3">
+      <nav aria-label="Origem do interessado" className="grid grid-cols-4 gap-2 sm:gap-3">
         {ABAS.map((a) => {
           const ativa = a.chave === aba; const Icone = a.icone;
           return (
             <button key={a.chave} type="button" aria-current={ativa ? "page" : undefined} data-testid={`aba-${a.chave}`}
               onClick={() => navegar(`/interessados/${a.chave}`)}
-              className={`${ativa ? "concave-3d" : "tecla-3d"} h-14 sm:h-12 px-1 sm:px-3 rounded-[6px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 text-[8px] sm:text-[10px] font-black uppercase tracking-normal sm:tracking-widest`}>
-              <Icone className="hidden sm:block w-3.5 h-3.5" /><span className="truncate max-w-full">{a.rotulo}</span>
+              className={`${ativa ? "concave-3d" : "tecla-3d"} h-14 sm:h-12 px-1 sm:px-2 rounded-[6px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 text-[8px] sm:text-[10px] font-black uppercase tracking-normal sm:tracking-widest`}>
+              <Icone className="hidden sm:block w-3.5 h-3.5" /><span className="max-w-full"><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.rotulo}</span></span>
               <span className="min-w-[1.75rem] text-center">{contagem[a.chave] ?? "·"}</span>
             </button>
           );
@@ -137,7 +146,7 @@ export default function InteressadosPage() {
           <p className="text-primary font-black text-base break-words">{c.titulo}</p>
           <p className="text-xs text-muted-foreground break-words">{c.linhas.join(" · ")}</p>
           {c.texto ? <p className="text-xs break-words">{c.texto}</p> : null}
-          <div className="flex items-center gap-3 min-h-[44px]">
+          {c.status !== undefined || c.contatado !== undefined ? <div className="flex items-center gap-3 min-h-[44px]">
             {c.status !== undefined ? (
               <>
                 <select aria-label={`Etapa de ${c.selo}`} value={escolha[c.id] ?? c.status} onChange={(e) => setEscolha((m) => ({ ...m, [c.id]: e.target.value }))}
@@ -148,14 +157,14 @@ export default function InteressadosPage() {
                   onClick={() => void enviar(`vitrine-convites/${c.id}/status`, { status: escolha[c.id] ?? c.status }, "Nenhum acesso, cobrança ou mensagem foi criado.")}
                   className="btn-3d h-11 w-40 text-[10px] font-black uppercase tracking-widest disabled:opacity-100 disabled:cursor-not-allowed">Salvar etapa</button>
               </>
-            ) : (
+            ) : c.contatado === undefined ? null : (
               <label className="concave-3d h-11 w-56 px-3 rounded-[6px] flex items-center gap-3 text-[10px] font-black uppercase tracking-widest">
                 <Switch checked={!!c.contatado} disabled={ocupado} aria-label={`Contatado: ${c.titulo}`}
                   onCheckedChange={(v) => void enviar(`${CAMINHO[aba]}/${c.id}/contato`, { contatado: v }, "Nenhuma mensagem foi enviada.")} />
                 {c.contatado ? "Contatado" : "Não contatado"}
               </label>
             )}
-          </div>
+          </div> : null}
         </section>
       ))}
     </div>

@@ -37,3 +37,20 @@ test("celular: sem rolagem lateral", async ({ page }) => {
   expect(larg[0]).toBeLessThanOrEqual(larg[1]);
   await page.screenshot({ path: "test-results/interessados-celular.png" });
 });
+
+test("pre-cadastro: lista pendente e completo, 4 abas alinhadas no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await preparar(page);
+  await page.route(/\/api\/onboarding\/pre-cadastros$/, (r) => r.fulfill(json({ clinicaNome: "X", itens: [
+    { id: 7, nome: "Carla Sintetica", telefone: "11999990000", email: null, completoEm: null, faltam: ["E-mail", "Endereço"] },
+    { id: 8, nome: "Davi Sintetico", telefone: "11999990001", email: "d@x.com", completoEm: new Date().toISOString(), faltam: [] },
+  ] })));
+  await page.goto("/interessados/pre-cadastros");
+  await expect(page.getByText("Faltam: E-mail, Endereço")).toBeVisible();
+  await expect(page.getByText("CADASTRO COMPLETO")).toBeVisible();
+  const caixas = await Promise.all(["candidaturas", "convites", "demonstracoes", "pre-cadastros"].map((a) => page.getByTestId(`aba-${a}`).boundingBox()));
+  expect(new Set(caixas.map((c) => c!.y)).size).toBe(1);
+  const larg = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(larg[0]).toBeLessThanOrEqual(larg[1]);
+  await page.screenshot({ path: "test-results/interessados-pre-cadastro.png" });
+});

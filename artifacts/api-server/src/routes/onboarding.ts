@@ -320,6 +320,32 @@ onboardingRouter.get("/clientes", async (req: Request, res: Response): Promise<v
   res.json(clients);
 });
 
+// ── GET /api/onboarding/pre-cadastros ────────────────────────────────────────
+// Somente leitura: clientes convidados que precisam completar o pré-cadastro, da clínica do colaborador.
+onboardingRouter.get("/pre-cadastros", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const clinic = await resolveOnboardingClinic(req, res);
+    if (!clinic) return;
+    const rows = await db.execute(sqlRaw`
+      SELECT id, name, phone, email, birth_date, sexo_biologico, address, pre_cadastro_completo_em
+      FROM clients
+      WHERE empresa_id = ${clinic.id} AND pre_cadastro_exigido = true AND deleted_at IS NULL
+      ORDER BY (pre_cadastro_completo_em IS NOT NULL), COALESCE(pre_cadastro_completo_em, updated_at) DESC
+      LIMIT 500`);
+    const itens = (rows.rows as Array<Record<string, unknown>>).map((r) => {
+      const faltam = [
+        !r.birth_date && "Nascimento", !r.phone && "Telefone", !r.email && "E-mail",
+        !r.sexo_biologico && "Sexo biológico", !r.address && "Endereço",
+      ].filter(Boolean) as string[];
+      return { id: r.id, nome: r.name, telefone: r.phone, email: r.email, completoEm: r.pre_cadastro_completo_em, faltam };
+    });
+    res.json({ clinicaNome: clinic.nome, itens });
+  } catch (err) {
+    res.status(500).json({ error: "Não foi possível listar os pré-cadastros." });
+    console.error("[Onboarding] pre-cadastros:", err instanceof Error ? err.message : err);
+  }
+});
+
 onboardingRouter.get("/minha-config", async (req: Request, res: Response): Promise<void> => {
   try {
     const row = await resolveOnboardingClinic(req, res);
