@@ -487,7 +487,7 @@ export default function Area() {
 //   senha      -> CPF + senha (Bloco D)
 //   trocar     -> troca obrigatoria no 1o acesso (senha provisoria)
 //   definir    -> definir/recuperar senha pelo link do e-mail (?definir=token)
-type LoginMode = "nascimento" | "senha" | "trocar" | "definir";
+type LoginMode = "nascimento" | "senha" | "trocar" | "definir" | "recuperar";
 
 // ---------------------------------------------------------------------------
 // CARIMBO DISCRETO — PADCON · Advanced Systems Architecture
@@ -645,6 +645,34 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<LoginMode>("nascimento");
+  const [codigoEnviado, setCodigoEnviado] = useState(false);
+  const [codigo, setCodigo] = useState("");
+
+  // Recuperar senha por código: pede o código (resposta sempre igual) e depois confere.
+  const pedirCodigo = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const res = await fetch(`${API_BASE}/api/area-paciente/codigo/solicitar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf: cpf.replace(/\D/g, "") }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Não foi possível enviar agora."); return; }
+      setCodigoEnviado(true);
+    } catch { setError("Erro de conexão. Tente novamente."); }
+    finally { setLoading(false); }
+  }, [cpf]);
+  const confirmarCodigo = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const res = await fetch(`${API_BASE}/api/area-paciente/codigo/confirmar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf: cpf.replace(/\D/g, ""), codigo: codigo.replace(/\D/g, "") }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Código inválido ou expirado."); return; }
+      setDefineToken(data.token); setMode("definir"); setCodigo(""); setCodigoEnviado(false);
+    } catch { setError("Erro de conexão. Tente novamente."); }
+    finally { setLoading(false); }
+  }, [cpf, codigo]);
 
   // Se o link do e-mail trouxe ?definir=<token>, abre direto a tela de definir
   // senha e limpa o token da URL (nao fica no historico).
@@ -824,6 +852,49 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
     );
   }
 
+  // --- Tela de recuperar senha por código ---
+  if (mode === "recuperar") {
+    return (
+      <LoginShell subtitle="RECUPERAR ACESSO">
+        <div className="panel-3d rounded-xl overflow-hidden" data-testid="recuperar-senha">
+          <div className="login-card-topbar px-5 py-4">
+            <div className="flex items-center gap-3">
+              <KeyRound className="w-5 h-5 text-accent" />
+              <h2 className="text-primary font-black text-sm uppercase tracking-widest">RECUPERAR SENHA</h2>
+            </div>
+            <p className="text-muted-foreground text-xs mt-1">Enviamos um código para o telefone do seu cadastro.</p>
+          </div>
+          <div className="login-card-body p-5 space-y-4">
+            <div>
+              <label className={LABEL_CLS}>CPF</label>
+              <input type="tel" inputMode="numeric" placeholder="000.000.000-00" value={cpf} disabled={codigoEnviado}
+                onChange={(e) => { setCpf(formatCpf(e.target.value)); setError(""); }} className={INPUT_CLS} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>CÓDIGO RECEBIDO</label>
+              <input type="tel" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} value={codigo} disabled={!codigoEnviado}
+                data-testid="campo-codigo"
+                onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && codigo.length === 6) void confirmarCodigo(); }} className={INPUT_CLS} />
+            </div>
+            <div className="h-12 text-xs text-muted-foreground overflow-hidden" role="status" aria-live="polite">
+              {codigoEnviado ? "Se o CPF estiver cadastrado, o código chegou no telefone do cadastro. Vale 10 minutos." : ""}
+            </div>
+            <LoginError message={error} />
+            <button onClick={codigoEnviado ? confirmarCodigo : pedirCodigo}
+              disabled={loading || (codigoEnviado ? codigo.length !== 6 : cpf.replace(/\D/g, "").length !== 11)}
+              data-testid="botao-recuperar"
+              className="btn-3d w-full h-12 flex items-center justify-center gap-2 text-sm font-black uppercase tracking-widest text-white">
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : codigoEnviado ? "CONFIRMAR CÓDIGO" : "ENVIAR CÓDIGO"}
+            </button>
+            <button onClick={() => { setCodigoEnviado(false); setCodigo(""); switchMode("senha"); }}
+              className="w-full text-center text-accent text-xs uppercase tracking-wider hover:text-primary">Voltar</button>
+          </div>
+        </div>
+      </LoginShell>
+    );
+  }
+
   // --- Tela de definir/recuperar senha pelo link do e-mail ---
   if (mode === "definir") {
     return (
@@ -953,6 +1024,12 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
           >
             {porSenha ? "Entrar com data de nascimento" : "Entrar com senha"}
           </button>
+          {porSenha && (
+            <button onClick={() => switchMode("recuperar")} data-testid="esqueci-senha"
+              className="w-full text-center text-accent text-xs uppercase tracking-wider hover:text-primary">
+              Esqueci minha senha
+            </button>
+          )}
 
           {modoTeste && (
             <div className="border-t border-dashed border-amber-400/60 pt-3">
