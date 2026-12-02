@@ -3,9 +3,7 @@
 // POST /area-paciente/codigo/confirmar  { cpf, codigo }  -> { token } para a tela "definir senha"
 import { Router, type IRouter, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
-import { sendWhatsappConformeJanela } from "../lib/whatsapp.js";
-import { getSecret } from "../lib/secure-settings.js";
-import { CONTENT_SID_RE } from "../lib/whatsapp-seguranca.js";
+import { enviarTextoEvolution } from "../lib/evolution.js";
 import { sendTelegram } from "../lib/telegram.js";
 import { sendGmailMessage } from "../lib/google-gmail.js";
 import { generateAccessToken } from "../lib/patient-auth.js";
@@ -38,11 +36,13 @@ export const entregarPorCanais: Entrega = async (dest, mensagem, clientId, codig
   };
   const tarefas: Promise<void>[] = [];
   if (dest.telefone) tarefas.push(tentar("whatsapp", async () => {
-    // Dentro da janela de 24 h vai texto livre; fora dela, só o modelo aprovado (cofre: twilio.templateCodigoAcesso).
-    const sid = (await getSecret("twilio.templateCodigoAcesso").catch(() => null)) ?? "";
-    const modelo = CONTENT_SID_RE.test(sid) ? { contentSid: sid, variaveis: { "1": codigo } } : undefined;
-    const r = await sendWhatsappConformeJanela(dest.telefone!, mensagem, { contexto: "codigo_acesso_cliente", clienteId: clientId, corpoParaLog: "[código de acesso omitido]", modelo });
-    return { ok: !!r.sent, motivo: r.sent ? undefined : r.error };
+    // WhatsApp pela Evolution API, da conta da PRÓPRIA clínica do cliente (isolamento multiclínica).
+    // A Evolution respeita a lista de homologação: contato fora dela é recusado ("contato_nao_autorizado").
+    if (!dest.empresaId) return { ok: false, motivo: "sem_clinica" };
+    const r = await enviarTextoEvolution(dest.empresaId, dest.telefone!, mensagem, "codigo_acesso_cliente", null);
+    // O código vale 10 minutos, mas não fica legível no histórico de conversa da clínica.
+    if (r.id) await pool.query("UPDATE evolution_mensagens SET corpo = replace(corpo, $3, '******') WHERE id = $1 AND empresa_id = $2", [r.id, dest.empresaId, codigo]).catch(() => undefined);
+    return { ok: r.accepted, motivo: r.accepted ? undefined : (r.error ?? "recusado") };
   }));
   if (dest.telegramChatId) tarefas.push(tentar("telegram", async () => {
     const r = await sendTelegram(dest.telegramChatId!, mensagem);

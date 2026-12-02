@@ -88,7 +88,6 @@ const GATEWAY_FIELDS: Record<GatewayProvider, GatewayFieldDef[]> = {
     { field: "accountSid", vaultKey: "twilio.accountSid", label: "Identificador da conta (Account SID)", envName: "TWILIO_ACCOUNT_SID", secret: true },
     { field: "authToken", vaultKey: "twilio.authToken", label: "Senha de acesso (Auth Token)", envName: "TWILIO_AUTH_TOKEN", secret: true },
     { field: "whatsappFrom", vaultKey: "twilio.whatsappFrom", label: "Número remetente do WhatsApp", envName: "TWILIO_WHATSAPP_FROM", secret: false },
-    { field: "templateCodigoAcesso", vaultKey: "twilio.templateCodigoAcesso", label: "Modelo aprovado do código de acesso (começa com HX)", envName: "TWILIO_TEMPLATE_CODIGO_ACESSO", secret: false },
   ],
   gupshup: [
     { field: "apiKey", vaultKey: "gupshup.apiKey", label: "Chave de API (API Key)", envName: "GUPSHUP_API_KEY", secret: true },

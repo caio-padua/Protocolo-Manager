@@ -12,7 +12,7 @@ export const TOKEN_DEFINIR_SENHA_MIN = 15;
 const SEGREDO = process.env.SESSION_SECRET || randomBytes(32).toString("hex");
 
 export interface Banco { query: (texto: string, valores?: unknown[]) => Promise<{ rows: any[]; rowCount?: number | null }> }
-export type Destino = { clinicaNome: string | null; telefone: string | null; email: string | null; telegramChatId: string | null };
+export type Destino = { empresaId: number | null; clinicaNome: string | null; telefone: string | null; email: string | null; telegramChatId: string | null };
 export type ResultadoCanal = { ok: boolean; motivo?: string };
 /** Entrega pelos canais disponíveis (WhatsApp, Telegram, e-mail). Devolve o resultado de cada canal tentado. */
 export type Entrega = (destino: Destino, mensagem: string, clientId: number, codigo: string) => Promise<Record<string, ResultadoCanal>>;
@@ -51,10 +51,11 @@ export async function solicitarCodigo(db: Banco, cpf: string, entregar: Entrega)
   const digitos = soDigitos(cpf);
   if (digitos.length !== 11) return "ignorado";
   const c = await db.query(
-    `SELECT c.id, c.phone, c.email, c.telegram_chat_id, (SELECT e.nome FROM empresas e WHERE e.id = c.empresa_id) AS clinica FROM clients c WHERE regexp_replace(coalesce(c.cpf,''),'[^0-9]','','g') = $1 AND c.deleted_at IS NULL LIMIT 2`, [digitos]);
+    `SELECT c.id, c.phone, c.email, c.telegram_chat_id, c.empresa_id, (SELECT e.nome FROM empresas e WHERE e.id = c.empresa_id) AS clinica FROM clients c WHERE regexp_replace(coalesce(c.cpf,''),'[^0-9]','','g') = $1 AND c.deleted_at IS NULL LIMIT 2`, [digitos]);
   if (c.rows.length !== 1) return "ignorado"; // sem cadastro ou CPF repetido: triagem humana, nunca adivinha
-  const { id, phone, email, telegram_chat_id, clinica } = c.rows[0] as { clinica: string | null; id: number; phone: string | null; email: string | null; telegram_chat_id: string | null };
+  const { id, phone, email, telegram_chat_id, clinica, empresa_id } = c.rows[0] as { empresa_id: number | null; clinica: string | null; id: number; phone: string | null; email: string | null; telegram_chat_id: string | null };
   const destino: Destino = {
+    empresaId: empresa_id ? Number(empresa_id) : null,
     clinicaNome: clinica ? String(clinica).slice(0, 80) : null,
     telefone: soDigitos(phone).length >= 10 ? String(phone) : null,
     email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,

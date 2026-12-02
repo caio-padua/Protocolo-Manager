@@ -127,7 +127,6 @@
 - [Prescrição — vínculo seguro](prescricao-vinculo-seguro.md) — nunca inferir por nome; conflito CPF/e-mail exige seleção humana, não primeiro resultado.
 - [Entrada em operação clínica](entrada-operacao-clinica.md) — primeiro uso real em paralelo ao sistema anterior; receitas e exames são prioridades, sem pressupor migração.
 - **Rascunhos clínicos** — [revalidação transitória](rascunho-revalidacao-transitoria.md) · [recuperação e emissão incerta](rascunhos-clinicos-recuperacao.md).
-- [Autonomia nos retornos das tarefas](autonomia-retornos-tarefas.md) — decidir questões técnicas de “Aguardando entrada” com foco comercial; ler a pergunta e confirmar o envio da resposta.
 - [Envio clínico com resultado incerto](envio-clinico-resultado-incerto.md) — reservas não expiram nem autorizam repetição automática; resposta perdida exige conferência, não nova chave.
 - [Comercialização multiempresa](comercializacao-multiempresa.md) — finalidade comercial exige isolamento real; correção local não certifica o sistema inteiro para várias clínicas.
 - [Fixtures de autenticação do colaborador](colaborador-auth-test-fixtures.md) — testes protegidos precisam simular sessão ativa completa e cada validação de autenticação executada na rota.
@@ -198,5 +197,5 @@
 - [Teste real Telegram Dayana/Carlúcia](teste-telegram-dayana-carlucia.md) — rota enviar-teste + três listas de autorização distintas; envio pelo Cockpit pausa a IA.
 - [Acolhimento e falhas de tarefa](acolhimento-primeiro-acesso.md) · [trava de tarefa](trava-tarefas-falha-alerta.md) — só login real conta; falha alerta sem apagar carimbo nem reenviar.
 - [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
-
-- [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp+Telegram+e-mail, modelo aprovado no cofre.
+- [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp (Evolution)+Telegram+e-mail.
+- [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
