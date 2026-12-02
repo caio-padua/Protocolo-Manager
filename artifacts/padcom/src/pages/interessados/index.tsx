@@ -103,14 +103,14 @@ export default function InteressadosPage() {
         </div>
       </header>
 
-      <nav aria-label="Origem do interessado" className="grid grid-cols-3 gap-3">
+      <nav aria-label="Origem do interessado" className="grid grid-cols-3 gap-2 sm:gap-3">
         {ABAS.map((a) => {
           const ativa = a.chave === aba; const Icone = a.icone;
           return (
             <button key={a.chave} type="button" aria-current={ativa ? "page" : undefined} data-testid={`aba-${a.chave}`}
               onClick={() => navegar(`/interessados/${a.chave}`)}
-              className={`${ativa ? "concave-3d" : "tecla-3d"} h-12 px-3 rounded-[6px] flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest`}>
-              <Icone className="w-3.5 h-3.5" />{a.rotulo}
+              className={`${ativa ? "concave-3d" : "tecla-3d"} h-14 sm:h-12 px-1 sm:px-3 rounded-[6px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 text-[8px] sm:text-[10px] font-black uppercase tracking-normal sm:tracking-widest`}>
+              <Icone className="hidden sm:block w-3.5 h-3.5" /><span className="truncate max-w-full">{a.rotulo}</span>
               <span className="min-w-[1.75rem] text-center">{contagem[a.chave] ?? "·"}</span>
             </button>
           );
