@@ -12,21 +12,21 @@ import router, { trocarEntregaCodigo, zerarLimitesCodigo } from "../routes/area-
 import { CODIGO_DIGITOS, CODIGO_MAX_TENTATIVAS, assinarCodigo } from "../lib/codigo-acesso-cliente";
 
 let banco: Awaited<ReturnType<typeof startIsolatedPostgres>>;
-const enviados: { tel: string; msg: string }[] = [];
+const enviados: { tel: string; msg: string; email: string | null; tg: string | null }[] = [];
 const app = express(); app.use(express.json()); app.use("/api", router);
 const CPF = "529.982.247-25";
 const ultimoCodigo = () => /(\d{6})/.exec(enviados.at(-1)!.msg)![1];
 
 beforeAll(async () => {
   banco = await startIsolatedPostgres(); h.pool = banco.pool;
-  await h.pool.query(`CREATE TABLE clients (id SERIAL PRIMARY KEY, name TEXT, cpf TEXT, phone TEXT, deleted_at TIMESTAMPTZ,
+  await h.pool.query(`CREATE TABLE clients (id SERIAL PRIMARY KEY, name TEXT, cpf TEXT, phone TEXT, email TEXT, telegram_chat_id TEXT, deleted_at TIMESTAMPTZ,
     password_set_token TEXT, password_set_token_expires_at TIMESTAMPTZ)`);
-  await h.pool.query(`INSERT INTO clients (name,cpf,phone) VALUES ('Sint A','52998224725','11999990001'),('Sint Sem Fone','11144477735',NULL),('Dup 1','00000000191','11999990002'),('Dup 2','00000000191','11999990003')`);
+  await h.pool.query(`INSERT INTO clients (name,cpf,phone,email,telegram_chat_id) VALUES ('Sint A','52998224725','11999990001','sint@teste.invalid','777'),('Sint Sem Fone','11144477735',NULL,NULL,NULL),('Dup 1','00000000191','11999990002',NULL,NULL),('Dup 2','00000000191','11999990003',NULL,NULL),('So Telegram','39053344705',NULL,NULL,'888')`);
 }, 120_000);
 afterAll(async () => { await banco?.stop(); });
 beforeEach(async () => {
   enviados.length = 0; zerarLimitesCodigo();
-  trocarEntregaCodigo(async (tel, msg) => { enviados.push({ tel, msg }); return { ok: true }; });
+  trocarEntregaCodigo(async (d, msg) => { enviados.push({ tel: d.telefone ?? "", msg, email: d.email, tg: d.telegramChatId }); return { whatsapp: { ok: true }, telegram: { ok: true } }; });
   await h.pool.query("DELETE FROM cliente_codigos_acesso").catch(() => {});
 });
 const pedir = (cpf = CPF) => request(app).post("/api/area-paciente/codigo/solicitar").send({ cpf });
@@ -37,8 +37,13 @@ describe("código de acesso do cliente", () => {
     const a = await pedir(); const b = await pedir("111.111.111-11");
     expect(a.status).toBe(200); expect(b.status).toBe(200); expect(a.body).toEqual(b.body);
     expect(enviados).toHaveLength(1); expect(enviados[0].tel).toBe("11999990001");
+    expect(enviados[0].email).toBe("sint@teste.invalid"); expect(enviados[0].tg).toBe("777");
   });
-  it("sem telefone ou CPF repetido: não envia", async () => {
+  it("cliente só com Telegram também recebe", async () => {
+    await pedir("390.533.447-05");
+    expect(enviados).toHaveLength(1); expect(enviados[0].tel).toBe(""); expect(enviados[0].tg).toBe("888");
+  });
+  it("sem nenhum canal ou CPF repetido: não envia", async () => {
     await pedir("111.444.777-35"); await pedir("000.000.001-91");
     expect(enviados).toHaveLength(0);
   });
@@ -75,9 +80,9 @@ describe("código de acesso do cliente", () => {
     expect((await confirmar(novo)).status).toBe(200);
   });
   it("entrega falha: grava o motivo e não vaza erro", async () => {
-    trocarEntregaCodigo(async () => ({ ok: false, motivo: "modo_teste_contato_nao_autorizado" }));
+    trocarEntregaCodigo(async () => ({ whatsapp: { ok: false, motivo: "modo_teste_contato_nao_autorizado" }, email: { ok: true } }));
     const r = await pedir(); expect(r.status).toBe(200);
-    expect((await h.pool.query("SELECT entrega FROM cliente_codigos_acesso")).rows[0].entrega).toBe("falhou:modo_teste_contato_nao_autorizado");
+    expect((await h.pool.query("SELECT entrega FROM cliente_codigos_acesso")).rows[0].entrega).toBe("whatsapp:falhou(modo_teste_contato_nao_autorizado),email:enviado");
   });
   it("formato inválido não chega ao banco", async () => {
     expect((await confirmar("12ab56")).status).toBe(400); expect((await confirmar("1".repeat(CODIGO_DIGITOS + 1))).status).toBe(400);

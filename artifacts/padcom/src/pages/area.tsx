@@ -862,7 +862,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
               <KeyRound className="w-5 h-5 text-accent" />
               <h2 className="text-primary font-black text-sm uppercase tracking-widest">RECUPERAR SENHA</h2>
             </div>
-            <p className="text-muted-foreground text-xs mt-1">Enviamos um código para o telefone do seu cadastro.</p>
+            <p className="text-muted-foreground text-xs mt-1">Enviamos um código por WhatsApp, Telegram e e-mail do seu cadastro.</p>
           </div>
           <div className="login-card-body p-5 space-y-4">
             <div>
@@ -878,7 +878,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
                 onKeyDown={(e) => { if (e.key === "Enter" && codigo.length === 6) void confirmarCodigo(); }} className={INPUT_CLS} />
             </div>
             <div className="h-12 text-xs text-muted-foreground overflow-hidden" role="status" aria-live="polite">
-              {codigoEnviado ? "Se o CPF estiver cadastrado, o código chegou no telefone do cadastro. Vale 10 minutos." : ""}
+              {codigoEnviado ? "Se o CPF estiver cadastrado, o código foi enviado pelos canais do cadastro. Vale 10 minutos." : ""}
             </div>
             <LoginError message={error} />
             <button onClick={codigoEnviado ? confirmarCodigo : pedirCodigo}

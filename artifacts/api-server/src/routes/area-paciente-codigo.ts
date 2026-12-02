@@ -4,6 +4,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import { sendWhatsapp } from "../lib/whatsapp.js";
+import { sendTelegram } from "../lib/telegram.js";
+import { sendGmailMessage } from "../lib/google-gmail.js";
 import { generateAccessToken } from "../lib/patient-auth.js";
 import { criarTabelaCodigos, solicitarCodigo, confirmarCodigo, type Entrega } from "../lib/codigo-acesso-cliente.js";
 
@@ -26,13 +28,32 @@ function estourou(chave: string, max: number, ms: number): boolean {
 export function zerarLimitesCodigo(): void { janelas.clear(); }
 const ipDe = (req: Request) => req.ip || req.socket.remoteAddress || "desconhecido";
 
-export const entregarPorWhatsapp: Entrega = async (telefone, mensagem, clientId) => {
-  const r = await sendWhatsapp(telefone, mensagem, { contexto: "codigo_acesso_cliente", clienteId: clientId, corpoParaLog: "[código de acesso omitido]" });
-  return { ok: !!r.sent, motivo: r.sent ? undefined : r.error };
+/** Tenta todos os canais que o cliente tem (WhatsApp, Telegram, e-mail); falha de um não impede os outros. */
+export const entregarPorCanais: Entrega = async (dest, mensagem, clientId) => {
+  const out: Record<string, { ok: boolean; motivo?: string }> = {};
+  const tentar = async (canal: string, f: () => Promise<{ ok: boolean; motivo?: string }>) => {
+    out[canal] = await f().catch((e) => ({ ok: false, motivo: String(e?.message ?? e).slice(0, 40) }));
+  };
+  const tarefas: Promise<void>[] = [];
+  if (dest.telefone) tarefas.push(tentar("whatsapp", async () => {
+    const r = await sendWhatsapp(dest.telefone!, mensagem, { contexto: "codigo_acesso_cliente", clienteId: clientId, corpoParaLog: "[código de acesso omitido]" });
+    return { ok: !!r.sent, motivo: r.sent ? undefined : r.error };
+  }));
+  if (dest.telegramChatId) tarefas.push(tentar("telegram", async () => {
+    const r = await sendTelegram(dest.telegramChatId!, mensagem);
+    return { ok: !!r.sent && !r.mock, motivo: r.mock ? "sem_token" : r.sent ? undefined : r.error };
+  }));
+  if (dest.email) tarefas.push(tentar("email", async () => {
+    const html = `<p style="font-family:Arial,sans-serif;font-size:16px">${mensagem.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`;
+    const r = await sendGmailMessage({ to: dest.email!, subject: "Seu código de acesso", html });
+    return { ok: !!r.success, motivo: r.success ? undefined : r.error };
+  }));
+  await Promise.all(tarefas);
+  return out;
 };
 
-const MSG = "Se o CPF estiver cadastrado, enviamos um código para o telefone do cadastro.";
-let entrega: Entrega = entregarPorWhatsapp;
+const MSG = "Se o CPF estiver cadastrado, enviamos um código pelos canais do cadastro (WhatsApp, Telegram e e-mail).";
+let entrega: Entrega = entregarPorCanais;
 /** Só para testes: troca o envio por um simulado. */
 export function trocarEntregaCodigo(e: Entrega): void { entrega = e; }
 
