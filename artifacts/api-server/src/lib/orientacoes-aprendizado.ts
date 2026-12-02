@@ -23,7 +23,7 @@ export async function aplicarMigracaoAliases(exec: { execute(q: ReturnType<typeo
 export interface OrientacaoBusca extends OrientacaoAprovada { status: string; categoria: string | null; subcategoria: string | null; }
 
 export async function carregarParaBusca(empresaId: number, incluirRascunhos: boolean): Promise<OrientacaoBusca[]> {
-  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' ') AS pe, resposta, status, categoria, subcategoria
+  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' | ') AS pe, resposta, status, categoria, subcategoria
     FROM orientacoes_aprovadas WHERE empresa_id=${empresaId}
       AND ${incluirRascunhos ? sql`status IN ('aprovada','rascunho')` : sql`status='aprovada'`} ORDER BY id`);
   return (r.rows as { id: number | string; tema: string; pe: string; resposta: string; status: string; categoria: string | null; subcategoria: string | null }[])

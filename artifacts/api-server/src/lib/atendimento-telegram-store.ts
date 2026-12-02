@@ -274,7 +274,7 @@ export function depsReaisAtendimento(
       return r.rows.length > 0;
     },
     carregarOrientacoes: async (eid) => {
-      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' ') AS perguntas_exemplo, resposta FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY id`);
+      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' | ') AS perguntas_exemplo, resposta FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY id`);
       return (r.rows as { id: number | string; tema: string; perguntas_exemplo: string; resposta: string }[]).map((x) => ({
         id: Number(x.id), tema: x.tema, perguntasExemplo: x.perguntas_exemplo, resposta: x.resposta,
       }));

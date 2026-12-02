@@ -103,11 +103,15 @@ export interface Candidata { orientacao: OrientacaoAprovada; pontos: number; }
 export function candidatas(texto: string, orientacoes: OrientacaoAprovada[], max = 5): Candidata[] {
   const msg = tokens(texto);
   if (msg.size === 0) return [];
+  const alvos = orientacoes.map((o) => tokens(`${o.tema} ${o.perguntasExemplo}`));
+  const pergunta = normalizar(texto);
+  const exata = (o: OrientacaoAprovada) => pergunta.length >= 6 && o.perguntasExemplo.split(/[,|\n]/).some((x) => normalizar(x) === pergunta);
   return orientacoes
-    .map((o) => {
-      const alvo = tokens(`${o.tema} ${o.perguntasExemplo}`);
+    .map((o, i) => {
       let pontos = 0;
-      for (const w of msg) if (alvo.has(w)) pontos++;
+      for (const w of msg) if (alvos[i].has(w)) pontos++;
+      /* Pergunta idêntica a um exemplo ou apelido (alias) já aceito: casamento exato vence empates. */
+      if (exata(o)) pontos += 100;
       return { orientacao: o, pontos };
     })
     .filter((c) => c.pontos > 0)
