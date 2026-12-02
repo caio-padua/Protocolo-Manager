@@ -8,6 +8,7 @@ import { Router, type Request, type Response } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { verifyCollaboratorToken } from "../lib/collaborator-auth";
+import { listarLacunas, sugerirOrientacao, adicionarAlias } from "../lib/orientacoes-aprendizado";
 import { LIMITE_RESPOSTA, LIMITE_TOM, CATEGORIAS, validarCategoria, normalizarQuebras, marcadoresPendentes } from "../lib/orientacao-texto";
 import { lerConfigAtendimento, pausarParaHumano, devolverParaIA } from "../lib/atendimento-telegram-store";
 
@@ -45,7 +46,25 @@ function idDe(req: Request): number | null {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
-function validar(body: unknown): { tema: string; perguntasExemplo: string; resposta: string; cat: { categoria: string | null; subcategoria: string | null } | undefined } | string {
+function aliasesSql(a: string[]) {
+  return sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(a)}::jsonb))`;
+}
+
+function lerAliases(v: unknown): string[] | string {
+  if (!Array.isArray(v)) return "aliases deve ser uma lista de textos";
+  const out: string[] = [];
+  for (const x of v) {
+    if (typeof x !== "string") return "aliases deve conter só textos";
+    const t = x.trim().replace(/\s+/g, " ");
+    if (!t) continue;
+    if (t.length > 120) return "cada alias: no máximo 120 caracteres";
+    if (!out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  }
+  if (out.length > 60) return "no máximo 60 aliases por orientação";
+  return out;
+}
+
+function validar(body: unknown): { tema: string; perguntasExemplo: string; resposta: string; cat: { categoria: string | null; subcategoria: string | null } | undefined; aliases: string[] | undefined } | string {
   const b = (body ?? {}) as Record<string, unknown>;
   const tema = typeof b.tema === "string" ? b.tema.trim() : "";
   const perguntasExemplo = typeof b.perguntasExemplo === "string" ? b.perguntasExemplo.trim() : "";
@@ -60,7 +79,9 @@ function validar(body: unknown): { tema: string; perguntasExemplo: string; respo
     if (typeof c === "string") return c;
     cat = c;
   }
-  return { tema, perguntasExemplo, resposta, cat };
+  let aliases: string[] | undefined;
+  if ("aliases" in b) { const a = lerAliases(b.aliases); if (typeof a === "string") return a; aliases = a; }
+  return { tema, perguntasExemplo, resposta, cat, aliases };
 }
 
 // ── Tom de voz da assistente (por clínica). Guia de estilo para a equipe; a IA nunca redige texto ao paciente. ──
@@ -122,10 +143,36 @@ router.post("/duvidas-orientacoes/propostas-internas", async (req, res): Promise
   res.status(201).json({ id: Number((r.rows[0] as { id: number | string }).id), status: "pendente_revisao" });
 });
 
+router.get("/duvidas-orientacoes/lacunas", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  res.json({ lacunas: await listarLacunas(q.empresaId) });
+});
+
+router.post("/duvidas-orientacoes/sugerir", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  const pergunta = typeof req.body?.pergunta === "string" ? req.body.pergunta.trim() : "";
+  if (pergunta.length < 3 || pergunta.length > 300) { res.status(400).json({ error: "pergunta deve ter de 3 a 300 caracteres" }); return; }
+  res.json(await sugerirOrientacao(q.empresaId, pergunta));
+});
+
+router.post("/duvidas-orientacoes/:id/aliases", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  const id = idDe(req);
+  const alias = typeof req.body?.alias === "string" ? req.body.alias.trim().replace(/\s+/g, " ") : "";
+  if (!id) { res.status(400).json({ error: "id inválido" }); return; }
+  if (alias.length < 3 || alias.length > 120) { res.status(400).json({ error: "alias deve ter de 3 a 120 caracteres" }); return; }
+  const ok = await adicionarAlias(q.empresaId, id, alias, "manual", null);
+  if (!ok) { res.status(404).json({ error: "orientação não encontrada" }); return; }
+  res.status(201).json({ ok: true });
+});
+
 router.get("/duvidas-orientacoes", async (req, res): Promise<void> => {
   const q = await resolverQuem(req, res);
   if (!q) return;
-  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo AS "perguntasExemplo", resposta, categoria, subcategoria, status, aprovado_por AS "aprovadoPor", aprovado_em AS "aprovadoEm", atualizado_em AS "atualizadoEm"
+  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo AS "perguntasExemplo", aliases, resposta, categoria, subcategoria, status, aprovado_por AS "aprovadoPor", aprovado_em AS "aprovadoEm", atualizado_em AS "atualizadoEm"
     FROM orientacoes_aprovadas WHERE empresa_id = ${q.empresaId} ORDER BY status, id DESC`);
   res.json({ orientacoes: r.rows, podeAprovar: q.medico, categorias: CATEGORIAS, clinica: await nomeDaClinica(q.empresaId) });
 });
@@ -135,8 +182,8 @@ router.post("/duvidas-orientacoes", async (req, res): Promise<void> => {
   if (!q) return;
   const v = validar(req.body);
   if (typeof v === "string") { res.status(400).json({ error: v }); return; }
-  const r = await db.execute(sql`INSERT INTO orientacoes_aprovadas (empresa_id, tema, perguntas_exemplo, resposta, criado_por, categoria, subcategoria)
-    VALUES (${q.empresaId}, ${v.tema}, ${v.perguntasExemplo}, ${v.resposta}, ${q.professionalId}, ${v.cat?.categoria ?? null}, ${v.cat?.subcategoria ?? null}) RETURNING id`);
+  const r = await db.execute(sql`INSERT INTO orientacoes_aprovadas (empresa_id, tema, perguntas_exemplo, resposta, criado_por, categoria, subcategoria, aliases)
+    VALUES (${q.empresaId}, ${v.tema}, ${v.perguntasExemplo}, ${v.resposta}, ${q.professionalId}, ${v.cat?.categoria ?? null}, ${v.cat?.subcategoria ?? null}, ${v.aliases ?? []}::text[]) RETURNING id`);
   res.status(201).json({ id: Number((r.rows[0] as { id: number | string }).id), status: "rascunho" });
 });
 
@@ -153,6 +200,7 @@ router.put("/duvidas-orientacoes/:id", async (req, res): Promise<void> => {
   const r = await db.execute(sql`UPDATE orientacoes_aprovadas
     SET tema=${v.tema}, perguntas_exemplo=${v.perguntasExemplo}, resposta=${v.resposta},
         categoria = ${v.cat ? v.cat.categoria : sql`categoria`}, subcategoria = ${v.cat ? v.cat.subcategoria : sql`subcategoria`},
+        aliases = ${v.aliases ? aliasesSql(v.aliases) : sql`aliases`},
         status = CASE WHEN status='aprovada' AND ${mudou} THEN 'rascunho' ELSE status END,
         aprovado_por = CASE WHEN status='aprovada' AND ${mudou} THEN NULL ELSE aprovado_por END,
         aprovado_em = CASE WHEN status='aprovada' AND ${mudou} THEN NULL ELSE aprovado_em END,

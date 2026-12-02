@@ -92,7 +92,9 @@ export function ehPedidoApresentacao(texto: string): boolean {
 const STOP = new Set(["para", "como", "qual", "quais", "quando", "onde", "porque", "pelo", "pela", "uma", "uns", "umas", "isso", "esse", "essa", "este", "esta", "meu", "minha", "tenho", "estou", "fazer", "posso", "preciso", "gostaria", "saber", "sobre", "voce", "voces", "nao", "mais", "muito", "tem", "ser", "que", "com", "dos", "das", "por", "ola", "bom", "dia", "tarde", "noite"]);
 
 function tokens(t: string): Set<string> {
-  return new Set(normalizar(t).split(" ").filter((w) => w.length >= 4 && !STOP.has(w)));
+  /* Radical simples: tira plural e corta em 6 letras, para "receita/receitas" e "atrasar/atrasado" se encontrarem. */
+  const radical = (w: string) => (w.length > 6 ? w.slice(0, 6) : w.replace(/s$/, ""));
+  return new Set(normalizar(t).split(" ").filter((w) => w.length >= 4 && !STOP.has(w)).map(radical));
 }
 
 export interface Candidata { orientacao: OrientacaoAprovada; pontos: number; }

@@ -31,6 +31,7 @@ import {
   registrarResolucaoTelegram,
   registrarUsoFaqAprendida,
 } from "./telegram-aprendiz";
+import { aplicarMigracaoAliases } from "./orientacoes-aprendizado";
 import { planejarAgendamentoCliente, aplicarMigracaoAgendamentoTelegram } from "./telegram-agendamento-store";
 import { criarConferenteLeitura, textoSeguroParaInterpretar } from "./telegram-interprete";
 import { migrarBaseGlobal } from "./base-global-intencoes";
@@ -95,6 +96,7 @@ export async function aplicarMigracaoAtendimento(exec: ExecutorAtendimento): Pro
   /* Categorias (aditivo; registros antigos ficam sem categoria) e tom de voz por clínica */
   await exec.execute(sql`ALTER TABLE orientacoes_aprovadas ADD COLUMN IF NOT EXISTS categoria TEXT`);
   await exec.execute(sql`ALTER TABLE orientacoes_aprovadas ADD COLUMN IF NOT EXISTS subcategoria TEXT`);
+  await aplicarMigracaoAliases(exec);
   /* Propostas internas: ideias clínicas em revisão. NUNCA são orientação, nunca são usadas pela IA nem enviadas. */
   await exec.execute(sql`
     CREATE TABLE IF NOT EXISTS orientacoes_propostas_internas (
@@ -272,7 +274,7 @@ export function depsReaisAtendimento(
       return r.rows.length > 0;
     },
     carregarOrientacoes: async (eid) => {
-      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo, resposta FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY id`);
+      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' ') AS perguntas_exemplo, resposta FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY id`);
       return (r.rows as { id: number | string; tema: string; perguntas_exemplo: string; resposta: string }[]).map((x) => ({
         id: Number(x.id), tema: x.tema, perguntasExemplo: x.perguntas_exemplo, resposta: x.resposta,
       }));
