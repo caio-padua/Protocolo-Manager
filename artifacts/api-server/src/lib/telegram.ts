@@ -254,7 +254,8 @@ export async function sendTelegram(
       return { sent: false, mock: false, error: "telegram_resultado_invalido" };
     }
     return { sent: true, mock: false, messageId: data.result.message_id };
-  } catch {
+  } catch (e) {
+    logger.warn({ nome: (e as Error)?.name, causa: String((e as { cause?: { code?: unknown } })?.cause?.code ?? "") }, "[telegram] sendMessage falhou (rede/tempo)");
     return { sent: false, mock: false, error: "telegram_falha_de_rede_ou_timeout" };
   }
 }

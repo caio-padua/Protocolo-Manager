@@ -199,3 +199,4 @@
 - [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
 - [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp (Evolution)+Telegram+e-mail.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
+- [Cliente sem resposta — diagnóstico](atendimento-sem-resposta-diagnostico.md) — modo humano, número repetido e scripts de simulação de entrada.
