@@ -12,10 +12,10 @@ export const TOKEN_DEFINIR_SENHA_MIN = 15;
 const SEGREDO = process.env.SESSION_SECRET || randomBytes(32).toString("hex");
 
 export interface Banco { query: (texto: string, valores?: unknown[]) => Promise<{ rows: any[]; rowCount?: number | null }> }
-export type Destino = { telefone: string | null; email: string | null; telegramChatId: string | null };
+export type Destino = { clinicaNome: string | null; telefone: string | null; email: string | null; telegramChatId: string | null };
 export type ResultadoCanal = { ok: boolean; motivo?: string };
 /** Entrega pelos canais disponíveis (WhatsApp, Telegram, e-mail). Devolve o resultado de cada canal tentado. */
-export type Entrega = (destino: Destino, mensagem: string, clientId: number) => Promise<Record<string, ResultadoCanal>>;
+export type Entrega = (destino: Destino, mensagem: string, clientId: number, codigo: string) => Promise<Record<string, ResultadoCanal>>;
 
 export const soDigitos = (v: unknown): string => (typeof v === "string" ? v.replace(/\D/g, "") : "");
 
@@ -51,10 +51,11 @@ export async function solicitarCodigo(db: Banco, cpf: string, entregar: Entrega)
   const digitos = soDigitos(cpf);
   if (digitos.length !== 11) return "ignorado";
   const c = await db.query(
-    `SELECT id, phone, email, telegram_chat_id FROM clients WHERE regexp_replace(coalesce(cpf,''),'[^0-9]','','g') = $1 AND deleted_at IS NULL LIMIT 2`, [digitos]);
+    `SELECT c.id, c.phone, c.email, c.telegram_chat_id, (SELECT e.nome FROM empresas e WHERE e.id = c.empresa_id) AS clinica FROM clients c WHERE regexp_replace(coalesce(c.cpf,''),'[^0-9]','','g') = $1 AND c.deleted_at IS NULL LIMIT 2`, [digitos]);
   if (c.rows.length !== 1) return "ignorado"; // sem cadastro ou CPF repetido: triagem humana, nunca adivinha
-  const { id, phone, email, telegram_chat_id } = c.rows[0] as { id: number; phone: string | null; email: string | null; telegram_chat_id: string | null };
+  const { id, phone, email, telegram_chat_id, clinica } = c.rows[0] as { clinica: string | null; id: number; phone: string | null; email: string | null; telegram_chat_id: string | null };
   const destino: Destino = {
+    clinicaNome: clinica ? String(clinica).slice(0, 80) : null,
     telefone: soDigitos(phone).length >= 10 ? String(phone) : null,
     email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
     telegramChatId: telegram_chat_id ? String(telegram_chat_id) : null,
@@ -68,7 +69,7 @@ export async function solicitarCodigo(db: Banco, cpf: string, entregar: Entrega)
     `INSERT INTO cliente_codigos_acesso (client_id, codigo_hash, expira_em)
      VALUES ($1, $2, NOW() + ($3 || ' minutes')::interval) RETURNING id`,
     [id, assinarCodigo(id, codigo), String(CODIGO_VALIDADE_MIN)]);
-  const r = await entregar(destino, `Seu código de acesso é ${codigo}. Vale por ${CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém.`, id)
+  const r = await entregar(destino, `${destino.clinicaNome ? destino.clinicaNome + ': s' : 'S'}eu código de acesso é ${codigo}. Vale por ${CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém.`, id, codigo)
     .catch(() => ({ geral: { ok: false, motivo: "erro" } } as Record<string, ResultadoCanal>));
   const resumo = Object.entries(r).map(([canal, x]) => `${canal}:${x.ok ? "enviado" : `falhou(${(x.motivo ?? "erro").slice(0, 40)})`}`).join(",");
   await db.query("UPDATE cliente_codigos_acesso SET entrega = $2, canal = $3 WHERE id = $1",

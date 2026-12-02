@@ -3,7 +3,9 @@
 // POST /area-paciente/codigo/confirmar  { cpf, codigo }  -> { token } para a tela "definir senha"
 import { Router, type IRouter, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
-import { sendWhatsapp } from "../lib/whatsapp.js";
+import { sendWhatsappConformeJanela } from "../lib/whatsapp.js";
+import { getSecret } from "../lib/secure-settings.js";
+import { CONTENT_SID_RE } from "../lib/whatsapp-seguranca.js";
 import { sendTelegram } from "../lib/telegram.js";
 import { sendGmailMessage } from "../lib/google-gmail.js";
 import { generateAccessToken } from "../lib/patient-auth.js";
@@ -29,14 +31,17 @@ export function zerarLimitesCodigo(): void { janelas.clear(); }
 const ipDe = (req: Request) => req.ip || req.socket.remoteAddress || "desconhecido";
 
 /** Tenta todos os canais que o cliente tem (WhatsApp, Telegram, e-mail); falha de um não impede os outros. */
-export const entregarPorCanais: Entrega = async (dest, mensagem, clientId) => {
+export const entregarPorCanais: Entrega = async (dest, mensagem, clientId, codigo) => {
   const out: Record<string, { ok: boolean; motivo?: string }> = {};
   const tentar = async (canal: string, f: () => Promise<{ ok: boolean; motivo?: string }>) => {
     out[canal] = await f().catch((e) => ({ ok: false, motivo: String(e?.message ?? e).slice(0, 40) }));
   };
   const tarefas: Promise<void>[] = [];
   if (dest.telefone) tarefas.push(tentar("whatsapp", async () => {
-    const r = await sendWhatsapp(dest.telefone!, mensagem, { contexto: "codigo_acesso_cliente", clienteId: clientId, corpoParaLog: "[código de acesso omitido]" });
+    // Dentro da janela de 24 h vai texto livre; fora dela, só o modelo aprovado (cofre: twilio.templateCodigoAcesso).
+    const sid = (await getSecret("twilio.templateCodigoAcesso").catch(() => null)) ?? "";
+    const modelo = CONTENT_SID_RE.test(sid) ? { contentSid: sid, variaveis: { "1": codigo } } : undefined;
+    const r = await sendWhatsappConformeJanela(dest.telefone!, mensagem, { contexto: "codigo_acesso_cliente", clienteId: clientId, corpoParaLog: "[código de acesso omitido]", modelo });
     return { ok: !!r.sent, motivo: r.sent ? undefined : r.error };
   }));
   if (dest.telegramChatId) tarefas.push(tentar("telegram", async () => {
@@ -45,7 +50,7 @@ export const entregarPorCanais: Entrega = async (dest, mensagem, clientId) => {
   }));
   if (dest.email) tarefas.push(tentar("email", async () => {
     const html = `<p style="font-family:Arial,sans-serif;font-size:16px">${mensagem.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`;
-    const r = await sendGmailMessage({ to: dest.email!, subject: "Seu código de acesso", html });
+    const r = await sendGmailMessage({ to: dest.email!, subject: dest.clinicaNome ? `${dest.clinicaNome} — seu código de acesso` : "Seu código de acesso", html });
     return { ok: !!r.success, motivo: r.success ? undefined : r.error };
   }));
   await Promise.all(tarefas);

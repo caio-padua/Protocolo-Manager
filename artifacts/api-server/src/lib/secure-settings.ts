@@ -63,6 +63,7 @@ const ENV_FALLBACK: Record<string, string> = {
   "twilio.accountSid": "TWILIO_ACCOUNT_SID",
   "twilio.authToken": "TWILIO_AUTH_TOKEN",
   "twilio.whatsappFrom": "TWILIO_WHATSAPP_FROM",
+  "twilio.templateCodigoAcesso": "TWILIO_TEMPLATE_CODIGO_ACESSO",
   // Destino de alerta ao CEO e token do bot — ganharam campo proprio na tela
   // Comunicacao Digital (Art. 65: nenhuma chave mora so no ambiente).
   "twilio.ceoWhatsapp": "CEO_WHATSAPP",
