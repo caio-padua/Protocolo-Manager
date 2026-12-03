@@ -16,6 +16,7 @@ export function ensureClienteMedicacoes(): Promise<void> {
       await criarTabelaSessoes(pool);
       await criarTabelaContasExcluidas(pool);
       await criarTabelaNotasFiscais(pool);
+      await pool.query("ALTER TABLE empresas ADD COLUMN IF NOT EXISTS area_atuacao TEXT");
     })().catch((err) => {
       _ready = null;
       throw err;

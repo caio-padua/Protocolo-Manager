@@ -9,7 +9,7 @@ import { PlacaTitulo } from "@/components/ui/placa-titulo";
  * 1) fiscal/CNAE, 2) assistencial (CNES/Anvisa), 3) grau de complexidade (Anvisa).
  * Os valores de `classificacaoAssistencial` e `grauComplexidade` são espelhados no servidor (routes/empresas.ts).
  */
-export type CampoClassificacao = "tipoUnidade" | "classificacaoAssistencial" | "grauComplexidade" | "cnae";
+export type CampoClassificacao = "tipoUnidade" | "areaAtuacao" | "classificacaoAssistencial" | "grauComplexidade" | "cnae";
 
 export interface OpcaoClassificacao {
   valor: string;
@@ -34,6 +34,18 @@ export const EIXOS_CLASSIFICACAO: EixoClassificacao[] = [
       { valor: "CLINICA", rotulo: "Clínica", explicacao: "Atende pessoas: consultas, procedimentos e acompanhamento." },
       { valor: "LABORATORIO", rotulo: "Laboratório", explicacao: "Coleta e analisa exames. Pode ter posto de coleta que só recolhe o material e envia para análise." },
       { valor: "OUTRO", rotulo: "Outro", explicacao: "Empresa clínica que não se encaixa nas duas anteriores. Escolha só se tiver certeza." },
+    ],
+  },
+  {
+    campo: "areaAtuacao", titulo: "Área de atuação", dica: "decide o conselho profissional (CRM, CRO, CREFITO...)", obrigatorio: false,
+    opcoes: [
+      { valor: "medicina", rotulo: "Medicina", explicacao: "Conselho: CRM. Consultas, procedimentos e protocolos médicos." },
+      { valor: "odontologia", rotulo: "Odontologia", explicacao: "Conselho: CRO. Tratamentos dentários e da boca." },
+      { valor: "fisioterapia", rotulo: "Fisioterapia", explicacao: "Conselho: CREFITO. Reabilitação e movimento." },
+      { valor: "nutricao", rotulo: "Nutrição", explicacao: "Conselho: CRN. Dieta e acompanhamento alimentar." },
+      { valor: "psicologia", rotulo: "Psicologia", explicacao: "Conselho: CRP. Atendimento psicológico." },
+      { valor: "enfermagem", rotulo: "Enfermagem", explicacao: "Conselho: COREN. Cuidados e aplicações de enfermagem." },
+      { valor: "outra", rotulo: "Outra", explicacao: "Área que não se encaixa nas anteriores. Escolha só se tiver certeza." },
     ],
   },
   {

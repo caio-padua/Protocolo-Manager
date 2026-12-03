@@ -7,7 +7,7 @@ import {
   UpdateESignatureSettingsBody,
 } from "@workspace/api-zod";
 import { db, professionalsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   normalizeMatriz,
   permissoesDefault,
@@ -315,6 +315,40 @@ router.get("/settings/certificate", requireCollaborator, async (req, res): Promi
       : Promise.resolve({ state: "missing", validFrom: null, validTo: null }),
   ]);
   res.json({ ...stored, ...validity, professionalType: professional?.professionalType ?? null });
+});
+
+// Espelho de certificados por empresa (SOMENTE LEITURA). Nada e digitado aqui: cada certificado
+// vive no cadastro da empresa (e-CNPJ) ou do profissional (e-CPF). Empresa da sessao; dono da plataforma ve todas.
+router.get("/settings/certificates-overview", requireCollaborator, async (req, res): Promise<void> => {
+  const empresaSessao = sessionEmpresaId(req);
+  const dono = Boolean(req.tenantContext?.isPlatformOwner);
+  if (!dono && !empresaSessao) { res.status(403).json({ error: "Empresa da sessão não identificada." }); return; }
+  const filtro = dono ? sql`` : sql`WHERE e.id = ${empresaSessao}`;
+  const emp = await db.execute(sql`SELECT e.id, e.nome, e.cnpj, e.area_atuacao, e.cert_tipo, e.cert_status, e.cert_validade, e.cert_file_name
+    FROM empresas e ${filtro} ORDER BY e.nome`);
+  const vinc = await db.execute(sql`SELECT p.id, p.name, p.cpf, p.professional_type, x.empresa_id
+    FROM professionals p
+    JOIN (SELECT id AS professional_id, empresa_id FROM professionals WHERE empresa_id IS NOT NULL
+          UNION SELECT professional_id, empresa_id FROM professional_empresas) x ON x.professional_id = p.id
+    WHERE p.active = true`);
+  const porProf = new Map<number, { state: string; validTo: string | null; arquivo: string | null }>();
+  for (const v of vinc.rows as Array<{ id: number; cpf: string | null; professional_type: string }>) {
+    if (porProf.has(v.id)) continue;
+    const [guardado, validade] = await Promise.all([
+      getCertificateStatus(v.id),
+      getPrescriptionCertificateStatus(v.id, v.cpf ?? null).catch(() => ({ state: "unavailable", validTo: null })),
+    ]);
+    porProf.set(v.id, { state: guardado.isSet ? (validade as { state: string }).state : "missing", validTo: (validade as { validTo: string | null }).validTo ?? null, arquivo: guardado.fileName });
+  }
+  res.json({
+    empresas: (emp.rows as Array<Record<string, unknown>>).map((e) => ({
+      id: e.id, nome: e.nome, cnpj: e.cnpj, areaAtuacao: e.area_atuacao,
+      ecnpj: { cadastrado: Boolean(e.cert_file_name), arquivo: e.cert_file_name ?? null, validade: e.cert_validade ?? null, status: e.cert_status ?? null },
+      profissionais: (vinc.rows as Array<{ id: number; name: string; professional_type: string; empresa_id: number }>)
+        .filter((v) => v.empresa_id === e.id && (v.professional_type === "medico" || (porProf.get(v.id)?.state ?? "missing") !== "missing"))
+        .map((v) => ({ id: v.id, nome: v.name, tipo: v.professional_type, ecpf: porProf.get(v.id) ?? { state: "missing", validTo: null, arquivo: null } })),
+    })),
+  });
 });
 
 // Upload do .pfx (multipart): campo "file" + "password" (+ opcional "cpf").

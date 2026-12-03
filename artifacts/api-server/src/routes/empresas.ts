@@ -69,7 +69,7 @@ function sanitizarEmpresa(row: EmpresaRow) {
 
 // Todos os campos editáveis da tabela empresas (exceto credenciais — essas têm rota própria)
 const CAMPOS_EMPRESA = [
-  "nome","nomeFantasia","razaoSocial","nick","cnpj","tipo","tipoUnidade","classificacaoAssistencial","grauComplexidade","status","ativa","donoNome","slug","areaUrl","timezone",
+  "nome","nomeFantasia","razaoSocial","nick","cnpj","tipo","tipoUnidade","classificacaoAssistencial","grauComplexidade","areaAtuacao","status","ativa","donoNome","slug","areaUrl","timezone",
   // Fiscal/Jurídico
   "cnae","cnaeDescricao","cnaesSecundarios","naturezaJuridica","regimeTributario",
   "inscricaoEstadual","inscricaoMunicipal","dataAbertura","capitalSocial",
@@ -422,12 +422,14 @@ const REGIMES_TRIBUTARIOS_VALIDOS = new Set([
 // Classificacao (estudo do CEO): valores aceitos. Lista espelhada em pages/cadastros/empresas.tsx (mexeu num, mexa no outro).
 const CLASSIFICACAO_ASSISTENCIAL = new Set(["consultorio_isolado", "clinica_especializada", "policlinica"]);
 const GRAU_COMPLEXIDADE = new Set(["I", "II", "III_IV"]);
+const AREA_ATUACAO = new Set(["medicina", "odontologia", "fisioterapia", "nutricao", "psicologia", "enfermagem", "outra"]);
 
 /** Valida e normaliza ("" vira null) os dois campos de classificacao. Devolve a mensagem de erro, se houver. */
 function validarClassificacao(body: Record<string, unknown>): string | null {
   for (const [campo, aceitos, nome] of [
     ["classificacaoAssistencial", CLASSIFICACAO_ASSISTENCIAL, "classificação assistencial"],
     ["grauComplexidade", GRAU_COMPLEXIDADE, "grau de complexidade"],
+    ["areaAtuacao", AREA_ATUACAO, "área de atuação"],
   ] as const) {
     const v = body[campo];
     if (v === undefined) continue;

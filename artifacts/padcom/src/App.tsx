@@ -78,6 +78,7 @@ const PaxCarePlanosPage = lazy(() => import("@/pages/paxcare-planos"));
 const CentralBoloesPage = lazy(() => import("@/pages/boloes"));
 const ConfigEmpresa = lazy(() => import("@/pages/configuracoes/empresa"));
 const ConfigCertificados = lazy(() => import("@/pages/configuracoes/certificados"));
+const CertificadosEspelho = lazy(() => import("@/pages/configuracoes/certificados-espelho"));
 const ConfigAssinatura = lazy(() => import("@/pages/configuracoes/assinatura"));
 const ConfigPagamentos = lazy(() => import("@/pages/configuracoes/pagamentos"));
 const ConfigReceituario = lazy(() => import("@/pages/configuracoes/receituario"));
@@ -366,6 +367,7 @@ function Router() {
                 <Switch>
                   <Route path="/configuracoes/empresa" component={ConfigEmpresa} />
                   <Route path="/configuracoes/certificados" component={ConfigCertificados} />
+                  <Route path="/configuracoes/certificados-por-empresa" component={CertificadosEspelho} />
                   <Route path="/configuracoes/assinatura" component={ConfigAssinatura} />
                   <Route path="/configuracoes/pagamentos" component={ConfigPagamentos} />
                   <Route path="/configuracoes/receituario" component={ConfigReceituario} />

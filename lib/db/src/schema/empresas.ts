@@ -23,6 +23,7 @@ export const empresasTable = pgTable("empresas", {
   tipoUnidade: text("tipo_unidade"),             // CLINICA_OPERACIONAL | CLINICA_PARCEIRA | LABORATORIO_MESTRE
   // Estudo de classificacao do CEO (11/11/2026). Opcionais; nunca preenchidos por suposicao.
   classificacaoAssistencial: text("classificacao_assistencial"), // consultorio_isolado | clinica_especializada | policlinica
+  areaAtuacao: text("area_atuacao"),                             // medicina | odontologia | fisioterapia | nutricao | psicologia | enfermagem | outra (conselho profissional)
   grauComplexidade: text("grau_complexidade"),                   // I | II | III_IV (Anvisa)
   status: text("status").notNull().default("ATIVO"),          // ATIVO | SUSPENSO | CANCELADO
   ativa: boolean("ativa").notNull().default(true),

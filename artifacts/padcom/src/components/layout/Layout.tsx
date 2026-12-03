@@ -281,6 +281,7 @@ const navigation: NavEntry[] = [
       { name: "Central de Erros", href: "/cadastros/central-erros", icon: ShieldCheck },
       { name: "Cadernos Jurídicos", href: "/juridico/contratos", icon: Scale },
       { name: "Certificados Digitais", href: "/configuracoes/certificados", icon: ShieldCheck },
+      { name: "Certificados por Empresa", href: "/configuracoes/certificados-por-empresa", icon: ShieldCheck },
       { name: "Assinatura Eletrônica (ZapSign)", href: "/configuracoes/assinatura", icon: PenTool },
       { name: "Portas de Pagamento", href: "/configuracoes/pagamentos", icon: CreditCard },
       { name: "CEO da Pax Med", href: "/configuracoes/medico", icon: Stethoscope },
