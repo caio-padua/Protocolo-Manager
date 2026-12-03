@@ -117,7 +117,8 @@ function FormulaPrescrita({ p }: { p: Prescrita }) {
   const tomadas = (p.tomadas ?? []).map(lerTomada);
   const sinais = p.sinaleiros ?? [];
   const { parsed } = parseAtivosLines(p.ativos?.trim() ?? "");
-  const nSubst = parsed.filter((x) => "dose" in x || "raw" in x).length;
+  const comDose = parsed.filter((x) => "dose" in x).length;
+  const nSubst = comDose || (parsed.some((x) => "raw" in x) ? 1 : 0);
   return (
     <div className="concave-3d rounded-lg p-3 space-y-3" data-testid="formula-prescrita">
       <button type="button" aria-expanded={aberta} onClick={() => setAberta(!aberta)}
