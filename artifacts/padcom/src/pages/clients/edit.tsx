@@ -11,8 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2, Info } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2 } from "lucide-react";
 import RedesSociaisCampos from "@/components/RedesSociaisCampos";
 import { AbasRolaveis } from "@/components/AbasRolaveis";
 import CategoriaCliente from "@/components/clients/categoria-cliente";
@@ -146,7 +145,7 @@ export default function EditClient() {
     } catch (e) { setCanalErro((e as Error).message); }
     finally { setCanalSalvando(false); }
   }
-  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "notas" | "redes" | "cadastro">("dados");
+  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "canal" | "notas" | "redes" | "cadastro">("dados");
   const [loadingCep, setLoadingCep] = useState(false);
   const [saveError, setSaveError] = useState("");
   const loadedClientId = useRef<number | null>(null);
@@ -363,6 +362,7 @@ export default function EditClient() {
           { value: "preferencias", label: "PREFERÊNCIAS", Icon: Crown },
           { value: "endereco", label: "ENDEREÇO", Icon: MapPin },
           { value: "midia", label: "FOTO E ASSINATURA", Icon: Camera },
+          ...(canalQuery.data ? [{ value: "canal", label: "CANAL OFICIAL", Icon: Building2 }] : []),
           { value: "notas", label: "ADICIONAIS E NOTAS", Icon: Plus },
           { value: "redes", label: "REDES SOCIAIS", Icon: Share2 },
           { value: "cadastro", label: "CADASTRO", Icon: Crown },
@@ -418,67 +418,6 @@ export default function EditClient() {
                     )}
                   />
                   
-                  {canalQuery.data && (
-                    <div className="col-span-full bevel-3d flex flex-wrap items-center gap-3 px-4 py-2" style={{ borderRadius: 12 }} data-testid="canal-clinica">
-                      <Switch
-                        checked={canalAtivo}
-                        disabled={!canalQuery.data.podeAlterar || canalSalvando}
-                        onCheckedChange={(v) => alternarCanal(v)}
-                        aria-label="Este cadastro é o celular oficial da empresa"
-                        data-testid="canal-clinica-toggle"
-                      />
-                      <p className="m-0 min-w-0 flex-1 text-[11px] font-black uppercase tracking-widest">Canal oficial da clínica (WhatsApp e Telegram)</p>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button type="button" size="sm" className="btn-3d-soft h-8 gap-1.5 px-3 text-[10px] font-black uppercase tracking-widest" data-testid="canal-clinica-regras-botao">
-                            <Info className="h-3.5 w-3.5" /> Regras
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="end" className="w-[min(30rem,90vw)]">
-                          <ul className="m-0 list-none space-y-1 p-0 text-xs text-muted-foreground" data-testid="canal-clinica-regra">
-                            <li>1. Ligue só se este cadastro é o celular da própria clínica, e não uma pessoa.</li>
-                            <li>2. O CNPJ e os dados mostrados são sempre os da empresa de quem está logado, nunca de outra.</li>
-                            <li>3. Este celular conversa com o bot do Telegram da clínica.</li>
-                            <li>4. Ligado: só número, WhatsApp e Telegram ficam editáveis; o resto fica cinza.</li>
-                            <li>5. Só pode haver um por empresa, e só o CEO liga ou desliga. {canalQuery.data.podeAlterar ? "" : "Somente o CEO pode alterar esta chave."}</li>
-                          </ul>
-                        </PopoverContent>
-                      </Popover>
-                      {canalErro && <p role="alert" className="m-0 basis-full text-xs font-semibold text-red-700 dark:text-red-300">{canalErro}</p>}
-                      {canalPedeConfirmar && (
-                        <Button type="button" size="sm" className="btn-3d basis-full sm:basis-auto" disabled={canalSalvando} onClick={() => alternarCanal(true, true)} data-testid="canal-clinica-confirmar">
-                          Confirmar: marcar como celular oficial
-                        </Button>
-                      )}
-                    </div>
-                  )}
-
-                  {canalAtivo && canalQuery.data?.empresa && (
-                    <div className="col-span-full panel-3d-sub p-4 space-y-3" data-testid="canal-clinica-empresa">
-                      <div className="bevel-3d px-3 py-1.5 uppercase tracking-widest text-[10px] font-extrabold inline-flex items-center gap-2">
-                        <Building2 className="h-3 w-3 text-primary" /> Dados da empresa (somente leitura)
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <MarcaEmpresaQuadro tipo="simbolo" rotulo="Símbolo" podeTrocar={false} />
-                        <MarcaEmpresaQuadro tipo="logo" rotulo="Logo" podeTrocar={canalQuery.data.podeAlterar} />
-                      </div>
-                      <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                        {([
-                          ["CNPJ", canalQuery.data.empresa.cnpj ?? "CNPJ não cadastrado na empresa", "canal-clinica-cnpj"],
-                          ["Nome da clínica", canalQuery.data.empresa.nome, null],
-                          ["Nome fantasia", canalQuery.data.empresa.nomeFantasia ?? "—", null],
-                          ["Razão social", canalQuery.data.empresa.razaoSocial ?? "—", null],
-                          ["Endereço", [canalQuery.data.empresa.endereco, canalQuery.data.empresa.bairro, canalQuery.data.empresa.cidade && `${canalQuery.data.empresa.cidade}/${canalQuery.data.empresa.estado ?? ""}`, canalQuery.data.empresa.cep].filter(Boolean).join(" · ") || "—", null],
-                        ] as [string, string, string | null][]).map(([rot, val, tid]) => (
-                          <div key={rot} className="concave-3d rounded-[6px] px-3 py-2">
-                            <dt className="text-[9px] font-extrabold uppercase tracking-widest text-muted-foreground">{rot}</dt>
-                            <dd className="m-0 font-semibold" data-testid={tid ?? undefined}>{val}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  )}
-
                   <FormField
                     control={form.control}
                     name="cpf"
@@ -573,6 +512,63 @@ export default function EditClient() {
 
                 </div>
               </div>
+              </div>
+
+              <div className={aba === "canal" ? "space-y-4" : "hidden"}>
+                <div className="grid grid-cols-1 gap-6">
+                  {canalQuery.data && (
+                    <div className="col-span-full bevel-3d flex flex-wrap items-center gap-3 px-4 py-2" style={{ borderRadius: 12 }} data-testid="canal-clinica">
+                      <Switch
+                        checked={canalAtivo}
+                        disabled={!canalQuery.data.podeAlterar || canalSalvando}
+                        onCheckedChange={(v) => alternarCanal(v)}
+                        aria-label="Este cadastro é o celular oficial da empresa"
+                        data-testid="canal-clinica-toggle"
+                      />
+                      <p className="m-0 min-w-0 flex-1 text-[11px] font-black uppercase tracking-widest">Canal oficial da clínica (WhatsApp e Telegram)</p>
+                      <span className="basis-full" />
+<ul className="m-0 list-none space-y-1 p-0 basis-full text-xs text-muted-foreground" data-testid="canal-clinica-regra">
+                            <li>1. Ligue só se este cadastro é o celular da própria clínica, e não uma pessoa.</li>
+                            <li>2. O CNPJ e os dados mostrados são sempre os da empresa de quem está logado, nunca de outra.</li>
+                            <li>3. Este celular conversa com o bot do Telegram da clínica.</li>
+                            <li>4. Ligado: só número, WhatsApp e Telegram ficam editáveis; o resto fica cinza.</li>
+                            <li>5. Só pode haver um por empresa, e só o CEO liga ou desliga. {canalQuery.data.podeAlterar ? "" : "Somente o CEO pode alterar esta chave."}</li>
+                          </ul>
+                      {canalErro && <p role="alert" className="m-0 basis-full text-xs font-semibold text-red-700 dark:text-red-300">{canalErro}</p>}
+                      {canalPedeConfirmar && (
+                        <Button type="button" size="sm" className="btn-3d basis-full sm:basis-auto" disabled={canalSalvando} onClick={() => alternarCanal(true, true)} data-testid="canal-clinica-confirmar">
+                          Confirmar: marcar como celular oficial
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
+                  {canalAtivo && canalQuery.data?.empresa && (
+                    <div className="col-span-full panel-3d-sub p-4 space-y-3" data-testid="canal-clinica-empresa">
+                      <div className="bevel-3d px-3 py-1.5 uppercase tracking-widest text-[10px] font-extrabold inline-flex items-center gap-2">
+                        <Building2 className="h-3 w-3 text-primary" /> Dados da empresa (somente leitura)
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <MarcaEmpresaQuadro tipo="simbolo" rotulo="Símbolo" podeTrocar={false} />
+                        <MarcaEmpresaQuadro tipo="logo" rotulo="Logo" podeTrocar={canalQuery.data.podeAlterar} />
+                      </div>
+                      <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                        {([
+                          ["CNPJ", canalQuery.data.empresa.cnpj ?? "CNPJ não cadastrado na empresa", "canal-clinica-cnpj"],
+                          ["Nome da clínica", canalQuery.data.empresa.nome, null],
+                          ["Nome fantasia", canalQuery.data.empresa.nomeFantasia ?? "—", null],
+                          ["Razão social", canalQuery.data.empresa.razaoSocial ?? "—", null],
+                          ["Endereço", [canalQuery.data.empresa.endereco, canalQuery.data.empresa.bairro, canalQuery.data.empresa.cidade && `${canalQuery.data.empresa.cidade}/${canalQuery.data.empresa.estado ?? ""}`, canalQuery.data.empresa.cep].filter(Boolean).join(" · ") || "—", null],
+                        ] as [string, string, string | null][]).map(([rot, val, tid]) => (
+                          <div key={rot} className="concave-3d rounded-[6px] px-3 py-2">
+                            <dt className="text-[9px] font-extrabold uppercase tracking-widest text-muted-foreground">{rot}</dt>
+                            <dd className="m-0 font-semibold" data-testid={tid ?? undefined}>{val}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className={aba === "vinculo" ? `space-y-8 ${trava}` : "hidden"} {...inertProps}>
