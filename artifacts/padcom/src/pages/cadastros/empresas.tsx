@@ -18,7 +18,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2, Minus, Plus, FileText, Upload, ExternalLink, X, FolderSearch, Check, AlertCircle,
-  Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned,
+  Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned,
 } from "lucide-react";
 import { AbasRolaveis, type AbaItem } from "@/components/AbasRolaveis";
 import { PlacaSecao } from "@/components/ui/placa-secao";
@@ -34,6 +34,7 @@ import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
 import { LocaisExternosAba } from "@/components/empresa/LocaisExternosAba";
 import { ResponsavelEmpresaAba } from "@/components/empresa/ResponsavelEmpresaAba";
+import { EquipeEmpresaAba, EquipeResumoJanela } from "@/components/empresa/EquipeEmpresa";
 
 const apiBase = import.meta.env.VITE_API_URL || "/api";
 
@@ -217,7 +218,7 @@ const EMPTY: FormValues = {
   googleCalendarId: "", googleDriveFolderId: "",
 };
 
-const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico"];
+const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico", "equipe"];
 
 // ── Labels de referência ───────────────────────────────────────────────────────
 const TIPO_LABELS: Record<string, string> = {
@@ -293,6 +294,7 @@ const ABAS_EMPRESA: AbaItem[] = [
   { value: "referencias", label: "Origem", Icon: Compass },
   { value: "resp-empresarial", label: "Responsável empresarial", Icon: UserCog },
   { value: "resp-medico", label: "Responsável médico", Icon: Stethoscope },
+  { value: "equipe", label: "Equipe", Icon: Users },
   { value: "integ", label: "Integrações", Icon: Plug },
   { value: "contratos", label: "Contratos", Icon: FileSignature },
   { value: "locais-atendimento", label: "Agendas", Icon: CalendarDays },
@@ -1200,7 +1202,7 @@ export default function CadastroEmpresas() {
   return (
     <div className="flex h-full gap-4">
       {/* Coluna principal */}
-      <div className={`flex flex-col gap-4 flex-1 min-w-0 transition-all ${painelEmpresa ? "lg:max-w-[55%]" : ""}`}>
+      <div className="flex flex-col gap-4 flex-1 min-w-0">
 
         {/* Cabeçalho: só título e ações, nenhum número */}
         <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
@@ -1253,7 +1255,7 @@ export default function CadastroEmpresas() {
                     {lista.map((e) => (
                       <EmpresaCard key={e.id} empresa={e}
                         onEdit={() => openEdit(e)} onToggleAtiva={(v) => alternarAtiva(e, v)}
-                        onOpen={() => setPainelEmpresa(painelEmpresa?.id === e.id ? null : e)} />
+                        onOpen={() => setPainelEmpresa(e)} />
                     ))}
                   </div>
                 </SanfonaVertical>
@@ -1272,19 +1274,16 @@ export default function CadastroEmpresas() {
         </div>
       </div>
 
-      {/* Painel lateral de equipe */}
-      {painelEmpresa && (
-        <div className="hidden lg:flex flex-col w-[400px] shrink-0 panel-3d p-4 overflow-y-auto max-h-[calc(100vh-8rem)]">
-          <PainelEquipe empresa={painelEmpresa} onClose={() => setPainelEmpresa(null)} />
-        </div>
-      )}
+      {/* Resumo visual da equipe (janelinha); o detalhe completo é a aba Equipe do cadastro */}
+      <EquipeResumoJanela empresa={painelEmpresa} onFechar={() => setPainelEmpresa(null)}
+        onAbrirCompleta={() => { const e = painelEmpresa; setPainelEmpresa(null); if (e) { openEdit(e); setActiveFormTab("equipe"); } }} />
 
       {/* Modal: Importar do Drive */}
       <DriveImportModal open={driveImportOpen} onClose={() => setDriveImportOpen(false)} />
 
       {/* Dialog — Formulário criar/editar com abas */}
       <Dialog open={formOpen} onOpenChange={handleFormOpen}>
-        <DialogContent className="pax-dialogo-fixo top-2 translate-y-0 w-[calc(100vw-1rem)] max-w-6xl p-0 gap-0" data-testid="empresa-dialogo">
+        <DialogContent className="pax-dialogo-fixo top-2 translate-y-0 w-[calc(100vw-1rem)] max-w-[88rem] p-0 gap-0" data-testid="empresa-dialogo">
           <DialogHeader className="px-6 py-3 pr-12 border-b border-border/40 shrink-0 flex-row items-center gap-3 space-y-0">
             <DialogTitle className="bevel-3d inline-flex h-7 shrink-0 items-center px-3 text-[11px] font-black uppercase tracking-[0.18em] text-primary">
               {editingId ? "Editar empresa" : "Nova empresa"}
@@ -2023,6 +2022,14 @@ export default function CadastroEmpresas() {
                     <p className="concave-3d p-4 text-xs">Salve a empresa primeiro e depois abra sua edição para cadastrar locais externos.</p>
                   ) : (
                     <LocaisExternosAba key={editingId} empresaId={editingId} />
+                  )}
+                </TabsContent>
+
+                <TabsContent value="equipe" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
+                  {!editingId ? (
+                    <p className="concave-3d p-4 text-xs">Salve a empresa primeiro e depois abra sua edição para ver a equipe.</p>
+                  ) : (
+                    <EquipeEmpresaAba key={editingId} empresaId={editingId} />
                   )}
                 </TabsContent>
 
