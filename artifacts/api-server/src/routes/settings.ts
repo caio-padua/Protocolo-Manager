@@ -35,6 +35,7 @@ import {
 } from "../lib/secure-settings";
 import {
   getCertificateStatus,
+  readCertMetaSync,
   saveCertificate,
   validatePfx,
   refreshCertCache,
@@ -340,13 +341,19 @@ router.get("/settings/certificates-overview", requireCollaborator, async (req, r
     ]);
     porProf.set(v.id, { state: guardado.isSet ? (validade as { state: string }).state : "missing", validTo: (validade as { validTo: string | null }).validTo ?? null, arquivo: guardado.fileName, cpf: guardado.cpf, senha: guardado.hasPassword });
   }
+  const g = readCertMetaSync();
+  const gFim = g ? Date.parse(g.validTo) : NaN;
+  const globalCert = g
+    ? { existe: true, titular: g.assinante, cpf: g.cpf, validTo: g.validTo, estado: Number.isFinite(gFim) && gFim < Date.now() ? "expired" : "valid" }
+    : { existe: false, titular: null, cpf: null, validTo: null, estado: "missing" };
   res.json({
+    global: globalCert,
     empresas: (emp.rows as Array<Record<string, unknown>>).map((e) => ({
       id: e.id, nome: e.nome, cnpj: e.cnpj, areaAtuacao: e.area_atuacao,
       ecnpj: { cadastrado: Boolean(e.cert_file_name), arquivo: e.cert_file_name ?? null, validade: e.cert_validade ?? null, status: e.cert_status ?? null },
-      profissionais: (vinc.rows as Array<{ id: number; name: string; professional_type: string; empresa_id: number }>)
+      profissionais: (vinc.rows as Array<{ id: number; name: string; cpf: string | null; professional_type: string; empresa_id: number }>)
         .filter((v) => v.empresa_id === e.id && (v.professional_type === "medico" || (porProf.get(v.id)?.state ?? "missing") !== "missing"))
-        .map((v) => ({ id: v.id, nome: v.name, tipo: v.professional_type, ecpf: porProf.get(v.id) ?? { state: "missing", validTo: null, arquivo: null, cpf: null, senha: false } })),
+        .map((v) => ({ id: v.id, nome: v.name, cpf: v.cpf ?? null, tipo: v.professional_type, ecpf: porProf.get(v.id) ?? { state: "missing", validTo: null, arquivo: null, cpf: null, senha: false } })),
     })),
   });
 });
