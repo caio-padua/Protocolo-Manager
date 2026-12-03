@@ -295,7 +295,7 @@ export default function PrescricaoPage(
   const { data: dbFormulas } = useQuery<FormulaSeed[]>({
     queryKey: ["prescription-formulas"],
     queryFn: async () => {
-      const r = await fetch("/api/prescription-formulas");
+      const r = await fetch("/api/prescription-formulas", { headers: collabAuthHeaders() });
       if (!r.ok) throw new Error("Falha ao carregar formulas do banco");
       return r.json();
     },

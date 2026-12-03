@@ -188,7 +188,7 @@ function PrescriptionEditor({ clientId, identity, scope }: { clientId: number; i
   } = useQuery<FormulaSeed[]>({
     queryKey: ["prescription-formulas"],
     queryFn: async () => {
-      const r = await fetch(`${BASE}/api/prescription-formulas`);
+      const r = await fetch(`${BASE}/api/prescription-formulas`, { headers: { Authorization: `Bearer ${getCollabToken() ?? ""}` } });
       if (!r.ok) throw new Error("Falha ao carregar formulas do banco");
       return r.json();
     },
