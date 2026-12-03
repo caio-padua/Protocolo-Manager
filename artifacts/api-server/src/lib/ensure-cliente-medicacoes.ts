@@ -4,6 +4,7 @@ import { criarTabelasMedicacoes } from "./cliente-medicacoes.js";
 import { criarTabelaTomadas } from "./cliente-medicacao-adesao.js";
 import { criarTabelaSessoes } from "./area-paciente-sessao.js";
 import { criarTabelaContasExcluidas } from "./area-paciente-conta.js";
+import { criarTabelaNotasFiscais } from "./notas-fiscais.js";
 
 let _ready: Promise<void> | null = null;
 
@@ -14,6 +15,7 @@ export function ensureClienteMedicacoes(): Promise<void> {
       await criarTabelaTomadas(pool);
       await criarTabelaSessoes(pool);
       await criarTabelaContasExcluidas(pool);
+      await criarTabelaNotasFiscais(pool);
     })().catch((err) => {
       _ready = null;
       throw err;

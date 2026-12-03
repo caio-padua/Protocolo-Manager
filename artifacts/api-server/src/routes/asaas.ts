@@ -9,6 +9,7 @@ import {
   collaboratorAuditTable,
   professionalsTable,
   schedulingRequestsTable,
+  pool,
 } from "@workspace/db";
 import {
   asaasCreateCustomer,
@@ -24,6 +25,7 @@ import { getSecret } from "../lib/secure-settings.js";
 import { finalizeConciergeBooking } from "../lib/concierge-finalize.js";
 import { registrarFalha } from "../lib/concierge-penalidade.js";
 import { requireCollaborator } from "./collaborator.js";
+import { gravarNotaFiscal } from "../lib/notas-fiscais.js";
 import { aplicarStatusTeste } from "../lib/asaas-teste-cobrancas.js";
 import { deliverApprovedClinicalDocumentReissue } from "../lib/atendimento-telegram-reenvio.js";
 import { montarAssuntoCobranca, formatBRL, formatDataBR } from "../lib/cobranca-mensagem.js";
@@ -323,6 +325,9 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
     // Resolve o vinculo (payment OU customer).
     let paymentRef: string | undefined;
     let customerRef: string | undefined;
+    let notaClientId: number | null = null;
+    let notaEmpresaId: number | null = null;
+    let notaPaymentId: number | null = null;
 
     if (paymentId) {
       const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, paymentId));
@@ -337,6 +342,9 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
         return;
       }
       paymentRef = payment.asaasChargeId;
+      notaClientId = payment.clientId ?? null;
+      notaEmpresaId = payment.empresaId ?? null;
+      notaPaymentId = payment.id;
     } else if (clientId) {
       const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId));
       if (!client) {
@@ -348,6 +356,8 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
         return;
       }
       customerRef = await ensureCustomer(client);
+      notaClientId = client.id;
+      notaEmpresaId = client.empresaId ?? null;
     } else {
       res.status(400).json({ error: "Informe paymentId (nota de uma cobranca) ou clientId (nota avulsa)." });
       return;
@@ -365,7 +375,21 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
       municipalServiceName: municipalServiceName || undefined,
     });
 
-    res.status(201).json({ invoice });
+    // A nota já existe no Asaas: se a gravação local falhar, avisa sem esconder (nunca repetir a emissão).
+    let gravada = true;
+    try {
+      if (notaClientId == null) throw new Error("cliente da nota não identificado");
+      await gravarNotaFiscal(pool, {
+        clientId: notaClientId, empresaId: notaEmpresaId, paymentId: notaPaymentId,
+        asaasInvoiceId: invoice.id, status: invoice.status, valor: invoice.value, dataEmissao: invoice.effectiveDate,
+        descricao: serviceDescription.trim(), numero: invoice.number != null ? String(invoice.number) : null,
+        pdfUrl: invoice.pdfUrl, xmlUrl: invoice.xmlUrl,
+      });
+    } catch (e) {
+      gravada = false;
+      req.log.error({ err: String(e), invoiceId: invoice.id }, "NFS-e emitida no Asaas mas não gravada localmente");
+    }
+    res.status(201).json({ invoice, gravadaNoSistema: gravada });
   } catch (err) {
     req.log.error({ err: String(err) }, "Erro ao lancar NFS-e Asaas");
     res.status(502).json({ error: err instanceof Error ? err.message : "Erro ao falar com o Asaas." });
