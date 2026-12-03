@@ -11,7 +11,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2, Info } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import RedesSociaisCampos from "@/components/RedesSociaisCampos";
 import { AbasRolaveis } from "@/components/AbasRolaveis";
 import CategoriaCliente from "@/components/clients/categoria-cliente";
@@ -418,7 +419,7 @@ export default function EditClient() {
                   />
                   
                   {canalQuery.data && (
-                    <div className="col-span-full bevel-3d rounded-[6px] px-4 py-3 flex items-start gap-3" data-testid="canal-clinica">
+                    <div className="col-span-full bevel-3d flex flex-wrap items-center gap-3 px-4 py-2" style={{ borderRadius: 12 }} data-testid="canal-clinica">
                       <Switch
                         checked={canalAtivo}
                         disabled={!canalQuery.data.podeAlterar || canalSalvando}
@@ -426,22 +427,29 @@ export default function EditClient() {
                         aria-label="Este cadastro é o celular oficial da empresa"
                         data-testid="canal-clinica-toggle"
                       />
-                      <div className="space-y-2">
-                        <p className="m-0 text-[11px] font-black uppercase tracking-widest">Canal oficial da clínica (WhatsApp e Telegram)</p>
-                        <ul className="m-0 list-none space-y-1 p-0 text-xs text-muted-foreground" data-testid="canal-clinica-regra">
-                          <li>1. Ligue só se este cadastro é o celular da própria clínica, e não uma pessoa.</li>
-                          <li>2. O CNPJ e os dados mostrados são sempre os da empresa de quem está logado, nunca de outra.</li>
-                          <li>3. Este celular conversa com o bot do Telegram da clínica.</li>
-                          <li>4. Ligado: só número, WhatsApp e Telegram ficam editáveis; o resto fica cinza.</li>
-                          <li>5. Só pode haver um por empresa, e só o CEO liga ou desliga. {canalQuery.data.podeAlterar ? "" : "Somente o CEO pode alterar esta chave."}</li>
-                        </ul>
-                        {canalErro && <p role="alert" className="m-0 text-xs font-semibold text-red-700 dark:text-red-300">{canalErro}</p>}
-                        {canalPedeConfirmar && (
-                          <Button type="button" size="sm" className="btn-3d" disabled={canalSalvando} onClick={() => alternarCanal(true, true)} data-testid="canal-clinica-confirmar">
-                            Confirmar: marcar como celular oficial
+                      <p className="m-0 min-w-0 flex-1 text-[11px] font-black uppercase tracking-widest">Canal oficial da clínica (WhatsApp e Telegram)</p>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button type="button" size="sm" className="btn-3d-soft h-8 gap-1.5 px-3 text-[10px] font-black uppercase tracking-widest" data-testid="canal-clinica-regras-botao">
+                            <Info className="h-3.5 w-3.5" /> Regras
                           </Button>
-                        )}
-                      </div>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-[min(30rem,90vw)]">
+                          <ul className="m-0 list-none space-y-1 p-0 text-xs text-muted-foreground" data-testid="canal-clinica-regra">
+                            <li>1. Ligue só se este cadastro é o celular da própria clínica, e não uma pessoa.</li>
+                            <li>2. O CNPJ e os dados mostrados são sempre os da empresa de quem está logado, nunca de outra.</li>
+                            <li>3. Este celular conversa com o bot do Telegram da clínica.</li>
+                            <li>4. Ligado: só número, WhatsApp e Telegram ficam editáveis; o resto fica cinza.</li>
+                            <li>5. Só pode haver um por empresa, e só o CEO liga ou desliga. {canalQuery.data.podeAlterar ? "" : "Somente o CEO pode alterar esta chave."}</li>
+                          </ul>
+                        </PopoverContent>
+                      </Popover>
+                      {canalErro && <p role="alert" className="m-0 basis-full text-xs font-semibold text-red-700 dark:text-red-300">{canalErro}</p>}
+                      {canalPedeConfirmar && (
+                        <Button type="button" size="sm" className="btn-3d basis-full sm:basis-auto" disabled={canalSalvando} onClick={() => alternarCanal(true, true)} data-testid="canal-clinica-confirmar">
+                          Confirmar: marcar como celular oficial
+                        </Button>
+                      )}
                     </div>
                   )}
 
