@@ -1817,10 +1817,16 @@ export default function CadastroEmpresas() {
                 <TabsContent value="certificado" className="flex-1 overflow-y-auto px-6 py-4 space-y-4 mt-0">
                   <SecaoEmpresa id="certificado" />
                   {editingId ? (
-                    <CertificadoEmpresaCampo empresaId={editingId} alvo="ecnpj" onSalvo={(c) => {
-                      form.setValue("certTipo", "a1"); form.setValue("certValidade", c.validade);
-                      form.setValue("certStatus", c.situacao === "valido" ? "valido" : "vencido");
-                    }} />
+                    <div className="space-y-4">
+                      <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">Certificado digital — pessoa jurídica (e-CNPJ da empresa)</p>
+                      <CertificadoEmpresaCampo empresaId={editingId} alvo="ecnpj" onSalvo={(c) => {
+                        form.setValue("certTipo", "a1"); form.setValue("certValidade", c.validade);
+                        form.setValue("certStatus", c.situacao === "valido" ? "valido" : "vencido");
+                      }} />
+                      <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">Certificado digital — pessoa física (e-CPF do sócio proprietário)</p>
+                      <CertificadoEmpresaCampo empresaId={editingId} alvo="ecpf-responsavel" />
+                      <p className="m-0 text-[10px] text-muted-foreground">Os dois são os mesmos da aba Responsável empresarial: cada certificado fica guardado uma vez só e aparece nos dois lugares.</p>
+                    </div>
                   ) : (
                     <p className="concave-3d p-3 text-xs">Salve a empresa primeiro e depois abra sua edição para enviar o certificado digital.</p>
                   )}

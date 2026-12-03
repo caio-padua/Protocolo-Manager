@@ -191,12 +191,21 @@ router.put("/ceo/clinicas-responsaveis/:empresaId", requireCollaborator, async (
 });
 
 // ── Cadastro de cada empresa: Responsável médico (técnico) e Responsável empresarial (proprietário/administrador) ──
-async function responsavelDetalhe(profissionalId: number | null) {
+const semTitulo = (n: string) => n.replace(/^\s*(enf\.?|dra?\.?|dr\(a\)\.?|enfermeir[oa]|fisio\.?|nutri\.?)\s+/i, "").trim();
+
+async function responsavelDetalhe(profissionalId: number | null, empresarialDe?: number) {
   if (!profissionalId) return null;
   const [p] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, profissionalId)).limit(1);
   if (!p) return null;
+  // Dono da clínica aparece pelo nome completo, sem título profissional (ex.: "Enf."), e sem registro/especialidade.
+  let nome = p.name;
+  if (empresarialDe) {
+    const d = (await db.execute(sql`SELECT dono_nome FROM empresas WHERE id = ${empresarialDe}`)).rows[0] as { dono_nome: string | null } | undefined;
+    const base = semTitulo(p.name).toLowerCase();
+    nome = d?.dono_nome && d.dono_nome.toLowerCase().startsWith(base.split(" ")[0]) ? d.dono_nome : semTitulo(p.name);
+  }
   return {
-    id: p.id, nome: p.name, tipo: p.professionalType, crm: p.registrationNumber ?? p.crm ?? null, especialidade: p.specialty ?? null,
+    id: p.id, nome, tipo: p.professionalType, crm: empresarialDe ? null : p.registrationNumber ?? p.crm ?? null, especialidade: empresarialDe ? null : p.specialty ?? null,
     cpfFinal: p.cpf ? String(p.cpf).replace(/\D/g, "").slice(-4) : null, cpf: cpfFormatado(p.cpf), temFoto: !!p.photoUrl, ativo: !!p.active,
     categoria: p.category,
   };
@@ -228,9 +237,9 @@ router.get("/ceo/empresas/:empresaId/responsaveis", requireCollaborator, async (
   const lista = (rows: unknown) => (rows as Array<{ id: number; name: string; category: string }>).map(x => ({ id: x.id, nome: x.name, categoria: x.category }));
   res.json({
     empresaId,
-    responsavelEmpresarial: await responsavelDetalhe(adm),
+    responsavelEmpresarial: await responsavelDetalhe(adm, empresaId),
     responsavelMedico: await responsavelDetalhe(rt),
-    candidatosEmpresarial: lista(adms.rows),
+    candidatosEmpresarial: lista(adms.rows).map((c) => ({ ...c, nome: semTitulo(c.nome) })),
     candidatosMedico: lista(meds.rows),
   });
 });

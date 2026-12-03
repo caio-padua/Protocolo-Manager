@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissoes } from "@/lib/permissoes";
 import { CertificadoEmpresaCampo } from "./CertificadoEmpresaCampo";
+import { SociosEmpresa } from "./SociosEmpresa";
 import { baixarFoto, ceoApi } from "@/lib/ceo-api";
 
 type Funcao = "medico" | "empresarial";
@@ -100,8 +101,12 @@ export function ResponsavelEmpresaAba({ empresaId, funcao }: { empresaId: number
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
             <div><label className="lbl">Nome completo</label><Input readOnly className="field-engraved" value={atual.nome} /></div>
-            <div><label className="lbl">Registro (CRM)</label><Input readOnly className="field-engraved" value={atual.crm ?? ""} /></div>
-            <div><label className="lbl">Especialidade</label><Input readOnly className="field-engraved" value={atual.especialidade ?? ""} /></div>
+            {funcao === "medico" ? (<>
+              <div><label className="lbl">Registro (CRM)</label><Input readOnly className="field-engraved" value={atual.crm ?? ""} /></div>
+              <div><label className="lbl">Especialidade</label><Input readOnly className="field-engraved" value={atual.especialidade ?? ""} /></div>
+            </>) : (
+              <div><label className="lbl">Função na empresa</label><Input readOnly className="field-engraved" value="Sócio proprietário" /></div>
+            )}
             <div><label className="lbl">CPF</label><Input disabled readOnly aria-label="CPF (somente leitura)" data-testid={`cpf-${funcao}`} className="field-engraved cursor-not-allowed opacity-60 bg-muted" value={atual.cpf ?? ""} /></div>
             <p className="sm:col-span-2 text-xs text-muted-foreground">Dados importados do cadastro no Corpo Clínico. Para alterar, edite lá.</p>
           </div>
@@ -109,6 +114,7 @@ export function ResponsavelEmpresaAba({ empresaId, funcao }: { empresaId: number
       ) : (
         <p className="concave-3d p-4 text-xs">{t.vazio}</p>
       )}
+      {funcao === "empresarial" && atual && <SociosEmpresa empresaId={empresaId} versao={atual.id} />}
       {funcao === "empresarial" && atual && <CertificadoEmpresaCampo key={atual.id} empresaId={empresaId} alvo="ecpf-responsavel" />}
     </div>
   );
