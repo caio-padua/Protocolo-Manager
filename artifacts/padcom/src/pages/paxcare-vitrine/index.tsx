@@ -43,9 +43,21 @@ export default function PaxCareVitrine({ token, onSair }: { token?: string; onSa
   const btn = "bevel-3d min-h-[44px] rounded-md px-4 text-sm font-black uppercase tracking-wide disabled:opacity-40";
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-background" data-testid="vitrine-tela-cheia">
+    <div className="fixed inset-0 z-50 overflow-auto text-[#f4e3b0]" style={{ background: "linear-gradient(#2a0a12,#3a0d18)" }} data-testid="vitrine-tela-cheia">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 px-4 sm:px-8 py-3 border-b border-[#c9a24a]/40" style={{ background: "#3a0d18" }}>
+      <b className="text-[#e6c75a] text-xl tracking-[.25em] mr-4" style={{ fontFamily: "'EB Garamond', serif" }}>PAXLAB</b>
+      {["Suplementos", "Manipulados", "Injetáveis", "Receitas"].map((c) => (
+        <button key={c} type="button" onClick={() => c !== "Manipulados" && c !== "Suplementos" ? setErro(`${c}: em breve nesta vitrine de teste.`) : setErro(null)} className="rounded-md border border-[#c9a24a]/50 px-3 min-h-[40px] text-sm bg-[#5a1626]">{c}</button>
+      ))}
+      <span className="ml-auto rounded-full border border-[#c9a24a]/60 px-3 min-h-[40px] flex items-center text-sm">Sacola ({carrinho.length})</span>
+    </div>
+    <section className="px-4 sm:px-8 py-10 text-center" style={{ background: "radial-gradient(circle at 70% 30%,#7a2335,#2a0a12 70%)" }}>
+      <p className="text-[10px] font-black uppercase tracking-widest text-[#e6c75a]">Suplementos e fórmulas PaxLab</p>
+      <h2 className="text-4xl sm:text-5xl mt-2" style={{ fontFamily: "'EB Garamond', serif" }}>PaxLab · <span className="text-[#e6c75a]">Suplementos e fórmulas</span></h2>
+      <p className="mt-2 text-sm opacity-80">Explore fórmulas prontas, com composição por dose, em um só lugar.</p>
+    </section>
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-4">
-      <header className="panel-3d rounded-xl p-5">
+      <header className="panel-3d rounded-xl p-5 text-foreground">
         <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare · Modo de teste</p>
         <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Vitrine de fórmulas prontas</h1>
         <a href={`${BASE}/area`} onClick={(e) => { e.preventDefault(); if (onSair) onSair(); else history.back(); }} className="bevel-3d inline-flex min-h-[44px] items-center rounded-md px-4 text-sm font-black uppercase float-right">Sair da vitrine</a>
@@ -76,10 +88,10 @@ export default function PaxCareVitrine({ token, onSair }: { token?: string; onSa
             {filtrada.map((f) => {
               const dentro = carrinho.includes(f.id);
               return (
-                <article key={f.id} className="panel-3d-sub rounded-lg p-3 flex flex-col gap-2">
+                <article key={f.id} className="rounded-lg p-3 flex flex-col gap-2 border border-[#c9a24a]/50" style={{ background: "#4a1220" }}>
                   <div className="h-36 mx-auto w-28"><Potinho nome={f.name} cor={CORES[f.id % CORES.length]} /></div>
-                  <h2 className="text-primary font-black text-sm uppercase text-center">{f.name}</h2>
-                  <p className="text-xs text-muted-foreground whitespace-pre-line line-clamp-5">{f.ativos ?? "Sem composição cadastrada"}</p>
+                  <h2 className="text-[#e6c75a] font-black text-sm uppercase text-center">{f.name}</h2>
+                  <p className="text-xs opacity-80 whitespace-pre-line line-clamp-5">{f.ativos ?? "Sem composição cadastrada"}</p>
                   {f.posologia && <p className="text-[11px]"><b>Posologia:</b> {f.posologia.split(";")[0]}</p>}
                   <button type="button" onClick={() => alterna(f.id)} className={`${btn} mt-auto`}>{dentro ? "Retirar" : "Adicionar"}</button>
                 </article>
