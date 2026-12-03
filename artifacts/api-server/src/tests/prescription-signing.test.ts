@@ -278,7 +278,10 @@ afterAll(async () => { await postgres?.stop(); });
 beforeEach(() => {
   vi.clearAllMocks();
   mock.clinicalAccess = async () => ({ mode: "direto" });
-  mock.getJson.mockResolvedValue(null);
+  // Certificado global aposentado: a assinatura vem do cadastro do próprio profissional.
+  mock.getJson.mockImplementation(async (k: string) => String(k).startsWith("certificate.professional.") ? { objectPath: "certs/pfx/synthetic.pfx" } : null);
+  mock.getSecret.mockImplementation(async (k: string) => String(k).startsWith("certificate.professional.") ? password : undefined);
+  mock.read.mockResolvedValue(pfx);
   mock.globalBuffer.mockReturnValue(pfx);
   mock.globalPasswords.mockReturnValue([password]);
   mock.realDb = null;
@@ -391,7 +394,7 @@ it("emite e recupera pedidos sinteticos assinados para dois clientes em PostgreS
           fileName: stored.file_name,
         }]];
         const download = await request(app).get(`/api/exam-requests/file/${stored.token}`);
-        expect(download.status).toBe(200);
+        expect(download.status, JSON.stringify(download.body).slice(0,300)).toBe(200);
         const bytes = Buffer.from(download.body);
         expect(bytes.toString("base64")).toBe(stored.pdf_data);
         verify(bytes);
@@ -463,7 +466,7 @@ it("bloqueia pedido sem certificado valido antes de persistir", async () => {
   const app = express().use(express.json()).use("/api", examRequestRouter);
   const authorization = `Bearer ${createCollaboratorToken({ professionalId: 41, role: "executor" })}`;
   queueExamIdentity(71, "CLIENTE MODELO");
-  mock.globalBuffer.mockReturnValue(Buffer.from("CERTIFICADO INVALIDO DE TESTE"));
+  mock.read.mockResolvedValue(Buffer.from("CERTIFICADO INVALIDO DE TESTE"));
 
   const response = await request(app).post("/api/exam-requests/emit").set("Authorization", authorization).send({
     clientId: 71,
@@ -882,7 +885,7 @@ describe("certificado por médico, sem acesso a certificados reais", () => {
     const app = express().use(express.json()).use("/api", clinicalDemonstrationsRouter);
     const authorization = `Bearer ${createCollaboratorToken({ professionalId: 41, role: "executor" })}`;
     queueExamIdentity(71, identity.client.name);
-    mock.globalBuffer.mockReturnValue(Buffer.from("certificado-invalido"));
+    mock.read.mockResolvedValue(Buffer.from("certificado-invalido"));
     const response = await request(app).post("/api/clinical-demonstrations/71")
       .set("Authorization", authorization)
       .send({ kind: "exames", examItems: [{ nomeExame: "EXAME SINTETICO", tipo: "SANGUE" }] });
@@ -926,12 +929,10 @@ describe("certificado por médico, sem acesso a certificados reais", () => {
     await expect(requireExpiredPrescriptionCertificate(identity, new Date("2010-01-01T12:00:00Z")))
       .rejects.toThrow(/validade/);
   });
-  it("global só pode ser usado pelo titular e ausência falha explicitamente", async () => {
-    await expect(resolvePrescriptionSigner(identity)).resolves.toHaveProperty("meta.serial");
-    await expect(resolvePrescriptionSigner({ ...identity,
-      professional: { ...identity.professional, cpf: "99999999999" } })).rejects.toThrow(/CPF/);
-    mock.globalBuffer.mockImplementation(() => { throw new Error("absent"); });
-    await expect(resolvePrescriptionSigner(identity)).rejects.toThrow(/indisponível|não configurado/);
+  it("certificado global aposentado: sem certificado do profissional falha e nunca usa o global", async () => {
+    mock.getJson.mockResolvedValue(null);
+    await expect(resolvePrescriptionSigner(identity)).rejects.toThrow(/não configurado/);
+    expect(mock.globalBuffer).not.toHaveBeenCalled();
   });
   it("nenhum gerador devolve PDF sem assinatura quando falta contexto", async () => {
     await expect(generatePdfFromPngBase64("invalid")).rejects.toThrow(/autorizados/);
@@ -1252,7 +1253,9 @@ describe("certificado por médico, sem acesso a certificados reais", () => {
         });
       expect(controlledUnsigned.status).toBe(422);
       expect(await database.select().from(prescriptionsTable)).toHaveLength(beforeControlledAttempt);
-      mock.getJson.mockResolvedValue(null);
+      mock.getJson.mockResolvedValue({ objectPath: "certs/pfx/synthetic.pfx" });
+      mock.getSecret.mockResolvedValue(password);
+      mock.read.mockResolvedValue(pfx);
       mock.globalBuffer.mockReturnValue(pfx);
       mock.globalPasswords.mockReturnValue([password]);
 

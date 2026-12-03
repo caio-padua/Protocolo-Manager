@@ -141,17 +141,10 @@ async function loadCertificateCredentials(professionalId: number): Promise<Certi
         throw new CertificateSourceError("unavailable", "Arquivo do certificado indisponível.");
       }
     }
-    // Compatibilidade histórica: o certificado global só pode ser usado
-    // quando o CPF do titular corresponder ao médico autenticado.
-    let buffer: Buffer;
-    let passwords: string[];
-    try {
-      buffer = getCertBufferSync();
-      passwords = getCertPasswordsSync();
-    } catch {
-      throw new CertificateSourceError("missing", "Certificado do médico não configurado.");
-    }
-    return passwords.map((password) => ({ buffer, password }));
+    // Certificado global APOSENTADO como reserva (decisão do CEO): o documento só é
+    // assinado com o certificado cadastrado no próprio profissional. O arquivo global
+    // continua guardado no servidor, apenas sem uso para assinar.
+    throw new CertificateSourceError("missing", "Certificado do médico não configurado.");
   } catch (err) {
     if (err instanceof CertificateSourceError) throw err;
     throw new CertificateSourceError("unavailable", "Não foi possível acessar o certificado do médico.");
