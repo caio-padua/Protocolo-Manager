@@ -320,7 +320,7 @@ export default function Area() {
       </header>
 
       {/* Conteúdo principal — pb-24 libera espaço para bottom nav fixa */}
-      <main className={`relative isolate z-0 flex-1 px-4 py-5 w-full mx-auto pb-36 ${tab === "evolucao" ? "max-w-lg lg:max-w-6xl" : "max-w-lg"}`}>
+      <main className={`relative isolate z-0 flex-1 px-4 py-5 w-full mx-auto pb-36 ${tab === "evolucao" ? "max-w-lg lg:max-w-6xl" : (tab === "vitrine" || tab === "paxhome" || tab === "paxprice") ? "max-w-lg md:max-w-3xl lg:max-w-5xl 2xl:max-w-[110rem]" : "max-w-lg"}`}>
         <Suspense fallback={<p role="status" className="text-center text-xs py-10 opacity-70">Carregando…</p>}>
         {tab === "inicio"     && <InicioTab     client={client} onGo={setTab} />}
         {tab === "protocolos" && <ProtocolosTab client={client} />}
