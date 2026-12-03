@@ -38,7 +38,7 @@ const REFEICOES: { v: Refeicao; l: string }[] = [
 const ROTULO_UNIDADE = Object.fromEntries(UNIDADES.map((u) => [u.v, u.l])) as Record<string, string>;
 const ROTULO_REFEICAO = Object.fromEntries(REFEICOES.map((r) => [r.v, r.l])) as Record<string, string>;
 
-type Prescrita = { nome: string; dose: string | null; observacao: string | null; periodos: string[] };
+type Prescrita = { nome: string; dose: string | null; observacao: string | null; periodos: string[]; empresaId?: number | null; empresaNome?: string | null };
 type Propria = {
   id: number; nome: string; estado: Estado; pausada: boolean; doseValor: number | null; doseUnidade: string | null;
   refeicao: Refeicao | null; observacao: string | null; periodos: Periodo[]; motivoRecusa: string | null;
@@ -57,30 +57,35 @@ function fmtDose(v: number | null, u: string | null) {
   return v != null && u ? `${String(v).replace(".", ",")} ${ROTULO_UNIDADE[u] ?? u}` : "dose não informada";
 }
 
-function ReguaHorarios({ valor, onChange, disabled }: { valor: Periodo[]; onChange?: (p: Periodo[]) => void; disabled?: boolean }) {
+// Horários-chave: UM DEBAIXO DO OUTRO, com sigla, nome por extenso e hora (a sigla sozinha não explica nada).
+// Editável: cada linha é um botão (marcado = afundado + "✓" em slot fixo). Somente leitura: só as linhas marcadas.
+function HorariosEmLinha({ valor, onChange, disabled }: { valor: Periodo[]; onChange?: (p: Periodo[]) => void; disabled?: boolean }) {
+  const linhas = onChange ? REGUA : REGUA.filter((r) => valor.includes(r.k));
   return (
-    <div className="grid grid-cols-9 gap-1" role="group" aria-label="Horários-chave do dia">
-      {REGUA.map((r) => {
+    <ul className="space-y-1.5" aria-label="Horários-chave do dia">
+      {linhas.map((r) => {
         const on = valor.includes(r.k);
-        const cls = on ? "concave-3d text-accent" : "btn-3d-soft text-primary";
         const corpo = (
           <>
-            <span className="block text-[11px] font-black leading-none">{r.sigla}</span>
-            <span className="block text-[8px] leading-none mt-1 tracking-tight">{r.hora}</span>
+            <span className="w-9 shrink-0 text-center text-xs font-black text-accent">{r.sigla}</span>
+            <span className="min-w-0 flex-1 text-left text-sm font-bold text-primary">{r.nome}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{r.hora}</span>
+            {onChange && <span className="w-5 shrink-0 text-center text-base font-black text-accent" aria-hidden="true">{on ? "✓" : ""}</span>}
           </>
         );
-        if (!onChange) {
-          return <div key={r.k} title={`${r.nome} · ${r.hora}`} className={`rounded-md min-h-[40px] flex flex-col items-center justify-center ${cls}`} aria-label={`${r.nome} ${r.hora}: ${on ? "marcado" : "não marcado"}`}>{corpo}</div>;
-        }
+        const cls = `w-full rounded-md min-h-[44px] px-3 flex items-center gap-3 ${on ? "concave-3d" : "bevel-3d"}`;
         return (
-          <button type="button" key={r.k} disabled={disabled} aria-pressed={on} title={`${r.nome} · ${r.hora}`}
-            aria-label={`${r.nome} ${r.hora}`} onClick={() => onChange(on ? valor.filter((x) => x !== r.k) : [...valor, r.k])}
-            className={`rounded-md min-h-[52px] flex flex-col items-center justify-center ${cls}`}>
-            {corpo}
-          </button>
+          <li key={r.k}>
+            {onChange ? (
+              <button type="button" disabled={disabled} aria-pressed={on} title={`${r.nome} · começa às ${r.hora}`} className={cls}
+                onClick={() => onChange(on ? valor.filter((x) => x !== r.k) : [...valor, r.k])}>{corpo}</button>
+            ) : (
+              <div title={`${r.nome} · começa às ${r.hora}`} className={cls}>{corpo}</div>
+            )}
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -97,7 +102,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
   const [editando, setEditando] = useState<number | null>(null);
   const [armado, setArmado] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const formRef = useRef<HTMLElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -194,6 +199,14 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
   if (carregando) return <div className="concave-3d rounded-lg p-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Carregando…</div>;
   if (!dados) return msg ? <div role="alert" className="concave-3d rounded-lg px-4 py-3 text-sm text-red-600">{msg.texto}</div> : null;
 
+  const grupos: { chave: string; nome: string; itens: Prescrita[] }[] = [];
+  for (const p of dados.prescritas) {
+    const chave = String(p.empresaId ?? p.empresaNome ?? "sem-clinica");
+    let g = grupos.find((x) => x.chave === chave);
+    if (!g) { g = { chave, nome: p.empresaNome ?? "Clínica não identificada", itens: [] }; grupos.push(g); }
+    g.itens.push(p);
+  }
+
   return (
     <div className="space-y-4" data-testid="meus-medicamentos">
       <header className="panel-3d rounded-xl overflow-hidden">
@@ -201,8 +214,8 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
           <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare</p>
           <h2 className="text-primary font-black text-2xl mt-0.5 tracking-wide" style={{ fontFamily: "'EB Garamond', serif" }}>Meus medicamentos &amp; rotina</h2>
           <p className="text-muted-foreground text-xs leading-snug mt-1">
-            Veja o que a clínica prescreveu e cadastre o que você toma por conta de outros médicos ou suplementos.
-            O lembrete só vale para o que você cadastrou depois que um profissional da clínica conferir.
+            Veja as prescrições de cada clínica e cadastre o que você toma por conta própria, como suplementos e remédios de outros médicos.
+            O lembrete do que você cadastrou só passa a valer depois que um profissional conferir.
           </p>
         </div>
       </header>
@@ -216,32 +229,47 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
         )}
       </div>
 
-      <section className="panel-3d rounded-xl p-4 space-y-3" aria-label="Prescritos pela clínica">
-        <h3 className="text-primary font-black text-xs uppercase tracking-widest flex items-center gap-2"><Pill className="w-4 h-4" />Prescritos pela clínica</h3>
-        {dados.prescritas.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma prescrição da clínica com horários definidos ainda.</p>}
-        {dados.prescritas.map((p) => (
-          <div key={p.nome} className="concave-3d rounded-lg p-3 space-y-1">
-            <p className="text-primary font-black text-sm break-words">{p.nome}</p>
-            <p className="text-xs text-muted-foreground">{p.dose ?? "dose conforme a receita"}{p.observacao ? ` · ${p.observacao}` : ""}</p>
-            {p.periodos.length > 0 && <p className="text-[10px] uppercase tracking-widest text-accent">{p.periodos.join(" · ")}</p>}
+      <section className="panel-3d rounded-xl p-4 space-y-3" aria-label="Prescrições recebidas">
+        <h3 className="text-primary font-black text-sm uppercase tracking-widest flex items-center gap-2"><Pill className="w-4 h-4" />Prescrições recebidas</h3>
+        <p className="text-xs text-muted-foreground">O que cada clínica prescreveu para você, separado por clínica.</p>
+        {dados.prescritas.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma prescrição com horários definidos ainda.</p>}
+        {grupos.map((g) => (
+          <div key={g.chave} className="panel-3d-sub rounded-lg p-3 space-y-3" data-testid="grupo-clinica">
+            <p className="text-accent text-[10px] font-black uppercase tracking-widest">Prescrito por</p>
+            <h4 className="text-primary font-black text-lg leading-tight break-words" style={{ fontFamily: "'EB Garamond', serif" }}>{g.nome}</h4>
+            {g.itens.map((p) => (
+              <div key={p.nome} className="concave-3d rounded-lg p-3 space-y-2">
+                <p className="text-primary font-black text-sm break-words">{p.nome}</p>
+                <p className="text-xs text-muted-foreground">{p.dose ?? "dose conforme a receita"}{p.observacao ? ` · ${p.observacao}` : ""}</p>
+                {p.periodos.length > 0 && (
+                  <ul className="space-y-1" aria-label="Horários">
+                    {p.periodos.map((per) => {
+                      const r = REGUA.find((x) => x.nome.toLowerCase() === per.toLowerCase());
+                      return (
+                        <li key={per} className="flex items-center gap-3 text-xs">
+                          <span className="w-9 shrink-0 text-center font-black text-accent">{r?.sigla ?? "•"}</span>
+                          <span className="flex-1 font-bold text-primary">{per}</span>
+                          {r && <span className="text-muted-foreground tabular-nums">{r.hora}</span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ))}
           </div>
         ))}
         <BlocoAdesao origem="prescrita" adesao={adesao} somenteLeitura={somenteLeitura} />
       </section>
 
       <section className="panel-3d rounded-xl p-4 space-y-3" aria-label="Cadastrados por mim">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-primary font-black text-xs uppercase tracking-widest flex items-center gap-2"><Pill className="w-4 h-4" />Cadastrados por mim</h3>
-          <button type="button" disabled={somenteLeitura} onClick={() => { formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); document.getElementById("mm-nome")?.focus(); }}
-            className="btn-3d px-3 min-h-[44px] text-[10px] font-black uppercase tracking-widest flex items-center gap-1 disabled:opacity-40">
-            <Plus className="w-3 h-3" />Adicionar medicamento / fórmula
-          </button>
-        </div>
-        <p className="text-[11px] text-muted-foreground">Outros médicos e suplementos.</p>
-        {dados.proprias.length === 0 && <p className="text-xs text-muted-foreground">Você ainda não cadastrou nenhum medicamento.</p>}
-        {dados.proprias.map((m) => (
+        <h3 className="text-primary font-black text-sm uppercase tracking-widest flex items-center gap-2"><Pill className="w-4 h-4" />Cadastrados por mim</h3>
+        <p className="text-xs text-muted-foreground">Remédios e suplementos que você compra por conta própria ou que outro médico indicou. Cada substância cadastrada sobe para esta lista.</p>
+        {dados.proprias.length === 0 && <p className="text-xs text-muted-foreground">Você ainda não cadastrou nenhuma substância. Use o painel logo abaixo.</p>}
+        {dados.proprias.map((m, n) => (
           <div key={m.id} className="concave-3d rounded-lg p-3 space-y-2">
             <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-accent">Substância {n + 1}</p>
               <p className="text-primary font-black text-sm break-words">{m.nome}</p>
               <p className="text-xs text-muted-foreground">
                 {fmtDose(m.doseValor, m.doseUnidade)}{m.refeicao ? ` · ${ROTULO_REFEICAO[m.refeicao]}` : ""}
@@ -252,8 +280,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
               {m.motivoRecusa && <p className="text-xs text-red-600 mt-1 break-words">Motivo: {m.motivoRecusa}</p>}
               {m.observacao && <p className="text-xs mt-1 break-words">{m.observacao}</p>}
             </div>
-            <ReguaHorarios valor={m.periodos} />
-            <p className="text-[10px] text-muted-foreground">{m.periodos.map((p) => NOME_PERIODO[p]).join(" · ")}</p>
+            <HorariosEmLinha valor={m.periodos} />
             {!somenteLeitura && (
               <div className="flex items-center gap-2 flex-wrap">
                 <button type="button" disabled={ocupado} onClick={() => editar(m)} className="btn-3d-soft px-3 min-h-[44px] text-[10px] font-black uppercase tracking-widest">Editar</button>
@@ -268,47 +295,50 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
           </div>
         ))}
         <BlocoAdesao origem="propria" adesao={adesao} somenteLeitura={somenteLeitura} />
-      </section>
 
-      {!somenteLeitura && (
-        <section ref={formRef} className="panel-3d rounded-xl p-4 space-y-3" aria-label="Medicamento ou fórmula">
-          <h3 className="text-primary font-black text-xs uppercase tracking-widest">Medicamento ou fórmula</h3>
-          <p className="text-[11px] text-accent min-h-[16px]" aria-live="polite">{editando ? "Editando. Ao salvar, a clínica precisa conferir de novo." : "\u00A0"}</p>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-nome">Nome</label>
-          <input id="mm-nome" value={form.nome} maxLength={200} onChange={(e) => setForm({ ...form, nome: e.target.value })}
-            placeholder="Ex.: Vitamina D" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Dose</label>
-              <input id="mm-dose" inputMode="decimal" value={form.doseValor} onChange={(e) => setForm({ ...form, doseValor: e.target.value.replace(/[^0-9,.]/g, "") })}
-                placeholder="Ex.: 2000" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+        {!somenteLeitura && (
+          <div ref={formRef} className="panel-3d rounded-xl p-4 space-y-3" aria-label="Cadastro de prescrição" data-testid="cadastro-prescricao">
+            <h4 className="text-primary font-black text-xs uppercase tracking-widest">Cadastro de prescrição</h4>
+            <p className="text-accent text-sm font-black" aria-live="polite">
+              {editando ? "Editando a substância escolhida" : `Substância ${dados.proprias.length + 1}`}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Preencha uma substância por vez e toque em Salvar. Ela sobe para a lista acima e o painel fica pronto para a próxima.</p>
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-nome">Nome do remédio ou fórmula</label>
+            <input id="mm-nome" value={form.nome} maxLength={200} onChange={(e) => setForm({ ...form, nome: e.target.value })}
+              placeholder="Ex.: Ômega 3 comprado na farmácia" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Quanto toma de cada vez</label>
+                <input id="mm-dose" inputMode="decimal" value={form.doseValor} onChange={(e) => setForm({ ...form, doseValor: e.target.value.replace(/[^0-9,.]/g, "") })}
+                  placeholder="Ex.: 1000" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-un">Unidade</label>
+                <select id="mm-un" value={form.doseUnidade} onChange={(e) => setForm({ ...form, doseUnidade: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+                  {UNIDADES.map((u) => <option key={u.v} value={u.v}>{u.l}</option>)}
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-un">Unidade</label>
-              <select id="mm-un" value={form.doseUnidade} onChange={(e) => setForm({ ...form, doseUnidade: e.target.value })} className="w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
-                {UNIDADES.map((u) => <option key={u.v} value={u.v}>{u.l}</option>)}
-              </select>
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Junto da refeição?</label>
+            <select id="mm-ref" value={form.refeicao} onChange={(e) => setForm({ ...form, refeicao: e.target.value as Refeicao | "" })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+              <option value="">Sem orientação</option>
+              {REFEICOES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
+            </select>
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-obs">Observação (opcional)</label>
+            <textarea id="mm-obs" value={form.observacao} maxLength={300} rows={2} onChange={(e) => setForm({ ...form, observacao: e.target.value })}
+              className="field-engraved w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Em quais horários você toma?</p>
+            <p className="text-[11px] text-muted-foreground">Toque em cada horário. O que está marcado fica afundado e com um visto.</p>
+            <HorariosEmLinha valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
+            <div className="flex gap-2">
+              <button type="button" disabled={ocupado || !formOk} onClick={() => void salvar()}
+                className="btn-3d flex-1 min-h-[44px] text-xs font-black uppercase tracking-widest disabled:opacity-40">{ocupado ? "Salvando…" : "Salvar"}</button>
+              <button type="button" disabled={ocupado || (!editando && form === VAZIO)} onClick={cancelarEdicao}
+                className="btn-3d-soft px-4 min-h-[44px] text-xs font-black uppercase tracking-widest disabled:opacity-40">Limpar</button>
             </div>
           </div>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Refeição</label>
-          <select id="mm-ref" value={form.refeicao} onChange={(e) => setForm({ ...form, refeicao: e.target.value as Refeicao | "" })} className="w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
-            <option value="">Sem orientação</option>
-            {REFEICOES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
-          </select>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-obs">Observação (opcional)</label>
-          <textarea id="mm-obs" value={form.observacao} maxLength={300} rows={2} onChange={(e) => setForm({ ...form, observacao: e.target.value })}
-            className="field-engraved w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Horários-chave do dia</p>
-          <ReguaHorarios valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
-          <p className="text-[10px] text-muted-foreground min-h-[14px]">{form.periodos.length ? REGUA.filter((r) => form.periodos.includes(r.k)).map((r) => `${r.nome} ${r.hora}`).join(" · ") : "Toque nos horários em que você toma."}</p>
-          <div className="flex gap-2">
-            <button type="button" disabled={ocupado || !formOk} onClick={() => void salvar()}
-              className="btn-3d flex-1 min-h-[44px] text-xs font-black uppercase tracking-widest disabled:opacity-40">{ocupado ? "Salvando…" : "Salvar"}</button>
-            <button type="button" disabled={ocupado || (!editando && form === VAZIO)} onClick={cancelarEdicao}
-              className="btn-3d-soft px-4 min-h-[44px] text-xs font-black uppercase tracking-widest disabled:opacity-40">Limpar</button>
-          </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="panel-3d rounded-xl p-4 space-y-3" aria-label="Compartilhar com a clínica">
         <h3 className="text-primary font-black text-xs uppercase tracking-widest flex items-center gap-2"><ShieldCheck className="w-4 h-4" />Compartilhar com a clínica</h3>

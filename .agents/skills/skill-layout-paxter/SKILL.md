@@ -1129,3 +1129,4 @@ Causa: o tema escuro e uma classe `.dark` no container `.area-elite`, nao no `bo
 4. Botao/link com `bevel-3d`/`concave-3d` em tela escura: texto herda a cor clara; ativo = `concave-3d text-accent` (ouro).
 5. Antes de entregar tela do PaxCare: conferir claro E escuro, celular E monitor; nenhum texto pode sumir.
 6. Excecoes (continuam claros de proposito): QR Code do PIX (`bg-white`) e `<option>` do seletor nativo.
+7. Guarda automatica: `e2e/area-cliente-contraste-escuro.spec.ts` abre as 17 abas do PaxCare no escuro e falha se algum texto tiver contraste menor que 3:1. Rodar apos mexer em tela do PaxCare ou em cor do index.css. Provado: com a regra de texto claro desligada ele acusa exatamente os botoes do PAXSTORE, PAXHOME e PAXPRICE.

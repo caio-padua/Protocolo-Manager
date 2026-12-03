@@ -355,10 +355,10 @@ export async function listarAutodeclaradasDoPaciente(pool: Pick<Pool, "query">, 
 
 export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, clientId: number) {
   const r = await pool.query(
-    `SELECT nome, dose_valor, dose_unidade, refeicao, posologia_texto,
-            p_jejum, p_manha, p_meio_manha, p_almoco, p_tarde, p_meio_tarde, p_noite, p_final_noite, p_ceia
-       FROM cliente_medicacoes
-      WHERE client_id=$1 AND origem='prescrita' AND estado='validada' AND removido_em IS NULL ORDER BY nome_chave`,
+    `SELECT m.nome, m.dose_valor, m.dose_unidade, m.refeicao, m.posologia_texto, m.empresa_origem_id, e.nome AS empresa_nome,
+            m.p_jejum, m.p_manha, m.p_meio_manha, m.p_almoco, m.p_tarde, m.p_meio_tarde, m.p_noite, m.p_final_noite, m.p_ceia
+       FROM cliente_medicacoes m LEFT JOIN empresas e ON e.id = m.empresa_origem_id
+      WHERE m.client_id=$1 AND m.origem='prescrita' AND m.estado='validada' AND m.removido_em IS NULL ORDER BY m.nome_chave`,
     [clientId],
   );
   return r.rows.map((row) => ({
@@ -366,6 +366,8 @@ export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, cli
     dose: row.dose_valor != null && row.dose_unidade ? `${String(Number(row.dose_valor)).replace(".", ",")} ${row.dose_unidade}` : null,
     observacao: (row.posologia_texto as string | null) ?? null,
     periodos: PERIODOS_MEDICACAO.filter((p) => row[COLUNA_PERIODO[p]] === true),
+    empresaId: row.empresa_origem_id != null ? Number(row.empresa_origem_id) : null,
+    empresaNome: (row.empresa_nome as string | null) ?? null,
   }));
 }
 

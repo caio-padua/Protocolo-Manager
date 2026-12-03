@@ -48,10 +48,10 @@ beforeAll(async () => {
   pool = new pg.Pool({ host: dir, user: "teste", database: "postgres", max: 5 });
   for (let i = 0; i < 80; i++) { try { await pool.query("SELECT 1"); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
   h.pool = pool;
-  await pool.query("CREATE TABLE clients (id SERIAL PRIMARY KEY, name TEXT)");
+  await pool.query("CREATE TABLE clients (id SERIAL PRIMARY KEY, name TEXT, empresa_id INT)");
   await pool.query("CREATE TABLE empresas (id SERIAL PRIMARY KEY, nome TEXT, cidade TEXT, estado TEXT)");
   await pool.query("CREATE TABLE paxcare_vinculos (id SERIAL PRIMARY KEY, client_id INT, empresa_id INT, status TEXT)");
-  await pool.query("CREATE TABLE lembretes_prescricao (id SERIAL PRIMARY KEY, cliente_id INT UNIQUE, periodos JSONB NOT NULL DEFAULT '[]')");
+  await pool.query("CREATE TABLE lembretes_prescricao (id SERIAL PRIMARY KEY, cliente_id INT UNIQUE, periodos JSONB NOT NULL DEFAULT '[]', empresa_id INT)");
   await pool.query("INSERT INTO clients (name) VALUES ('Sintetico 1'),('Sintetico 2')");
   await pool.query("INSERT INTO empresas (nome, cidade, estado) VALUES ('Clinica A','X','SP'),('Clinica B','Y','RJ')");
   await pool.query("INSERT INTO paxcare_vinculos (client_id, empresa_id, status) VALUES (1,1,'ativo'),(1,2,'revogado')");
@@ -117,6 +117,17 @@ describe("listagem separa prescritas e proprias", () => {
     expect(r.body.clinicas).toHaveLength(1); // so vinculo ativo
     expect(r.body.opcoes.periodos).toHaveLength(9);
     for (const p of r.body.opcoes.periodos) expect(MAPA_PERIODO[p as keyof typeof MAPA_PERIODO]).toBeTruthy();
+  });
+  it("prescricao registrada por OUTRA clinica aparece com o nome dela, separada", async () => {
+    await pool.query("INSERT INTO empresas (id, nome) VALUES (901, 'Clinica Sintetica Outra') ON CONFLICT DO NOTHING");
+    await pool.query(
+      `INSERT INTO cliente_medicacoes (client_id, origem, empresa_origem_id, nome, nome_chave, dose_valor, dose_unidade, p_almoco, estado)
+       VALUES (1, 'prescrita', 901, 'Metformina Sintetica', 'metformina sintetica', 500, 'mg', true, 'validada')`);
+    const r = await request(app).get("/api/area-paciente/medicacoes").set("Authorization", tok(1));
+    const outra = r.body.prescritas.find((p: { nome: string }) => p.nome === "Metformina Sintetica");
+    expect(outra).toMatchObject({ empresaId: 901, empresaNome: "Clinica Sintetica Outra", periodos: ["Almoço"] });
+    expect(r.body.prescritas.find((p: { nome: string }) => p.nome === "Formula da Clinica").empresaId).not.toBe(901);
+    await pool.query("DELETE FROM cliente_medicacoes WHERE nome='Metformina Sintetica'");
   });
   it("outro paciente nao ve nada do paciente 1", async () => {
     const r = await request(app).get("/api/area-paciente/medicacoes").set("Authorization", tok(2));

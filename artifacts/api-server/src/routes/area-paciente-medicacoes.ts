@@ -84,25 +84,40 @@ interface PeriodoLembrete { sigla?: string; nome: string; tipo: string; formulas
 router.get("/area-paciente/medicacoes", exigeLeitura, async (req, res): Promise<void> => {
   try {
     const clientId = cid(req);
-    const [proprias, registradas, lembrete, clinicas] = await Promise.all([
+    const [proprias, registradas, lembrete, clinicas, base] = await Promise.all([
       listarAutodeclaradasDoPaciente(pool, clientId),
       listarPrescritasRegistradas(pool, clientId),
-      pool.query(`SELECT periodos FROM lembretes_prescricao WHERE cliente_id=$1`, [clientId]),
+      pool.query(`SELECT l.periodos, l.empresa_id, e.nome AS empresa_nome FROM lembretes_prescricao l LEFT JOIN empresas e ON e.id = l.empresa_id WHERE l.cliente_id=$1`, [clientId]),
       clinicasParaConsentimento(pool, clientId),
+      pool.query(`SELECT c.empresa_id, e.nome AS empresa_nome FROM clients c LEFT JOIN empresas e ON e.id = c.empresa_id WHERE c.id=$1`, [clientId]),
     ]);
-    // Prescritas pela clínica = fórmulas do lembrete da prescrição emitida. Nome igual ao de uma medicação
-    // cadastrada pelo paciente NÃO esconde nem substitui a prescrição: as duas listas ficam separadas por origem.
-    const porNome = new Map<string, { nome: string; dose: string | null; observacao: string | null; periodos: string[] }>();
-    for (const per of ((lembrete.rows[0]?.periodos ?? []) as PeriodoLembrete[])) {
+    // Prescritas = fórmulas do lembrete da prescrição emitida (clínica do lembrete; sem ela, clínica de cadastro do cliente)
+    // + prescrições registradas por OUTRAS clínicas. Cada item carrega o nome da clínica que prescreveu.
+    // Nome igual ao de uma medicação cadastrada pelo paciente NÃO esconde a prescrição: as listas ficam separadas por origem.
+    type ItemPrescrito = { nome: string; dose: string | null; observacao: string | null; periodos: string[]; empresaId: number | null; empresaNome: string | null };
+    const nomePeriodo: Record<string, string> = { jejum: "Jejum", manha: "Início da manhã", meio_manha: "Meio da manhã", almoco: "Almoço", tarde: "Início da tarde", meio_tarde: "Meio da tarde", noite: "Noite", final_noite: "Final da noite", ceia: "Ceia" };
+    const lemb = lembrete.rows[0];
+    const empLemb = Number(lemb?.empresa_id ?? base.rows[0]?.empresa_id ?? 0) || null;
+    const nomeLemb: string | null = (lemb?.empresa_nome ?? base.rows[0]?.empresa_nome ?? null) as string | null;
+    const porNome = new Map<string, ItemPrescrito>();
+    // O lembrete mistura tudo o que o motor recalculou; o que tem dono conhecido (outra clínica ou medicação própria validada)
+    // aparece só no bloco do dono, nunca duplicado no bloco da clínica do lembrete.
+    const comDono = new Set<string>([...registradas.map((r) => nomeChave(r.nome)), ...proprias.filter((m) => m.estado === "validada").map((m) => nomeChave(m.nome))]);
+    for (const per of ((lemb?.periodos ?? []) as PeriodoLembrete[])) {
       if (per.tipo !== "tomar") continue;
       for (const f of per.formulas ?? []) {
-        const k = nomeChave(f.nome);
-        const atual = porNome.get(k) ?? { nome: f.nome, dose: f.dose ?? null, observacao: f.observacaoRefeicao ?? f.posologia ?? null, periodos: [] };
+        if (comDono.has(nomeChave(f.nome))) continue;
+        const k = `${empLemb ?? 0}|${nomeChave(f.nome)}`;
+        const atual = porNome.get(k) ?? { nome: f.nome, dose: f.dose ?? null, observacao: f.observacaoRefeicao ?? f.posologia ?? null, periodos: [], empresaId: empLemb, empresaNome: nomeLemb };
         if (!atual.periodos.includes(per.nome)) atual.periodos.push(per.nome);
         porNome.set(k, atual);
       }
     }
-    for (const r of registradas) if (!porNome.has(nomeChave(r.nome))) porNome.set(nomeChave(r.nome), { ...r, periodos: r.periodos.map(String) });
+    for (const r of registradas) {
+      const k = `${r.empresaId ?? 0}|${nomeChave(r.nome)}`;
+      if (porNome.has(k)) continue;
+      porNome.set(k, { ...r, periodos: r.periodos.map((p) => nomePeriodo[String(p)] ?? String(p)) });
+    }
     await tentarRecuperarRecalculo(clientId);
     res.json({
       lembretePendente: await recalculoPendente(clientId),
