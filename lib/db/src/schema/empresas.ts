@@ -13,7 +13,8 @@ export const empresasTable = pgTable("empresas", {
   nome: text("nome").notNull(),                  // nome usado no sistema
   nomeFantasia: text("nome_fantasia"),           // nome fantasia, separado do nome do sistema
   razaoSocial: text("razao_social"),             // razão social completa (para NF-e / documentos legais)
-  nick: text("nick"),                            // apelido interno curto
+  nick: text("nick"),
+  dominioEmailEquipe: text("dominio_email_equipe"), // domínio dos e-mails funcionais da equipe (sem @)                            // apelido interno curto
   cnpj: text("cnpj"),
   // Classificação semântica interna, escolhida pelo CEO; não altera licenciamento ou relação jurídica.
   codigoVinculoSemantico: text("codigo_vinculo_semantico"),
