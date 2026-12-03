@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Certificados por Empresa - Organograma</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#0d1b33;color:#1b2a44;display:flex;height:100vh;overflow:hidden}
+#mapa{flex:1;overflow:auto;padding:18px 22px;background:#f4efe3}
+#lado{width:370px;background:#fffdf7;border-left:3px solid #c9a24a;overflow:auto;padding:18px}
+h1{font-size:18px;margin:0 0 4px;color:#0d1b33;letter-spacing:.5px}
+.sub{font-size:12px;color:#5b6678;margin-bottom:12px}
+.abas{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.aba{border:1px solid #b9a877;background:linear-gradient(#fffaf0,#e4d9bd);border-radius:6px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;color:#33405a;box-shadow:0 2px 0 #b9a877,inset 0 1px 0 #fff}
+.aba.on{background:linear-gradient(#cfc4a6,#e6dcc1);box-shadow:inset 0 2px 4px rgba(0,0,0,.35);color:#0d1b33;transform:translateY(1px)}
+.faixa{border:1px solid #c9bd9a;border-radius:8px;background:#fffdf7;margin-bottom:10px;box-shadow:0 1px 0 #fff inset}
+.faixa>.tit{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#e9dfc2;border-radius:8px 8px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;color:#0d1b33}
+.faixa.fechada>.corpo{display:none}.faixa.fechada>.tit{border-radius:8px}
+.corpo{display:flex;flex-wrap:wrap;gap:8px;padding:10px;align-items:stretch}
+.no{flex:1 1 150px;min-width:140px;max-width:230px;border:1px solid #9aa6bd;border-radius:6px;padding:8px 10px;font-size:12px;cursor:pointer;background:linear-gradient(#fff,#e9edf5);box-shadow:0 2px 0 #9aa6bd;position:relative}
+.no b{display:block;font-size:12.5px;margin-bottom:2px}
+.no.sel{box-shadow:inset 0 2px 5px rgba(0,0,0,.4);background:#d9dfec;transform:translateY(1px);outline:2px solid #c9a24a}
+.no .tag{position:absolute;top:-7px;right:6px;font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;color:#fff;text-transform:uppercase}
+.t-ok{background:#2e8b57}.t-off{background:#b9770e}.t-novo{background:#2b5cab}.t-hum{background:#8a2d3b}
+.seta{text-align:center;font-size:18px;color:#a38732;margin:-4px 0 4px}
+.leg{font-size:11px;margin:6px 0 12px;display:flex;gap:10px;flex-wrap:wrap}
+.leg span{padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}
+#lado h2{font-size:15px;margin:0 0 6px;color:#0d1b33}
+#lado .k{font-size:11px;font-weight:800;text-transform:uppercase;color:#7a6a34;margin-top:12px}
+#lado p,#lado li{font-size:13px;line-height:1.45;margin:3px 0}
+#lado ul{padding-left:18px;margin:3px 0}
+.vazio{color:#6b7488;font-size:13px}
+table.m{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+table.m th{background:#e9dfc2;text-align:left;padding:5px 8px;border:1px solid #c9bd9a}
+table.m td{padding:5px 8px;border:1px solid #d8cfb4;vertical-align:top}
+table.m tr:nth-child(2) td{background:#f6f0de}
+</style>
+</head>
+<body>
+<div id="mapa">
+  <h1>CERTIFICADOS DIGITAIS POR EMPRESA</h1>
+  <div class="sub">Organograma do que foi construído: onde cada certificado mora e o que a tela espelho mostra. Clique em uma caixa para ver os detalhes ao lado. Clique no título de uma faixa para recolher.</div>
+  <div class="abas" id="abas"></div>
+  <div class="leg">
+    <span class="t-ok">existe no sistema</span><span class="t-off">existe, desativado</span><span class="t-novo">novo (proposta)</span><span class="t-hum">humano</span>
+  </div>
+  <div id="conteudo"></div>
+</div>
+<div id="lado"><div class="vazio">Clique em qualquer caixa do organograma para ver: o que é, quem faz, o que você decide e um exemplo.</div></div>
+
+<script>
+var T={ok:"pronto e conferido",off:"existe, sem uso",novo:"falta (depende de você)",hum:"humano"};
+var N={
+emp:{t:"Cadastro da empresa",s:"ok",d:"Dono do certificado da empresa (e-CNPJ), usado para emitir nota fiscal. Ganhou a categoria Área de atuação (botões na aba Classificação). O envio do arquivo do e-CNPJ ainda não existe neste cadastro.",q:"Você",v:"Escolher a área de atuação de cada empresa.",e:"Instituto Pádua: Medicina."},
+area:{t:"Área de atuação (categoria)",s:"ok",d:"Medicina (CRM), Odontologia (CRO), Fisioterapia (CREFITO), Nutrição (CRN), Psicologia (CRP), Enfermagem (COREN), Outra. 11 empresas com atividade médica ficaram como Medicina; 2 ficaram sem área.",q:"Você escolhe; o sistema guarda",v:"Definir a área das 2 empresas sem categoria.",e:"Clínica de fisioterapia aparece no botão Fisioterapia."},
+ecnpj:{t:"e-CNPJ da empresa Pádua",s:"novo",d:"Arquivo do certificado da empresa. Não existe no sistema: só há certificados de pessoa física. Precisa do arquivo (.pfx) e da senha nos Segredos do Replit.",q:"Você envia; eu construo o envio",v:"Anexar o arquivo e cadastrar a senha.",e:"Sem ele, a nota fiscal direta na prefeitura não sai."},
+prof:{t:"Cadastro do profissional",s:"ok",d:"Dono do certificado pessoal do médico (e-CPF), que assina receitas e cartas. Vale para todas as empresas onde ele atua.",q:"Cada médico",v:"Nada.",e:"Dr. Caio: válido até 15/01/2027."},
+ecpf:{t:"e-CPF do Dr. Caio",s:"ok",d:"Guardado no cofre, no cadastro do profissional número 6. Pessoa física, válido de 15/01/2026 a 15/01/2027. É o que o Cockpit mostra.",q:"Sistema",v:"Renovar antes de 15/01/2027.",e:"Selo verde no Cockpit."},
+velho:{t:"Arquivo antigo no servidor",s:"off",d:"certs/assinatura.pfx: pessoa física, venceu em 22/09/2026. Mantido por regra de ouro (nada apagado). Não deve mais ser usado.",q:"Sistema",v:"Decidir quando aposentar.",e:"Duplicado do cofre."},
+rota:{t:"Rota de leitura dos certificados",s:"ok",d:"Lê as empresas e os médicos vinculados e devolve titular e validade. Só leitura. Mostra só a empresa da sessão; o dono da plataforma vê todas. Testada com login real.",q:"Sistema",v:"Nada.",e:"Devolve as 13 empresas e o certificado do Caio como válido."},
+tela:{t:"Tela Certificados por Empresa",s:"ok",d:"Menu Configurações, logo abaixo de Certificados Digitais. Somente leitura, com botões por área de atuação e a contagem de empresas. Não conferida no navegador (fica atrás do login).",q:"Sistema",v:"Abrir e conferir visualmente.",e:"Botão Medicina (11)."},
+upl:{t:"Tela antiga Certificados Digitais",s:"ok",d:"Continua existindo, nada apagado. É onde o médico envia o próprio certificado.",q:"Cada médico",v:"Nada.",e:"Envio do e-CPF do Dr. Caio."},
+nf:{t:"Nota fiscal direta na prefeitura",s:"novo",d:"Depende do e-CNPJ válido, da Inscrição Municipal e da autorização da prefeitura. Formato atual ainda não pesquisado.",q:"Eu, depois do e-CNPJ",v:"Aprovar o caminho.",e:"Hoje a nota segue pelo Asaas, que recusou por falta de dados fiscais."}
+};
+var ABAS={
+mapa:{nome:"Onde cada certificado mora",faixas:[
+ {t:"1. Cadastros (um único lugar para digitar cada certificado)",n:["emp","prof"]},
+ {t:"2. Certificados",n:["ecnpj","ecpf","velho"]},
+ {t:"3. Categoria das empresas",n:["area"]},
+ {t:"4. Tela que só espelha",n:["rota","tela","upl"]},
+ {t:"5. Para que serve depois",n:["nf"]}]}
+};
+var aba="mapa",selAtual=null;
+function abas(){var h="";for(var k in ABAS){h+='<button class="aba'+(k===aba?' on':'')+'" data-k="'+k+'">'+ABAS[k].nome+'</button>';}document.getElementById("abas").innerHTML=h;
+ [].forEach.call(document.querySelectorAll(".aba"),function(b){b.onclick=function(){aba=b.getAttribute("data-k");abas();mapa();};});}
+function mapa(){var h="";ABAS[aba].faixas.forEach(function(f,i){
+ h+='<div class="faixa"><div class="tit">'+f.t+'<span>&#9662;</span></div><div class="corpo">';
+ f.n.forEach(function(id){var n=N[id];h+='<div class="no'+(id===selAtual?' sel':'')+'" data-id="'+id+'"><span class="tag t-'+n.s+'">'+T[n.s]+'</span><b>'+n.t+'</b></div>';});
+ h+='</div></div>';if(i<ABAS[aba].faixas.length-1)h+='<div class="seta">&#8595;</div>';});
+ var c=document.getElementById("conteudo");c.innerHTML=h;
+ [].forEach.call(c.querySelectorAll(".tit"),function(t){t.onclick=function(){t.parentNode.classList.toggle("fechada");};});
+ [].forEach.call(c.querySelectorAll(".no"),function(x){x.onclick=function(){abrir(x.getAttribute("data-id"));};});}
+function abrir(id){selAtual=id;var n=N[id];
+ document.getElementById("lado").innerHTML='<h2>'+n.t+'</h2><span class="no" style="display:inline-block;min-width:0;cursor:default;padding:2px 8px;box-shadow:none"><span class="tag t-'+n.s+'" style="position:static">'+T[n.s]+'</span></span>'+
+ '<div class="k">O que é</div><p>'+n.d+'</p><div class="k">Quem faz</div><p>'+n.q+'</p><div class="k">O que você decide</div><p>'+n.v+'</p><div class="k">Exemplo</div><p>'+n.e+'</p>';
+ [].forEach.call(document.querySelectorAll(".no"),function(x){x.classList.toggle("sel",x.getAttribute("data-id")===id);});}
+abas();mapa();
+</script>
+</body>
+</html>
