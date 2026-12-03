@@ -4,6 +4,7 @@ import { useListClients, useListPayments, getListPaymentsQueryKey, type Payment 
 import { Input } from "@/components/ui/input";
 import { mascaraReais, reaisDeTexto, textoDeReais } from "./pax-finance-ui";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
@@ -36,6 +37,17 @@ const MUNICIPAL_SERVICES: Array<{ code: string; name: string }> = [
 const ISS_ALIQUOTA_SP = 2; // % — serviço médico no município de São Paulo
 
 type Origem = "payment" | "avulsa";
+
+type ProtocoloNota = {
+  id: number; title: string; totalSessions: number; completedSessions: number;
+  items: { substanceName: string; dose: string | null; totalSessions: number; completedSessions: number }[];
+};
+
+// Texto do protocolo para o corpo da nota: título, cada substância com dose e sessões. O usuário edita depois.
+function textoDoProtocolo(p: ProtocoloNota): string {
+  const linhas = p.items.map((i) => `- ${i.substanceName}${i.dose ? ` ${i.dose}` : ""}: ${i.completedSessions} de ${i.totalSessions} sessões`);
+  return [`${p.title} (${p.completedSessions} de ${p.totalSessions} sessões)`, ...linhas].join("\n");
+}
 
 // Status real da NFS-e devolvido pelo Asaas (nunca simulado).
 interface AsaasInvoice {
@@ -83,6 +95,11 @@ export default function LancadorNfse() {
   const [effectiveDate, setEffectiveDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [municipalCode, setMunicipalCode] = useState<string>(MUNICIPAL_SERVICES[0].code);
   const [observations, setObservations] = useState<string>("");
+  // Corpo da nota: texto livre que sai na nota da prefeitura (digitado ou importado do protocolo).
+  const [corpoNota, setCorpoNota] = useState<string>("");
+  const [protocolos, setProtocolos] = useState<ProtocoloNota[]>([]);
+  const [protocoloId, setProtocoloId] = useState<string>("");
+  const [importando, setImportando] = useState(false);
   // Valor fica protegido (somente leitura) quando vem data-bound da cobranca.
   const [valueUnlocked, setValueUnlocked] = useState(false);
 
@@ -121,6 +138,9 @@ export default function LancadorNfse() {
 
   function onPickClient(id: number | null) {
     setClientId(id);
+    setCorpoNota("");
+    setProtocolos([]);
+    setProtocoloId("");
     setPaymentId("");
     setResult(null);
     setValue("");
@@ -148,6 +168,30 @@ export default function LancadorNfse() {
   const originValid = origem === "payment" ? !!payment : !!client;
   const canLaunch = originValid && valueValid && descValid && !!effectiveDate && !launching;
 
+  async function carregarProtocolos() {
+    if (!client) return;
+    setImportando(true);
+    try {
+      const token = getCollabToken();
+      const res = await fetch(`${apiBase}/protocols?clientId=${client.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error("Não foi possível buscar os protocolos do cliente.");
+      const lista = (await res.json()) as ProtocoloNota[];
+      setProtocolos(lista);
+      if (lista.length === 0) toast({ title: "Sem protocolos", description: "Este cliente não tem protocolo cadastrado. Digite o texto à mão." });
+    } catch (err) {
+      toast({ title: "Erro", description: err instanceof Error ? err.message : String(err), variant: "destructive" });
+    } finally {
+      setImportando(false);
+    }
+  }
+
+  function importarProtocolo() {
+    const p = protocolos.find((x) => String(x.id) === protocoloId);
+    if (!p) return;
+    const novo = textoDoProtocolo(p);
+    setCorpoNota((atual) => (atual.trim() ? `${atual.trim()}\n${novo}` : novo));
+  }
+
   async function launch() {
     setLaunching(true);
     setResult(null);
@@ -162,7 +206,7 @@ export default function LancadorNfse() {
         body: JSON.stringify({
           paymentId: origem === "payment" && payment ? payment.id : undefined,
           clientId: origem === "avulsa" && client ? client.id : undefined,
-          serviceDescription: serviceDescription.trim(),
+          serviceDescription: corpoNota.trim() ? `${serviceDescription.trim()}\n${corpoNota.trim()}` : serviceDescription.trim(),
           value: valueNum,
           effectiveDate,
           observations: observations.trim() || undefined,
@@ -386,6 +430,31 @@ export default function LancadorNfse() {
             onChange={(e) => setServiceDescription(e.target.value)}
             className="bevel-3d h-11"
           />
+        </div>
+
+        {/* Corpo da nota: digitar ou importar do protocolo (sai na nota da prefeitura) */}
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground" htmlFor="nfse-corpo">Corpo da nota (sai na nota da prefeitura)</label>
+          <Textarea
+            id="nfse-corpo"
+            rows={5}
+            placeholder="Digite o que foi feito, ou importe do protocolo abaixo e edite à vontade."
+            value={corpoNota}
+            onChange={(e) => setCorpoNota(e.target.value)}
+            className="bevel-3d"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" disabled={!client || importando} onClick={() => void carregarProtocolos()} className="btn-3d-soft h-11 text-[11px] font-bold uppercase tracking-[0.14em]">
+              {importando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}Buscar protocolos do cliente
+            </Button>
+            <Select value={protocoloId} onValueChange={setProtocoloId} disabled={protocolos.length === 0}>
+              <SelectTrigger className="bevel-3d h-11 flex-1 min-w-[220px]"><SelectValue placeholder={protocolos.length === 0 ? "Busque os protocolos primeiro" : "Escolha o protocolo"} /></SelectTrigger>
+              <SelectContent>
+                {protocolos.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button type="button" disabled={!protocoloId} onClick={importarProtocolo} className="btn-3d h-11 text-[11px] font-bold uppercase tracking-[0.14em]">Importar para o corpo</Button>
+          </div>
         </div>
 
         {/* Servico municipal + ISS */}
