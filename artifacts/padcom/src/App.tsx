@@ -73,6 +73,7 @@ const PaxcareConvitesMedicoPage = lazy(() => import("@/pages/paxcare-convites-me
 const AcolhimentoPage = lazy(() => import("@/pages/acolhimento"));
 const PaxcareConviteRecebidoPage = lazy(() => import("@/pages/paxcare-convite-recebido"));
 const AtivarModuloPage = lazy(() => import("@/pages/ativar-modulo"));
+const PaxCareVitrinePage = lazy(() => import("@/pages/paxcare-vitrine"));
 const PaxCarePlanosPage = lazy(() => import("@/pages/paxcare-planos"));
 const CentralBoloesPage = lazy(() => import("@/pages/boloes"));
 const ConfigEmpresa = lazy(() => import("@/pages/configuracoes/empresa"));
@@ -311,6 +312,7 @@ function Router() {
             <Route path="/sinapses-clinicas" component={SinapsesFaixa} />
             <Route path="/cockpit-anamnese" component={CockpitAnamnese} />
             <Route path="/radar-clinico" component={RadarClinico} />
+            <Route path="/paxcare-vitrine"><CollaboratorGate><PaxCareVitrinePage /></CollaboratorGate></Route>
             <Route path="/paxcare-planos"><CollaboratorGate><PaxCarePlanosPage /></CollaboratorGate></Route>
             <Route path="/ativar-modulo/:modulo"><CollaboratorGate><AtivarModuloPage /></CollaboratorGate></Route>
             <Route path="/convites-paxmed"><CollaboratorGate><ConvitesPaxmedPage /></CollaboratorGate></Route>
