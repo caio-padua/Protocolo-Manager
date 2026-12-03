@@ -1117,3 +1117,15 @@ Antes de criar ou mexer em qualquer gráfico de linha (Pulso, antropometria, exa
 6. Legenda em vidro "picado" conforme o tipo da linha, com picado leve; o picado do fio dentro da craniotomia não muda.
 7. Craniotomia: três controles fixos (alongar na vertical em 3 níveis, alargar na tela inteira, tela inteira); clique no fio solta um cometa de luz.
 8. Fundo da faixa: forro claro de risca de giz (`leva-fabric`), com o conteúdo em `relative z-[1]`.
+
+## Lei do Contraste Escuro (PaxCare / area do cliente) — decisao do Dr. Caio, 03/12/2026
+
+Motivo: no tema escuro um botao (PAXPRICE, "Abrir o site completo") ficou com texto navy sobre fundo navy, invisivel.
+Causa: o tema escuro e uma classe `.dark` no container `.area-elite`, nao no `body`; botoes e links herdavam a cor escura do tema claro.
+
+1. O container escuro define a cor base CLARA: `.area-elite.dark { color: hsl(var(--foreground)) }` (fim do index.css, bloco "PADRAO ESCURO").
+2. Todo remapeamento claro de `.area-elite` (text-teal-*, text-slate-*, bg-slate-*, bg-white, text-cyan-*) TEM de ter versao `.area-elite.dark` nesse bloco. Classe nova de cor = criar a versao escura junto.
+3. Proibido cor fixa escura de texto (`text-slate-900`, `#16294a`) ou fundo claro (`bg-white`) sem variante `dark:` ou regra escura. Usar tokens: `text-primary`, `text-muted-foreground`, `text-accent`.
+4. Botao/link com `bevel-3d`/`concave-3d` em tela escura: texto herda a cor clara; ativo = `concave-3d text-accent` (ouro).
+5. Antes de entregar tela do PaxCare: conferir claro E escuro, celular E monitor; nenhum texto pode sumir.
+6. Excecoes (continuam claros de proposito): QR Code do PIX (`bg-white`) e `<option>` do seletor nativo.

@@ -2241,3 +2241,36 @@ html, body { max-width: 100%; overflow-x: clip; }
 .dark .paxter-seletor[aria-expanded="true"] {
   background: linear-gradient(160deg, hsl(215 22% 11%) 0%, hsl(215 20% 14%) 100%);
 }
+
+/* ====================================================================== */
+/* PADRAO ESCURO DA AREA DO CLIENTE (PaxCare) — Lei do Contraste Escuro    */
+/* 1) O texto base do portal escuro e CLARO (botoes/links herdam daqui).   */
+/* 2) Remapeamentos do tema claro acima (teal/slate/cyan) ganham versao    */
+/*    escura: nunca texto navy sobre fundo navy.                           */
+/* Bloco UNLAYERED e por ULTIMO: vence os remapeamentos claros.            */
+/* ====================================================================== */
+.area-elite.dark { color: hsl(var(--foreground)); }
+.area-elite.dark .bg-slate-50, .area-elite.dark .bg-slate-100, .area-elite.dark .bg-gray-50,
+.area-elite.dark .bg-teal-50, .area-elite.dark .bg-teal-100 { background-color: rgba(255,255,255,.07); }
+.area-elite.dark .bg-white { background-color: #12294a; }
+.area-elite.dark .bg-cyan-100 { background-color: rgba(194,160,90,.20); }
+.area-elite.dark .bg-green-100 { background-color: rgba(16,185,129,.18); }
+.area-elite.dark .bg-red-100 { background-color: rgba(239,68,68,.20); }
+.area-elite.dark .text-teal-900, .area-elite.dark .text-teal-800, .area-elite.dark .text-teal-700,
+.area-elite.dark .text-teal-600 { color: #e6edf6; }
+.area-elite.dark .text-teal-500, .area-elite.dark .text-teal-400, .area-elite.dark .text-slate-500,
+.area-elite.dark .text-slate-400, .area-elite.dark .text-gray-500 { color: #a9b8cc; }
+.area-elite.dark .text-teal-300, .area-elite.dark .text-teal-200 { color: #d9bd7e; }
+.area-elite.dark .text-cyan-700, .area-elite.dark .text-cyan-500 { color: #e0c27a; }
+.area-elite.dark .text-green-700 { color: #6ee7b7; }
+.area-elite.dark .text-red-600 { color: #fca5a5; }
+.area-elite.dark .border-slate-200, .area-elite.dark .border-slate-300 { border-color: rgba(194,160,90,.30); }
+.area-elite.dark .border-cyan-200 { border-color: rgba(194,160,90,.40); }
+.area-elite.dark .border-green-200 { border-color: rgba(16,185,129,.40); }
+.area-elite.dark .border-red-200 { border-color: rgba(239,68,68,.40); }
+.area-elite.dark .hover\:text-teal-600:hover, .area-elite.dark .hover\:text-teal-700:hover,
+.area-elite.dark .hover\:text-teal-800:hover { color: #f4e2a8; }
+.area-elite.dark .hover\:bg-teal-50:hover { background-color: rgba(255,255,255,.10); }
+.area-elite.dark input::placeholder, .area-elite.dark textarea::placeholder { color: #8fa1ba; }
+.area-elite.dark .field-engraved, .area-elite.dark select, .area-elite.dark input, .area-elite.dark textarea { color: #eef3fa; }
+.area-elite.dark select option { color: #16294a; background: #fff; }
