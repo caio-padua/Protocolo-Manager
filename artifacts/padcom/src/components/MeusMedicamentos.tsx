@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Pill, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { BlocoAdesao, useAdesao } from "./AdesaoMedicacao";
+// Mesmo modelo de prescrição do Cockpit: a posologia e a fórmula são lidas pelas MESMAS regras (nada reescrito aqui).
+import { parseAtivosLines, parseTomada } from "@/pages/prescricao/data";
 
 // MEUS MEDICAMENTOS & ROTINA (PaxCare, /area). Tudo vem de rotas token-bound
 // (/area-paciente/medicacoes*); o paciente nunca informa o próprio id.
@@ -102,33 +104,71 @@ function HorariosEmLinha({ valor, onChange, disabled }: { valor: Periodo[]; onCh
 // "Avisos" = sinaleiros do lembrete (quem dispara a mensagem), não o horário da tomada.
 function FormulaPrescrita({ p }: { p: Prescrita }) {
   const [aberta, setAberta] = useState(false);
-  const tomadas = p.tomadas ?? [];
+  const tomadas = (p.tomadas ?? []).map((t) => parseTomada(t));
   const sinais = p.sinaleiros ?? [];
+  const { parsed } = parseAtivosLines(p.ativos?.trim() ?? "");
+  const nSubst = parsed.filter((x) => "dose" in x || "raw" in x).length;
   return (
-    <div className="concave-3d rounded-lg p-3 space-y-2" data-testid="formula-prescrita">
+    <div className="concave-3d rounded-lg p-3 space-y-3" data-testid="formula-prescrita">
       <button type="button" aria-expanded={aberta} onClick={() => setAberta(!aberta)}
         className="w-full min-h-[44px] flex items-center gap-2 text-left">
         <span className="flex-1 text-primary font-black text-base break-words">{p.nome}</span>
-        <span className="shrink-0 text-accent text-[10px] font-black uppercase tracking-widest">{aberta ? "Fechar" : "Ver fórmula"}</span>
+        <span className="shrink-0 text-accent text-[10px] font-black uppercase tracking-widest">
+          {aberta ? "Fechar" : nSubst > 1 ? `Ver ${nSubst} substâncias` : "Ver fórmula"}
+        </span>
       </button>
       {aberta && (
         <div className="bevel-3d rounded-md p-3 space-y-2" data-testid="formula-aberta">
-          <p className="text-[10px] font-black uppercase tracking-widest text-accent">Fórmula completa</p>
-          <p className="text-sm text-primary whitespace-pre-line break-words">{p.ativos?.trim() || "A clínica não detalhou os componentes desta fórmula."}</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-accent">Substâncias e dosagens</p>
+          {nSubst === 0
+            ? <p className="text-sm text-primary">A clínica não detalhou os componentes desta fórmula.</p>
+            : (
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,max-content)] text-sm text-primary" data-testid="substancias">
+                {parsed.map((x, i) => {
+                  if ("empty" in x) return null;
+                  if (!("dose" in x)) return <p key={i} className="col-span-2 py-1.5 break-words text-muted-foreground">{x.raw}</p>;
+                  // "9000 FCC - Digestão eficiente": a dosagem fica na coluna alinhada; a explicação desce em letra menor.
+                  const corte = x.dose.search(/\s[-–]\s/);
+                  const dose = corte > 0 ? x.dose.slice(0, corte).trim() : x.dose;
+                  const nota = corte > 0 ? x.dose.slice(corte).replace(/^\s*[-–]\s*/, "").trim() : "";
+                  return (
+                    <div key={i} className="contents">
+                      <span className="py-1.5 pr-3 break-words border-b border-border/40">
+                        {x.nome}
+                        {nota && <span className="block text-xs text-muted-foreground font-normal">{nota}</span>}
+                      </span>
+                      <span className="py-1.5 pl-3 border-l-2 border-accent/60 border-b border-b-border/40 font-black tabular-nums whitespace-nowrap self-start">{dose}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           {p.orientacao && <><p className="text-[10px] font-black uppercase tracking-widest text-accent">Orientação</p><p className="text-sm text-primary whitespace-pre-line break-words">{p.orientacao}</p></>}
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-2 text-xs">
-        <div><dt className="text-[10px] font-black uppercase tracking-widest text-accent">Dose</dt><dd className="text-primary font-bold">{p.dose ?? "conforme a receita"}</dd></div>
-        <div><dt className="text-[10px] font-black uppercase tracking-widest text-accent">Via</dt><dd className="text-primary font-bold">{p.via ?? "conforme a receita"}</dd></div>
-      </dl>
       <div>
         <p className="text-[10px] font-black uppercase tracking-widest text-accent">Como tomar</p>
-        {tomadas.length === 0
-          ? <p className="text-xs text-muted-foreground">{p.observacao ?? "Sem posologia detalhada."}</p>
-          : <ol className="space-y-1 mt-1">{tomadas.map((t, i) => (
-              <li key={i} className="flex gap-2 text-sm text-primary"><span className="w-5 shrink-0 text-accent font-black">{i + 1}.</span><span className="break-words">{t}</span></li>
-            ))}</ol>}
+        {tomadas.length === 0 ? (
+          <dl className="grid grid-cols-[6rem_1fr] gap-y-1 mt-1 text-sm">
+            <dt className="text-muted-foreground">Dose</dt><dd className="font-bold text-primary">{p.dose ?? "conforme a receita"}</dd>
+            <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{p.via ?? "conforme a receita"}</dd>
+            {p.observacao && <><dt className="text-muted-foreground">Orientação</dt><dd className="text-primary break-words">{p.observacao}</dd></>}
+          </dl>
+        ) : (
+          <ol className="space-y-2 mt-1">
+            {tomadas.map((t, i) => (
+              <li key={i} className="bevel-3d rounded-md p-2" data-testid="tomada">
+                <p className="text-[10px] font-black uppercase tracking-widest text-accent">Tomada {i + 1}</p>
+                <dl className="grid grid-cols-[6rem_1fr] gap-y-0.5 text-sm">
+                  <dt className="text-muted-foreground">Dose</dt><dd className="font-bold text-primary">{t.doses} dose{t.doses > 1 ? "s" : ""}</dd>
+                  <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{t.via || "VO"}</dd>
+                  {t.periodo && <><dt className="text-muted-foreground">Período</dt><dd className="text-primary break-words">{t.periodo}</dd></>}
+                  {t.hora && <><dt className="text-muted-foreground">Sugestão</dt><dd className="text-primary">{t.hora}</dd></>}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
       {sinais.length > 0 && (
         <div>
