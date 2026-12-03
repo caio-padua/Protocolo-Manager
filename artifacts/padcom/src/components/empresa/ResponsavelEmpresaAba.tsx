@@ -115,6 +115,7 @@ export function ResponsavelEmpresaAba({ empresaId, funcao }: { empresaId: number
         <p className="concave-3d p-4 text-xs">{t.vazio}</p>
       )}
       {funcao === "empresarial" && atual && <SociosEmpresa empresaId={empresaId} versao={atual.id} />}
+      {funcao === "medico" && atual && <CertificadoEmpresaCampo key={atual.id} empresaId={empresaId} alvo="ecpf-tecnico" />}
       {funcao === "empresarial" && atual && <CertificadoEmpresaCampo key={atual.id} empresaId={empresaId} alvo="ecpf-responsavel" />}
     </div>
   );

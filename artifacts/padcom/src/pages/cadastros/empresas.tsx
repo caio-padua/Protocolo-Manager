@@ -1825,7 +1825,9 @@ export default function CadastroEmpresas() {
                       }} />
                       <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">Certificado digital — pessoa física (e-CPF do sócio proprietário)</p>
                       <CertificadoEmpresaCampo empresaId={editingId} alvo="ecpf-responsavel" />
-                      <p className="m-0 text-[10px] text-muted-foreground">Os dois são os mesmos da aba Responsável empresarial: cada certificado fica guardado uma vez só e aparece nos dois lugares.</p>
+                      <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">Certificado digital — responsável técnico (e-CPF do médico, importado do cadastro dele)</p>
+                      <CertificadoEmpresaCampo empresaId={editingId} alvo="ecpf-tecnico" />
+                      <p className="m-0 text-[10px] text-muted-foreground">Os três são os mesmos da aba Responsável empresarial: cada certificado fica guardado uma vez só e aparece nos dois lugares.</p>
                     </div>
                   ) : (
                     <p className="concave-3d p-3 text-xs">Salve a empresa primeiro e depois abra sua edição para enviar o certificado digital.</p>

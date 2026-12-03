@@ -5,7 +5,7 @@ import { sql, eq } from "drizzle-orm";
 import { db, professionalsTable } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { getJsonSetting, setJsonSetting, setSecret } from "../lib/secure-settings";
+import { getJsonSetting, setJsonSetting, setSecret, getSecret } from "../lib/secure-settings";
 import { saveCertificate, type CertMeta } from "../lib/cert-source";
 import { lerPfx, type PfxInfo } from "../lib/pfx-info";
 
@@ -46,6 +46,21 @@ async function responsavelEmpresarialId(empresaId: number): Promise<number | nul
   const r = (await db.execute(sql`SELECT administrador_professional_id AS adm FROM empresa_responsaveis WHERE empresa_id = ${empresaId}`)).rows[0] as { adm: number | null } | undefined;
   return r?.adm ?? null;
 }
+async function tecnicoId(empresaId: number): Promise<number | null> {
+  const r = (await db.execute(sql`SELECT responsavel_tecnico_professional_id AS rt FROM empresa_responsaveis WHERE empresa_id = ${empresaId}`)).rows[0] as { rt: number | null } | undefined;
+  return r?.rt ?? null;
+}
+/** e-CPF do médico responsável técnico: vem do cadastro do próprio médico (aqui só leitura). Datas lidas do arquivo quando a senha guardada abre. */
+async function ecpfDoCadastro(profId: number): Promise<Guardado | null> {
+  const meta = await getJsonSetting<CertMeta>(`certificate.professional.${profId}.meta`);
+  if (!meta?.objectPath) return null;
+  const detalhes = await getJsonSetting<Guardado>(chaveProf(profId));
+  if (detalhes?.objectPath === meta.objectPath) return detalhes;
+  const senha = await getSecret(`certificate.professional.${profId}.password`);
+  const info = senha ? lerPfx(await storage.readPrivateObject(meta.objectPath), senha) : null;
+  if (!info) return null;
+  return { ...info, arquivo: meta.fileName, objectPath: meta.objectPath, enviadoEm: meta.updatedAt };
+}
 async function empresa(id: number) {
   const r = (await db.execute(sql`SELECT id, nome, cnpj FROM empresas WHERE id = ${id}`)).rows[0] as { id: number; nome: string; cnpj: string | null } | undefined;
   return r ?? null;
@@ -59,6 +74,14 @@ router.get("/ceo/empresas/:empresaId/certificados", requireCollaborator, async (
   const [p] = adm ? await db.select().from(professionalsTable).where(eq(professionalsTable.id, adm)).limit(1) : [];
   res.json({
     ecnpj: publico(await getJsonSetting<Guardado>(chaveEmpresa(id))),
+    tecnico: await (async () => {
+      const t = await tecnicoId(id);
+      if (!t) return null;
+      const [m] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, t)).limit(1);
+      const meta = await getJsonSetting<CertMeta>(`certificate.professional.${t}.meta`);
+      const g = await ecpfDoCadastro(t);
+      return { id: t, nome: m?.name ?? "", cpf: m?.cpf ?? null, ecpf: publico(g), arquivoCadastrado: meta?.fileName ?? null };
+    })(),
     responsavel: p ? { id: p.id, nome: p.name, cpf: p.cpf ?? null, ecpf: publico(await getJsonSetting<Guardado>(chaveProf(p.id))) } : null,
   });
 });
@@ -115,6 +138,7 @@ router.get("/ceo/empresas/:empresaId/certificados/:tipo/arquivo", requireCollabo
   let g: Guardado | null = null;
   if (req.params.tipo === "ecnpj") g = await getJsonSetting<Guardado>(chaveEmpresa(id));
   else if (req.params.tipo === "ecpf-responsavel") { const adm = await responsavelEmpresarialId(id); g = adm ? await getJsonSetting<Guardado>(chaveProf(adm)) : null; }
+  else if (req.params.tipo === "ecpf-tecnico") { const t = await tecnicoId(id); g = t ? await ecpfDoCadastro(t) : null; }
   else { res.status(404).json({ error: "Tipo inválido." }); return; }
   if (!g) { res.status(404).json({ error: "Nenhum certificado enviado." }); return; }
   const buf = await storage.readPrivateObject(g.objectPath);

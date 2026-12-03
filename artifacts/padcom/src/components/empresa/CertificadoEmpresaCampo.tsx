@@ -21,7 +21,7 @@ export interface CertDados {
   arquivo: string; titular: string; documento: string; tipo: string; modelo: string; emissor: string; serial: string;
   inicio: string; validade: string; situacao: "valido" | "vencido" | "ainda_nao_vigente";
 }
-interface Resposta { ecnpj: CertDados | null; responsavel: { id: number; nome: string; cpf: string | null; ecpf: CertDados | null } | null }
+interface Resposta { ecnpj: CertDados | null; tecnico: { id: number; nome: string; cpf: string | null; ecpf: CertDados | null; arquivoCadastrado: string | null } | null; responsavel: { id: number; nome: string; cpf: string | null; ecpf: CertDados | null } | null }
 
 const SITUACAO: Record<string, string> = { valido: "Válido", vencido: "Vencido", ainda_nao_vigente: "Ainda não vigente" };
 const dataBR = (v: string) => { const [a, m, d] = v.split("-"); return d ? `${d}/${m}/${a}` : v; };
@@ -42,7 +42,7 @@ function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {
 
 /** Envio, leitura e download do certificado do cadastro da empresa: e-CNPJ da empresa ou e-CPF do responsável empresarial. */
 export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
-  empresaId: number; alvo: "ecnpj" | "ecpf-responsavel"; onSalvo?: (c: CertDados) => void;
+  empresaId: number; alvo: "ecnpj" | "ecpf-responsavel" | "ecpf-tecnico"; onSalvo?: (c: CertDados) => void;
 }) {
   const { toast } = useToast();
   const [resp, setResp] = useState<Resposta | null>(null);
@@ -52,6 +52,7 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
   const [enviando, setEnviando] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ehEmpresa = alvo === "ecnpj";
+  const ehTecnico = alvo === "ecpf-tecnico";
 
   const carregar = useCallback(async () => {
     try {
@@ -63,7 +64,7 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
   }, [empresaId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
-  const cert = ehEmpresa ? resp?.ecnpj ?? null : resp?.responsavel?.ecpf ?? null;
+  const cert = ehEmpresa ? resp?.ecnpj ?? null : ehTecnico ? resp?.tecnico?.ecpf ?? null : resp?.responsavel?.ecpf ?? null;
 
   async function enviar() {
     if (!file) { toast({ title: "Escolha o arquivo .pfx ou .p12", variant: "destructive" }); return; }
@@ -93,11 +94,13 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
 
   if (!resp && !erro) return <Loader2 className="h-4 w-4 animate-spin" />;
   if (erro) return <p role="alert" className="concave-3d p-3 text-xs text-destructive" style={{ borderRadius: 12 }}>{erro}</p>;
-  if (!ehEmpresa && !resp?.responsavel) {
+  if (alvo === "ecpf-responsavel" && !resp?.responsavel) {
     return <p className="concave-3d p-3 text-xs" style={{ borderRadius: 12 }}>Escolha primeiro o responsável empresarial acima para enviar o certificado dele.</p>;
   }
   const ativo = cert?.situacao === "valido";
-  const titulo = ehEmpresa ? "e-CNPJ da empresa" : `e-CPF do responsável empresarial · ${resp?.responsavel?.nome ?? ""}`;
+  if (ehTecnico && !resp?.tecnico) return <p className="concave-3d p-3 text-xs" style={{ borderRadius: 12 }}>Defina primeiro o responsável médico desta empresa.</p>;
+  const base = ehEmpresa ? "e-CNPJ da empresa" : ehTecnico ? `e-CPF do responsável técnico · ${resp?.tecnico?.nome ?? ""}` : `e-CPF do responsável empresarial · ${resp?.responsavel?.nome ?? ""}`;
+  const titulo = cert ? `${base} · ${cert.tipo} ${cert.modelo}` : base;
 
   return (
     <div className="space-y-3" data-testid={`cert-${alvo}`}>
@@ -121,6 +124,9 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
         </div>
         {cert && <Button type="button" className="btn-3d-soft" onClick={() => void baixar()}><Download className="mr-2 h-4 w-4" />Baixar certificado</Button>}
       </div>
+      {ehTecnico ? (
+        <p className="concave-3d m-0 p-3 text-xs" style={{ borderRadius: 12 }}>{cert ? "Importado do cadastro do médico no Corpo Clínico. Para trocar o certificado, o próprio médico envia no cadastro dele." : resp?.tecnico?.arquivoCadastrado ? "O médico já enviou o arquivo, mas a senha guardada não abriu o certificado para ler as datas. O médico deve reenviar no cadastro dele." : "O médico ainda não enviou o certificado no cadastro dele (Corpo Clínico, aba Certificado digital)."}</p>
+      ) : (
       <div className="panel-3d-sub space-y-3 p-4" style={{ borderRadius: 12 }}>
         <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">{cert ? "Substituir certificado" : "Enviar certificado"} (.pfx ou .p12)</p>
         <input ref={fileRef} type="file" accept=".pfx,.p12,application/x-pkcs12" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -129,6 +135,7 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
         <Button type="button" className="btn-3d" disabled={enviando} onClick={() => void enviar()}><Upload className="mr-2 h-4 w-4" />{enviando ? "Enviando..." : "Enviar certificado"}</Button>
         <p className="m-0 text-[10px] text-muted-foreground">A senha digitada aqui vale para os dois certificados (e-CNPJ e e-CPF). Fica guardada no cofre cifrado e nunca volta para a tela. O arquivo fica em armazenamento privado.</p>
       </div>
+      )}
     </div>
   );
 }
