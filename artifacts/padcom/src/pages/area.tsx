@@ -23,7 +23,8 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
-import PaxCareVitrine from "@/pages/paxcare-vitrine";
+import PaxStore from "@/pages/paxstore";
+import EmBreve from "@/pages/paxstore/EmBreve";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
 const ClubVipCliente = lazy(() => import("@/components/ClubVipCliente"));
@@ -117,7 +118,7 @@ function formatClientName(fullName: string): string {
 // ---------------------------------------------------------------------------
 type ClientInfo = { id: number; name: string; cpf: string | null; token: string };
 type TabKey = "inicio" | "protocolos" | "agenda" | "documentos" | "enviar"
-           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "vitrine" | "pulso" | "premium" | "conta";
+           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "vitrine" | "paxhome" | "paxprice" | "pulso" | "premium" | "conta";
 
 const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "inicio",     label: "INÍCIO",      icon: Home },
@@ -132,7 +133,9 @@ const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "clubvip",    label: "GRUPO VIP",    icon: Crown },
   { key: "comunicacao", label: "COMUNICAÇÃO", icon: MessageCircle },
   { key: "paxcare",    label: "PAXCARE",     icon: ShieldCheck },
-  { key: "vitrine",    label: "VITRINE",     icon: ShoppingBag },
+  { key: "vitrine",    label: "PAXSTORE",    icon: ShoppingBag },
+  { key: "paxhome",    label: "PAXHOME",     icon: UserCog },
+  { key: "paxprice",   label: "PAXPRICE",    icon: TrendingUp },
   { key: "premium",    label: "PREMIUM",     icon: Lock },
   { key: "conta",      label: "MEU PLANO / CONTA", icon: UserCog },
 ];
@@ -338,7 +341,9 @@ export default function Area() {
             <PaxCareCofre token={client.token} />
           </div>
         )}
-        {tab === "vitrine" && <PaxCareVitrine token={client.token} onSair={() => setTab("inicio")} />}
+        {tab === "vitrine" && <PaxStore token={client.token} onSair={() => setTab("inicio")} />}
+        {tab === "paxhome" && <EmBreve nome="PAXHOME" descricao="Escolha um enfermeiro para aplicar medicações intramusculares, endovenosas e outras na sua casa." />}
+        {tab === "paxprice" && <EmBreve nome="PAXPRICE" descricao="Cotação de fórmulas." />}
         {tab === "premium" && <RecursosPremiumCliente onAbrirPlano={() => setTab("conta")} />}
         {tab === "conta" && (
           <div className="space-y-6">
