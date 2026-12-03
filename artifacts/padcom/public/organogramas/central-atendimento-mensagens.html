@@ -87,9 +87,25 @@ trilha1:{t:"Trilha 1: documento já emitido",s:"novo",d:"Cliente pergunta sobre 
 trilha2:{t:"Trilha 2: pedido do cliente (PaxCare)",s:"novo",d:"Cliente pede algo novo pelo aplicativo: exame que quer fazer ou prescrição do catálogo. Anamnese básica, confirmação, pagamento, assinatura e entrega. O sistema assina sozinho quando liberado e pago. Documentos dessa trilha levam origem 'pedido do cliente'. O catálogo de prescrições do PaxCare ainda precisa ser desenhado.",q:"Sistema; humano conforme a chave",v:"Itens do catálogo e anamnese básica de cada um.",e:"Cliente escolhe um exame, responde a anamnese, paga e recebe."},
 chumano:{t:"Chave 1: validação humana",s:"novo",d:"LIGADA: nada é entregue até um humano validar. DESLIGADA: o sistema segue sozinho.",q:"Você",v:"Ligar ou desligar, por assunto ou geral.",e:"Ligada: o humano recebe, libera e então o sistema assina."},
 cauto:{t:"Chave 2: autonomia da IA",s:"novo",d:"Com a validação humana DESLIGADA e a autonomia LIGADA, a IA responde e entrega, e tudo vai para o setor de ratificação e retificação. O humano só baliza depois.",q:"Você",v:"Ligar ou desligar, por assunto ou geral.",e:"Documento entregue aparece na fila de ratificação."},
+cpf:{t:"Cliente confirmado por CPF e cadastro",s:"ok",d:"O sistema confirma quem é o cliente pelo CPF e pelo cadastro. Daí em diante, todo documento é procurado pelo número do cliente, direto no armazenamento que já existe. Sem IA nesta etapa.",q:"Sistema (sem IA)",v:"Nada.",e:"Dayana confirmada: cliente número 12."},
+busca:{t:"Consulta direta ao armazenamento existente",s:"ok",d:"Cada tipo de documento já mora numa tabela ligada ao cliente. A busca é: cliente confirmado + tipo do documento + o mais recente. Custo zero de IA. Não existe cadastro novo de fontes: o organograma só liga nas tabelas que já existem.",q:"Sistema (sem IA)",v:"Quais tipos o cliente pode pedir pela conversa.",e:"Última fórmula do cliente 12: consulta em prescrições."},
+fdoc:{t:"Família 1: Documentos",s:"ok",d:"Contratos jurídicos (assinatura_solicitacoes: TCLE, termos, RASP), fórmulas prescritas (prescriptions e prescription_items), pedidos de exame (exam_request_pdfs, exam_avulso_requests), resultados de exame (exam_documents), dieta prescrita (dieta_prescricao), atividade física prescrita (treino_prescricao), protocolos emitidos (protocol_emissoes), RASP (ras). Todos com o número do cliente.",q:"Sistema",v:"Quais documentos a conversa pode reenviar.",e:"'Me manda meu contrato assinado' vira consulta em assinatura_solicitacoes, com o PDF assinado."},
+fdia:{t:"Família 2: Meu dia (PaxCare)",s:"ok",d:"Meu Pulso Diário (pulso_diario, 810 registros hoje) e remédios cadastrados pelo próprio cliente (cliente_medicacoes, com tomadas e agenda do dia). Fórmulas prescritas também aparecem aqui como rotina.",q:"Sistema",v:"Quais dados do dia podem ser respondidos na conversa.",e:"'Quais remédios tomo hoje?' vira consulta em cliente_medicacao_agenda_dia."},
+fcomp:{t:"Família 3: Compras no PaxCare",s:"ok",d:"Pedidos médicos feitos pelo cliente (client_medical_requests) e assinatura de plano (paxcare_assinaturas e paxcare_planos). Hoje há poucos registros; a estrutura existe.",q:"Sistema",v:"Nada por enquanto.",e:"'Meu pedido de exame já saiu?' vira consulta em client_medical_requests."},
+ffin:{t:"Família 4: Financeiro (pagou, falta, nota fiscal)",s:"ok",d:"Cobranças e pagamentos ficam em payments (valor, vencimento, data do pagamento, parcelas, link do boleto e do Pix). Quanto pagou = soma das cobranças pagas. Quanto falta = cobranças pendentes e total do orçamento aceito. O cálculo ainda precisa ser escrito como consulta pronta. Nota fiscal: ver a caixa seguinte.",q:"Sistema",v:"Quanto detalhe financeiro a conversa pode mostrar.",e:"'Quanto ainda falta pagar?' vira soma das cobranças pendentes do cliente."},
+nf:{t:"Nota fiscal do tratamento",s:"novo",d:"A tela Lançador de NFS-e pede a nota ao Asaas e agora cada nota nova é gravada na tabela notas_fiscais, ligada ao cliente, com número, situação, PDF e XML. Pendente: a conta do Asaas ainda precisa dos dados fiscais da empresa (a emissão foi recusada nesta etapa de teste); a situação da nota ainda não atualiza sozinha; notas antigas não foram recuperadas. Na conversa: consulta direta 'última nota fiscal do cliente'.",q:"Sistema; dados fiscais no painel do Asaas por você",v:"Cadastrar dados fiscais no Asaas.",e:"'Me manda a nota fiscal' vira consulta em notas_fiscais e envio do PDF."},
+forc:{t:"Família 5: Orçamento e protocolo",s:"ok",d:"Orçamentos (budgets, com total e cenário escolhido) e protocolos (protocols e protocol_items, com sessões feitas e total).",q:"Sistema",v:"Nada.",e:"'Quantas sessões já fiz?' vira consulta em protocols: sessões feitas de total."},
+ultimo:{t:"IA só em último caso",s:"off",d:"Só entra quando a pergunta não bate com nenhum assunto conhecido. Nunca é a primeira. Ordem fixa: motor com fraseologia, depois triador, auditor e juiz. Cada resposta aprovada reduz o uso de IA e o custo por clínica, importante para o sistema comercializado.",q:"IA, sob regras fixas",v:"Quando ligar.",e:"Frase nova que nenhum cartão reconhece."},
 ident:{t:"Cadastro como âncora de identidade",s:"ok",d:"Todo documento sai com o nome e o cadastro do cliente, e o cliente é confirmado por nome e CPF, e o documento é entregue ao telefone do cadastro, nunca a um número informado na conversa. O vínculo entre o canal (Telegram ou WhatsApp) e o cliente exige correspondência única. Isso já existe.",q:"Sistema",v:"Nada.",e:"Documento sai com o nome e o cadastro de quem está no vínculo do canal."}
 };
 var ABAS={
+mapa:{nome:"Mapa de documentos (novo)",faixas:[
+  {t:"1. Quem é o cliente (sem IA)",n:["entrada","travas","cpf"]},
+  {t:"2. Onde cada coisa já está guardada (sem IA)",n:["busca","fdoc","fdia","fcomp","ffin","forc"]},
+  {t:"3. Nota fiscal do tratamento",n:["nf"]},
+  {t:"4. Resposta e entrega",n:["resp","oferta","ident"]},
+  {t:"5. IA só em último caso",n:["ultimo","hier","equipe"]},
+  {t:"6. Você baliza depois",n:["rat","freio","auto"]}]},
 fluxo:{nome:"Fluxo completo",faixas:[
  {t:"1. Entrada e travas",n:["entrada","travas"]},
  {t:"2. Entender o que o cliente quer",n:["sinapse","banco","ia1"]},
@@ -102,12 +118,12 @@ ias:{nome:"As 3 IAs",faixas:[
  {t:"Cascata (hoje isolada e desativada)",n:["ia1","ia2","ia3"]},
  {t:"Depois das IAs",n:["decide","equipe","revisao"]}]},
 multi:{nome:"Várias clínicas e especialidades",faixas:[
- {t:"1. Quem é a clínica",n:["clinica","espec"]},
- {t:"2. De onde vêm os cartões",n:["nucleo","pacote","custom"]},
+ {t:"1. Quem é a clínica",n:["clinica"]},
+ {t:"2. De onde vêm os cartões",n:["nucleo","custom"]},
  {t:"3. Mesmo cérebro para todas",n:["sinapse","banco","ia1","decide"]}]},
 auton:{nome:"IA responde sozinha + você balizando",faixas:[
  {t:"1. Entender (texto, áudio, imagem)",n:["entrada","audio","banco","ia1"]},
- {t:"2. Consultar documentos do cliente",n:["docs","dado"]},
+ {t:"2. Consultar documentos do cliente (tabelas existentes)",n:["busca","dado"]},
  {t:"3. IA redige e RESPONDE na hora",n:["travas","iaresp","oferta"]},
  {t:"4. Você baliza depois (motor não para)",n:["rat","freio"]},
  {t:"5. Sistema aprende e ganha autonomia",n:["auto","nivel","aprende"]}]},
@@ -117,11 +133,11 @@ chaves:{nome:"Duas trilhas e duas chaves",faixas:[
  {t:"3. Duas chaves do humano",n:["chumano","cauto"]},
  {t:"4. Depois da entrega",n:["ident","rat","auto"]}]},
 uma:{nome:"Uma tela, botões por especialidade",faixas:[
- {t:"Topo da tela única",n:["toggle","pacmarca"]},
- {t:"Dentro de cada botão",n:["nucleo","pacote","custom","docs"]},
+ {t:"Topo da tela única",n:["cpf","busca"]},
+ {t:"Dentro de cada botão",n:["nucleo","custom","busca"]},
  {t:"Por baixo, igual para todos",n:["sinapse","iaresp","rat"]}]}
 };
-var aba="fluxo",selAtual=null;
+var aba="mapa",selAtual=null;
 function abas(){var h="";for(var k in ABAS){h+='<button class="aba'+(k===aba?' on':'')+'" data-k="'+k+'">'+ABAS[k].nome+'</button>';}document.getElementById("abas").innerHTML=h;
  [].forEach.call(document.querySelectorAll(".aba"),function(b){b.onclick=function(){aba=b.getAttribute("data-k");abas();mapa();};});}
 function mapa(){var h="";ABAS[aba].faixas.forEach(function(f,i){
