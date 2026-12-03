@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Pill, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { BlocoAdesao, useAdesao } from "./AdesaoMedicacao";
 // Mesmo modelo de prescrição do Cockpit: a posologia e a fórmula são lidas pelas MESMAS regras (nada reescrito aqui).
-import { parseAtivosLines, parseTomada } from "@/pages/prescricao/data";
+import { parseAtivosLines } from "@/pages/prescricao/data";
 
 // MEUS MEDICAMENTOS & ROTINA (PaxCare, /area). Tudo vem de rotas token-bound
 // (/area-paciente/medicacoes*); o paciente nunca informa o próprio id.
@@ -100,11 +100,21 @@ function HorariosEmLinha({ valor, onChange, disabled }: { valor: Periodo[]; onCh
   );
 }
 
+// Mesmas cinco colunas da tomada no Cockpit: Qtd, Via, Período, Orientação, Sugestão de horário.
+// Texto gravado pelo Cockpit (tomadaToText): "N dose(s) VIA – Período – Orientação – Sugestão: 14h".
+function lerTomada(txt: string) {
+  const [cabeca, ...resto] = txt.split("–").map((x) => x.trim()).filter(Boolean);
+  const m = (cabeca ?? "").match(/^(\d+)\s*doses?\s*(\S+)?/i);
+  let hora = "";
+  const partes = resto.filter((x) => { const h = x.match(/^Sugest[ãa]o:?\s*(.+)$/i); if (h) { hora = h[1]!.trim(); return false; } return true; });
+  return { qtd: m ? Number(m[1]) : 1, via: m?.[2] ?? "VO", periodo: partes[0] ?? "", orientacao: partes.slice(1).join(" – "), hora };
+}
+
 // Fórmula prescrita: o título abre/fecha a fórmula inteira; as tomadas ficam uma debaixo da outra.
 // "Avisos" = sinaleiros do lembrete (quem dispara a mensagem), não o horário da tomada.
 function FormulaPrescrita({ p }: { p: Prescrita }) {
   const [aberta, setAberta] = useState(false);
-  const tomadas = (p.tomadas ?? []).map((t) => parseTomada(t));
+  const tomadas = (p.tomadas ?? []).map(lerTomada);
   const sinais = p.sinaleiros ?? [];
   const { parsed } = parseAtivosLines(p.ativos?.trim() ?? "");
   const nSubst = parsed.filter((x) => "dose" in x || "raw" in x).length;
@@ -159,11 +169,12 @@ function FormulaPrescrita({ p }: { p: Prescrita }) {
             {tomadas.map((t, i) => (
               <li key={i} className="bevel-3d rounded-md p-2" data-testid="tomada">
                 <p className="text-[10px] font-black uppercase tracking-widest text-accent">Tomada {i + 1}</p>
-                <dl className="grid grid-cols-[6rem_1fr] gap-y-0.5 text-sm">
-                  <dt className="text-muted-foreground">Dose</dt><dd className="font-bold text-primary">{t.doses} dose{t.doses > 1 ? "s" : ""}</dd>
-                  <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{t.via || "VO"}</dd>
-                  {t.periodo && <><dt className="text-muted-foreground">Período</dt><dd className="text-primary break-words">{t.periodo}</dd></>}
-                  {t.hora && <><dt className="text-muted-foreground">Sugestão</dt><dd className="text-primary">{t.hora}</dd></>}
+                <dl className="grid grid-cols-[9rem_1fr] gap-y-0.5 text-sm">
+                  <dt className="text-muted-foreground">Qtd</dt><dd className="font-bold text-primary">{t.qtd} dose{t.qtd > 1 ? "s" : ""}</dd>
+                  <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{t.via}</dd>
+                  <dt className="text-muted-foreground">Período</dt><dd className="text-primary break-words">{t.periodo || "—"}</dd>
+                  <dt className="text-muted-foreground">Orientação</dt><dd className="text-primary break-words">{t.orientacao || "—"}</dd>
+                  <dt className="text-muted-foreground">Sugestão de horário</dt><dd className="text-primary">{t.hora || "—"}</dd>
                 </dl>
               </li>
             ))}
