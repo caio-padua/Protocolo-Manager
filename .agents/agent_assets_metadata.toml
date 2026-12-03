@@ -1964,3 +1964,17 @@ mtime_ms = 1796143954837
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5eece5db-0c7a-4e6a-92a7-f4793d285093/6666e202-c24a-4384-9f66-017939a12a7e"
 storage_version_token = "1796143955454137"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "dw9-TBX_7O2PuwwciZ5zS"
+uri = "file://docs/organogramas/central-atendimento-mensagens.html"
+type = "html"
+title = "Organograma - Central Atendimento Mensagens"
+description = "Clique nas caixas para abrir os detalhes ao lado. Três abas: fluxo completo, as 3 IAs e várias clínicas."
+logical_id = "d1575684-19fe-4264-8508-660649548f13"
+content_hash = "sha256:f88b4d997716d67c105e4c17b21143fd714c7322d49790201c6207cdc3439cce"
+size = 13304
+mtime_ms = 1796257740743
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/d1575684-19fe-4264-8508-660649548f13/8f38eaaf-a3bc-47b5-b52e-5964e98e98bc"
+storage_version_token = "1796257744184169"
+content_type = "text/html"

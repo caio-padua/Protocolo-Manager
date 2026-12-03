@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central Atendimento Mensagens - Organograma</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#0d1b33;color:#1b2a44;display:flex;height:100vh;overflow:hidden}
+#mapa{flex:1;overflow:auto;padding:18px 22px;background:#f4efe3}
+#lado{width:370px;background:#fffdf7;border-left:3px solid #c9a24a;overflow:auto;padding:18px}
+h1{font-size:18px;margin:0 0 4px;color:#0d1b33;letter-spacing:.5px}
+.sub{font-size:12px;color:#5b6678;margin-bottom:12px}
+.abas{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.aba{border:1px solid #b9a877;background:linear-gradient(#fffaf0,#e4d9bd);border-radius:6px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;color:#33405a;box-shadow:0 2px 0 #b9a877,inset 0 1px 0 #fff}
+.aba.on{background:linear-gradient(#cfc4a6,#e6dcc1);box-shadow:inset 0 2px 4px rgba(0,0,0,.35);color:#0d1b33;transform:translateY(1px)}
+.faixa{border:1px solid #c9bd9a;border-radius:8px;background:#fffdf7;margin-bottom:10px;box-shadow:0 1px 0 #fff inset}
+.faixa>.tit{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#e9dfc2;border-radius:8px 8px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;color:#0d1b33}
+.faixa.fechada>.corpo{display:none}.faixa.fechada>.tit{border-radius:8px}
+.corpo{display:flex;flex-wrap:wrap;gap:8px;padding:10px;align-items:stretch}
+.no{flex:1 1 150px;min-width:140px;max-width:230px;border:1px solid #9aa6bd;border-radius:6px;padding:8px 10px;font-size:12px;cursor:pointer;background:linear-gradient(#fff,#e9edf5);box-shadow:0 2px 0 #9aa6bd;position:relative}
+.no b{display:block;font-size:12.5px;margin-bottom:2px}
+.no.sel{box-shadow:inset 0 2px 5px rgba(0,0,0,.4);background:#d9dfec;transform:translateY(1px);outline:2px solid #c9a24a}
+.no .tag{position:absolute;top:-7px;right:6px;font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;color:#fff;text-transform:uppercase}
+.t-ok{background:#2e8b57}.t-off{background:#b9770e}.t-novo{background:#2b5cab}.t-hum{background:#8a2d3b}
+.seta{text-align:center;font-size:18px;color:#a38732;margin:-4px 0 4px}
+.leg{font-size:11px;margin:6px 0 12px;display:flex;gap:10px;flex-wrap:wrap}
+.leg span{padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}
+#lado h2{font-size:15px;margin:0 0 6px;color:#0d1b33}
+#lado .k{font-size:11px;font-weight:800;text-transform:uppercase;color:#7a6a34;margin-top:12px}
+#lado p,#lado li{font-size:13px;line-height:1.45;margin:3px 0}
+#lado ul{padding-left:18px;margin:3px 0}
+.vazio{color:#6b7488;font-size:13px}
+table.m{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+table.m th{background:#e9dfc2;text-align:left;padding:5px 8px;border:1px solid #c9bd9a}
+table.m td{padding:5px 8px;border:1px solid #d8cfb4;vertical-align:top}
+table.m tr:nth-child(2) td{background:#f6f0de}
+</style>
+</head>
+<body>
+<div id="mapa">
+  <h1>CENTRAL ATENDIMENTO MENSAGENS</h1>
+  <div class="sub">Organograma do cérebro de mensagens (WhatsApp e Telegram). Clique em uma caixa para ver os detalhes ao lado. Clique no título de uma faixa para recolher.</div>
+  <div class="abas" id="abas"></div>
+  <div class="leg">
+    <span class="t-ok">existe no sistema</span><span class="t-off">existe, desativado</span><span class="t-novo">novo (proposta)</span><span class="t-hum">humano</span>
+  </div>
+  <div id="conteudo"></div>
+</div>
+<div id="lado"><div class="vazio">Clique em qualquer caixa do organograma para ver: o que é, quem faz, o que você decide e um exemplo.</div></div>
+
+<script>
+var T={ok:"existe no sistema",off:"existe, desativado",novo:"novo (proposta)",hum:"humano"};
+var N={
+entrada:{t:"Cliente escreve",s:"ok",d:"O cliente manda a mensagem pelo WhatsApp ou pelo Telegram, do jeito que quiser.",q:"Cliente",v:"Nada. Este é o ponto de partida.",e:"\"me dá minha fórmula, o que tem nela?\""},
+travas:{t:"Travas fixas",s:"ok",d:"Antes de qualquer inteligência: confirma quem é o cliente e a clínica, verifica emergência, modo humano e canal. Urgência e conduta clínica (diagnóstico, dose, troca de remédio) vão direto para a equipe, sem IA. As travas são consultadas de novo depois de cada etapa.",q:"Regras fixas do sistema (sem IA)",v:"Quais palavras contam como urgência.",e:"\"estou com dor no peito\" vai para a equipe na hora."},
+clinica:{t:"Clínica do cliente",s:"ok",d:"O sistema é multiclínica: cada clínica tem os próprios textos, tom de voz e catálogo. A mensagem só enxerga os dados da clínica do cliente.",q:"Sistema",v:"Nada. Já é o comportamento atual.",e:"Instituto Pádua não enxerga dados de outra clínica."},
+espec:{t:"Especialidades da clínica",s:"novo",d:"A clínica declara quais especialidades atende: medicina, odontologia, fisioterapia e outras. Isso decide quais cartões de assunto aparecem. Preciso verificar como o sistema guarda isso hoje: sei que profissionais têm áreas de atuação, mas não confirmei um campo de especialidade na clínica.",q:"Você, no cadastro da clínica",v:"Marcar as especialidades de cada clínica.",e:"Clínica A: medicina. Clínica B: odontologia e fisioterapia."},
+nucleo:{t:"Núcleo comum (todas as clínicas)",s:"novo",d:"Cartões que servem a qualquer clínica: cumprimento, horário, endereço, agendar, remarcar, cancelar, preço, pagamento, enviar documento, falar com atendente.",q:"Você aprova uma vez",v:"Texto de cada cartão e quais ficam ligados.",e:"\"qual o endereço?\", \"quero remarcar\"."},
+pacote:{t:"Pacote da especialidade",s:"novo",d:"Cada especialidade traz seus próprios cartões. A clínica liga só o pacote que usa. Medicina: prescrição, pedido de exames, protocolos injetáveis. Odontologia: prescrição odontológica, exames odontológicos, orçamento de tratamento. Fisioterapia: plano de sessões, exercícios em casa. Estes conteúdos são proposta minha e precisam da sua validação com profissionais de cada área.",q:"Você, com ajuda de um profissional de cada área",v:"O que existe em cada pacote.",e:"Odontologia não mostra \"protocolo injetável\"."},
+custom:{t:"Ajustes da própria clínica",s:"novo",d:"A clínica pode editar o texto de qualquer cartão, acrescentar jeitos de perguntar e criar cartões só dela, sem alterar o pacote original.",q:"Responsável da clínica",v:"Textos, tom de voz e cartões próprios.",e:"Clínica B muda \"Olá!\" para o jeito dela."},
+sinapse:{t:"Sinapse exata (custo zero)",s:"ok",d:"Primeiro filtro, sem IA: se a frase é igual a uma já conhecida e aprovada, responde direto. Custa nada e é a via mais rápida.",q:"Sistema",v:"Nada. Cresce quando você ratifica uma resposta.",e:"\"Para que serve o PQQ?\" já cadastrada."},
+banco:{t:"Banco de Perguntas por Assunto (cartões)",s:"novo",d:"Cada assunto tem um cartão com muitos jeitos de perguntar, de onde vem o dado, o texto de resposta e a pergunta final. Substitui as listas soltas de apelidos. A tela da Central mostra e edita estes cartões.",q:"Você e a equipe",v:"Cadastrar, editar e aprovar cartões.",e:"Cartão \"Última prescrição\" com 20 jeitos de perguntar."},
+ia1:{t:"IA 1 - Intérprete (triadora)",s:"off",d:"Lê a frase e escolhe qual assunto da base aprovada ela quer dizer. Nunca opina clinicamente e nunca inventa. Responde direto só se estiver muito segura (confiança de 85% ou mais), sem dúvida e sem dois pedidos na mesma mensagem. O modelo padrão no código é o mais leve e barato.",q:"IA, sob regras fixas",v:"Quando ligar; limite de confiança.",e:"Entende \"me dá minha fórmula\" como \"Última prescrição\"."},
+ia2:{t:"IA 2 - Tira-dúvidas (auditora)",s:"off",d:"No código chama-se auditora. Revisa de forma independente a proposta da IA 1 e aponta riscos. Entra quando a IA 1 não está segura. Se as duas concordam (70% ou mais, sem riscos), o caminho segue.",q:"IA, sob regras fixas",v:"Nada por enquanto.",e:"Percebe que a frase tem dois pedidos e manda para a juíza."},
+ia3:{t:"IA 3 - Juíza",s:"off",d:"Só entra quando IA 1 e IA 2 divergem ou têm dúvida. Escolhe o caminho mais seguro dentro da base aprovada. Se ainda houver dúvida, encaminha para humano.",q:"IA, sob regras fixas",v:"Nada por enquanto.",e:"Decide entre responder o assunto A ou chamar a equipe."},
+decide:{t:"Decisão",s:"ok",d:"Três saídas possíveis: responder com texto aprovado, pedir um esclarecimento ao cliente, ou encaminhar para a equipe. Falha, resposta inválida ou dúvida em qualquer etapa sempre vira encaminhar para a equipe.",q:"Regras fixas",v:"Nada.",e:"Dúvida = equipe."},
+dado:{t:"Busca o dado real do cliente",s:"novo",d:"Para cartões que pedem dado (última prescrição, último exame, próxima consulta), o sistema busca no banco, usando só a identidade confirmada na conversa. Nunca mistura clientes.",q:"Sistema",v:"Quais dados cada cartão pode puxar.",e:"Última prescrição de Dayana, emitida em 12/11/2026."},
+resp:{t:"Responde com texto aprovado",s:"ok",d:"Envia o texto aprovado, com nome e dados reais. Uma ou duas versões por cartão, como você pediu. A IA não redige.",q:"Sistema",v:"Redigir 1 ou 2 versões por cartão.",e:"\"Dayana, sua última prescrição tem: ...\""},
+oferta:{t:"Oferece o PDF",s:"novo",d:"No fim da resposta, pergunta: \"Você quer que eu encaminhe o PDF da sua última prescrição?\". Se o cliente disser sim, usa o fluxo de reenvio de receita e de documento que já existe.",q:"Sistema",v:"A frase da pergunta final.",e:"Cliente responde \"sim\" e recebe o PDF."},
+equipe:{t:"Equipe responde",s:"hum",d:"Atendente humano assume a conversa. A conversa fica em atendimento humano e a IA pausa.",q:"Equipe",v:"Quem atende.",e:"Pergunta clínica individual."},
+lacuna:{t:"O que ela ainda não sabe",s:"ok",d:"Toda pergunta não entendida vira item de lista. Hoje existe a lista de lacunas e a ação de ensinar como apelido.",q:"Sistema e você",v:"Ensinar: escolher o cartão certo.",e:"\"quero a receita do mês passado\" vira lacuna."},
+revisao:{t:"Fila de revisão (ratificar ou retificar)",s:"off",d:"Quando a cascata decide, a decisão vai para uma fila. Você ratifica (confirma, vira regra) ou retifica (desativa, sem apagar). Ratificar exige confirmação sua, resposta segura e nenhum conflito.",q:"Você",v:"Ratificar ou retificar cada decisão.",e:"Ratifica: o jeito de perguntar entra no cartão."},
+aprende:{t:"Aprender",s:"novo",d:"Frase que a IA entendeu e você aprovou entra no cartão como novo jeito de perguntar. Na próxima vez a via rápida resolve, sem gastar IA.",q:"Você aprova, o sistema grava",v:"Aprovar ou recusar sugestões.",e:"O motor fica mais barato e mais esperto com o tempo."}
+};
+var ABAS={
+fluxo:{nome:"Fluxo completo",faixas:[
+ {t:"1. Entrada e travas",n:["entrada","travas"]},
+ {t:"2. Entender o que o cliente quer",n:["sinapse","banco","ia1"]},
+ {t:"3. Quando a IA tem dúvida (cascata de 3 IAs)",n:["ia2","ia3"]},
+ {t:"4. Decidir",n:["decide"]},
+ {t:"5. Responder",n:["dado","resp","oferta","equipe"]},
+ {t:"6. Aprender",n:["lacuna","revisao","aprende"]}]},
+ias:{nome:"As 3 IAs",faixas:[
+ {t:"Antes das IAs (custo zero)",n:["travas","sinapse","banco"]},
+ {t:"Cascata (hoje isolada e desativada)",n:["ia1","ia2","ia3"]},
+ {t:"Depois das IAs",n:["decide","equipe","revisao"]}]},
+multi:{nome:"Várias clínicas e especialidades",faixas:[
+ {t:"1. Quem é a clínica",n:["clinica","espec"]},
+ {t:"2. De onde vêm os cartões",n:["nucleo","pacote","custom"]},
+ {t:"3. Mesmo cérebro para todas",n:["sinapse","banco","ia1","decide"]}]}
+};
+var aba="fluxo",selAtual=null;
+function abas(){var h="";for(var k in ABAS){h+='<button class="aba'+(k===aba?' on':'')+'" data-k="'+k+'">'+ABAS[k].nome+'</button>';}document.getElementById("abas").innerHTML=h;
+ [].forEach.call(document.querySelectorAll(".aba"),function(b){b.onclick=function(){aba=b.getAttribute("data-k");abas();mapa();};});}
+function mapa(){var h="";ABAS[aba].faixas.forEach(function(f,i){
+ h+='<div class="faixa"><div class="tit">'+f.t+'<span>&#9662;</span></div><div class="corpo">';
+ f.n.forEach(function(id){var n=N[id];h+='<div class="no'+(id===selAtual?' sel':'')+'" data-id="'+id+'"><span class="tag t-'+n.s+'">'+T[n.s]+'</span><b>'+n.t+'</b></div>';});
+ h+='</div></div>';if(i<ABAS[aba].faixas.length-1)h+='<div class="seta">&#8595;</div>';});
+ var c=document.getElementById("conteudo");c.innerHTML=h;
+ [].forEach.call(c.querySelectorAll(".tit"),function(t){t.onclick=function(){t.parentNode.classList.toggle("fechada");};});
+ [].forEach.call(c.querySelectorAll(".no"),function(x){x.onclick=function(){abrir(x.getAttribute("data-id"));};});}
+function abrir(id){selAtual=id;var n=N[id];
+ document.getElementById("lado").innerHTML='<h2>'+n.t+'</h2><span class="no" style="display:inline-block;min-width:0;cursor:default;padding:2px 8px;box-shadow:none"><span class="tag t-'+n.s+'" style="position:static">'+T[n.s]+'</span></span>'+
+ '<div class="k">O que é</div><p>'+n.d+'</p><div class="k">Quem faz</div><p>'+n.q+'</p><div class="k">O que você decide</div><p>'+n.v+'</p><div class="k">Exemplo</div><p>'+n.e+'</p>';
+ [].forEach.call(document.querySelectorAll(".no"),function(x){x.classList.toggle("sel",x.getAttribute("data-id")===id);});}
+abas();mapa();
+</script>
+</body>
+</html>
