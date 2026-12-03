@@ -331,14 +331,14 @@ router.get("/settings/certificates-overview", requireCollaborator, async (req, r
     JOIN (SELECT id AS professional_id, empresa_id FROM professionals WHERE empresa_id IS NOT NULL
           UNION SELECT professional_id, empresa_id FROM professional_empresas) x ON x.professional_id = p.id
     WHERE p.active = true`);
-  const porProf = new Map<number, { state: string; validTo: string | null; arquivo: string | null }>();
+  const porProf = new Map<number, { state: string; validTo: string | null; arquivo: string | null; cpf: string | null; senha: boolean }>();
   for (const v of vinc.rows as Array<{ id: number; cpf: string | null; professional_type: string }>) {
     if (porProf.has(v.id)) continue;
     const [guardado, validade] = await Promise.all([
       getCertificateStatus(v.id),
       getPrescriptionCertificateStatus(v.id, v.cpf ?? null).catch(() => ({ state: "unavailable", validTo: null })),
     ]);
-    porProf.set(v.id, { state: guardado.isSet ? (validade as { state: string }).state : "missing", validTo: (validade as { validTo: string | null }).validTo ?? null, arquivo: guardado.fileName });
+    porProf.set(v.id, { state: guardado.isSet ? (validade as { state: string }).state : "missing", validTo: (validade as { validTo: string | null }).validTo ?? null, arquivo: guardado.fileName, cpf: guardado.cpf, senha: guardado.hasPassword });
   }
   res.json({
     empresas: (emp.rows as Array<Record<string, unknown>>).map((e) => ({
@@ -346,7 +346,7 @@ router.get("/settings/certificates-overview", requireCollaborator, async (req, r
       ecnpj: { cadastrado: Boolean(e.cert_file_name), arquivo: e.cert_file_name ?? null, validade: e.cert_validade ?? null, status: e.cert_status ?? null },
       profissionais: (vinc.rows as Array<{ id: number; name: string; professional_type: string; empresa_id: number }>)
         .filter((v) => v.empresa_id === e.id && (v.professional_type === "medico" || (porProf.get(v.id)?.state ?? "missing") !== "missing"))
-        .map((v) => ({ id: v.id, nome: v.name, tipo: v.professional_type, ecpf: porProf.get(v.id) ?? { state: "missing", validTo: null, arquivo: null } })),
+        .map((v) => ({ id: v.id, nome: v.name, tipo: v.professional_type, ecpf: porProf.get(v.id) ?? { state: "missing", validTo: null, arquivo: null, cpf: null, senha: false } })),
     })),
   });
 });

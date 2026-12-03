@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, ShieldAlert, Building2, UserRound, Loader2 } from "lucide-react";
+import { ShieldCheck, Building2, UserRound, Loader2, BadgeCheck } from "lucide-react";
+import { ConsoleShell, IntegrationCard } from "@/pages/comunicacao/_shared";
 import { getCollabToken } from "@/lib/collab-auth";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-type Ecpf = { state: string; validTo: string | null; arquivo: string | null };
+type Ecpf = { state: string; validTo: string | null; arquivo: string | null; cpf: string | null; senha: boolean };
 type Prof = { id: number; nome: string; tipo: string; ecpf: Ecpf };
 type Emp = {
   id: number; nome: string; cnpj: string | null; areaAtuacao: string | null;
@@ -42,12 +43,12 @@ function dataBR(v: string | null): string {
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("pt-BR");
 }
 
-function Selo({ ok, texto }: { ok: boolean; texto: string }) {
-  const Icone = ok ? ShieldCheck : ShieldAlert;
+function Dado({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-      <Icone className="w-4 h-4" /> {texto}
-    </span>
+    <div className="concave-3d px-3 py-2">
+      <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{rotulo}</div>
+      <div className={`mt-1 truncate text-sm ${forte ? "font-semibold" : "font-medium"}`} title={valor}>{valor}</div>
+    </div>
   );
 }
 
@@ -76,14 +77,11 @@ export default function CertificadosEspelho() {
   const visiveis = (empresas ?? []).filter((e) => area === "todas" || (e.areaAtuacao || "sem") === area);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
-      <header className="panel-3d p-5">
-        <h1 className="text-lg font-bold tracking-tight">Certificados digitais por empresa</h1>
-        <p className="text-[12px] text-muted-foreground mt-1">
-          Tela somente de leitura. O certificado da empresa (e-CNPJ) é cadastrado no cadastro da empresa; o do profissional (e-CPF) no cadastro do profissional. Aqui só aparece o que já está cadastrado.
-        </p>
-      </header>
-
+    <ConsoleShell
+      icon={ShieldCheck}
+      title="Certificados Digitais por Empresa"
+      subtitle="Somente leitura. O e-CNPJ é cadastrado no cadastro da empresa e o e-CPF no cadastro do profissional; aqui aparece o que já está cadastrado, no mesmo cartão da tela Certificados Digitais."
+    >
       <div className="flex flex-wrap gap-2" role="group" aria-label="Área de atuação">
         {AREAS.filter((a) => a.valor === "todas" || (contagem[a.valor] ?? 0) > 0).map((a) => (
           <button
@@ -102,39 +100,44 @@ export default function CertificadosEspelho() {
       {!empresas && !erro && <div className="flex items-center gap-2 text-[13px]"><Loader2 className="w-4 h-4 animate-spin" /> Carregando...</div>}
 
       {visiveis.map((e) => (
-        <section key={e.id} className="panel-3d p-5 space-y-3" data-testid={`cert-empresa-${e.id}`}>
-          <div className="flex items-center gap-2">
+        <section key={e.id} className="space-y-3" data-testid={`cert-empresa-${e.id}`}>
+          <div className="flex items-center gap-2 pt-2">
             <Building2 className="w-4 h-4" />
             <h2 className="text-[14px] font-bold uppercase tracking-[0.06em]">{e.nome}</h2>
-            <span className="text-[12px] text-muted-foreground">{e.cnpj || "sem CNPJ"}</span>
           </div>
-          <div className="concave-3d px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Certificado da empresa (e-CNPJ)</p>
-              <p className="text-[12px]">{e.ecnpj.cadastrado ? `${e.ecnpj.arquivo} · validade ${dataBR(e.ecnpj.validade)}` : "Nenhum arquivo cadastrado no cadastro da empresa."}</p>
-            </div>
-            <Selo ok={e.ecnpj.cadastrado && e.ecnpj.status !== "ausente"} texto={e.ecnpj.cadastrado ? (e.ecnpj.status || "Cadastrado") : "Não cadastrado"} />
-          </div>
-          {e.profissionais.length === 0 ? (
-            <p className="text-[12px] text-muted-foreground">Nenhum profissional ativo vinculado.</p>
-          ) : e.profissionais.map((p) => {
-            const est = ESTADO[p.ecpf.state] ?? { texto: p.ecpf.state, ok: false };
-            return (
-              <div key={p.id} className="concave-3d px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <UserRound className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-[13px] font-semibold">{p.nome}</p>
-                    <p className="text-[12px] text-muted-foreground">e-CPF · validade {dataBR(p.ecpf.validTo)}</p>
-                  </div>
-                </div>
-                <Selo ok={est.ok} texto={est.texto} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <IntegrationCard icon={Building2} name="Certificado da empresa (e-CNPJ)" accent="text-emerald-600" on={e.ecnpj.cadastrado} labelOn="Configurado" labelOff="Ausente">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Dado rotulo="Situação" valor={e.ecnpj.cadastrado ? "Configurado" : "Ausente"} forte />
+                <Dado rotulo="Arquivo" valor={e.ecnpj.arquivo || "—"} />
+                <Dado rotulo="CNPJ da empresa" valor={e.cnpj || "—"} />
               </div>
-            );
-          })}
+              <Dado rotulo="Validade" valor={dataBR(e.ecnpj.validade)} />
+            </IntegrationCard>
+            {e.profissionais.map((p) => {
+              const est = ESTADO[p.ecpf.state] ?? { texto: p.ecpf.state, ok: false };
+              const guardado = Boolean(p.ecpf.arquivo);
+              return (
+                <IntegrationCard key={p.id} icon={UserRound} name={`Certificado A1 — ${p.nome}`} accent="text-emerald-600" on={est.ok} labelOn="Configurado" labelOff={guardado ? est.texto : "Ausente"}>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <Dado rotulo="Situação" valor={guardado ? "Configurado" : "Ausente"} forte />
+                    <Dado rotulo="Arquivo" valor={p.ecpf.arquivo || "—"} />
+                    <Dado rotulo="CPF do titular" valor={p.ecpf.cpf || "—"} />
+                  </div>
+                  <Dado rotulo="Validade" valor={`${est.texto} · ${dataBR(p.ecpf.validTo)}`} />
+                  {guardado && (
+                    <div className="inline-flex items-center gap-2 text-[13px] text-emerald-600 dark:text-emerald-400">
+                      <BadgeCheck className="h-4 w-4" /> Senha {p.ecpf.senha ? "armazenada com segurança" : "não informada"}.
+                    </div>
+                  )}
+                </IntegrationCard>
+              );
+            })}
+          </div>
+          {e.profissionais.length === 0 && <p className="text-[12px] text-muted-foreground">Nenhum profissional ativo vinculado.</p>}
         </section>
       ))}
       {empresas && visiveis.length === 0 && <div className="concave-3d p-3 text-[13px]">Nenhuma empresa nesta categoria.</div>}
-    </div>
+    </ConsoleShell>
   );
 }
