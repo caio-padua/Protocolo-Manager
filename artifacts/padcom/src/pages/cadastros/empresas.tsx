@@ -18,8 +18,9 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2, Minus, Plus, FileText, Upload, ExternalLink, X, FolderSearch, Check, AlertCircle,
+  Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned,
 } from "lucide-react";
-import { TrilhoAbas, type ItemTrilho } from "@/components/ui/trilho-abas";
+import { AbasRolaveis, type AbaItem } from "@/components/AbasRolaveis";
 import { PlacaSecao } from "@/components/ui/placa-secao";
 import { PlacaTitulo } from "@/components/ui/placa-titulo";
 import { SanfonaVertical } from "@/components/ui/sanfona-vertical";
@@ -216,7 +217,7 @@ const EMPTY: FormValues = {
   googleCalendarId: "", googleDriveFolderId: "",
 };
 
-const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico"];
+const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico"];
 
 // ── Labels de referência ───────────────────────────────────────────────────────
 const TIPO_LABELS: Record<string, string> = {
@@ -281,20 +282,21 @@ function PermBadge({ ok, label }: { ok: boolean; label: string }) {
 }
 
 // ── Abas do cadastro da empresa (Padrão 36): grupos = assunto, ordem de preenchimento ──────────
-const ABAS_EMPRESA: ItemTrilho[] = [
-  { value: "ident", label: "Dados", grupo: "cadastro" },
-  { value: "classificacao", label: "Classificação", grupo: "cadastro" },
-  { value: "end", label: "Endereço", grupo: "cadastro" },
-  { value: "marca-documento", label: "Identidade", grupo: "cadastro" },
-  { value: "fiscal", label: "Fiscal e CNAE", grupo: "fiscal" },
-  { value: "nfe", label: "Notas fiscais", grupo: "fiscal" },
-  { value: "referencias", label: "Origem", grupo: "fiscal" },
-  { value: "resp-empresarial", label: "Responsável empresarial", grupo: "responsaveis" },
-  { value: "resp-medico", label: "Responsável médico", grupo: "responsaveis" },
-  { value: "integ", label: "Integrações", grupo: "sistema" },
-  { value: "contratos", label: "Contratos", grupo: "sistema" },
-  { value: "locais-atendimento", label: "Agendas", grupo: "locais" },
-  { value: "locais-externos", label: "Local externo", grupo: "locais" },
+const ABAS_EMPRESA: AbaItem[] = [
+  { value: "ident", label: "Dados", Icon: Building2 },
+  { value: "classificacao", label: "Classificação", Icon: Tags },
+  { value: "end", label: "Endereço", Icon: MapPin },
+  { value: "marca-documento", label: "Identidade", Icon: Fingerprint },
+  { value: "fiscal", label: "Fiscal e CNAE", Icon: Landmark },
+  { value: "nfe", label: "Notas fiscais", Icon: Receipt },
+  { value: "certificado", label: "Certificado digital", Icon: ShieldCheck },
+  { value: "referencias", label: "Origem", Icon: Compass },
+  { value: "resp-empresarial", label: "Responsável empresarial", Icon: UserCog },
+  { value: "resp-medico", label: "Responsável médico", Icon: Stethoscope },
+  { value: "integ", label: "Integrações", Icon: Plug },
+  { value: "contratos", label: "Contratos", Icon: FileSignature },
+  { value: "locais-atendimento", label: "Agendas", Icon: CalendarDays },
+  { value: "locais-externos", label: "Local externo", Icon: MapPinned },
 ];
 
 // ── Seções do cadastro (Padrões 37 e 40): título em placa Saliente de largura fixa, sem símbolo e sem contador ──────
@@ -326,8 +328,8 @@ function SecaoEmpresa({ id }: { id: keyof typeof SECOES | string }) {
 }
 
 /** Trilho de abas: só o nome escrito; a aba escolhida fica afundada (insert bevel). */
-function TrilhoEmpresa() {
-  return <TrilhoAbas itens={ABAS_EMPRESA} rotulo="Seções do cadastro empresarial" testidPrefixo="empresa-aba" />;
+function TrilhoEmpresa({ ativa, onChange }: { ativa: string; onChange: (v: string) => void }) {
+  return <AbasRolaveis abas={ABAS_EMPRESA} ativa={ativa} onChange={onChange} testidPrefixo="empresa-aba" />;
 }
 
 // ── Card da empresa ────────────────────────────────────────────────────────────
@@ -1309,7 +1311,7 @@ export default function CadastroEmpresas() {
 
                 {/* Trilho de abas: uma linha, altura fixa (Padrão 36) */}
                 <div className="mx-4 sm:mx-6 mt-3 shrink-0">
-                  <TrilhoEmpresa />
+                  <TrilhoEmpresa ativa={activeFormTab} onChange={changeFormTab} />
                 </div>
 
                 <TabsContent value="marca-documento" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
@@ -1809,7 +1811,10 @@ export default function CadastroEmpresas() {
                       </FormItem>
                     )} />
                   </div>
+                </TabsContent>
 
+                {/* ── ABA: CERTIFICADO DIGITAL (e-CNPJ da empresa) ─────────────── */}
+                <TabsContent value="certificado" className="flex-1 overflow-y-auto px-6 py-4 space-y-4 mt-0">
                   <SecaoEmpresa id="certificado" />
                   <div className="concave-3d p-3 text-[10px] text-muted-foreground mb-2">
                     O arquivo .pfx do certificado A1 é enviado via botão "Upload" e salvo na pasta CERTIFICADOS do Google Drive da empresa. Nunca fica no servidor.

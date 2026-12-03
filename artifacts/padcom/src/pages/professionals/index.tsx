@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CertificadoProfissional } from "@/components/profissionais/CertificadoProfissional";
 import { DocumentosProfissional } from "@/components/profissionais/DocumentosProfissional";
 import { AbasRolaveis } from "@/components/AbasRolaveis";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1187,6 +1188,7 @@ export default function Professionals() {
                     ? [{ value: "acesso", label: "ACESSO", Icon: KeyRound }]
                     : []),
                   { value: "vinculos", label: "VÍNCULOS", Icon: Link2, disabled: !editingId || ehAdmin },
+                  { value: "certificado", label: "CERTIFICADO DIGITAL", Icon: ShieldCheck, disabled: !editingId },
                   { value: "documentos", label: "DOCUMENTOS", Icon: FileText, disabled: !editingId },
                   { value: "redes", label: "REDES SOCIAIS", Icon: Share2, disabled: !editingId },
                   ...(canViewProfessionalHistory
@@ -1558,6 +1560,10 @@ export default function Professionals() {
               </TabsContent>
 
               {/* ── Aba: Documentos ── */}
+              <TabsContent value="certificado" className="focus:outline-none pb-4">
+                {editingId ? <CertificadoProfissional professionalId={editingId} /> : null}
+              </TabsContent>
+
               <TabsContent value="redes" className="focus:outline-none pb-4">
                 {editingId ? <RedesSociaisCampos tipo="professionals" id={editingId} /> : null}
               </TabsContent>
