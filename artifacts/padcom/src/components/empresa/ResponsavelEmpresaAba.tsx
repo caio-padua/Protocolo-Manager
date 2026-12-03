@@ -7,6 +7,7 @@ import { Loader2, ShieldOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissoes } from "@/lib/permissoes";
+import { CertificadoEmpresaCampo } from "./CertificadoEmpresaCampo";
 import { baixarFoto, ceoApi } from "@/lib/ceo-api";
 
 type Funcao = "medico" | "empresarial";
@@ -108,6 +109,7 @@ export function ResponsavelEmpresaAba({ empresaId, funcao }: { empresaId: number
       ) : (
         <p className="concave-3d p-4 text-xs">{t.vazio}</p>
       )}
+      {funcao === "empresarial" && atual && <CertificadoEmpresaCampo key={atual.id} empresaId={empresaId} alvo="ecpf-responsavel" />}
     </div>
   );
 }

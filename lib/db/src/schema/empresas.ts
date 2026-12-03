@@ -101,6 +101,7 @@ export const empresasTable = pgTable("empresas", {
   certDriveFolderId: text("cert_drive_folder_id"), // pasta "CERTIFICADOS" no Drive da empresa
   certFileId: text("cert_file_id"),             // ID do arquivo .pfx no Drive (A1)
   certFileName: text("cert_file_name"),         // nome do arquivo para exibição
+  certValidoDesde: date("cert_valido_desde"),  // início da vigência do certificado (lido do próprio arquivo)
   certValidade: date("cert_validade"),          // data de vencimento — para alerta 30d antes
   certStatus: text("cert_status"),             // valido | vencido | ausente | a3_externo
 

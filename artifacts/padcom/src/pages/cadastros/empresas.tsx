@@ -34,6 +34,7 @@ import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
 import { LocaisExternosAba } from "@/components/empresa/LocaisExternosAba";
 import { ResponsavelEmpresaAba } from "@/components/empresa/ResponsavelEmpresaAba";
+import { CertificadoEmpresaCampo } from "@/components/empresa/CertificadoEmpresaCampo";
 import { EquipeEmpresaAba, EquipeResumoJanela } from "@/components/empresa/EquipeEmpresa";
 
 const apiBase = import.meta.env.VITE_API_URL || "/api";
@@ -1815,9 +1816,14 @@ export default function CadastroEmpresas() {
                 {/* ── ABA: CERTIFICADO DIGITAL (e-CNPJ da empresa) ─────────────── */}
                 <TabsContent value="certificado" className="flex-1 overflow-y-auto px-6 py-4 space-y-4 mt-0">
                   <SecaoEmpresa id="certificado" />
-                  <div className="concave-3d p-3 text-[10px] text-muted-foreground mb-2">
-                    O arquivo .pfx do certificado A1 é enviado via botão "Upload" e salvo na pasta CERTIFICADOS do Google Drive da empresa. Nunca fica no servidor.
-                  </div>
+                  {editingId ? (
+                    <CertificadoEmpresaCampo empresaId={editingId} alvo="ecnpj" onSalvo={(c) => {
+                      form.setValue("certTipo", "a1"); form.setValue("certValidade", c.validade);
+                      form.setValue("certStatus", c.situacao === "valido" ? "valido" : "vencido");
+                    }} />
+                  ) : (
+                    <p className="concave-3d p-3 text-xs">Salve a empresa primeiro e depois abra sua edição para enviar o certificado digital.</p>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="certTipo" render={({ field }) => (
                       <FormItem>

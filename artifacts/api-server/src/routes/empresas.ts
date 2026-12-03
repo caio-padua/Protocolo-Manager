@@ -86,7 +86,7 @@ const CAMPOS_EMPRESA = [
   "nfeAmbiente","nfeSerie","nfeProximoNumero","nfeCodigoServico","nfeAliquotaIss",
   "nfeCodigoIss","nfeDiscriminacaoPadrao","optanteSimples",
   // Certificado digital (campos públicos — sem certFileId/certDriveFolderId)
-  "certTipo","certFileName","certValidade","certStatus",
+  "certTipo","certFileName","certValidade","certValidoDesde","certStatus",
   // ZapSign (campos públicos — sem zapsignToken)
   "zapsignContaCriada","zapsignEmail",
   // WhatsApp (campos públicos — sem waToken)
