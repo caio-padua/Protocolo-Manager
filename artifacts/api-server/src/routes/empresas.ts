@@ -831,7 +831,13 @@ router.delete("/empresas/:id/cargos/:cargoId", async (req, res): Promise<void> =
 router.get("/empresas/:id/colaboradores", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
-  const rows = await db.select().from(colaboradoresTable).where(eq(colaboradoresTable.empresaId, id));
+  const rows = (await db
+    .select({ c: colaboradoresTable, cargoNome: cargosTable.cargo, cargoModalidade: cargosTable.modalidade, cargoCodigo: cargosTable.codigoCompleto })
+    .from(colaboradoresTable)
+    .leftJoin(cargosTable, eq(cargosTable.id, colaboradoresTable.cargoId))
+    .where(eq(colaboradoresTable.empresaId, id))
+    .orderBy(colaboradoresTable.id))
+    .map(({ c, cargoNome, cargoModalidade, cargoCodigo }) => ({ ...c, cargoNome, cargoModalidade, cargoCodigo }));
   // CPF mascarado — LGPD (Falha 5 auditoria IHE)
   res.json(rows.map(c => ({ ...c, cpf: mascaraCpf(c.cpf) })));
 });
