@@ -1,7 +1,8 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type RequestHandler } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
+import { verifyPatientToken } from "../lib/portal-token";
 
 /**
  * PAXCARE vitrine de formulas prontas (MODO DE TESTE).
@@ -10,7 +11,14 @@ import { requireCollaborator } from "./collaborator.js";
  */
 const router: IRouter = Router();
 
-router.get("/paxcare/vitrine/formulas", requireCollaborator, async (_req, res): Promise<void> => {
+// Entra o cliente do PaxCare (token do paciente) ou o colaborador.
+const pacienteOuColaborador: RequestHandler = (req, res, next) => {
+  const a = req.headers.authorization;
+  if (a && a.startsWith("Bearer ") && verifyPatientToken(a.slice(7)) !== null) { next(); return; }
+  requireCollaborator(req, res, next);
+};
+
+router.get("/paxcare/vitrine/formulas", pacienteOuColaborador, async (_req, res): Promise<void> => {
   const r = await db.execute(sql`
     SELECT MIN(id) AS id, name, MAX(ativos) AS ativos, MAX(posologia) AS posologia,
            MAX(via) AS via, MAX(category) AS categoria, COUNT(*)::int AS usos

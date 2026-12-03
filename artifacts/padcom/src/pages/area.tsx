@@ -7,7 +7,7 @@ import {
   User, Loader2, AlertCircle, ChevronRight, LogOut, Home, Syringe,
   CalendarDays, FileText, Upload, CheckCircle, Download, Clock,
   FileUp, Wallet, FlaskConical, ClipboardList, KeyRound, ChevronDown, ChevronUp,
-  MessageCircle, TrendingUp, Sun, Moon, Crown, Award, Camera, ShieldCheck, Activity, Lock, UserCog,
+  MessageCircle, TrendingUp, Sun, Moon, Crown, Award, Camera, ShieldCheck, Activity, Lock, UserCog, ShoppingBag,
 } from "lucide-react";
 import { PaxterSymbolGlass } from "@/components/layout/paxter-fx/PaxterSymbolGlass";
 import { PaxterWordmarkArt } from "@/components/layout/paxter-fx/PaxterWordmarkArt";
@@ -23,6 +23,7 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
+import PaxCareVitrine from "@/pages/paxcare-vitrine";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
 const ClubVipCliente = lazy(() => import("@/components/ClubVipCliente"));
@@ -116,7 +117,7 @@ function formatClientName(fullName: string): string {
 // ---------------------------------------------------------------------------
 type ClientInfo = { id: number; name: string; cpf: string | null; token: string };
 type TabKey = "inicio" | "protocolos" | "agenda" | "documentos" | "enviar"
-           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "pulso" | "premium" | "conta";
+           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "vitrine" | "pulso" | "premium" | "conta";
 
 const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "inicio",     label: "INÍCIO",      icon: Home },
@@ -131,6 +132,7 @@ const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "clubvip",    label: "GRUPO VIP",    icon: Crown },
   { key: "comunicacao", label: "COMUNICAÇÃO", icon: MessageCircle },
   { key: "paxcare",    label: "PAXCARE",     icon: ShieldCheck },
+  { key: "vitrine",    label: "VITRINE",     icon: ShoppingBag },
   { key: "premium",    label: "PREMIUM",     icon: Lock },
   { key: "conta",      label: "MEU PLANO / CONTA", icon: UserCog },
 ];
@@ -336,6 +338,7 @@ export default function Area() {
             <PaxCareCofre token={client.token} />
           </div>
         )}
+        {tab === "vitrine" && <PaxCareVitrine token={client.token} onSair={() => setTab("inicio")} />}
         {tab === "premium" && <RecursosPremiumCliente onAbrirPlano={() => setTab("conta")} />}
         {tab === "conta" && (
           <div className="space-y-6">

@@ -14,7 +14,7 @@ const cpfMask = (v: string) => v.replace(/\D/g, "").slice(0, 11).replace(/(\d{3}
 
 const CORES = ["#2b5cab", "#2e8b57", "#8a2d3b", "#b9770e", "#5b3a8a", "#16808a"];
 
-export default function PaxCareVitrine() {
+export default function PaxCareVitrine({ token, onSair }: { token?: string; onSair?: () => void } = {}) {
   const [lista, setLista] = useState<Formula[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -25,7 +25,7 @@ export default function PaxCareVitrine() {
   const [chave1, setChave1] = useState(true);
 
   useEffect(() => {
-    fetch(`${BASE}/api/paxcare/vitrine/formulas`, { headers: collabAuthHeaders() })
+    fetch(`${BASE}/api/paxcare/vitrine/formulas`, { headers: token ? { Authorization: `Bearer ${token}` } : collabAuthHeaders() })
       .then(async (r) => { if (!r.ok) throw new Error(); const j = await r.json(); setLista(j.formulas); })
       .catch(() => { setErro("Não foi possível carregar as fórmulas."); setLista([]); });
   }, []);
@@ -48,7 +48,7 @@ export default function PaxCareVitrine() {
       <header className="panel-3d rounded-xl p-5">
         <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare · Modo de teste</p>
         <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Vitrine de fórmulas prontas</h1>
-        <a href={`${BASE}/area`} onClick={(e) => { e.preventDefault(); history.back(); }} className="bevel-3d inline-flex min-h-[44px] items-center rounded-md px-4 text-sm font-black uppercase float-right">Sair da vitrine</a>
+        <a href={`${BASE}/area`} onClick={(e) => { e.preventDefault(); if (onSair) onSair(); else history.back(); }} className="bevel-3d inline-flex min-h-[44px] items-center rounded-md px-4 text-sm font-black uppercase float-right">Sair da vitrine</a>
         <p className="text-muted-foreground text-xs mt-1">Fórmulas reais do sistema, sem substância controlada. Nada aqui cobra, assina ou envia: é uma simulação para ver o caminho completo.</p>
       </header>
 
