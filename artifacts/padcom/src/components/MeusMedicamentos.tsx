@@ -110,6 +110,12 @@ function lerTomada(txt: string) {
   return { qtd: m ? Number(m[1]) : 1, via: m?.[2] ?? "VO", periodo: partes[0] ?? "", orientacao: partes.slice(1).join(" – "), hora };
 }
 
+// Sugestão de horário = hora de início de cada período marcado (mesma régua do lembrete).
+function sugestaoHorario(periodos: Periodo[]): string {
+  const hs = REGUA.filter((r) => periodos.includes(r.k)).map((r) => `${r.nome} ${r.hora.replace(":", "h").replace(/h00$/, "h")}`);
+  return hs.length ? hs.join(" · ") : "—";
+}
+
 // Fórmula prescrita: o título abre/fecha a fórmula inteira; as tomadas ficam uma debaixo da outra.
 // "Avisos" = sinaleiros do lembrete (quem dispara a mensagem), não o horário da tomada.
 function FormulaPrescrita({ p }: { p: Prescrita }) {
@@ -358,9 +364,13 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-accent">Substância {n + 1}</p>
               <p className="text-primary font-black text-sm break-words">{m.nome}</p>
-              <p className="text-xs text-muted-foreground">
-                {fmtDose(m.doseValor, m.doseUnidade)}{m.refeicao ? ` · ${ROTULO_REFEICAO[m.refeicao]}` : ""}
-              </p>
+              <dl className="grid grid-cols-[9rem_1fr] gap-y-0.5 text-sm mt-1">
+                <dt className="text-muted-foreground">Qtd</dt><dd className="font-bold text-primary">{fmtDose(m.doseValor, m.doseUnidade)}</dd>
+                <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{m.via ?? "—"}</dd>
+                <dt className="text-muted-foreground">Período</dt><dd className="text-primary break-words">{REGUA.filter((r) => m.periodos.includes(r.k)).map((r) => r.nome).join(", ") || "—"}</dd>
+                <dt className="text-muted-foreground">Orientação</dt><dd className="text-primary break-words">{m.refeicao ? ROTULO_REFEICAO[m.refeicao] : "—"}</dd>
+                <dt className="text-muted-foreground">Sugestão de horário</dt><dd className="text-primary break-words">{sugestaoHorario(m.periodos)}</dd>
+              </dl>
               <p className="text-[10px] uppercase tracking-widest text-accent mt-1">
                 {ESTADO_TEXTO[m.estado]}{m.pausada ? " · Pausado" : ""}
               </p>
@@ -393,9 +403,10 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-nome">Nome do remédio ou fórmula</label>
             <input id="mm-nome" value={form.nome} maxLength={200} onChange={(e) => setForm({ ...form, nome: e.target.value })}
               placeholder="Ex.: Ômega 3 comprado na farmácia" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+            <p className="text-[11px] text-muted-foreground">Como tomar, na mesma sequência da prescrição do médico: Qtd, Via, Período, Orientação e Sugestão de horário.</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Quanto toma de cada vez</label>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Qtd (quanto toma)</label>
                 <input id="mm-dose" inputMode="decimal" value={form.doseValor} onChange={(e) => setForm({ ...form, doseValor: e.target.value.replace(/[^0-9,.]/g, "") })}
                   placeholder="Ex.: 1000" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
               </div>
@@ -406,21 +417,23 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
                 </select>
               </div>
             </div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-via">Via (como toma)</label>
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-via">Via</label>
             <select id="mm-via" value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
               {VIAS.map((v) => <option key={v.v} value={v.v}>{v.l}</option>)}
             </select>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Junto da refeição?</label>
+            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Período</p>
+            <p className="text-[11px] text-muted-foreground">Marque os períodos do dia em que toma. Cada um também é um aviso do lembrete. Marcado fica afundado e com um visto.</p>
+            <HorariosEmLinha valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Orientação</label>
             <select id="mm-ref" value={form.refeicao} onChange={(e) => setForm({ ...form, refeicao: e.target.value as Refeicao | "" })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
               <option value="">Sem orientação</option>
               {REFEICOES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
             </select>
+            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Sugestão de horário</p>
+            <p className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm flex items-center" data-testid="sugestao-horario">{sugestaoHorario(form.periodos)}</p>
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-obs">Observação (opcional)</label>
             <textarea id="mm-obs" value={form.observacao} maxLength={300} rows={2} onChange={(e) => setForm({ ...form, observacao: e.target.value })}
               className="field-engraved w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Quando você quer ser avisado?</p>
-            <p className="text-[11px] text-muted-foreground">Cada linha é um aviso do lembrete (a hora é quando a mensagem chega, não a hora da tomada). Marcado fica afundado e com um visto.</p>
-            <HorariosEmLinha valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
             <div className="flex gap-2">
               <button type="button" disabled={ocupado || !formOk} onClick={() => void salvar()}
                 className="btn-3d flex-1 min-h-[44px] text-xs font-black uppercase tracking-widest disabled:opacity-40">{ocupado ? "Salvando…" : "Salvar"}</button>
