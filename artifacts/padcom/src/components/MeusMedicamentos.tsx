@@ -40,6 +40,9 @@ const REFEICOES: { v: Refeicao; l: string }[] = [
 const ROTULO_UNIDADE = Object.fromEntries(UNIDADES.map((u) => [u.v, u.l])) as Record<string, string>;
 const ROTULO_REFEICAO = Object.fromEntries(REFEICOES.map((r) => [r.v, r.l])) as Record<string, string>;
 
+type Tomada = { qtd: number; via: string; periodo: Periodo; orientacao: string | null };
+type TomadaForm = { qtd: string; via: string; periodo: Periodo | ""; orientacao: string };
+const TOMADA_VAZIA: TomadaForm = { qtd: "1", via: "VO", periodo: "", orientacao: "" };
 type Sinaleiro = { sigla: string; nome: string };
 type Prescrita = {
   nome: string; ativos?: string | null; tomadas?: string[]; dose: string | null; via?: string | null; orientacao?: string | null;
@@ -52,7 +55,7 @@ const VIAS: { v: string; l: string }[] = [
 ];
 type Propria = {
   id: number; nome: string; estado: Estado; pausada: boolean; doseValor: number | null; doseUnidade: string | null;
-  refeicao: Refeicao | null; observacao: string | null; periodos: Periodo[]; motivoRecusa: string | null; via?: string | null;
+  refeicao: Refeicao | null; observacao: string | null; periodos: Periodo[]; motivoRecusa: string | null; via?: string | null; tomadas?: Tomada[];
 };
 type Clinica = { empresaId: number; nome: string; cidade: string | null; estado: string | null; consentido: boolean };
 type Dados = { lembretePendente?: boolean; prescritas: Prescrita[]; proprias: Propria[]; clinicas: Clinica[]; consentimento: { versao: string; texto: string; hash: string } };
@@ -201,7 +204,8 @@ function FormulaPrescrita({ p }: { p: Prescrita }) {
   );
 }
 
-const VAZIO = { nome: "", doseValor: "", doseUnidade: "mg", via: "VO", refeicao: "" as Refeicao | "", observacao: "", periodos: [] as Periodo[] };
+const VAZIO = { nome: "", doseValor: "", doseUnidade: "mg", observacao: "", tomadas: [TOMADA_VAZIA] as TomadaForm[] };
+const horaDoPeriodo = (k: Periodo | "") => { const h = REGUA.find((r) => r.k === k)?.hora; return h ? h.replace(":", "h").replace(/h00$/, "h") : "—"; };
 
 export default function MeusMedicamentos({ token, somenteLeitura = false }: { token: string; somenteLeitura?: boolean }) {
   const auth = { Authorization: `Bearer ${token}` };
@@ -241,14 +245,14 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
   }
 
   const doseNum = Number(form.doseValor.replace(",", "."));
-  const formOk = form.nome.trim().length > 0 && Number.isFinite(doseNum) && doseNum > 0 && form.periodos.length > 0;
+  const formOk = form.nome.trim().length > 0 && Number.isFinite(doseNum) && doseNum > 0 && form.tomadas.length > 0 && form.tomadas.every((t) => t.periodo !== "" && Number(t.qtd) >= 1);
 
   async function salvar() {
     if (ocupado || !formOk) return;
     setOcupado(true); setMsg(null);
     const corpo = {
-      nome: form.nome.trim(), doseValor: doseNum, doseUnidade: form.doseUnidade, via: form.via || null,
-      refeicao: form.refeicao || null, observacao: form.observacao.trim() || null, periodos: form.periodos,
+      nome: form.nome.trim(), doseValor: doseNum, doseUnidade: form.doseUnidade, observacao: form.observacao.trim() || null,
+      tomadas: form.tomadas.map((t) => ({ qtd: Math.round(Number(t.qtd)), via: t.via, periodo: t.periodo, orientacao: t.orientacao.trim() || null })),
     };
     try {
       const r = editando ? await chamar("PATCH", `/${editando}`, corpo) : await chamar("POST", "", corpo);
@@ -260,7 +264,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
 
   function editar(m: Propria) {
     setEditando(m.id);
-    setForm({ nome: m.nome, doseValor: m.doseValor != null ? String(m.doseValor).replace(".", ",") : "", doseUnidade: m.doseUnidade ?? "mg", via: m.via ?? "VO", refeicao: m.refeicao ?? "", observacao: m.observacao ?? "", periodos: m.periodos });
+    setForm({ nome: m.nome, doseValor: m.doseValor != null ? String(m.doseValor).replace(".", ",") : "", doseUnidade: m.doseUnidade ?? "mg", observacao: m.observacao ?? "", tomadas: (m.tomadas ?? []).map((t) => ({ qtd: String(t.qtd), via: t.via, periodo: t.periodo, orientacao: t.orientacao ?? "" })) });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function cancelarEdicao() { setEditando(null); setForm(VAZIO); }
@@ -364,13 +368,21 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-accent">Substância {n + 1}</p>
               <p className="text-primary font-black text-sm break-words">{m.nome}</p>
-              <dl className="grid grid-cols-[9rem_1fr] gap-y-0.5 text-sm mt-1">
-                <dt className="text-muted-foreground">Qtd</dt><dd className="font-bold text-primary">{fmtDose(m.doseValor, m.doseUnidade)}</dd>
-                <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{m.via ?? "—"}</dd>
-                <dt className="text-muted-foreground">Período</dt><dd className="text-primary break-words">{REGUA.filter((r) => m.periodos.includes(r.k)).map((r) => r.nome).join(", ") || "—"}</dd>
-                <dt className="text-muted-foreground">Orientação</dt><dd className="text-primary break-words">{m.refeicao ? ROTULO_REFEICAO[m.refeicao] : "—"}</dd>
-                <dt className="text-muted-foreground">Sugestão de horário</dt><dd className="text-primary break-words">{sugestaoHorario(m.periodos)}</dd>
-              </dl>
+              <p className="text-xs text-muted-foreground">Dosagem: {fmtDose(m.doseValor, m.doseUnidade)}</p>
+              <ol className="space-y-2 mt-1">
+                {(m.tomadas ?? []).map((t, i) => (
+                  <li key={i} className="bevel-3d rounded-md p-2" data-testid="tomada-propria">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-accent">Tomada {i + 1}</p>
+                    <dl className="grid grid-cols-[9rem_1fr] gap-y-0.5 text-sm">
+                      <dt className="text-muted-foreground">Qtd</dt><dd className="font-bold text-primary">{t.qtd} dose{t.qtd > 1 ? "s" : ""}</dd>
+                      <dt className="text-muted-foreground">Via</dt><dd className="font-bold text-primary">{t.via}</dd>
+                      <dt className="text-muted-foreground">Período</dt><dd className="text-primary">{NOME_PERIODO[t.periodo]}</dd>
+                      <dt className="text-muted-foreground">Orientação</dt><dd className="text-primary break-words">{t.orientacao || "—"}</dd>
+                      <dt className="text-muted-foreground">Sugestão de horário</dt><dd className="text-primary">{horaDoPeriodo(t.periodo)}</dd>
+                    </dl>
+                  </li>
+                ))}
+              </ol>
               <p className="text-[10px] uppercase tracking-widest text-accent mt-1">
                 {ESTADO_TEXTO[m.estado]}{m.pausada ? " · Pausado" : ""}
               </p>
@@ -403,10 +415,9 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-nome">Nome do remédio ou fórmula</label>
             <input id="mm-nome" value={form.nome} maxLength={200} onChange={(e) => setForm({ ...form, nome: e.target.value })}
               placeholder="Ex.: Ômega 3 comprado na farmácia" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
-            <p className="text-[11px] text-muted-foreground">Como tomar, na mesma sequência da prescrição do médico: Qtd, Via, Período, Orientação e Sugestão de horário.</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Qtd (quanto toma)</label>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-dose">Dosagem do produto</label>
                 <input id="mm-dose" inputMode="decimal" value={form.doseValor} onChange={(e) => setForm({ ...form, doseValor: e.target.value.replace(/[^0-9,.]/g, "") })}
                   placeholder="Ex.: 1000" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
               </div>
@@ -417,20 +428,44 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
                 </select>
               </div>
             </div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-via">Via</label>
-            <select id="mm-via" value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
-              {VIAS.map((v) => <option key={v.v} value={v.v}>{v.l}</option>)}
-            </select>
-            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Período</p>
-            <p className="text-[11px] text-muted-foreground">Marque os períodos do dia em que toma. Cada um também é um aviso do lembrete. Marcado fica afundado e com um visto.</p>
-            <HorariosEmLinha valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
-            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Orientação</label>
-            <select id="mm-ref" value={form.refeicao} onChange={(e) => setForm({ ...form, refeicao: e.target.value as Refeicao | "" })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
-              <option value="">Sem orientação</option>
-              {REFEICOES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
-            </select>
-            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Sugestão de horário</p>
-            <p className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm flex items-center" data-testid="sugestao-horario">{sugestaoHorario(form.periodos)}</p>
+            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Como tomar</p>
+            <p className="text-[11px] text-muted-foreground">Uma tomada por linha, igual à prescrição do médico: Qtd, Via, Período, Orientação e Sugestão de horário. Cada período também é um aviso do lembrete.</p>
+            {form.tomadas.map((t, i) => {
+              const set = (campo: Partial<TomadaForm>) => setForm({ ...form, tomadas: form.tomadas.map((x, j) => (j === i ? { ...x, ...campo } : x)) });
+              return (
+                <div key={i} className="bevel-3d rounded-md p-2 space-y-2" data-testid="tomada-form">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-accent">Tomada {i + 1}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor={`mm-qtd-${i}`}>Qtd</label>
+                      <select id={`mm-qtd-${i}`} value={t.qtd} onChange={(e) => set({ qtd: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+                        {Array.from({ length: 10 }, (_, n) => n + 1).map((n) => <option key={n} value={String(n)}>{n}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor={`mm-via-${i}`}>Via</label>
+                      <select id={`mm-via-${i}`} value={t.via} onChange={(e) => set({ via: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+                        {VIAS.map((v) => <option key={v.v} value={v.v}>{v.l}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor={`mm-per-${i}`}>Período</label>
+                  <select id={`mm-per-${i}`} value={t.periodo} onChange={(e) => set({ periodo: e.target.value as Periodo | "" })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+                    <option value="">Período...</option>
+                    {REGUA.map((r) => <option key={r.k} value={r.k} disabled={form.tomadas.some((x, j) => j !== i && x.periodo === r.k)}>{r.nome}</option>)}
+                  </select>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor={`mm-ori-${i}`}>Orientação</label>
+                  <input id={`mm-ori-${i}`} value={t.orientacao} maxLength={120} onChange={(e) => set({ orientacao: e.target.value })}
+                    placeholder="Ex.: 10 minutos antes do almoço" className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+                  <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Sugestão de horário</p>
+                  <p className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-3 text-sm flex items-center" data-testid="sugestao-horario">{horaDoPeriodo(t.periodo)}</p>
+                  <button type="button" disabled={ocupado || form.tomadas.length === 1} onClick={() => setForm({ ...form, tomadas: form.tomadas.filter((_, j) => j !== i) })}
+                    className="btn-3d-soft px-3 min-h-[44px] text-[10px] font-black uppercase tracking-widest disabled:opacity-40">Remover tomada {i + 1}</button>
+                </div>
+              );
+            })}
+            <button type="button" disabled={ocupado || form.tomadas.length >= 9} onClick={() => setForm({ ...form, tomadas: [...form.tomadas, { ...TOMADA_VAZIA }] })}
+              className="btn-3d-soft w-full min-h-[44px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1 disabled:opacity-40"><Plus className="w-3 h-3" />Adicionar tomada</button>
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-obs">Observação (opcional)</label>
             <textarea id="mm-obs" value={form.observacao} maxLength={300} rows={2} onChange={(e) => setForm({ ...form, observacao: e.target.value })}
               className="field-engraved w-full rounded-md border bg-background px-3 py-2 text-sm" />

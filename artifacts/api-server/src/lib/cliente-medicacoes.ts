@@ -89,6 +89,7 @@ const DDL: string[] = [
   )`,
   `ALTER TABLE cliente_medicacoes ADD COLUMN IF NOT EXISTS refeicao TEXT`,
   `ALTER TABLE cliente_medicacoes ADD COLUMN IF NOT EXISTS pausada_em TIMESTAMPTZ`,
+  `ALTER TABLE cliente_medicacoes ADD COLUMN IF NOT EXISTS tomadas JSONB`,
   `CREATE UNIQUE INDEX IF NOT EXISTS ux_cliente_medicacoes_ativa
      ON cliente_medicacoes (client_id, nome_chave, origem)
      WHERE removido_em IS NULL AND estado IN ('nao_validada','validada')`,
@@ -120,7 +121,11 @@ export function nomeChave(nome: string): string {
     .trim();
 }
 
+/** Uma linha de posologia, no mesmo modelo do Cockpit: Qtd, Via, Período, Orientação (a Sugestão de horário vem do período). */
+export interface TomadaMedicacao { qtd: number; via: string; periodo: PeriodoMedicacao; orientacao: string | null }
+
 export interface NovaMedicacao {
+  tomadas?: TomadaMedicacao[] | null;
   clientId: number;
   origem: OrigemMedicacao;
   nome: string;
@@ -172,14 +177,15 @@ export async function registrarMedicacao(pool: Pick<Pool, "query">, m: NovaMedic
     const r = await pool.query(
       `INSERT INTO cliente_medicacoes
          (client_id, origem, empresa_origem_id, prescricao_ref, nome, nome_chave, principio_ativo,
-          dose_valor, dose_unidade, via, ${cols.join(", ")}, posologia_texto, data_inicio, data_fim, estado, refeicao)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, ${cols.map((_, i) => `$${11 + i}`).join(", ")}, $20,$21,$22,$23,$24)
+          dose_valor, dose_unidade, via, ${cols.join(", ")}, posologia_texto, data_inicio, data_fim, estado, refeicao, tomadas)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, ${cols.map((_, i) => `$${11 + i}`).join(", ")}, $20,$21,$22,$23,$24,$25::jsonb)
        RETURNING id, estado`,
       [
         m.clientId, m.origem, m.empresaOrigemId ?? null, m.prescricaoRef ?? null, nome, nomeChave(nome),
         m.principioAtivo ?? null, m.doseValor ?? null, m.doseUnidade ?? null, m.via ?? null,
         ...PERIODOS_MEDICACAO.map((p) => periodos.has(p)),
         m.posologiaTexto ?? null, m.dataInicio ?? null, m.dataFim ?? null, estado, m.refeicao ?? null,
+        m.tomadas?.length ? JSON.stringify(m.tomadas) : null,
       ],
     );
     return { id: Number(r.rows[0].id), estado: r.rows[0].estado };
@@ -332,10 +338,17 @@ export interface MedicacaoDoPaciente {
   id: number; nome: string; estado: EstadoMedicacao; pausada: boolean;
   doseValor: number | null; doseUnidade: string | null; refeicao: Refeicao | null;
   observacao: string | null; periodos: PeriodoMedicacao[]; motivoRecusa: string | null; via: string | null;
+  tomadas: TomadaMedicacao[];
 }
 
 function paraPaciente(row: Record<string, any>): MedicacaoDoPaciente {
+  const periodosRow = PERIODOS_MEDICACAO.filter((p) => row[COLUNA_PERIODO[p]] === true);
+  // Registros antigos não têm linhas de posologia: monta uma por período marcado (Qtd 1, via e refeição antigas).
+  const tomadas: TomadaMedicacao[] = Array.isArray(row.tomadas) && row.tomadas.length
+    ? row.tomadas
+    : periodosRow.map((periodo) => ({ qtd: 1, via: row.via ?? "VO", periodo, orientacao: row.refeicao ? ROTULO_REFEICAO[row.refeicao as Refeicao] : null }));
   return {
+    tomadas,
     id: Number(row.id), nome: row.nome, estado: row.estado, pausada: row.pausada_em != null,
     doseValor: row.dose_valor != null ? Number(row.dose_valor) : null, doseUnidade: row.dose_unidade ?? null,
     refeicao: row.refeicao ?? null, observacao: row.posologia_texto ?? null,
@@ -376,6 +389,7 @@ export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, cli
 export interface EdicaoMedicacao {
   nome?: string; doseValor?: number; doseUnidade?: string; refeicao?: Refeicao | null;
   observacao?: string | null; periodos?: PeriodoMedicacao[]; via?: string | null;
+  tomadas?: TomadaMedicacao[];
 }
 
 /**
@@ -400,7 +414,7 @@ export async function editarMedicacaoDoPaciente(pool: Pick<Pool, "query">, clien
   const cols = PERIODOS_MEDICACAO.map((p) => COLUNA_PERIODO[p]);
   try {
     const r = await pool.query(
-      `UPDATE cliente_medicacoes SET nome=$3, nome_chave=$4, dose_valor=$5, dose_unidade=$6, refeicao=$7, posologia_texto=$8, via=$18,
+      `UPDATE cliente_medicacoes SET nome=$3, nome_chave=$4, dose_valor=$5, dose_unidade=$6, refeicao=$7, posologia_texto=$8, via=$18, tomadas=$19::jsonb,
               ${cols.map((c, i) => `${c}=$${9 + i}`).join(", ")},
               estado='nao_validada', validada_por_profissional=NULL, validada_em=NULL, validacao_empresa_id=NULL,
               recusa_motivo=NULL, atualizado_em=now()
@@ -409,7 +423,8 @@ export async function editarMedicacaoDoPaciente(pool: Pick<Pool, "query">, clien
         e.refeicao !== undefined ? e.refeicao : atual.refeicao,
         e.observacao !== undefined ? e.observacao : atual.posologia_texto,
         ...PERIODOS_MEDICACAO.map((p) => set.has(p)),
-        e.via !== undefined ? e.via : atual.via ?? null],
+        e.via !== undefined ? e.via : atual.via ?? null,
+        e.tomadas ? JSON.stringify(e.tomadas) : atual.tomadas ? JSON.stringify(atual.tomadas) : null],
     );
     return paraPaciente(r.rows[0]);
   } catch (err) {

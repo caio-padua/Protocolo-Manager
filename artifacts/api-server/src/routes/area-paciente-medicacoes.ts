@@ -68,16 +68,29 @@ function responderErro(req: Request, res: Response, err: unknown, rotulo: string
 }
 
 const periodoSchema = z.enum(PERIODOS_MEDICACAO);
+const linhaTomadaSchema = z.object({
+  qtd: z.number().int().min(1).max(20),
+  via: z.string().trim().min(1).max(30),
+  periodo: periodoSchema,
+  orientacao: z.string().trim().max(120).nullable().optional(),
+}).strict();
+/** Linhas de posologia (modelo do Cockpit) -> campos que o motor de lembretes já lê (períodos, via). */
+function derivarDasTomadas<T extends { tomadas?: { qtd: number; via: string; periodo: (typeof PERIODOS_MEDICACAO)[number]; orientacao?: string | null }[]; periodos?: (typeof PERIODOS_MEDICACAO)[number][]; via?: string | null; refeicao?: unknown }>(d: T) {
+  if (!d.tomadas?.length) return d;
+  const tomadas = d.tomadas.map((t) => ({ qtd: t.qtd, via: t.via, periodo: t.periodo, orientacao: t.orientacao?.trim() || null }));
+  return { ...d, tomadas, periodos: [...new Set(tomadas.map((t) => t.periodo))], via: tomadas[0]!.via, refeicao: null };
+}
 const baseSchema = z.object({
+  tomadas: z.array(linhaTomadaSchema).min(1).max(9).optional(),
   nome: z.string().trim().min(1).max(200),
   doseValor: z.number().positive().max(100000),
   doseUnidade: z.enum(UNIDADES_DOSE),
   refeicao: z.enum(REFEICOES).nullable().optional(),
   via: z.string().trim().max(30).nullable().optional(),
   observacao: z.string().trim().max(300).nullable().optional(),
-  periodos: z.array(periodoSchema).min(1).max(9).refine((a) => new Set(a).size === a.length),
+  periodos: z.array(periodoSchema).min(1).max(9).refine((a) => new Set(a).size === a.length).optional(),
 });
-const novoSchema = baseSchema.strict();
+const novoSchema = baseSchema.strict().refine((o) => !!o.tomadas?.length || !!o.periodos?.length);
 const edicaoSchema = baseSchema.partial().strict().refine((o) => Object.keys(o).length > 0);
 
 interface FormulaLembrete { nome: string; dose?: string; posologia?: string; observacaoRefeicao?: string }
@@ -181,14 +194,15 @@ router.get("/area-paciente/medicacoes", exigeLeitura, async (req, res): Promise<
 });
 
 router.post("/area-paciente/medicacoes", exigeEscrita, async (req, res): Promise<void> => {
-  const p = novoSchema.safeParse(req.body);
-  if (!p.success) { res.status(400).json({ error: "Confira o nome, a dose, a unidade e ao menos um horário." }); return; }
+  const p0 = novoSchema.safeParse(req.body);
+  if (!p0.success) { res.status(400).json({ error: "Confira o nome, a dose, a unidade e ao menos um horário." }); return; }
+  const p = { ...p0, data: derivarDasTomadas(p0.data) };
   try {
     // origem e estado são decididos pelo servidor; o corpo não os aceita (schema strict).
     const r = await registrarMedicacao(pool, {
       clientId: cid(req), origem: "autodeclarada", nome: p.data.nome, doseValor: p.data.doseValor,
       doseUnidade: p.data.doseUnidade, via: p.data.via ?? null, refeicao: p.data.refeicao ?? null, posologiaTexto: p.data.observacao ?? null,
-      periodos: p.data.periodos,
+      periodos: p.data.periodos, tomadas: p.data.tomadas ?? null,
     });
     res.status(201).json(r);
   } catch (err) { responderErro(req, res, err, "area medicacoes criar"); }
@@ -208,8 +222,9 @@ router.patch("/area-paciente/medicacoes/:id", exigeEscrita, async (req, res): Pr
     catch (err) { responderErro(req, res, err, "area medicacoes pausar"); }
     return;
   }
-  const p = edicaoSchema.safeParse(body);
-  if (!id || !p.success) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  const p0 = edicaoSchema.safeParse(body);
+  if (!id || !p0.success) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  const p = { ...p0, data: derivarDasTomadas(p0.data) };
   try {
     const r = await editarMedicacaoDoPaciente(pool, cid(req), id, p.data);
     await sincronizarAgendaSegura(cid(req));
