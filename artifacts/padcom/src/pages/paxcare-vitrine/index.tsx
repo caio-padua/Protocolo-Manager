@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import { Potinho } from "./Potinho";
 
 // PAXCARE > VITRINE DE FORMULAS PRONTAS (MODO DE TESTE): nada e cobrado, assinado ou enviado.
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -10,6 +11,8 @@ const ETAPAS: { k: Etapa; t: string }[] = [
   { k: "assinatura", t: "4. Assinatura" }, { k: "entregue", t: "5. Entrega" },
 ];
 const cpfMask = (v: string) => v.replace(/\D/g, "").slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+
+const CORES = ["#2b5cab", "#2e8b57", "#8a2d3b", "#b9770e", "#5b3a8a", "#16808a"];
 
 export default function PaxCareVitrine() {
   const [lista, setLista] = useState<Formula[] | null>(null);
@@ -40,10 +43,12 @@ export default function PaxCareVitrine() {
   const btn = "bevel-3d min-h-[44px] rounded-md px-4 text-sm font-black uppercase tracking-wide disabled:opacity-40";
 
   return (
-    <div className="p-4 max-w-5xl mx-auto space-y-4">
+    <div className="fixed inset-0 z-50 overflow-auto bg-background" data-testid="vitrine-tela-cheia">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-4">
       <header className="panel-3d rounded-xl p-5">
         <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare · Modo de teste</p>
         <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Vitrine de fórmulas prontas</h1>
+        <a href={`${BASE}/area`} onClick={(e) => { e.preventDefault(); history.back(); }} className="bevel-3d inline-flex min-h-[44px] items-center rounded-md px-4 text-sm font-black uppercase float-right">Sair da vitrine</a>
         <p className="text-muted-foreground text-xs mt-1">Fórmulas reais do sistema, sem substância controlada. Nada aqui cobra, assina ou envia: é uma simulação para ver o caminho completo.</p>
       </header>
 
@@ -67,12 +72,13 @@ export default function PaxCareVitrine() {
         <>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar fórmula ou ativo" className={campo} aria-label="Buscar fórmula" />
           {lista === null && <p className="text-sm text-muted-foreground">Carregando...</p>}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtrada.map((f) => {
               const dentro = carrinho.includes(f.id);
               return (
                 <article key={f.id} className="panel-3d-sub rounded-lg p-3 flex flex-col gap-2">
-                  <h2 className="text-primary font-black text-sm uppercase">{f.name}</h2>
+                  <div className="h-36 mx-auto w-28"><Potinho nome={f.name} cor={CORES[f.id % CORES.length]} /></div>
+                  <h2 className="text-primary font-black text-sm uppercase text-center">{f.name}</h2>
                   <p className="text-xs text-muted-foreground whitespace-pre-line line-clamp-5">{f.ativos ?? "Sem composição cadastrada"}</p>
                   {f.posologia && <p className="text-[11px]"><b>Posologia:</b> {f.posologia.split(";")[0]}</p>}
                   <button type="button" onClick={() => alterna(f.id)} className={`${btn} mt-auto`}>{dentro ? "Retirar" : "Adicionar"}</button>
@@ -127,6 +133,7 @@ export default function PaxCareVitrine() {
           <button type="button" onClick={() => { setCarrinho([]); setNome(""); setCpf(""); setEtapa("vitrine"); }} className={btn}>Novo pedido de teste</button>
         </section>
       )}
+    </div>
     </div>
   );
 }
