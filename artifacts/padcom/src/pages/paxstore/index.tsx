@@ -5,10 +5,21 @@ import PaxCareVitrine from "@/pages/paxcare-vitrine";
 type Aba = { k: string; t: string; url?: string };
 const ABAS: Aba[] = [
   { k: "paxlab", t: "PAXLAB", url: "https://paxlab.lovable.app" },
-  { k: "paxfit", t: "PAXFIT", url: "https://paxfit.lovable.app" },
-  { k: "paxscent", t: "PAXSCENT" },
+  { k: "paxfit", t: "PAXFIT", url: "https://paxfitness.lovable.app" },
+  { k: "paxscent", t: "PAXSCENT", url: "https://paxbeauty.lovable.app" },
   { k: "formulas", t: "FÓRMULAS PRONTAS (TESTE)" },
 ];
+
+export function SiteEmbutido({ titulo, url }: { titulo: string; url: string }) {
+  return (
+    <section className="panel-3d rounded-xl p-2 space-y-2" data-testid={`site-${titulo.toLowerCase()}`}>
+      <div className="flex justify-end">
+        <a href={url} target="_blank" rel="noreferrer" className="bevel-3d inline-flex min-h-[44px] items-center rounded-md px-4 text-xs font-black uppercase">Abrir {titulo} em nova aba</a>
+      </div>
+      <iframe title={titulo} src={url} className="w-full rounded-lg border-0" style={{ height: "80vh" }} />
+    </section>
+  );
+}
 
 export default function PaxStore({ token, onSair }: { token?: string; onSair?: () => void }) {
   const [aba, setAba] = useState("paxlab");

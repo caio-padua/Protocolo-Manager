@@ -23,8 +23,7 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
-import PaxStore from "@/pages/paxstore";
-import EmBreve from "@/pages/paxstore/EmBreve";
+import PaxStore, { SiteEmbutido } from "@/pages/paxstore";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
 const ClubVipCliente = lazy(() => import("@/components/ClubVipCliente"));
@@ -342,8 +341,8 @@ export default function Area() {
           </div>
         )}
         {tab === "vitrine" && <PaxStore token={client.token} onSair={() => setTab("inicio")} />}
-        {tab === "paxhome" && <EmBreve nome="PAXHOME" descricao="Escolha um enfermeiro para aplicar medicações intramusculares, endovenosas e outras na sua casa." />}
-        {tab === "paxprice" && <EmBreve nome="PAXPRICE" descricao="Cotação de fórmulas." />}
+        {tab === "paxhome" && <SiteEmbutido titulo="PAXHOME" url="https://paxhome.lovable.app" />}
+        {tab === "paxprice" && <SiteEmbutido titulo="PAXPRICE" url="https://paxprice.lovable.app" />}
         {tab === "premium" && <RecursosPremiumCliente onAbrirPlano={() => setTab("conta")} />}
         {tab === "conta" && (
           <div className="space-y-6">
