@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Download, Loader2, ShieldCheck, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+
+// Senha digitada uma vez vale para os dois certificados (e-CNPJ e e-CPF) enquanto a tela estiver aberta.
+// Fica só na memória da aba: nunca vai para o armazenamento do navegador.
+let senhaCompartilhada = "";
+const ouvintes = new Set<() => void>();
+function definirSenha(v: string) { senhaCompartilhada = v; ouvintes.forEach((f) => f()); }
+function useSenhaCompartilhada(): [string, (v: string) => void] {
+  const v = useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => senhaCompartilhada);
+  return [v, definirSenha];
+}
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -38,7 +48,7 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
   const [resp, setResp] = useState<Resposta | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [senha, setSenha] = useState("");
+  const [senha, setSenha] = useSenhaCompartilhada();
   const [enviando, setEnviando] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ehEmpresa = alvo === "ecnpj";
@@ -65,7 +75,7 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast({ title: j.error || "Falha ao enviar o certificado", variant: "destructive" }); return; }
       toast({ title: "Certificado salvo" });
-      setFile(null); setSenha(""); if (fileRef.current) fileRef.current.value = "";
+      setFile(null); if (fileRef.current) fileRef.current.value = "";
       await carregar();
       const novo = (j.ecnpj ?? j.ecpf) as CertDados | undefined;
       if (novo) onSalvo?.(novo);
@@ -115,9 +125,9 @@ export function CertificadoEmpresaCampo({ empresaId, alvo, onSalvo }: {
         <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest">{cert ? "Substituir certificado" : "Enviar certificado"} (.pfx ou .p12)</p>
         <input ref={fileRef} type="file" accept=".pfx,.p12,application/x-pkcs12" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           className="field-engraved w-full text-sm file:mr-3 file:rounded-[4px] file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:text-primary-foreground" />
-        <Input className="field-engraved" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Senha do certificado" />
+        <Input className="field-engraved" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Senha do certificado (a mesma para os dois)" aria-label="Senha do certificado, a mesma para o e-CNPJ e o e-CPF" />
         <Button type="button" className="btn-3d" disabled={enviando} onClick={() => void enviar()}><Upload className="mr-2 h-4 w-4" />{enviando ? "Enviando..." : "Enviar certificado"}</Button>
-        <p className="m-0 text-[10px] text-muted-foreground">A senha fica guardada no cofre cifrado e nunca volta para a tela. O arquivo fica em armazenamento privado.</p>
+        <p className="m-0 text-[10px] text-muted-foreground">A senha digitada aqui vale para os dois certificados (e-CNPJ e e-CPF). Fica guardada no cofre cifrado e nunca volta para a tela. O arquivo fica em armazenamento privado.</p>
       </div>
     </div>
   );
