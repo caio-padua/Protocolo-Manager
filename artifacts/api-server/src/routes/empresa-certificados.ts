@@ -147,4 +147,29 @@ router.get("/ceo/empresas/:empresaId/certificados/:tipo/arquivo", requireCollabo
   res.send(buf);
 });
 
+// e-CPF do profissional (Corpo Clínico): o próprio profissional ou o CEO da PaxMed leem e baixam. Envio continua em /settings/certificate.
+function acessoProfissional(req: Request, res: Response): number | null {
+  const prof = req.collaborator?.professionalId;
+  if (!prof || !req.tenantContext?.authenticated || req.tenantContext.professionalId !== prof) { res.status(401).json({ error: "Faça login novamente." }); return null; }
+  const alvo = Number(req.params.profissionalId);
+  if (!Number.isSafeInteger(alvo)) { res.status(400).json({ error: "Profissional inválido." }); return null; }
+  if (alvo !== prof && req.tenantContext.perfilPlataforma !== "platform_owner") { res.status(403).json({ error: "Só o próprio profissional ou o CEO vê este certificado." }); return null; }
+  return alvo;
+}
+router.get("/profissionais/:profissionalId/certificado", requireCollaborator, async (req, res): Promise<void> => {
+  const id = acessoProfissional(req, res); if (id === null) return;
+  const [m] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, id)).limit(1);
+  if (!m) { res.status(404).json({ error: "Profissional não encontrado." }); return; }
+  const meta = await getJsonSetting<CertMeta>(`certificate.professional.${id}.meta`);
+  res.json({ id, nome: m.name, cpf: m.cpf ?? null, ecpf: publico(await ecpfDoCadastro(id)), arquivoCadastrado: meta?.fileName ?? null });
+});
+router.get("/profissionais/:profissionalId/certificado/arquivo", requireCollaborator, async (req, res): Promise<void> => {
+  const id = acessoProfissional(req, res); if (id === null) return;
+  const meta = await getJsonSetting<CertMeta>(`certificate.professional.${id}.meta`);
+  if (!meta?.objectPath) { res.status(404).json({ error: "Nenhum certificado enviado." }); return; }
+  res.setHeader("Content-Type", "application/x-pkcs12");
+  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(meta.fileName)}`);
+  res.send(await storage.readPrivateObject(meta.objectPath));
+});
+
 export default router;

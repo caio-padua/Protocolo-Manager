@@ -72,7 +72,7 @@ export function AbasRolaveis({ abas, ativa, onChange, testidPrefixo }: { abas: A
               title={label}
               data-testid={testidPrefixo ? `${testidPrefixo}-${value}` : undefined}
               onClick={() => !disabled && onChange(value)}
-              className={`${ativa === value ? "bevel-3d text-primary" : "concave-3d text-muted-foreground/70"} flex h-[4.25rem] w-[7.5rem] shrink-0 flex-col items-center justify-center gap-1.5 px-2 text-center text-[10px] font-black uppercase leading-tight tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-30`}
+              className={`${ativa === value ? "concave-3d text-primary" : "bevel-3d text-muted-foreground/70"} flex h-[4.25rem] w-[7.5rem] shrink-0 flex-col items-center justify-center gap-1.5 px-2 text-center text-[10px] font-black uppercase leading-tight tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-30`}
               style={{ borderRadius: 12 }}
             >
               <Icon className="h-4 w-4 shrink-0" />

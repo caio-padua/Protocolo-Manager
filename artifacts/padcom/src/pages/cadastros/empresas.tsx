@@ -495,7 +495,7 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
         {(["colaboradores", "cargos"] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
             className={`flex-1 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-[4px] transition-colors
-              ${tab === t ? "bevel-3d text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+              ${tab === t ? "concave-3d text-primary" : "bevel-3d text-muted-foreground hover:text-foreground"}`}>
             {t === "colaboradores"
               ? `Colaboradores (${colaboradores.length})`
               : `Cargos (${cargos.length})`}

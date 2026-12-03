@@ -1263,7 +1263,7 @@ export default function Professionals() {
                           key={t}
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, professionalType: t, areaId: "", specialtyId: "" }))}
-                          className={`${active ? "bevel-3d text-primary" : "concave-3d text-muted-foreground"} flex items-center justify-center gap-2 px-3 py-2.5 text-[11px] font-black uppercase tracking-widest transition-all`}
+                          className={`${active ? "concave-3d text-primary" : "bevel-3d text-muted-foreground"} flex items-center justify-center gap-2 px-3 py-2.5 text-[11px] font-black uppercase tracking-widest transition-all`}
                         >
                           {t === "medico" ? <Stethoscope className="h-3.5 w-3.5" /> : <HeartPulse className="h-3.5 w-3.5" />}
                           {t === "medico" ? "Médico(a)" : "Não-médico"}
@@ -1495,7 +1495,7 @@ export default function Professionals() {
                               const active = form.contractType === opt.value;
                               return (
                                 <button key={opt.value} type="button" onClick={() => set("contractType", opt.value)}
-                                  className={`${active ? "bevel-3d text-primary" : "concave-3d text-muted-foreground"} px-3 py-2 text-[10px] font-black uppercase tracking-wider transition-all`}>
+                                  className={`${active ? "concave-3d text-primary" : "bevel-3d text-muted-foreground"} px-3 py-2 text-[10px] font-black uppercase tracking-wider transition-all`}>
                                   {opt.label}
                                 </button>
                               );
