@@ -38,10 +38,19 @@ const REFEICOES: { v: Refeicao; l: string }[] = [
 const ROTULO_UNIDADE = Object.fromEntries(UNIDADES.map((u) => [u.v, u.l])) as Record<string, string>;
 const ROTULO_REFEICAO = Object.fromEntries(REFEICOES.map((r) => [r.v, r.l])) as Record<string, string>;
 
-type Prescrita = { nome: string; dose: string | null; observacao: string | null; periodos: string[]; empresaId?: number | null; empresaNome?: string | null };
+type Sinaleiro = { sigla: string; nome: string };
+type Prescrita = {
+  nome: string; ativos?: string | null; tomadas?: string[]; dose: string | null; via?: string | null; orientacao?: string | null;
+  dataPrescricao?: string | null; sinaleiros?: Sinaleiro[]; observacao: string | null; periodos: string[];
+  empresaId?: number | null; empresaNome?: string | null;
+};
+const VIAS: { v: string; l: string }[] = [
+  { v: "VO", l: "VO — pela boca" }, { v: "SL", l: "SL — debaixo da língua" }, { v: "IM", l: "IM — injeção no músculo" },
+  { v: "SC", l: "SC — injeção sob a pele" }, { v: "IV", l: "IV — na veia" }, { v: "Tópica", l: "Tópica — na pele" }, { v: "Nasal", l: "Nasal" },
+];
 type Propria = {
   id: number; nome: string; estado: Estado; pausada: boolean; doseValor: number | null; doseUnidade: string | null;
-  refeicao: Refeicao | null; observacao: string | null; periodos: Periodo[]; motivoRecusa: string | null;
+  refeicao: Refeicao | null; observacao: string | null; periodos: Periodo[]; motivoRecusa: string | null; via?: string | null;
 };
 type Clinica = { empresaId: number; nome: string; cidade: string | null; estado: string | null; consentido: boolean };
 type Dados = { lembretePendente?: boolean; prescritas: Prescrita[]; proprias: Propria[]; clinicas: Clinica[]; consentimento: { versao: string; texto: string; hash: string } };
@@ -77,10 +86,10 @@ function HorariosEmLinha({ valor, onChange, disabled }: { valor: Periodo[]; onCh
         return (
           <li key={r.k}>
             {onChange ? (
-              <button type="button" disabled={disabled} aria-pressed={on} title={`${r.nome} · começa às ${r.hora}`} className={cls}
+              <button type="button" disabled={disabled} aria-pressed={on} title={`${r.nome}: o aviso chega às ${r.hora}`} className={cls}
                 onClick={() => onChange(on ? valor.filter((x) => x !== r.k) : [...valor, r.k])}>{corpo}</button>
             ) : (
-              <div title={`${r.nome} · começa às ${r.hora}`} className={cls}>{corpo}</div>
+              <div title={`${r.nome}: o aviso chega às ${r.hora}`} className={cls}>{corpo}</div>
             )}
           </li>
         );
@@ -89,7 +98,52 @@ function HorariosEmLinha({ valor, onChange, disabled }: { valor: Periodo[]; onCh
   );
 }
 
-const VAZIO = { nome: "", doseValor: "", doseUnidade: "mg", refeicao: "" as Refeicao | "", observacao: "", periodos: [] as Periodo[] };
+// Fórmula prescrita: o título abre/fecha a fórmula inteira; as tomadas ficam uma debaixo da outra.
+// "Avisos" = sinaleiros do lembrete (quem dispara a mensagem), não o horário da tomada.
+function FormulaPrescrita({ p }: { p: Prescrita }) {
+  const [aberta, setAberta] = useState(false);
+  const tomadas = p.tomadas ?? [];
+  const sinais = p.sinaleiros ?? [];
+  return (
+    <div className="concave-3d rounded-lg p-3 space-y-2" data-testid="formula-prescrita">
+      <button type="button" aria-expanded={aberta} onClick={() => setAberta(!aberta)}
+        className="w-full min-h-[44px] flex items-center gap-2 text-left">
+        <span className="flex-1 text-primary font-black text-base break-words">{p.nome}</span>
+        <span className="shrink-0 text-accent text-[10px] font-black uppercase tracking-widest">{aberta ? "Fechar" : "Ver fórmula"}</span>
+      </button>
+      {aberta && (
+        <div className="bevel-3d rounded-md p-3 space-y-2" data-testid="formula-aberta">
+          <p className="text-[10px] font-black uppercase tracking-widest text-accent">Fórmula completa</p>
+          <p className="text-sm text-primary whitespace-pre-line break-words">{p.ativos?.trim() || "A clínica não detalhou os componentes desta fórmula."}</p>
+          {p.orientacao && <><p className="text-[10px] font-black uppercase tracking-widest text-accent">Orientação</p><p className="text-sm text-primary whitespace-pre-line break-words">{p.orientacao}</p></>}
+        </div>
+      )}
+      <dl className="grid grid-cols-2 gap-2 text-xs">
+        <div><dt className="text-[10px] font-black uppercase tracking-widest text-accent">Dose</dt><dd className="text-primary font-bold">{p.dose ?? "conforme a receita"}</dd></div>
+        <div><dt className="text-[10px] font-black uppercase tracking-widest text-accent">Via</dt><dd className="text-primary font-bold">{p.via ?? "conforme a receita"}</dd></div>
+      </dl>
+      <div>
+        <p className="text-[10px] font-black uppercase tracking-widest text-accent">Como tomar</p>
+        {tomadas.length === 0
+          ? <p className="text-xs text-muted-foreground">{p.observacao ?? "Sem posologia detalhada."}</p>
+          : <ol className="space-y-1 mt-1">{tomadas.map((t, i) => (
+              <li key={i} className="flex gap-2 text-sm text-primary"><span className="w-5 shrink-0 text-accent font-black">{i + 1}.</span><span className="break-words">{t}</span></li>
+            ))}</ol>}
+      </div>
+      {sinais.length > 0 && (
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-widest text-accent">Lembrete avisa em</p>
+          <ul className="flex flex-wrap gap-1.5 mt-1">{sinais.map((x) => (
+            <li key={x.sigla} title={`${x.nome}: é o momento em que o aviso é enviado`} className="bevel-3d rounded-md px-2 py-1 text-xs font-bold text-primary"><span className="text-accent font-black">{x.sigla}</span> {x.nome}</li>
+          ))}</ul>
+        </div>
+      )}
+      {p.dataPrescricao && <p className="text-[10px] text-muted-foreground">Prescrita em {new Date(p.dataPrescricao).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
+    </div>
+  );
+}
+
+const VAZIO = { nome: "", doseValor: "", doseUnidade: "mg", via: "VO", refeicao: "" as Refeicao | "", observacao: "", periodos: [] as Periodo[] };
 
 export default function MeusMedicamentos({ token, somenteLeitura = false }: { token: string; somenteLeitura?: boolean }) {
   const auth = { Authorization: `Bearer ${token}` };
@@ -135,7 +189,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
     if (ocupado || !formOk) return;
     setOcupado(true); setMsg(null);
     const corpo = {
-      nome: form.nome.trim(), doseValor: doseNum, doseUnidade: form.doseUnidade,
+      nome: form.nome.trim(), doseValor: doseNum, doseUnidade: form.doseUnidade, via: form.via || null,
       refeicao: form.refeicao || null, observacao: form.observacao.trim() || null, periodos: form.periodos,
     };
     try {
@@ -148,7 +202,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
 
   function editar(m: Propria) {
     setEditando(m.id);
-    setForm({ nome: m.nome, doseValor: m.doseValor != null ? String(m.doseValor).replace(".", ",") : "", doseUnidade: m.doseUnidade ?? "mg", refeicao: m.refeicao ?? "", observacao: m.observacao ?? "", periodos: m.periodos });
+    setForm({ nome: m.nome, doseValor: m.doseValor != null ? String(m.doseValor).replace(".", ",") : "", doseUnidade: m.doseUnidade ?? "mg", via: m.via ?? "VO", refeicao: m.refeicao ?? "", observacao: m.observacao ?? "", periodos: m.periodos });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function cancelarEdicao() { setEditando(null); setForm(VAZIO); }
@@ -214,7 +268,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
           <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare</p>
           <h2 className="text-primary font-black text-2xl mt-0.5 tracking-wide" style={{ fontFamily: "'EB Garamond', serif" }}>Meus medicamentos &amp; rotina</h2>
           <p className="text-muted-foreground text-xs leading-snug mt-1">
-            Veja as prescrições de cada clínica e cadastre o que você toma por conta própria, como suplementos e remédios de outros médicos.
+            Veja as prescrições de cada clínica, com a fórmula completa e como tomar, e cadastre o que você toma por conta própria, como suplementos e remédios de outros médicos.
             O lembrete do que você cadastrou só passa a valer depois que um profissional conferir.
           </p>
         </div>
@@ -237,26 +291,7 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
           <div key={g.chave} className="panel-3d-sub rounded-lg p-3 space-y-3" data-testid="grupo-clinica">
             <p className="text-accent text-[10px] font-black uppercase tracking-widest">Prescrito por</p>
             <h4 className="text-primary font-black text-lg leading-tight break-words" style={{ fontFamily: "'EB Garamond', serif" }}>{g.nome}</h4>
-            {g.itens.map((p) => (
-              <div key={p.nome} className="concave-3d rounded-lg p-3 space-y-2">
-                <p className="text-primary font-black text-sm break-words">{p.nome}</p>
-                <p className="text-xs text-muted-foreground">{p.dose ?? "dose conforme a receita"}{p.observacao ? ` · ${p.observacao}` : ""}</p>
-                {p.periodos.length > 0 && (
-                  <ul className="space-y-1" aria-label="Horários">
-                    {p.periodos.map((per) => {
-                      const r = REGUA.find((x) => x.nome.toLowerCase() === per.toLowerCase());
-                      return (
-                        <li key={per} className="flex items-center gap-3 text-xs">
-                          <span className="w-9 shrink-0 text-center font-black text-accent">{r?.sigla ?? "•"}</span>
-                          <span className="flex-1 font-bold text-primary">{per}</span>
-                          {r && <span className="text-muted-foreground tabular-nums">{r.hora}</span>}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            ))}
+            {g.itens.map((p) => <FormulaPrescrita key={p.nome} p={p} />)}
           </div>
         ))}
         <BlocoAdesao origem="prescrita" adesao={adesao} somenteLeitura={somenteLeitura} />
@@ -319,6 +354,10 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
                 </select>
               </div>
             </div>
+            <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-via">Via (como toma)</label>
+            <select id="mm-via" value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
+              {VIAS.map((v) => <option key={v.v} value={v.v}>{v.l}</option>)}
+            </select>
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-ref">Junto da refeição?</label>
             <select id="mm-ref" value={form.refeicao} onChange={(e) => setForm({ ...form, refeicao: e.target.value as Refeicao | "" })} className="field-engraved w-full min-h-[44px] rounded-md border bg-background px-2 text-sm">
               <option value="">Sem orientação</option>
@@ -327,8 +366,8 @@ export default function MeusMedicamentos({ token, somenteLeitura = false }: { to
             <label className="block text-[10px] font-black uppercase tracking-widest text-primary" htmlFor="mm-obs">Observação (opcional)</label>
             <textarea id="mm-obs" value={form.observacao} maxLength={300} rows={2} onChange={(e) => setForm({ ...form, observacao: e.target.value })}
               className="field-engraved w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Em quais horários você toma?</p>
-            <p className="text-[11px] text-muted-foreground">Toque em cada horário. O que está marcado fica afundado e com um visto.</p>
+            <p className="block text-[10px] font-black uppercase tracking-widest text-primary">Quando você quer ser avisado?</p>
+            <p className="text-[11px] text-muted-foreground">Cada linha é um aviso do lembrete (a hora é quando a mensagem chega, não a hora da tomada). Marcado fica afundado e com um visto.</p>
             <HorariosEmLinha valor={form.periodos} onChange={(p) => setForm({ ...form, periodos: p })} disabled={ocupado} />
             <div className="flex gap-2">
               <button type="button" disabled={ocupado || !formOk} onClick={() => void salvar()}

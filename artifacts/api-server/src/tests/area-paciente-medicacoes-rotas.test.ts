@@ -49,6 +49,8 @@ beforeAll(async () => {
   for (let i = 0; i < 80; i++) { try { await pool.query("SELECT 1"); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
   h.pool = pool;
   await pool.query("CREATE TABLE clients (id SERIAL PRIMARY KEY, name TEXT, empresa_id INT)");
+  await pool.query("CREATE TABLE prescriptions (id SERIAL PRIMARY KEY, client_id INT, status TEXT, emitted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), empresa_id INT, issued_empresa_id INT)");
+  await pool.query("CREATE TABLE prescription_items (id SERIAL PRIMARY KEY, prescription_id INT, order_index INT DEFAULT 0, name TEXT, ativos TEXT, posologia TEXT, dose TEXT, via TEXT, observacao TEXT)");
   await pool.query("CREATE TABLE empresas (id SERIAL PRIMARY KEY, nome TEXT, cidade TEXT, estado TEXT)");
   await pool.query("CREATE TABLE paxcare_vinculos (id SERIAL PRIMARY KEY, client_id INT, empresa_id INT, status TEXT)");
   await pool.query("CREATE TABLE lembretes_prescricao (id SERIAL PRIMARY KEY, cliente_id INT UNIQUE, periodos JSONB NOT NULL DEFAULT '[]', empresa_id INT)");
@@ -128,6 +130,19 @@ describe("listagem separa prescritas e proprias", () => {
     expect(outra).toMatchObject({ empresaId: 901, empresaNome: "Clinica Sintetica Outra", periodos: ["Almoço"] });
     expect(r.body.prescritas.find((p: { nome: string }) => p.nome === "Formula da Clinica").empresaId).not.toBe(901);
     await pool.query("DELETE FROM cliente_medicacoes WHERE nome='Metformina Sintetica'");
+  });
+  it("receita emitida traz formula completa, tomadas separadas, via e clinica emissora", async () => {
+    await pool.query("INSERT INTO empresas (id, nome) VALUES (902, 'Clinica Sintetica Emissora') ON CONFLICT DO NOTHING");
+    await pool.query("INSERT INTO prescriptions (id, client_id, status, emitted_at, empresa_id) VALUES (9001, 1, 'emitted', now(), 902)");
+    await pool.query(`INSERT INTO prescription_items (prescription_id, name, ativos, posologia, dose, via) VALUES
+      (9001, 'Formula Receita Sintetica', E'Ativo A 10 mg\\nAtivo B 20 mg', '1 dose VO – Antes Café Manhã; 1 dose VO – Antes Jantar', '1; 1', 'VO')`);
+    const r = await request(app).get("/api/area-paciente/medicacoes").set("Authorization", tok(1));
+    const f = r.body.prescritas.find((p: { nome: string }) => p.nome === "Formula Receita Sintetica");
+    expect(f).toMatchObject({ empresaId: 902, empresaNome: "Clinica Sintetica Emissora", via: "VO", dose: "1; 1" });
+    expect(f.tomadas).toEqual(["1 dose VO – Antes Café Manhã", "1 dose VO – Antes Jantar"]);
+    expect(f.ativos).toContain("Ativo B 20 mg");
+    await pool.query("DELETE FROM prescription_items WHERE prescription_id=9001");
+    await pool.query("DELETE FROM prescriptions WHERE id=9001");
   });
   it("outro paciente nao ve nada do paciente 1", async () => {
     const r = await request(app).get("/api/area-paciente/medicacoes").set("Authorization", tok(2));

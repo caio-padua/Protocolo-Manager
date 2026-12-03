@@ -12,6 +12,7 @@ import {
 import { calcularAdesao, horariosDoDia, registrarTomada, sincronizarAgendaDoDia } from "../lib/cliente-medicacao-adesao.js";
 import { recalcularLembreteDoCliente, recalculoPendente, tentarRecuperarRecalculo } from "../lib/lembrete-medicacoes-recalculo.js";
 import { brtISODate } from "../lib/brt.js";
+import { MAPA_PERIODO } from "../lib/lembrete-periodo.js";
 
 // Pausa, retomada, edição e decisão da clínica atualizam o instantâneo de HOJE já na hora (não só na próxima leitura).
 // Falha aqui nunca derruba a alteração do cliente: a leitura seguinte sincroniza de novo; a falha vai ao log.
@@ -72,6 +73,7 @@ const baseSchema = z.object({
   doseValor: z.number().positive().max(100000),
   doseUnidade: z.enum(UNIDADES_DOSE),
   refeicao: z.enum(REFEICOES).nullable().optional(),
+  via: z.string().trim().max(30).nullable().optional(),
   observacao: z.string().trim().max(300).nullable().optional(),
   periodos: z.array(periodoSchema).min(1).max(9).refine((a) => new Set(a).size === a.length),
 });
@@ -84,39 +86,87 @@ interface PeriodoLembrete { sigla?: string; nome: string; tipo: string; formulas
 router.get("/area-paciente/medicacoes", exigeLeitura, async (req, res): Promise<void> => {
   try {
     const clientId = cid(req);
-    const [proprias, registradas, lembrete, clinicas, base] = await Promise.all([
+    const [proprias, registradas, lembrete, clinicas, base, emitidas] = await Promise.all([
       listarAutodeclaradasDoPaciente(pool, clientId),
       listarPrescritasRegistradas(pool, clientId),
       pool.query(`SELECT l.periodos, l.empresa_id, e.nome AS empresa_nome FROM lembretes_prescricao l LEFT JOIN empresas e ON e.id = l.empresa_id WHERE l.cliente_id=$1`, [clientId]),
       clinicasParaConsentimento(pool, clientId),
       pool.query(`SELECT c.empresa_id, e.nome AS empresa_nome FROM clients c LEFT JOIN empresas e ON e.id = c.empresa_id WHERE c.id=$1`, [clientId]),
+      pool.query(
+        `SELECT i.name, i.ativos, i.posologia, i.dose, i.via, i.observacao, COALESCE(p.emitted_at, p.created_at) AS data,
+                COALESCE(p.issued_empresa_id, p.empresa_id) AS empresa_id, e.nome AS empresa_nome
+           FROM prescriptions p JOIN prescription_items i ON i.prescription_id = p.id
+           LEFT JOIN empresas e ON e.id = COALESCE(p.issued_empresa_id, p.empresa_id)
+          WHERE p.client_id=$1 AND p.status='emitted' AND COALESCE(p.emitted_at, p.created_at) >= now() - interval '90 days'
+          ORDER BY COALESCE(p.emitted_at, p.created_at) DESC, p.id DESC, i.order_index`, [clientId]),
     ]);
     // Prescritas = fórmulas do lembrete da prescrição emitida (clínica do lembrete; sem ela, clínica de cadastro do cliente)
     // + prescrições registradas por OUTRAS clínicas. Cada item carrega o nome da clínica que prescreveu.
     // Nome igual ao de uma medicação cadastrada pelo paciente NÃO esconde a prescrição: as listas ficam separadas por origem.
-    type ItemPrescrito = { nome: string; dose: string | null; observacao: string | null; periodos: string[]; empresaId: number | null; empresaNome: string | null };
-    const nomePeriodo: Record<string, string> = { jejum: "Jejum", manha: "Início da manhã", meio_manha: "Meio da manhã", almoco: "Almoço", tarde: "Início da tarde", meio_tarde: "Meio da tarde", noite: "Noite", final_noite: "Final da noite", ceia: "Ceia" };
+    // Cada prescrição mostra: fórmula completa (ativos), tomadas (uma por linha), dose, via, orientação,
+    // clínica de origem e os "sinaleiros" (períodos do lembrete que disparam o aviso — não são o horário da tomada).
+    type Sinaleiro = { sigla: string; nome: string };
+    type ItemPrescrito = {
+      nome: string; ativos: string | null; tomadas: string[]; dose: string | null; via: string | null; orientacao: string | null;
+      dataPrescricao: string | null; sinaleiros: Sinaleiro[]; empresaId: number | null; empresaNome: string | null;
+      // compatibilidade com a tela antiga
+      observacao: string | null; periodos: string[];
+    };
+    const sinal = (p: string): Sinaleiro | null => { const m = (MAPA_PERIODO as Record<string, { sigla: string; nome: string }>)[p]; return m ? { sigla: m.sigla, nome: m.nome } : null; };
     const lemb = lembrete.rows[0];
     const empLemb = Number(lemb?.empresa_id ?? base.rows[0]?.empresa_id ?? 0) || null;
     const nomeLemb: string | null = (lemb?.empresa_nome ?? base.rows[0]?.empresa_nome ?? null) as string | null;
-    const porNome = new Map<string, ItemPrescrito>();
-    // O lembrete mistura tudo o que o motor recalculou; o que tem dono conhecido (outra clínica ou medicação própria validada)
-    // aparece só no bloco do dono, nunca duplicado no bloco da clínica do lembrete.
-    const comDono = new Set<string>([...registradas.map((r) => nomeChave(r.nome)), ...proprias.filter((m) => m.estado === "validada").map((m) => nomeChave(m.nome))]);
+    const sinaisDoLembrete = new Map<string, Sinaleiro[]>();
     for (const per of ((lemb?.periodos ?? []) as PeriodoLembrete[])) {
       if (per.tipo !== "tomar") continue;
       for (const f of per.formulas ?? []) {
-        if (comDono.has(nomeChave(f.nome))) continue;
-        const k = `${empLemb ?? 0}|${nomeChave(f.nome)}`;
-        const atual = porNome.get(k) ?? { nome: f.nome, dose: f.dose ?? null, observacao: f.observacaoRefeicao ?? f.posologia ?? null, periodos: [], empresaId: empLemb, empresaNome: nomeLemb };
-        if (!atual.periodos.includes(per.nome)) atual.periodos.push(per.nome);
-        porNome.set(k, atual);
+        const k = nomeChave(f.nome);
+        const l = sinaisDoLembrete.get(k) ?? [];
+        if (per.sigla && !l.some((x) => x.sigla === per.sigla)) l.push({ sigla: per.sigla, nome: per.nome });
+        sinaisDoLembrete.set(k, l);
       }
     }
+    const comDono = new Set<string>([...registradas.map((r) => nomeChave(r.nome)), ...proprias.filter((m) => m.estado === "validada").map((m) => nomeChave(m.nome))]);
+    const porNome = new Map<string, ItemPrescrito>();
+    // 1) Receitas emitidas pelas clínicas (últimos 90 dias), a mais recente de cada fórmula, na clínica que emitiu.
+    for (const it of emitidas.rows) {
+      const k = `${it.empresa_id ?? 0}|${nomeChave(it.name)}`;
+      if (porNome.has(k)) continue;
+      const tomadas = String(it.posologia ?? "").split(";").map((t: string) => t.trim()).filter(Boolean);
+      porNome.set(k, {
+        nome: it.name, ativos: it.ativos ?? null, tomadas, dose: it.dose ?? null, via: it.via ?? null, orientacao: it.observacao ?? null,
+        dataPrescricao: it.data ? new Date(it.data).toISOString() : null,
+        sinaleiros: sinaisDoLembrete.get(nomeChave(it.name)) ?? [],
+        empresaId: it.empresa_id != null ? Number(it.empresa_id) : null, empresaNome: it.empresa_nome ?? null,
+        observacao: it.observacao ?? null, periodos: (sinaisDoLembrete.get(nomeChave(it.name)) ?? []).map((x) => x.nome),
+      });
+    }
+    // 2) Prescrições registradas por clínicas no cadastro de medicações (ex.: outra clínica).
     for (const r of registradas) {
       const k = `${r.empresaId ?? 0}|${nomeChave(r.nome)}`;
       if (porNome.has(k)) continue;
-      porNome.set(k, { ...r, periodos: r.periodos.map((p) => nomePeriodo[String(p)] ?? String(p)) });
+      const sn = r.periodos.map((p) => sinal(String(p))).filter((x): x is Sinaleiro => x !== null);
+      porNome.set(k, {
+        nome: r.nome, ativos: null, tomadas: r.observacao ? r.observacao.split(";").map((t) => t.trim()).filter(Boolean) : [],
+        dose: r.dose, via: r.via, orientacao: null, dataPrescricao: null, sinaleiros: sn, empresaId: r.empresaId, empresaNome: r.empresaNome,
+        observacao: r.observacao, periodos: sn.map((x) => x.nome),
+      });
+    }
+    // 3) Fórmulas só do lembrete (sem receita encontrada) entram na clínica do lembrete, sem inventar tomadas.
+    const jaTem = new Set([...porNome.values()].map((x) => nomeChave(x.nome)));
+    for (const per of ((lemb?.periodos ?? []) as PeriodoLembrete[])) {
+      if (per.tipo !== "tomar") continue;
+      for (const f of per.formulas ?? []) {
+        const nk = nomeChave(f.nome);
+        if (jaTem.has(nk) || comDono.has(nk)) continue;
+        const sn = sinaisDoLembrete.get(nk) ?? [];
+        porNome.set(`${empLemb ?? 0}|${nk}`, {
+          nome: f.nome, ativos: null, tomadas: [], dose: f.dose ?? null, via: null, orientacao: f.observacaoRefeicao ?? f.posologia ?? null,
+          dataPrescricao: null, sinaleiros: sn, empresaId: empLemb, empresaNome: nomeLemb,
+          observacao: f.observacaoRefeicao ?? f.posologia ?? null, periodos: sn.map((x) => x.nome),
+        });
+        jaTem.add(nk);
+      }
     }
     await tentarRecuperarRecalculo(clientId);
     res.json({
@@ -137,7 +187,7 @@ router.post("/area-paciente/medicacoes", exigeEscrita, async (req, res): Promise
     // origem e estado são decididos pelo servidor; o corpo não os aceita (schema strict).
     const r = await registrarMedicacao(pool, {
       clientId: cid(req), origem: "autodeclarada", nome: p.data.nome, doseValor: p.data.doseValor,
-      doseUnidade: p.data.doseUnidade, refeicao: p.data.refeicao ?? null, posologiaTexto: p.data.observacao ?? null,
+      doseUnidade: p.data.doseUnidade, via: p.data.via ?? null, refeicao: p.data.refeicao ?? null, posologiaTexto: p.data.observacao ?? null,
       periodos: p.data.periodos,
     });
     res.status(201).json(r);

@@ -331,7 +331,7 @@ export function mesclarItensSemDuplicar(
 export interface MedicacaoDoPaciente {
   id: number; nome: string; estado: EstadoMedicacao; pausada: boolean;
   doseValor: number | null; doseUnidade: string | null; refeicao: Refeicao | null;
-  observacao: string | null; periodos: PeriodoMedicacao[]; motivoRecusa: string | null;
+  observacao: string | null; periodos: PeriodoMedicacao[]; motivoRecusa: string | null; via: string | null;
 }
 
 function paraPaciente(row: Record<string, any>): MedicacaoDoPaciente {
@@ -341,6 +341,7 @@ function paraPaciente(row: Record<string, any>): MedicacaoDoPaciente {
     refeicao: row.refeicao ?? null, observacao: row.posologia_texto ?? null,
     periodos: PERIODOS_MEDICACAO.filter((p) => row[COLUNA_PERIODO[p]] === true),
     motivoRecusa: row.estado === "recusada" ? row.recusa_motivo ?? null : null,
+    via: row.via ?? null,
   };
 }
 
@@ -355,7 +356,7 @@ export async function listarAutodeclaradasDoPaciente(pool: Pick<Pool, "query">, 
 
 export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, clientId: number) {
   const r = await pool.query(
-    `SELECT m.nome, m.dose_valor, m.dose_unidade, m.refeicao, m.posologia_texto, m.empresa_origem_id, e.nome AS empresa_nome,
+    `SELECT m.nome, m.dose_valor, m.dose_unidade, m.refeicao, m.via, m.posologia_texto, m.empresa_origem_id, e.nome AS empresa_nome,
             m.p_jejum, m.p_manha, m.p_meio_manha, m.p_almoco, m.p_tarde, m.p_meio_tarde, m.p_noite, m.p_final_noite, m.p_ceia
        FROM cliente_medicacoes m LEFT JOIN empresas e ON e.id = m.empresa_origem_id
       WHERE m.client_id=$1 AND m.origem='prescrita' AND m.estado='validada' AND m.removido_em IS NULL ORDER BY m.nome_chave`,
@@ -366,6 +367,7 @@ export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, cli
     dose: row.dose_valor != null && row.dose_unidade ? `${String(Number(row.dose_valor)).replace(".", ",")} ${row.dose_unidade}` : null,
     observacao: (row.posologia_texto as string | null) ?? null,
     periodos: PERIODOS_MEDICACAO.filter((p) => row[COLUNA_PERIODO[p]] === true),
+    via: (row.via as string | null) ?? null,
     empresaId: row.empresa_origem_id != null ? Number(row.empresa_origem_id) : null,
     empresaNome: (row.empresa_nome as string | null) ?? null,
   }));
@@ -373,7 +375,7 @@ export async function listarPrescritasRegistradas(pool: Pick<Pool, "query">, cli
 
 export interface EdicaoMedicacao {
   nome?: string; doseValor?: number; doseUnidade?: string; refeicao?: Refeicao | null;
-  observacao?: string | null; periodos?: PeriodoMedicacao[];
+  observacao?: string | null; periodos?: PeriodoMedicacao[]; via?: string | null;
 }
 
 /**
@@ -398,7 +400,7 @@ export async function editarMedicacaoDoPaciente(pool: Pick<Pool, "query">, clien
   const cols = PERIODOS_MEDICACAO.map((p) => COLUNA_PERIODO[p]);
   try {
     const r = await pool.query(
-      `UPDATE cliente_medicacoes SET nome=$3, nome_chave=$4, dose_valor=$5, dose_unidade=$6, refeicao=$7, posologia_texto=$8,
+      `UPDATE cliente_medicacoes SET nome=$3, nome_chave=$4, dose_valor=$5, dose_unidade=$6, refeicao=$7, posologia_texto=$8, via=$18,
               ${cols.map((c, i) => `${c}=$${9 + i}`).join(", ")},
               estado='nao_validada', validada_por_profissional=NULL, validada_em=NULL, validacao_empresa_id=NULL,
               recusa_motivo=NULL, atualizado_em=now()
@@ -406,7 +408,8 @@ export async function editarMedicacaoDoPaciente(pool: Pick<Pool, "query">, clien
       [id, clientId, nome, nomeChave(nome), dv, du,
         e.refeicao !== undefined ? e.refeicao : atual.refeicao,
         e.observacao !== undefined ? e.observacao : atual.posologia_texto,
-        ...PERIODOS_MEDICACAO.map((p) => set.has(p))],
+        ...PERIODOS_MEDICACAO.map((p) => set.has(p)),
+        e.via !== undefined ? e.via : atual.via ?? null],
     );
     return paraPaciente(r.rows[0]);
   } catch (err) {
