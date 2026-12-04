@@ -26,7 +26,7 @@ interface ReceitaEmitida {
 
 const SIM_EXATO = new Set(["sim", "sim por favor", "pode", "pode enviar", "pode reenviar", "quero", "quero a segunda via", "quero segunda via", "confirmo"]);
 const NAO_EXATO = new Set(["nao", "nao precisa", "nao quero", "deixa", "cancela", "cancelar"]);
-const PEDIDO_REENVIO = /\b(segunda via|reenviar|reenvia|reenviem|reenvio|enviar novamente|mandar novamente|copia da receita|copia do receituario)\b|\b(?:envia|envie|enviar|manda|mande|mandar|receber|baixar)\b.*\b(?:receitas?|receituario|prescricao|pedido de exames|protocolo|atestado|encaminhamento|carta de tratamento|documento)\b/;
+const PEDIDO_REENVIO = /\b(segunda via|reenviar|reenvia|reenviem|reenvio|enviar novamente|mandar novamente|copia da receita|copia do receituario)\b|\b(?:envia|envie|enviar|manda|mande|mandar|receber|baixar)\b.*\b(?:receitas?|receituario|prescricao|prescricoes|pedidos? de exames?|protocolos?|atestados?|declaracao|declaracoes|encaminhamentos?|carta de tratamento|ras fap|relatorios?|consentimento|termo assinado|documentos?)\b/;
 const PEDIDO_EXPLICACAO = /\b(explica|explicar|explique|entender|para que serve|serve para|o que faz|funcao|me fale sobre)\b/;
 const PERGUNTA_NOMES = /\b(quais|nomes|nome|itens|conteudo|contem|tenho|receita mais recente|ultimo receituario)\b/;
 const PERGUNTA_FORMULA = /\b(receita|receituario|prescricao|formula|formulas)\b/;

@@ -23,7 +23,7 @@ export const CATEGORIAS: Record<string, { rotulo: string; sub: Record<string, st
   apresentacao: { rotulo: "Apresentação e acolhimento", sub: { clinica: "Apresentação da clínica", assistente: "Apresentação da assistente virtual", primeiro_contato: "Primeiro contato", retorno: "Retorno", medico_curta: "Médico — apresentação curta", medico_detalhada: "Médico — apresentação detalhada", consulta: "Consulta e primeira avaliação" } },
   agendamento: { rotulo: "Agendamento", sub: { modalidade: "Modalidade", preferencia: "Preferência", horarios: "Horários", confirmacao: "Confirmação", remarcacao: "Remarcação", retorno: "Retorno" } },
   cadastro: { rotulo: "Cadastro", sub: { dados: "Dados de cadastro", orientacoes: "Orientações de cadastro", pendente: "Cadastro pendente" } },
-  documentos: { rotulo: "Exames e documentos", sub: { exames: "Exames", receitas: "Receitas e prescrições", atestados: "Atestados e declarações", envio: "Envio de documentos" } },
+  documentos: { rotulo: "Exames e documentos", sub: { exames: "Exames", receitas: "Receitas e prescrições", atestados: "Atestados e declarações", envio: "Envio de documentos", segunda_via: "Segunda via e entrega", protocolos: "Protocolos", encaminhamentos: "Encaminhamentos", relatorios: "Relatórios RAS FAP", cartas: "Carta de tratamento", assinados: "Documentos assinados" } },
   orcamento: { rotulo: "Orçamento", sub: { apresentacao: "Apresentação do orçamento", pagamento: "Formas de pagamento", validade: "Validade e aceite" } },
   duvidas: { rotulo: "Dúvidas frequentes", sub: { consulta: "Sobre a consulta", aplicativo: "Sobre o aplicativo", prazos: "Prazos e retornos" } },
   prescricao: { rotulo: "Prescrição e fórmulas", sub: {

@@ -3,10 +3,10 @@ import type { IssuedDocumentSummary } from "./clinical-document-share";
 const terms: Record<string, string[]> = {
   prescricao: ["receita", "receitas", "receituario", "prescricao", "formula", "formulas"],
   pedido_exames: ["exame", "exames"],
-  atestado: ["atestado"],
-  encaminhamento: ["encaminhamento"],
-  protocolo: ["protocolo"],
-  ras_fap: ["ras fap", "relatorio"],
+  atestado: ["atestado", "atestados", "declaracao", "declaracoes"],
+  encaminhamento: ["encaminhamento", "encaminhamentos"],
+  protocolo: ["protocolo", "protocolos"],
+  ras_fap: ["ras fap", "relatorio", "relatorios"],
   carta_tratamento: ["carta de tratamento", "carta tratamento"],
   documento_assinado: ["documento assinado", "consentimento", "termo assinado"],
 };
