@@ -39,6 +39,8 @@ export function formatarCorpoHelena(texto: string): string {
   for (const par of base.split(/\n\s*\n/)) {
     const linhas = par.split("\n").map((l) => l.trim()).filter(Boolean);
     if (!linhas.length) continue;
+    // Bloco de endereço (abre com o marcador de localização): uma informação por linha, preservado como veio.
+    if (linhas[0].startsWith("📍")) { saida.push(linhas.join("\n")); continue; }
     // Separa o texto que antecede a lista dos itens, preservando a lista unida.
     let corrido: string[] = []; let itens: string[] = [];
     const descarregarCorrido = () => { if (corrido.length) saida.push(...dividirParagrafo(corrido.join("\n"))); corrido = []; };

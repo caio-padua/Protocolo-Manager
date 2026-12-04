@@ -97,11 +97,13 @@ export function depsOperacionaisWhatsapp(
       return (await carregarFrases())(chave as ChaveFrase, vars);
     },
     endereco: async () => {
-      const r = await db.execute(sql`SELECT endereco,bairro,cidade,estado,cep FROM empresas WHERE id=${e.empresaId}`);
-      const x = r.rows[0] as {endereco?:string|null;bairro?:string|null;cidade?:string|null;estado?:string|null;cep?:string|null}|undefined;
+      const r = await db.execute(sql`SELECT nome,endereco,bairro,cidade,estado,cep FROM empresas WHERE id=${e.empresaId}`);
+      const x = r.rows[0] as {nome?:string|null;endereco?:string|null;bairro?:string|null;cidade?:string|null;estado?:string|null;cep?:string|null}|undefined;
       if (!x?.endereco?.trim()) return null;
       const cidade = [x.cidade?.trim(), x.estado?.trim()].filter(Boolean).join("/");
-      return [x.endereco.trim(), x.bairro?.trim(), cidade, x.cep?.trim() ? `CEP ${x.cep.trim()}` : ""].filter(Boolean).join(", ");
+      // Uma informação por linha; o marcador de localização abre o bloco. Tudo vem do cadastro da empresa.
+      const linhas = [x.nome?.trim(), x.endereco.trim(), x.bairro?.trim(), cidade, x.cep?.trim() ? `CEP ${x.cep.trim()}` : ""].filter(Boolean) as string[];
+      return linhas.map((l, i) => (i === 0 ? `📍 ${l}` : l)).join("\n");
     },
     linkMarcacao: () => `${baseUrlFromEnv().replace(/\/$/, "")}/agendar`,
     statusSilencioso: async () => {
