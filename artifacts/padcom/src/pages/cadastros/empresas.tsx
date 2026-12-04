@@ -50,7 +50,7 @@ interface Empresa {
   cep: string | null; bairro: string | null;
   cidade: string | null; estado: string | null; zona: string | null;
   cnae: string | null; cnaeDescricao: string | null; regimeTributario: string | null;
-  naturezaJuridica: string | null; inscricaoEstadual: string | null; inscricaoMunicipal: string | null;
+  naturezaJuridica: string | null; inscricaoEstadual: string | null; inscricaoMunicipal: string | null; nire?: string | null;
   dataAbertura: string | null; capitalSocial: number | string | null;
   optanteSimples: boolean | null;
   responsavelLegalNome: string | null; responsavelLegalCpf: string | null;
@@ -126,6 +126,7 @@ const formSchema = z.object({
     .refine((value) => REGIMES_TRIBUTARIOS.includes(value as typeof REGIMES_TRIBUTARIOS[number]), "Selecione uma das quatro opções"),
   inscricaoEstadual:  z.string().optional(),
   inscricaoMunicipal: z.string().optional(),
+  nire: z.string().optional(),
   dataAbertura:    z.string().optional(),
   capitalSocial:   z.string().optional(),
   optanteSimples:  z.boolean().optional(),
@@ -202,7 +203,7 @@ const EMPTY: FormValues = {
   donoNome: "", slug: "", areaUrl: "", timezone: "America/Sao_Paulo",
   cnae: "", cnaeDescricao: "", naturezaJuridica: "Ltda",
   regimeTributario: "", inscricaoEstadual: "",
-  inscricaoMunicipal: "", dataAbertura: "", capitalSocial: "", optanteSimples: true,
+  inscricaoMunicipal: "", nire: "", dataAbertura: "", capitalSocial: "", optanteSimples: true,
   responsavelLegalNome: "", responsavelLegalCpf: "",
   contadorNome: "", contadorCrc: "", contadorEmail: "", contadorTelefone: "",
   endereco: "", numero: "", complemento: "", cep: "", zona: "", bairro: "", cidade: "", estado: "",
@@ -591,6 +592,7 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
 const DOC_TIPO_LABELS: Record<string, string> = {
   contrato_social:  "Contrato Social",
   cartao_cnpj:      "Cartão do CNPJ (Receita)",
+  inscricao_municipal: "Inscrição Municipal (CCM)",
   capa_constituicao:        "Capa de Constituição (Redesim)",
   declaracao_licenciamento: "Declaração de Licenciamento",
   declaracao_desimpedimento:"Declaração de Desimpedimento",
@@ -606,6 +608,7 @@ const DOC_TIPO_LABELS: Record<string, string> = {
 const DOC_CAPA: Record<string, { Icone: typeof FileText; faixa: string }> = {
   contrato_social:           { Icone: FileSignature, faixa: "#0f2a4a" },
   cartao_cnpj:               { Icone: Building2,     faixa: "#1d4e7a" },
+  inscricao_municipal:       { Icone: Landmark,      faixa: "#7a4a1d" },
   capa_constituicao:         { Icone: Landmark,      faixa: "#3a3f6b" },
   declaracao_licenciamento:  { Icone: ShieldCheck,   faixa: "#2f6b57" },
   declaracao_desimpedimento: { Icone: ShieldCheck,   faixa: "#6b4a2f" },
@@ -1179,7 +1182,7 @@ export default function CadastroEmpresas() {
       cnae: e.cnae ? formatarCnaeExistente(e.cnae) : "", cnaeDescricao: e.cnaeDescricao || "",
       naturezaJuridica: e.naturezaJuridica || "Ltda",
       regimeTributario: e.regimeTributario || "",
-      inscricaoEstadual: e.inscricaoEstadual || "", inscricaoMunicipal: e.inscricaoMunicipal || "",
+      inscricaoEstadual: e.inscricaoEstadual || "", inscricaoMunicipal: e.inscricaoMunicipal || "", nire: e.nire || "",
       dataAbertura: e.dataAbertura || "", capitalSocial: e.capitalSocial?.toString() || "",
       optanteSimples: e.optanteSimples ?? true,
       responsavelLegalNome: e.responsavelLegalNome || "", responsavelLegalCpf: e.responsavelLegalCpf || "",
@@ -1606,6 +1609,12 @@ export default function CadastroEmpresas() {
                     <FormField control={form.control} name="inscricaoMunicipal" render={({ field }) => (
                       <FormItem>
                         <FormLabel className="lbl">Inscrição Municipal (IM / CCM)</FormLabel>
+                        <FormControl><Input placeholder="número" {...field} className="field-engraved font-mono" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="nire" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">NIRE (Junta Comercial)</FormLabel>
                         <FormControl><Input placeholder="número" {...field} className="field-engraved font-mono" /></FormControl>
                       </FormItem>
                     )} />

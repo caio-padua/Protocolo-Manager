@@ -41,6 +41,7 @@ export const empresasTable = pgTable("empresas", {
   regimeTributario: text("regime_tributario"),   // simples_nacional | lucro_presumido | lucro_real | mei | isento
   inscricaoEstadual: text("inscricao_estadual"), // IE — Inscrição Estadual
   inscricaoMunicipal: text("inscricao_municipal"), // IM / CCM — cadastro no município
+  nire: text("nire"),                            // NIRE — registro na Junta Comercial
   dataAbertura: date("data_abertura"),           // data de abertura no Simples/Receita
   capitalSocial: numeric("capital_social", { precision: 14, scale: 2 }), // R$
 

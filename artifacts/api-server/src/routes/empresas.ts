@@ -72,7 +72,7 @@ const CAMPOS_EMPRESA = [
   "nome","nomeFantasia","razaoSocial","nick","cnpj","tipo","tipoUnidade","classificacaoAssistencial","grauComplexidade","areaAtuacao","status","ativa","donoNome","slug","areaUrl","timezone",
   // Fiscal/Jurídico
   "cnae","cnaeDescricao","cnaesSecundarios","naturezaJuridica","regimeTributario",
-  "inscricaoEstadual","inscricaoMunicipal","dataAbertura","capitalSocial",
+  "inscricaoEstadual","inscricaoMunicipal","nire","dataAbertura","capitalSocial",
   // Responsável + Contador
   "responsavelLegalNome","responsavelLegalCpf",
   "contadorNome","contadorCrc","contadorEmail","contadorTelefone",
