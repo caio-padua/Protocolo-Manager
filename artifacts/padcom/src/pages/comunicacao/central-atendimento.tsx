@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { BookOpenCheck, Headset, MessageSquareText } from "lucide-react";
+import { BookOpenCheck, Headset, MessageSquareText, Paperclip } from "lucide-react";
 import { ConsoleShell } from "./_shared";
 import { DuvidasOrientacoesConteudo } from "./duvidas-orientacoes";
 import { FrasesAssistente } from "./frases-assistente";
+import { ModelosComunicacao } from "./modelos-comunicacao";
 import "../cadastros/locais/locais.css";
 
 // Central de Atendimento de Mensagens: reune, sem perder nada, as telas "Dúvidas e Orientações"
 // (biblioteca aprovada, atendimento humano, entregas, lacunas) e "Frases do Assistente"
 // (textos automáticos, perguntas aprendidas, modelos de comunicação).
-type Aba = "orientacoes" | "frases";
+type Aba = "orientacoes" | "frases" | "modelos";
 
 const ABAS: Array<{ id: Aba; titulo: string; ajuda: string; icon: typeof Headset }> = [
   { id: "orientacoes", titulo: "Orientações e atendimento", ajuda: "Biblioteca aprovada, conversas com a equipe, entregas e lacunas", icon: BookOpenCheck },
   { id: "frases", titulo: "Frases e aprendizado", ajuda: "Textos automáticos, perguntas aprendidas e modelos", icon: MessageSquareText },
+  { id: "modelos", titulo: "Modelos e anexos", ajuda: "Texto padrão, flyer e arquivos (PAM, MFC) com interruptor por mensagem", icon: Paperclip },
 ];
 
 export default function CentralAtendimento() {
@@ -23,7 +25,7 @@ export default function CentralAtendimento() {
       title="Central de Atendimento de Mensagens"
       subtitle="Tudo do atendimento por WhatsApp e Telegram em um só lugar: o que o assistente sabe, o que responde e o que aprende"
     >
-      <nav role="tablist" aria-label="Seções da central" className="concave-3d grid gap-2 p-2 sm:grid-cols-2">
+      <nav role="tablist" aria-label="Seções da central" className="concave-3d grid gap-2 p-2 sm:grid-cols-3">
         {ABAS.map((a) => {
           const Icon = a.icon;
           return (
@@ -46,7 +48,9 @@ export default function CentralAtendimento() {
           );
         })}
       </nav>
-      {aba === "orientacoes" ? <DuvidasOrientacoesConteudo /> : <FrasesAssistente />}
+      {aba === "orientacoes" && <DuvidasOrientacoesConteudo />}
+      {aba === "frases" && <FrasesAssistente />}
+      {aba === "modelos" && <div className="panel-3d p-5"><ModelosComunicacao /></div>}
     </ConsoleShell>
   );
 }
