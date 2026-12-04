@@ -71,6 +71,13 @@ export const professionalsTable = pgTable(
     // Tipo de contrato: 'clt' | 'pj' | 'mei'. Governa qual template de contrato usar.
     contractType: text("contract_type"),
     complemento: text("complemento"),
+    // Endereço do profissional: mesmos campos do endereço comercial da clínica.
+    cep: text("cep"),
+    endereco: text("endereco"),
+    numero: text("numero"),
+    bairro: text("bairro"),
+    cidade: text("cidade"),
+    estado: text("estado"),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

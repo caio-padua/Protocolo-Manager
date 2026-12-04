@@ -231,6 +231,24 @@ async function loadTaxonomyNames(): Promise<{ areas: Map<number, string>; specia
   };
 }
 
+// Endereço do profissional (mesmos campos da clínica). Ausente = não mexe; texto vazio = limpa.
+const CAMPOS_ENDERECO = ["cep", "endereco", "numero", "bairro", "cidade", "estado"] as const;
+function lerEnderecoProfissional(body: unknown): { dados: Partial<Record<(typeof CAMPOS_ENDERECO)[number], string | null>>; erro?: string } {
+  const dados: Partial<Record<(typeof CAMPOS_ENDERECO)[number], string | null>> = {};
+  const origem = (body ?? {}) as Record<string, unknown>;
+  for (const campo of CAMPOS_ENDERECO) {
+    const v = origem[campo];
+    if (v === undefined) continue;
+    if (v !== null && typeof v !== "string") return { dados, erro: `Campo de endereço inválido: ${campo}.` };
+    let t = v == null ? "" : v.trim();
+    if (t.length > 200) return { dados, erro: `Campo de endereço muito longo: ${campo}.` };
+    if (campo === "estado") t = t.toUpperCase();
+    if (campo === "estado" && t && !/^[A-Z]{2}$/.test(t)) return { dados, erro: "UF deve ter duas letras." };
+    dados[campo] = t || null;
+  }
+  return { dados };
+}
+
 router.get("/professionals", requireCollaborator, async (req, res): Promise<void> => {
   const empresaId = req.tenantContext?.empresaId;
   if (!Number.isInteger(empresaId) || empresaId <= 0) {
@@ -513,6 +531,8 @@ router.post("/professionals", requireCollaborator, requirePlatformOwner, async (
     empresaOriginariaId = requestedOriginaria;
   }
 
+  const enderecoNovo = lerEnderecoProfissional(req.body);
+  if (enderecoNovo.erro) { res.status(400).json({ error: enderecoNovo.erro }); return; }
   const { workAreaIds, ...professionalData } = parsed.data;
   if (workAreaIds !== undefined && !workAreaIdsSchema.safeParse(workAreaIds).success) {
     res.status(400).json({ error: "Áreas de atuação inválidas ou repetidas." }); return;
@@ -520,6 +540,7 @@ router.post("/professionals", requireCollaborator, requirePlatformOwner, async (
   const senhaProvisoria = senhaProvisoriaProfissional(parsed.data.name);
   const values = {
     ...professionalData,
+    ...enderecoNovo.dados,
     email: normalizedEmail,
     secondaryEmail: normalizedSecondaryEmail,
     cpf: normalizedCpf,
@@ -622,6 +643,8 @@ router.put("/professionals/:id", requireCollaborator, requirePlatformOwner, asyn
       return;
     }
   }
+  const enderecoEdicao = lerEnderecoProfissional(req.body);
+  if (enderecoEdicao.erro) { res.status(400).json({ error: enderecoEdicao.erro }); return; }
   const requestedOriginaria: unknown = (req.body as { empresaOriginariaId?: unknown }).empresaOriginariaId;
   if (requestedOriginaria !== undefined &&
       (typeof requestedOriginaria !== "number" || !Number.isSafeInteger(requestedOriginaria) || requestedOriginaria <= 0)) {
@@ -736,6 +759,7 @@ router.put("/professionals/:id", requireCollaborator, requirePlatformOwner, asyn
       ...(phone !== undefined ? { phone } : {}),
       ...(unit !== undefined ? { unit } : {}),
       ...(complemento !== undefined ? { complemento } : {}),
+      ...enderecoEdicao.dados,
       ...(serviceTypes !== undefined ? { serviceTypes } : {}),
       ...(category !== undefined ? { category: normalizeCategory(category) } : {}),
       ...(role !== undefined ? { role } : {}),

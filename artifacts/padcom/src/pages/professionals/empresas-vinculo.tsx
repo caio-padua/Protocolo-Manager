@@ -1,9 +1,9 @@
 // Vínculo empresarial do profissional (Corpo Clínico):
-//   posição 1 = vínculo ORIGINÁRIO (escolhido na aba DADOS, somente leitura nas demais abas);
+//   posição 1 = vínculo ORIGINÁRIO (escolhido na criação, na aba DADOS; depois trocado aqui, e a aba DADOS só espelha);
 //   posições 2 a 5 = empresas adicionais onde o profissional também presta serviço.
 // A agenda do profissional só abre nas empresas listadas aqui (regra aplicada no servidor).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Building2, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, Building2, Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -150,7 +150,7 @@ export function EmpresaOriginariaSelect({
 
 // ─── Aba VÍNCULOS: empresas onde presta serviço (até 5) ──────────────────────
 export function EmpresasPrestacaoPanel({
-  professionalId, vinculos, empresas, empresasErro, canEdit, onChange,
+  professionalId, vinculos, empresas, empresasErro, canEdit, onChange, onOriginariaMudou,
 }: {
   professionalId: number;
   vinculos: VinculoEmpresaLinha[];
@@ -158,6 +158,8 @@ export function EmpresasPrestacaoPanel({
   empresasErro: string | null;
   canEdit: boolean;
   onChange: (vinculos: VinculoEmpresaLinha[]) => void;
+  /** Chamado depois que o servidor aceitou a troca da empresa principal. */
+  onOriginariaMudou: (empresaId: number, nome: string) => void;
 }) {
   const { toast } = useToast();
   const [slotOcupado, setSlotOcupado] = useState<number | null>(null);
@@ -194,6 +196,34 @@ export function EmpresasPrestacaoPanel({
     }
   }, [professionalId, onChange, toast]);
 
+  const trocarPrincipal = async (valor: string) => {
+    const novoId = Number(valor);
+    if (!Number.isSafeInteger(novoId) || novoId === originaria?.empresaId) return;
+    setSlotOcupado(1);
+    setConflito(null);
+    try {
+      const resposta = await fetch(`${BASE}/api/professionals/${professionalId}`, {
+        method: "PUT",
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ empresaOriginariaId: novoId }),
+      });
+      const corpo = await resposta.json().catch(() => null);
+      if (!resposta.ok) {
+        const erro = lerErroDoServidor(corpo, "Não foi possível trocar a empresa principal.");
+        if (resposta.status === 409) setConflito(erro);
+        else toast({ title: "Falha ao trocar a empresa principal", description: textoDoErro(erro), variant: "destructive" });
+        return;
+      }
+      const nome = empresas.find((e) => e.id === novoId)?.nome ?? `Empresa ${novoId}`;
+      onOriginariaMudou(novoId, nome);
+      toast({ title: "Empresa principal salva" });
+    } catch {
+      toast({ title: "Falha ao trocar a empresa principal", description: "Sem resposta do servidor. Nada foi alterado.", variant: "destructive" });
+    } finally {
+      setSlotOcupado(null);
+    }
+  };
+
   const escolher = (posicao: number, valor: string) => {
     const atuais = adicionais.map((v) => v.empresaId);
     const indice = posicao - 2;
@@ -227,16 +257,31 @@ export function EmpresasPrestacaoPanel({
         {[1, 2, 3, 4, 5].map((posicao) => {
           const rotulo = ROTULO_POSICAO[posicao];
           if (posicao === 1) {
+            const usadasPrincipal = new Set<number>(adicionais.map((v) => v.empresaId));
+            const opcoesPrincipal = empresas.filter((e) => !usadasPrincipal.has(e.id));
+            if (originaria && !opcoesPrincipal.some((e) => e.id === originaria.empresaId)) {
+              opcoesPrincipal.push({ id: originaria.empresaId, nome: originaria.nome });
+            }
             return (
               <div key={posicao} className="grid grid-cols-1 gap-1 sm:grid-cols-[9.5rem_1fr] sm:items-center sm:gap-3">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{rotulo}</Label>
-                <div className="concave-3d flex items-center gap-2 px-3 py-2">
-                  <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />
-                  <span className="truncate text-[11px] font-black uppercase tracking-wide text-foreground">
-                    {originaria?.nome ?? "—"}
-                  </span>
-                  <span className="ml-auto shrink-0 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-                    Altere na aba Dados
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={originaria ? String(originaria.empresaId) : ""}
+                    onValueChange={(v) => { if (v) void trocarPrincipal(v); }}
+                    disabled={!canEdit || slotOcupado !== null}
+                  >
+                    <SelectTrigger className="field-engraved flex-1" aria-label="Empresa principal (originária)">
+                      <SelectValue placeholder="—" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {opcoesPrincipal.map((empresa) => (
+                        <SelectItem key={empresa.id} value={String(empresa.id)} className="whitespace-normal break-words">{descricaoClinicaVinculada(empresa)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    {slotOcupado === 1 ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}
                   </span>
                 </div>
               </div>

@@ -56,6 +56,7 @@ import {
   KeyRound,
   History,
   Share2,
+  Lock,
 } from "lucide-react";
 import RedesSociaisCampos from "@/components/RedesSociaisCampos";
 import { tituloProprio } from "@/lib/utils";
@@ -569,12 +570,13 @@ function EmpresaAgendas({ vinculo, locs, linkedFn, busyFn, onToggle, agendaNameF
   );
 }
 
-function VinculosPanel({ professionalId, empresas, empresasErro, canEdit, onEmpresasChanged }: {
+function VinculosPanel({ professionalId, empresas, empresasErro, canEdit, onEmpresasChanged, onOriginariaMudou }: {
   professionalId: number;
   empresas: EmpresaOpcao[];
   empresasErro: string | null;
   canEdit: boolean;
   onEmpresasChanged: () => void;
+  onOriginariaMudou: (empresaId: number, nome: string) => void;
 }) {
   const { toast } = useToast();
   const [locations, setLocations] = useState<LocRow[]>([]);
@@ -746,6 +748,7 @@ function VinculosPanel({ professionalId, empresas, empresasErro, canEdit, onEmpr
         empresasErro={empresasErro}
         canEdit={canEdit}
         onChange={(proximos) => { void aoMudarEmpresas(proximos); }}
+        onOriginariaMudou={(id, nome) => { onOriginariaMudou(id, nome); onEmpresasChanged(); void fetchLinks(); }}
       />
       <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
         Agendas liberadas — só das empresas acima. O vínculo é salvo imediatamente ao acionar o switch.
@@ -807,6 +810,12 @@ const EMPTY_FORM = {
   secondaryEmail: "",
   unit: "",
   complemento: "",
+  cep: "",
+  endereco: "",
+  numero: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
   serviceTypes: ["presencial"] as string[],
   active: true,
   nurseType: "" as string,
@@ -966,6 +975,12 @@ export default function Professionals() {
       secondaryEmail: pro.secondaryEmail ?? "",
       unit: pro.unit ?? "",
       complemento: (pro as any).complemento ?? "",
+      cep: (pro as any).cep ?? "",
+      endereco: (pro as any).endereco ?? "",
+      numero: (pro as any).numero ?? "",
+      bairro: (pro as any).bairro ?? "",
+      cidade: (pro as any).cidade ?? "",
+      estado: (pro as any).estado ?? "",
       serviceTypes: tiposParaFormulario(pro.serviceTypes),
       active: pro.active ?? true,
       nurseType: p.nurseType ?? "",
@@ -1103,6 +1118,12 @@ export default function Professionals() {
       cpf: form.cpf.trim() || null,
       unit: form.unit.trim() || null,
       complemento: form.complemento.trim() || null,
+      cep: form.cep.trim() || null,
+      endereco: form.endereco.trim() || null,
+      numero: form.numero.trim() || null,
+      bairro: form.bairro.trim() || null,
+      cidade: form.cidade.trim() || null,
+      estado: form.estado.trim().toUpperCase() || null,
       serviceTypes: form.serviceTypes,
       active: form.active,
       // Número (nunca texto): o servidor recusa texto. Na edição só vai quando a empresa mudou.
@@ -1215,17 +1236,6 @@ export default function Professionals() {
                     className="field-engraved"
                   />
                 </div>
-
-                <EmpresaOriginariaSelect
-                  value={form.empresaOriginariaId}
-                  onChange={(id) => set("empresaOriginariaId", id)}
-                  empresas={empresas}
-                  carregando={empresasCarregando}
-                  erro={empresasErro}
-                  valorAtual={originariaGravada.id}
-                  nomeAtual={originariaGravada.nome}
-                  disabled={!!editingId && !sessionIsPlatformOwner}
-                />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -1401,24 +1411,45 @@ export default function Professionals() {
                   — Localização &amp; Atendimento
                 </p>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Local informado anteriormente</Label>
+                  <Input
+                    value={form.unit}
+                    onChange={(e) => set("unit", e.target.value)}
+                    placeholder="Informação complementar, se houver"
+                    className="field-engraved"
+                  />
+                </div>
+
+                {/* Endereço: mesmos campos e mesma ordem do endereço comercial da clínica */}
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="endereco-profissional">
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Local informado anteriormente</Label>
-                    <Input
-                      value={form.unit}
-                      onChange={(e) => set("unit", e.target.value)}
-                      placeholder="Informação complementar, se houver"
-                      className="field-engraved"
-                    />
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">CEP</Label>
+                    <Input value={form.cep} onChange={(e) => set("cep", e.target.value)} placeholder="00000-000" className="field-engraved" />
+                  </div>
+                  <div className="space-y-1.5 col-span-2 sm:col-span-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Logradouro</Label>
+                    <Input value={form.endereco} onChange={(e) => set("endereco", e.target.value)} placeholder="Rua, avenida, praça..." className="field-engraved" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Número</Label>
+                    <Input value={form.numero} onChange={(e) => set("numero", e.target.value)} placeholder="Número do imóvel" className="field-engraved" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Complemento</Label>
-                    <Input
-                      value={form.complemento}
-                      onChange={(e) => set("complemento", e.target.value)}
-                      placeholder="Sala 01, Andar 2…"
-                      className="field-engraved"
-                    />
+                    <Input value={form.complemento} onChange={(e) => set("complemento", e.target.value)} placeholder="Sala 01, Andar 2…" className="field-engraved" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Bairro</Label>
+                    <Input value={form.bairro} onChange={(e) => set("bairro", e.target.value)} placeholder="" className="field-engraved" />
+                  </div>
+                  <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cidade</Label>
+                    <Input value={form.cidade} onChange={(e) => set("cidade", e.target.value)} placeholder="" className="field-engraved" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">UF</Label>
+                    <Input maxLength={2} value={form.estado} onChange={(e) => set("estado", e.target.value.toUpperCase())} className="field-engraved text-center font-bold" />
                   </div>
                 </div>
 
@@ -1507,6 +1538,29 @@ export default function Professionals() {
                   </>
                 )}
 
+                {/* Vínculo principal: na criação é escolhido aqui (as abas só abrem após salvar); depois fica só espelhado, e a troca é na aba VÍNCULOS. */}
+                {editingId ? (
+                  <div className="space-y-1.5" data-testid="vinculo-principal-espelho">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vínculo principal (somente leitura)</Label>
+                    <div className="concave-3d flex items-center gap-2 px-3 py-2">
+                      <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="truncate text-[11px] font-black uppercase tracking-wide text-foreground">{originariaGravada.nome ?? "—"}</span>
+                      <span className="ml-auto shrink-0 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Altere na aba Vínculos</span>
+                    </div>
+                  </div>
+                ) : (
+                  <EmpresaOriginariaSelect
+                    value={form.empresaOriginariaId}
+                    onChange={(id) => set("empresaOriginariaId", id)}
+                    empresas={empresas}
+                    carregando={empresasCarregando}
+                    erro={empresasErro}
+                    valorAtual={originariaGravada.id}
+                    nomeAtual={originariaGravada.nome}
+                    disabled={false}
+                  />
+                )}
+
                 {!editingId && (
                   <p className="text-[10px] text-muted-foreground font-medium text-center">
                     Salve para liberar as abas <strong>VÍNCULOS</strong> e <strong>DOCUMENTOS</strong>.
@@ -1552,6 +1606,7 @@ export default function Professionals() {
                       empresasErro={empresasErro}
                       canEdit={sessionIdentityLoaded && sessionIsPlatformOwner}
                       onEmpresasChanged={() => { void refetch(); }}
+                      onOriginariaMudou={(id, nome) => { setOriginariaGravada({ id: String(id), nome }); set("empresaOriginariaId", String(id)); }}
                     />
                   : <div className="concave-3d px-4 py-6 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Salve o profissional primeiro.</p>
