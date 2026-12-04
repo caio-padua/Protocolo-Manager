@@ -1978,3 +1978,17 @@ mtime_ms = 1796257740743
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/d1575684-19fe-4264-8508-660649548f13/8f38eaaf-a3bc-47b5-b52e-5964e98e98bc"
 storage_version_token = "1796257744184169"
 content_type = "text/html"
+
+[[outputs]]
+id = "7pB4Np3unK6rQaQ21bt3g"
+uri = "file://docs/organogramas/central-atendimento-mensagens.pdf"
+type = "pdf"
+title = "Organograma da Central de Atendimento de Mensagens"
+description = "8 visões do organograma e ficha de cada uma das 45 caixas."
+logical_id = "312add6e-f72b-4fa9-9ffd-e0076b356e30"
+content_hash = "sha256:ea34450a1637e81d41aec9b99832823d0ecde7446e5db67cdac43fd6f56b1dfd"
+size = 391670
+mtime_ms = 1796357696627
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/312add6e-f72b-4fa9-9ffd-e0076b356e30/2dbad491-718a-4787-bb37-363e7107883c"
+storage_version_token = "1796357718002744"
+content_type = "application/pdf"
