@@ -4,7 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiJson } from "@/lib/api-fetch";
 import { BlockTitle, ConsoleShell } from "./_shared";
 
-type Acao = { codigo: string; rotulo: string; aliases: string[]; tipoAcao: string; ordem: number; ativo: boolean; escopo: string };
+type Acao = { id?: number; escopoRef?: string; codigo: string; rotulo: string; aliases: string[]; tipoAcao: string; ordem: number; ativo: boolean; escopo: string };
 type Execucao = {
   id: number; rodada: number; canal: string; codigo: string; titulo: string; destino_mascarado: string | null; texto_caso: string;
   status_envio: string; erro_envio: string | null; resposta_esperada: string; resposta_real: string | null;
@@ -26,14 +26,18 @@ export default function CentralCuradoria() {
   const [metricas, setMetricas] = useState<{ porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] } | null>(null);
   const [nomes, setNomes] = useState({ whatsapp: "Dayana Ludman", telegram: "Carlucia Santos" });
   const [ocupado, setOcupado] = useState(false);
+  const [totais, setTotais] = useState<Record<string, number | null> | null>(null);
+  const [porOrigem, setPorOrigem] = useState<Record<string, { perguntas: number; aliases: number }>>({});
+  const [hab, setHab] = useState<{ segmentos: string[]; origem: string; disponiveis: { codigo: string; rotulo: string; integracao: { modulo: string; rotulo: string; implementado: boolean } | null }[] } | null>(null);
   const [semPermissao, setSemPermissao] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
       const a = await apiJson<{ segmento: string; camadas: Acao[]; previaWhatsapp: string }>("/central-atendimento/acoes");
       setAcoes(a.camadas); setSegmento(a.segmento); setPrevia(a.previaWhatsapp);
-      const m = await apiJson<{ resumo: { porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] } }>("/central-atendimento/metricas");
-      setMetricas(m.resumo);
+      const m = await apiJson<{ resumo: { porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] }; totais: Record<string, number | null>; porOrigem: Record<string, { perguntas: number; aliases: number }> }>("/central-atendimento/metricas");
+      setMetricas(m.resumo); setTotais(m.totais); setPorOrigem(m.porOrigem);
+      setHab(await apiJson("/central-atendimento/segmentos"));
     } catch (e) { toast({ title: "Falha ao carregar a Central", description: (e as Error).message, variant: "destructive" }); }
     try { setPainel(await apiJson<Painel>("/central-atendimento/homologacao")); setSemPermissao(false); }
     catch { setSemPermissao(true); }
@@ -61,6 +65,13 @@ export default function CentralCuradoria() {
       toast({ title: r.fim ? "Todos os casos já foram enviados" : "Rodada disparada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
       await carregar();
     } catch (e) { toast({ title: "Falha", description: (e as Error).message, variant: "destructive" }); } finally { setOcupado(false); }
+  }
+  async function alternarSegmento(codigo: string) {
+    if (!hab) return;
+    const atual = hab.segmentos.includes(codigo) ? hab.segmentos.filter((x) => x !== codigo) : [...hab.segmentos, codigo];
+    if (!atual.length) { toast({ title: "A clínica precisa de ao menos um segmento", variant: "destructive" }); return; }
+    try { await apiJson("/central-atendimento/segmentos", { method: "PUT", body: JSON.stringify({ itens: atual.map((segmento) => ({ segmento })) }) }); await carregar(); }
+    catch (e) { toast({ title: "Não salvou", description: (e as Error).message, variant: "destructive" }); }
   }
   const editar = (i: number, p: Partial<Acao>) => setAcoes((l) => l.map((x, k) => (k === i ? { ...x, ...p } : x)));
 
@@ -91,15 +102,21 @@ export default function CentralCuradoria() {
 
       <div className="panel-3d-sub space-y-3 p-4">
         <BlockTitle icon={Save}>{`Ações do menu (segmento: ${segmento})`}</BlockTitle>
-        <table className="w-full text-xs"><thead><tr className="text-left"><th>Código</th><th>Rótulo</th><th>Aliases (vírgula)</th><th>Ordem</th><th>Ativo</th><th>Origem</th><th /></tr></thead>
+        <div className="flex flex-wrap gap-3 text-xs">
+          <span>Segmentos oferecidos ({hab?.origem === "derivada_do_cadastro" ? "derivado do cadastro; marque para configurar" : "configurado"}):</span>
+          {hab?.disponiveis.map((d) => (
+            <label key={d.codigo}><input type="checkbox" checked={hab.segmentos.includes(d.codigo)} onChange={() => void alternarSegmento(d.codigo)} /> {d.rotulo}
+              {d.integracao ? ` (${d.integracao.rotulo}: módulo ainda não construído)` : ""}</label>))}
+        </div>
+        <table className="w-full text-xs"><thead><tr className="text-left"><th>Nº</th><th>Código</th><th>Rótulo</th><th>Aliases (vírgula)</th><th>Ordem</th><th>Ativo</th><th>Origem</th><th /></tr></thead>
           <tbody>{acoes.map((a, i) => (
             <tr key={`${a.escopo}-${a.codigo}`} className="border-t">
-              <td>{a.codigo}</td>
+              <td>{a.id}</td><td>{a.codigo}</td>
               <td><input className="field-engraved px-1" value={a.rotulo} onChange={(e) => editar(i, { rotulo: e.target.value })} /></td>
               <td><input className="field-engraved px-1" value={a.aliases.join(", ")} onChange={(e) => editar(i, { aliases: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></td>
               <td><input type="number" className="field-engraved w-14 px-1" value={a.ordem} onChange={(e) => editar(i, { ordem: Number(e.target.value) })} /></td>
               <td><input type="checkbox" checked={a.ativo} onChange={(e) => editar(i, { ativo: e.target.checked })} /></td>
-              <td>{a.escopo}</td>
+              <td>{a.escopo}{a.escopoRef ? `: ${a.escopoRef}` : ""}</td>
               <td><button className="btn-3d-soft px-2 py-0.5" onClick={() => salvar(a, "clinica")}>Salvar para esta clínica</button></td>
             </tr>))}</tbody></table>
         <pre className="concave-3d whitespace-pre-wrap p-2 text-xs">{previa}</pre>
@@ -107,6 +124,8 @@ export default function CentralCuradoria() {
 
       <div className="panel-3d-sub space-y-2 p-4 text-xs">
         <BlockTitle icon={Headset}>Métricas (30 dias)</BlockTitle>
+        <p>Perguntas: {totais?.perguntas} | Aliases: {totais?.aliases} | Uso (30 dias): {totais?.usoUltimos30Dias} | Encaminhadas: {totais?.encaminhadasParaEquipe} | Taxa de resolução: {totais?.taxaDeResolucao == null ? "sem uso ainda" : `${String(totais.taxaDeResolucao).replace(".", ",")}%`} | Falhas de envio: {totais?.falhasDeEnvio}</p>
+        <p>Por origem: {Object.entries(porOrigem).map(([k, v]) => `${k} = ${v.perguntas} perguntas, ${v.aliases} aliases`).join(" | ")}</p>
         <p>Por canal: {JSON.stringify(metricas?.porCanal ?? [])}</p>
         <p>Por regra: {JSON.stringify(metricas?.porRegra ?? [])}</p>
       </div>

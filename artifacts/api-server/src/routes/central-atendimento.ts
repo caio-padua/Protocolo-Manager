@@ -8,19 +8,19 @@ import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
 import { requireMessageClinic } from "../middleware/messageClinic.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
-import { menuDaClinica, salvarAcao, montarMenuNumerado, montarTecladoTelegram, segmentoDaClinica, type EscopoAcao, type TipoAcao } from "../lib/atendimento-acoes.js";
+import { menuDaClinica, salvarAcao, montarMenuNumerado, montarTecladoTelegram, habilitacaoDaClinica, definirHabilitacao, SEGMENTOS, INTEGRACAO_SEGMENTO, ROTULO_SEGMENTO, ROTULO_MODULO, type EscopoAcao, type TipoAcao } from "../lib/atendimento-acoes.js";
 import { listarCatalogo } from "../lib/atendimento-catalogo-documental.js";
 import { descobrirParticipante, painel, proximaRodada, garantirHomologacao, type Canal } from "../lib/atendimento-homologacao.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
 
 const router: IRouter = Router();
-const TIPOS: TipoAcao[] = ["documento", "orientacao", "humano", "texto"];
+const TIPOS: TipoAcao[] = ["documento", "orientacao", "humano", "texto", "modulo"];
 
 router.get("/central-atendimento/acoes", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const empresaId = req.messageEmpresaId!;
   const [efetivo, todas] = await Promise.all([menuDaClinica(empresaId), menuDaClinica(empresaId, { incluirInativas: true })]);
   res.json({
-    segmento: efetivo.segmento, efetivas: efetivo.acoes, camadas: todas.acoes,
+    segmento: efetivo.segmento, segmentos: efetivo.segmentos, efetivas: efetivo.acoes, camadas: todas.acoes,
     previaTelegram: montarTecladoTelegram(efetivo.acoes), previaWhatsapp: montarMenuNumerado(efetivo.acoes, "Como podemos ajudar?"),
   });
 });
@@ -28,8 +28,8 @@ router.get("/central-atendimento/acoes", requireCollaborator, requireMessageClin
 router.put("/central-atendimento/acoes/:codigo", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const b = (req.body ?? {}) as Record<string, unknown>;
   const escopo = b.escopo as EscopoAcao;
-  if (!["clinica", "segmento"].includes(escopo)) { res.status(400).json({ error: "Escopo deve ser clinica ou segmento." }); return; }
-  if (escopo === "segmento" && !req.tenantContext?.isPlatformOwner) { res.status(403).json({ error: "Somente o dono da plataforma altera o segmento." }); return; }
+  if (!["clinica", "segmento", "especialidade"].includes(escopo)) { res.status(400).json({ error: "Escopo deve ser clinica, segmento ou especialidade." }); return; }
+  if (escopo !== "clinica" && !req.tenantContext?.isPlatformOwner) { res.status(403).json({ error: "Somente o dono da plataforma altera perguntas de segmento ou especialidade." }); return; }
   if (!TIPOS.includes(b.tipoAcao as TipoAcao) || typeof b.rotulo !== "string" || !b.rotulo.trim()) { res.status(400).json({ error: "Rótulo e tipo da ação são obrigatórios." }); return; }
   const aliases = Array.isArray(b.aliases) ? b.aliases.filter((x): x is string => typeof x === "string") : [];
   try {
@@ -37,10 +37,12 @@ router.put("/central-atendimento/acoes/:codigo", requireCollaborator, requireMes
     await salvarAcao(empresaId, escopo, { codigo: String(req.params.codigo), rotulo: b.rotulo, aliases, tipoAcao: b.tipoAcao as TipoAcao,
       ordem: Number.isFinite(Number(b.ordem)) ? Number(b.ordem) : 100, ativo: b.ativo !== false,
       parametros: b.parametros && typeof b.parametros === "object" ? b.parametros as Record<string, unknown> : {} },
-      req.collaborator?.professionalId ?? null, escopo === "segmento" ? await segmentoDaClinica(empresaId) : undefined);
+      req.collaborator?.professionalId ?? null, escopo === "clinica" ? undefined : String(b.segmento ?? ""));
     res.json({ ok: true });
   } catch (e) {
-    res.status(400).json({ error: (e as Error).message === "codigo_invalido" ? "Código inválido (use letras minúsculas, números e _)." : "Não foi possível salvar." });
+    const m = (e as Error).message;
+    res.status(400).json({ error: m === "codigo_invalido" ? "Código inválido (use letras minúsculas, números e _)."
+      : m === "segmento_nao_habilitado" ? "Esta clínica não oferece esse segmento." : "Não foi possível salvar." });
   }
 });
 
@@ -53,14 +55,50 @@ router.get("/central-atendimento/catalogo/:clienteId", requireCollaborator, requ
   res.json({ itens: itens.map((i) => ({ tipo: i.documentType, id: i.documentId, rotulo: i.label, emitidoEm: i.issuedAt, origem: "url" in i ? "link_provedor" : "pdf_arquivado" })) });
 });
 
+router.get("/central-atendimento/segmentos", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const hab = await habilitacaoDaClinica(req.messageEmpresaId!);
+  res.json({ ...hab, disponiveis: SEGMENTOS.map((c) => { const i = INTEGRACAO_SEGMENTO[c]; return { codigo: c, rotulo: ROTULO_SEGMENTO[c], integracao: i ? { ...i, rotulo: ROTULO_MODULO[i.modulo] ?? i.modulo } : null }; }) });
+});
+
+router.put("/central-atendimento/segmentos", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const itens = Array.isArray(req.body?.itens) ? req.body.itens as Array<{ segmento?: unknown; especialidade?: unknown }> : [];
+  try {
+    await definirHabilitacao(req.messageEmpresaId!, itens.filter((i) => typeof i.segmento === "string").map((i) => ({
+      segmento: String(i.segmento), especialidade: typeof i.especialidade === "string" ? i.especialidade : "" })), req.collaborator?.professionalId ?? null);
+    res.json(await habilitacaoDaClinica(req.messageEmpresaId!));
+  } catch { res.status(400).json({ error: "Informe ao menos um segmento válido." }); }
+});
+
 router.get("/central-atendimento/metricas", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const empresaId = req.messageEmpresaId!;
-  const [resumo, logs] = await Promise.all([
+  const menu = await menuDaClinica(empresaId, { incluirInativas: true });
+  const [resumo, logs, falhas, uso] = await Promise.all([
     resumoCentral(empresaId),
     db.execute(sql`SELECT id,canal,regra,alias_usado,orientacao_ids,perguntas,assunto,ia_usada,motivo,criado_em FROM atendimento_decisao_log
       WHERE empresa_id=${empresaId} ORDER BY id DESC LIMIT 100`),
+    db.execute(sql`SELECT
+      (SELECT COUNT(*)::int FROM evolution_mensagens WHERE empresa_id=${empresaId} AND direcao='saida' AND status IN ('falha','incerto') AND criado_em>NOW()-interval '30 days') AS evolution,
+      (SELECT COUNT(*)::int FROM homologacao_execucoes WHERE empresa_id=${empresaId} AND status_final IN ('nao_enviado','falha_envio_resposta')) AS homologacao`).catch(() => ({ rows: [{ evolution: 0, homologacao: 0 }] })),
+    db.execute(sql`SELECT regra,COUNT(*)::int AS n FROM atendimento_decisao_log WHERE empresa_id=${empresaId} AND criado_em>NOW()-interval '30 days' GROUP BY regra`),
   ]);
-  res.json({ resumo, logs: logs.rows });
+  const total = (uso.rows as Array<{ regra: string; n: number }>).reduce((t, x) => t + x.n, 0);
+  const equipe = (uso.rows as Array<{ regra: string; n: number }>).find((x) => x.regra === "equipe")?.n ?? 0;
+  const porOrigem: Record<string, { perguntas: number; aliases: number }> = {};
+  for (const a of menu.acoes) {
+    const k = a.escopo === "global" ? "global" : `${a.escopo}:${a.escopoRef}`;
+    (porOrigem[k] ??= { perguntas: 0, aliases: 0 }).perguntas += 1;
+    porOrigem[k].aliases += a.aliases.length;
+  }
+  res.json({
+    resumo, logs: logs.rows,
+    totais: {
+      perguntas: menu.acoes.length, aliases: menu.acoes.reduce((t, a) => t + a.aliases.length, 0),
+      usoUltimos30Dias: total, encaminhadasParaEquipe: equipe,
+      taxaDeResolucao: total ? Math.round(((total - equipe) / total) * 1000) / 10 : null,
+      falhasDeEnvio: Number((falhas.rows[0] as { evolution: number; homologacao: number }).evolution) + Number((falhas.rows[0] as { evolution: number; homologacao: number }).homologacao),
+    },
+    porOrigem,
+  });
 });
 
 // Homologação real: somente dono da plataforma.

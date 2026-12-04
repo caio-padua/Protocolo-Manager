@@ -21,6 +21,8 @@ export type Canal = "whatsapp" | "telegram";
 export type TipoCaso = "documento" | "orientacao" | "substancias" | "misto";
 
 export async function migrarHomologacao(exec: Exec): Promise<void> {
+  // Evidência guarda só ponteiro para a mensagem original (o texto vive no registro do canal), nunca uma cópia.
+  await exec.execute(sql`ALTER TABLE IF EXISTS homologacao_execucoes ADD COLUMN IF NOT EXISTS saida_ref TEXT`);
   await exec.execute(sql`CREATE TABLE IF NOT EXISTS homologacao_casos (
     id BIGSERIAL PRIMARY KEY, ordem INTEGER NOT NULL, codigo TEXT NOT NULL UNIQUE, titulo TEXT NOT NULL, texto TEXT NOT NULL,
     tipo TEXT NOT NULL CHECK (tipo IN ('documento','orientacao','substancias','misto')),
@@ -32,7 +34,7 @@ export async function migrarHomologacao(exec: Exec): Promise<void> {
     id BIGSERIAL PRIMARY KEY, empresa_id INTEGER NOT NULL, rodada INTEGER NOT NULL, caso_id BIGINT NOT NULL REFERENCES homologacao_casos(id),
     canal TEXT NOT NULL, cliente_id INTEGER NOT NULL, destino_mascarado TEXT, texto_caso TEXT NOT NULL,
     despachado_em TIMESTAMPTZ, status_envio TEXT NOT NULL DEFAULT 'pendente', erro_envio TEXT, provider_id TEXT,
-    resposta_esperada TEXT NOT NULL DEFAULT '', entrada_em TIMESTAMPTZ, resposta_real TEXT, resposta_real_em TIMESTAMPTZ,
+    resposta_esperada TEXT NOT NULL DEFAULT '', saida_ref TEXT, entrada_em TIMESTAMPTZ, resposta_real TEXT, resposta_real_em TIMESTAMPTZ,
     status_provedor_resposta TEXT, status_final TEXT NOT NULL DEFAULT 'aguardando_envio', motivo TEXT,
     criado_por INTEGER, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (empresa_id, canal, caso_id, rodada))`);
   const n = (await exec.execute(sql`SELECT COUNT(*)::int AS n FROM homologacao_casos`)).rows[0] as { n: number };
@@ -113,7 +115,8 @@ export async function respostaEsperada(empresaId: number, d: { clienteId: number
   }
   if (caso.tipo === "substancias") {
     const s = await substanciasUtilizadas(d.clienteId, empresaId);
-    partes.push(s.length ? `Substâncias das prescrições emitidas: ${s.join(", ")}.` : "Nenhuma prescrição emitida com substâncias. Esperado: encaminhar para a equipe.");
+    // Só referência à fonte (prontuário): a lista de substâncias NÃO é copiada para o registro da homologação.
+    partes.push(s.length ? `${s.length} substância(s) distinta(s) nas prescrições emitidas do prontuário (fonte: prescription_items); a resposta deve listá-las a partir da fonte.` : "Nenhuma prescrição emitida com substâncias. Esperado: encaminhar para a equipe.");
   }
   if (caso.tipo === "orientacao" || caso.tipo === "misto") {
     const r = await db.execute(sql`SELECT id,tema,perguntas_exemplo,aliases,resposta,assunto,prioridade FROM orientacoes_aprovadas WHERE empresa_id=${empresaId} AND status='aprovada'`);
@@ -197,10 +200,10 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
       const ent = (await db.execute(sql`SELECT id,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
         AND direcao='entrada' AND recebida_em>${x.despachado_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; recebida_em: string } | undefined;
       if (!ent) continue;
-      const sai = (await db.execute(sql`SELECT texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
-        AND direcao='saida' AND recebida_em>=${ent.recebida_em} ORDER BY id LIMIT 1`)).rows[0] as { texto: string; recebida_em: string } | undefined;
+      const sai = (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
+        AND direcao='saida' AND recebida_em>=${ent.recebida_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; texto: string; recebida_em: string } | undefined;
       const est = (await db.execute(sql`SELECT estado,desfecho FROM telegram_atendimento_respostas WHERE inbox_message_id=${ent.id}`)).rows[0] as { estado?: string; desfecho?: string } | undefined;
-      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.recebida_em},resposta_real=${sai?.texto ?? null},resposta_real_em=${sai?.recebida_em ?? null},
+      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.recebida_em},saida_ref=${sai ? `tg:${sai.id}` : null},resposta_real_em=${sai?.recebida_em ?? null},
         status_provedor_resposta=${sai ? "aceito_pelo_telegram" : (est?.estado ?? null)},motivo=${est?.desfecho ?? est?.estado ?? null},
         status_final=${sai ? "respondido" : "aguardando_motor"} WHERE id=${x.id}`);
     } else {
@@ -209,10 +212,10 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
       const ent = (await db.execute(sql`SELECT id,criado_em FROM evolution_mensagens WHERE empresa_id=${empresaId} AND contato=${v.telefone}
         AND direcao='entrada' AND criado_em>${x.despachado_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; criado_em: string } | undefined;
       if (!ent) continue;
-      const sai = (await db.execute(sql`SELECT corpo,status,erro,criado_em,desfecho_atendimento FROM evolution_mensagens WHERE empresa_id=${empresaId}
-        AND contato=${v.telefone} AND direcao='saida' AND mensagem_origem_id=${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { corpo: string; status: string; erro: string | null; criado_em: string; desfecho_atendimento: string | null } | undefined;
+      const sai = (await db.execute(sql`SELECT id,corpo,status,erro,criado_em,desfecho_atendimento FROM evolution_mensagens WHERE empresa_id=${empresaId}
+        AND contato=${v.telefone} AND direcao='saida' AND mensagem_origem_id=${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { id: number; corpo: string; status: string; erro: string | null; criado_em: string; desfecho_atendimento: string | null } | undefined;
       const ok = sai && ["aceito", "enviado", "entregue", "lido"].includes(sai.status);
-      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},resposta_real=${sai?.corpo ?? null},resposta_real_em=${sai?.criado_em ?? null},
+      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},saida_ref=${sai ? `ev:${sai.id}` : null},resposta_real_em=${sai?.criado_em ?? null},
         status_provedor_resposta=${sai?.status ?? null},motivo=${sai?.erro ?? sai?.desfecho_atendimento ?? null},
         status_final=${sai ? (ok ? "respondido" : "falha_envio_resposta") : "aguardando_motor"} WHERE id=${x.id}`);
     }
@@ -225,5 +228,19 @@ export async function painel(empresaId: number) {
   const execucoes = (await db.execute(sql`SELECT e.*,k.codigo,k.titulo FROM homologacao_execucoes e JOIN homologacao_casos k ON k.id=e.caso_id
     WHERE e.empresa_id=${empresaId} ORDER BY e.rodada DESC,e.id DESC LIMIT 100`)).rows;
   const total = Number(((await db.execute(sql`SELECT COUNT(*)::int AS n FROM homologacao_casos WHERE ativo`)).rows[0] as { n: number }).n);
-  return { participantes, execucoes, totalCasos: total };
+  // O texto da resposta é lido ao vivo da mensagem original (sem cópia no registro da homologação).
+  const comTexto = [];
+  for (const e of execucoes as Array<Record<string, unknown>>) {
+    let resposta_real: string | null = null;
+    const ref = typeof e.saida_ref === "string" ? e.saida_ref : "";
+    const id = Number(ref.split(":")[1]);
+    if (id) {
+      const q = ref.startsWith("tg:")
+        ? await db.execute(sql`SELECT texto AS t FROM telegram_inbox_messages WHERE id=${id} AND empresa_id=${empresaId}`)
+        : await db.execute(sql`SELECT corpo AS t FROM evolution_mensagens WHERE id=${id} AND empresa_id=${empresaId}`);
+      resposta_real = (q.rows[0] as { t?: string } | undefined)?.t ?? null;
+    }
+    comTexto.push({ ...e, resposta_real });
+  }
+  return { participantes, execucoes: comTexto, totalCasos: total };
 }

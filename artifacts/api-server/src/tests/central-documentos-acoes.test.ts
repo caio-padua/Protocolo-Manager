@@ -65,3 +65,32 @@ describe("menu de ações: herança e resolução", () => {
     expect(resolverPorAlias("blablabla", acoes)).toBeNull();
   });
 });
+
+import { filtrarPorHabilitacao, resolverExecucaoAcao } from "../lib/atendimento-acoes";
+describe("biblioteca por herança e isolamento de segmento", () => {
+  const lib = [a("endereco", "global"), a("odonto_x", "segmento", { escopoRef: "odontologia" }), a("fisio_x", "segmento", { escopoRef: "fisioterapia" }),
+    a("fisio_pelve", "especialidade", { escopoRef: "fisioterapia/pelvica" }), a("minha", "clinica", { escopoRef: "5" })];
+  it("odontologia não aparece para clínica só de fisioterapia", () => {
+    const r = filtrarPorHabilitacao(lib, { segmentos: ["fisioterapia"], especialidades: [] }).map((x) => x.codigo);
+    expect(r).toEqual(["endereco", "fisio_x", "minha"]);
+  });
+  it("clínica multidisciplinar usa os dois segmentos e a especialidade habilitada", () => {
+    const r = filtrarPorHabilitacao(lib, { segmentos: ["odontologia", "fisioterapia"], especialidades: ["fisioterapia/pelvica"] }).map((x) => x.codigo);
+    expect(r).toEqual(["endereco", "odonto_x", "fisio_x", "fisio_pelve", "minha"]);
+  });
+  it("módulo não implementado (PAXCARE Nutrition/Fit) nunca finge resposta", () => {
+    expect(resolverExecucaoAcao(a("n", "segmento", { tipoAcao: "modulo", parametros: { modulo: "paxcare_nutrition" } }))).toEqual({ executavel: false, motivo: "modulo_paxcare_nutrition_nao_implementado" });
+    expect(resolverExecucaoAcao(a("d", "global")).executavel).toBe(true);
+  });
+});
+
+import { ROTULO_SEGMENTO, ROTULO_MODULO, INTEGRACAO_SEGMENTO } from "../lib/atendimento-acoes";
+describe("nomes comerciais x identificadores técnicos", () => {
+  it("rótulos aprovados e ids técnicos preservados", () => {
+    expect(ROTULO_SEGMENTO.nutricao).toBe("PAXCARE – Nutrição");
+    expect(ROTULO_SEGMENTO.personal_trainer).toBe("PAXCARE Personal Trainer");
+    expect(ROTULO_MODULO[INTEGRACAO_SEGMENTO.nutricao!.modulo]).toBe("PAXCARE – Nutrição");
+    expect(ROTULO_MODULO[INTEGRACAO_SEGMENTO.personal_trainer!.modulo]).toBe("PAXCARE Personal Trainer");
+    expect(JSON.stringify(ROTULO_MODULO)).not.toMatch(/Nutrition|Fit/);
+  });
+});
