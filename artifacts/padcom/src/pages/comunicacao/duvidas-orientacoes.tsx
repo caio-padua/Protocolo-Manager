@@ -96,7 +96,7 @@ function SkeletonPanel() {
   );
 }
 
-export default function DuvidasOrientacoes() {
+export function DuvidasOrientacoesConteudo() {
   const { toast } = useToast();
   const [orientacoes, setOrientacoes] = useState<Orientacao[] | null>(null);
   const [podeAprovar, setPodeAprovar] = useState(false);
@@ -308,11 +308,7 @@ export default function DuvidasOrientacoes() {
   };
 
   return (
-    <ConsoleShell
-      icon={MessageSquareText}
-      title="Dúvidas e Orientações"
-      subtitle="Biblioteca interna de textos aprovados e acompanhamento de conversas em atendimento humano"
-    >
+    <div className="space-y-5">
       <section className="panel-3d p-4" aria-label="Resumo operacional">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="concave-3d flex min-h-[76px] items-center gap-3 px-4 py-3" data-testid="summary-total">
@@ -587,6 +583,18 @@ export default function DuvidasOrientacoes() {
           </form>
         </section>
       </div>
+    </div>
+  );
+}
+
+export default function DuvidasOrientacoes() {
+  return (
+    <ConsoleShell
+      icon={MessageSquareText}
+      title="Dúvidas e Orientações"
+      subtitle="Biblioteca interna de textos aprovados e acompanhamento de conversas em atendimento humano"
+    >
+      <DuvidasOrientacoesConteudo />
     </ConsoleShell>
   );
 }

@@ -124,6 +124,7 @@ const Vitrine = lazy(() => import("@/pages/orcamentos/vitrine"));
 const ApresentacaoOrcamento = lazy(() => import("@/pages/orcamentos/apresentacao"));
 const ComunicacaoGateways = lazy(() => import("@/pages/comunicacao/gateways"));
 const ComunicacaoMensageria = lazy(() => import("@/pages/comunicacao/mensageria"));
+const CentralAtendimento = lazy(() => import("@/pages/comunicacao/central-atendimento"));
 const DuvidasOrientacoes = lazy(() => import("@/pages/comunicacao/duvidas-orientacoes"));
 const ComunicacaoCartaEncantamento = lazy(() => import("@/pages/comunicacao/carta-encantamento"));
 const ExamesCliente = lazy(() => import("@/pages/exames-cliente"));
@@ -398,6 +399,11 @@ function Router() {
             
             <Route path="/comunicacao/gateways" component={ComunicacaoGateways} />
             <Route path="/comunicacao/mensageria" component={ComunicacaoMensageria} />
+            <Route path="/comunicacao/central-atendimento">
+              <CollaboratorGate>
+                <CentralAtendimento />
+              </CollaboratorGate>
+            </Route>
             <Route path="/comunicacao/duvidas-orientacoes">
               <CollaboratorGate>
                 <DuvidasOrientacoes />

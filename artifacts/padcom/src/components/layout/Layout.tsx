@@ -249,7 +249,7 @@ const navigation: NavEntry[] = [
     children: [
       { name: "Plataforma Gateway de Comunicação", href: "/comunicacao/gateways", icon: Network },
       { name: "Mensageria", href: "/comunicacao/mensageria", icon: MessageSquareText },
-      { name: "Dúvidas e Orientações", href: "/comunicacao/duvidas-orientacoes", icon: Library },
+      { name: "Central de Atendimento de Mensagens", href: "/comunicacao/central-atendimento", icon: Library },
       { name: "Carta de Encantamento", href: "/comunicacao/carta-encantamento", icon: Sparkles },
       { name: "Central de Lembretes", href: "/comunicacao/central-lembretes", icon: BellRing },
       { name: "Comunicação Digital", href: "/comunicacao/digital", icon: Smartphone },
@@ -258,7 +258,6 @@ const navigation: NavEntry[] = [
       { name: "Status WhatsApp", href: "/comunicacao/whatsapp-status", icon: MessageSquareText },
       { name: "WhatsApp por QR Code", href: "/comunicacao/whatsapp-qr", icon: MessageSquareText },
       { name: "Central de Auditoria", href: "/comunicacao/central-auditoria", icon: ShieldCheck },
-      { name: "Frases do Assistente", href: "/comunicacao/frases-assistente", icon: MessageSquareText },
       { name: "Guia Digital — Enviar ao Paciente", href: "/comunicacao/guia-paciente", icon: BookOpen },
       { name: "Painel de Domínios & Aliases", href: "/comunicacao/dominios", icon: Globe },
       { name: "Avatares — Motor de Voz", href: "/comunicacao/avatares", icon: Bot },

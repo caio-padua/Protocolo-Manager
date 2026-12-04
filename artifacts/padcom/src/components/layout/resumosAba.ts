@@ -68,6 +68,7 @@ export const RESUMO_ABA: Record<string, string> = {
   "/comunicacao/gateways": "Canais de envio de mensagens",
   "/comunicacao/mensageria": "Mensagens enviadas ao cliente",
   "/comunicacao/duvidas-orientacoes": "Dúvidas e orientações aos clientes",
+  "/comunicacao/central-atendimento": "Central de atendimento de mensagens",
   "/comunicacao/carta-encantamento": "Carta de boas-vindas ao cliente",
   "/comunicacao/central-lembretes": "Lembretes automáticos",
   "/comunicacao/digital": "Comunicação nos canais digitais",
