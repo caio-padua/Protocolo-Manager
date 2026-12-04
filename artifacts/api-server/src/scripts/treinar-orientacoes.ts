@@ -1,7 +1,8 @@
 /**
  * Treino das orientações (retroalimentação): cria orientações novas em rascunho, simula perguntas de clientes,
  * ensina apelidos (aliases) com as perguntas de treino e mede se acerta perguntas reservadas.
- * Uso: pnpm exec tsx src/scripts/treinar-orientacoes.ts [empresaId]
+ * Uso: pnpm exec tsx src/scripts/treinar-orientacoes.ts [empresaId] [documentos]
+ * Com o segundo argumento "documentos", treina só as perguntas sobre documentos emitidos e entrega.
  * Nunca aprova nem altera texto de resposta; só acrescenta apelidos e grava as simulações.
  */
 import { sql } from "drizzle-orm";
@@ -9,6 +10,7 @@ import { db, pool } from "@workspace/db";
 import { aplicarMigracaoAliases, avaliarPergunta, carregarParaBusca, adicionarAlias } from "../lib/orientacoes-aprendizado";
 import { ORIENTACOES_NOVAS } from "./dados/orientacoes-novas-simuladas";
 import { PERGUNTAS_SIMULADAS } from "./dados/perguntas-simuladas";
+import { PERGUNTAS_SIMULADAS_DOCUMENTOS } from "./dados/perguntas-simuladas-documentos";
 
 const empresaId = Number(process.argv[2] ?? 5);
 const lote = `sim-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
@@ -25,7 +27,8 @@ for (const o of ORIENTACOES_NOVAS) {
 
 type Linha = { pergunta: string; tema: string; treino: boolean };
 const linhas: Linha[] = [];
-for (const [tema, qs] of Object.entries(PERGUNTAS_SIMULADAS)) qs.forEach((pergunta, i) => linhas.push({ pergunta, tema, treino: i < qs.length - 2 }));
+const SO_DOCUMENTOS = process.argv[3] === "documentos";
+for (const [tema, qs] of Object.entries(SO_DOCUMENTOS ? PERGUNTAS_SIMULADAS_DOCUMENTOS : { ...PERGUNTAS_SIMULADAS, ...PERGUNTAS_SIMULADAS_DOCUMENTOS })) qs.forEach((pergunta, i) => linhas.push({ pergunta, tema, treino: i < qs.length - 2 }));
 
 async function ids(): Promise<Map<string, number>> {
   const r = await db.execute(sql`SELECT id, tema FROM orientacoes_aprovadas WHERE empresa_id=${empresaId} AND status IN ('aprovada','rascunho')`);
