@@ -2,6 +2,11 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import { sql } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { PNG } from "pngjs";
 import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
@@ -83,6 +88,18 @@ router.post("/ceo/empresas/:empresaId/nfse/pdf-previa", requireCollaborator, asy
     codigoServico: String(b.codigoServico ?? "04030"), descricaoServico: "Medicina e biomedicina", valorCentavos: valor, aliquota: aliq,
     discriminacao: String(b.discriminacao ?? ""), simulacao: true,
   }, car ? Buffer.from(car.conteudo) : null);
+  if (req.query.formato === "png") {
+    const dir = await mkdtemp(path.join(tmpdir(), "nfse-"));
+    try {
+      await writeFile(path.join(dir, "n.pdf"), pdf);
+      await promisify(execFile)("pdftoppm", ["-png", "-r", "150", "-singlefile", path.join(dir, "n.pdf"), path.join(dir, "n")]);
+      res.setHeader("Content-Type", "image/png");
+      res.send(await readFile(path.join(dir, "n.png")));
+    } catch {
+      res.status(500).json({ error: "Não foi possível desenhar a prévia da nota." });
+    } finally { await rm(dir, { recursive: true, force: true }); }
+    return;
+  }
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", 'inline; filename="previa-nfse.pdf"');
   res.send(pdf);

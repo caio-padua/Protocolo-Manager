@@ -5,8 +5,9 @@ import { Input } from "@/components/ui/input";
 import { mascaraReais, reaisDeTexto, textoDeReais } from "./pax-finance-ui";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import "../cadastros/locais/locais.css";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
 import { getCollabToken } from "@/lib/collab-auth";
 import { PaxterLogo } from "@/components/branding/PaxterLogo";
@@ -280,12 +281,13 @@ export default function LancadorNfse() {
   }
   // Prévia ao vivo: o mesmo PDF que será gerado, atualizado 0,6 s depois da última digitação.
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [ampliada, setAmpliada] = useState(false);
   const [pdfErro, setPdfErro] = useState<string>("");
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/pdf-previa`, {
+        const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/pdf-previa?formato=png`, {
           method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", ...authH() },
           body: JSON.stringify({ valorCentavos: Math.round((valueValid ? valueNum : 0.01) * 100), tomadorNome: client?.name ?? "(escolha o cliente)", tomadorDocumento: client?.cpf || null, tomadorEmail: client?.email || null, dataEmissao: effectiveDate, codigoServico: "04030", aliquotaPercentual: ISS_ALIQUOTA_SP, discriminacao: textoDaNota }),
         });
@@ -380,7 +382,7 @@ export default function LancadorNfse() {
               aria-pressed={origem === "payment"}
               className={[
                 "rounded-[8px] px-3 py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-all",
-                origem === "payment" ? "panel-3d panel-3d-active ring-2 ring-[#c2a05a]/70" : "bevel-3d",
+                "bevel-3d pax-escolha",
               ].join(" ")}
             >
               <Link2 className="w-4 h-4" /> Vincular a uma cobrança
@@ -391,7 +393,7 @@ export default function LancadorNfse() {
               aria-pressed={origem === "avulsa"}
               className={[
                 "rounded-[8px] px-3 py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-all",
-                origem === "avulsa" ? "panel-3d panel-3d-active ring-2 ring-[#c2a05a]/70" : "bevel-3d",
+                "bevel-3d pax-escolha",
               ].join(" ")}
             >
               <FileText className="w-4 h-4" /> Nota avulsa (por cliente)
@@ -422,30 +424,26 @@ export default function LancadorNfse() {
         {/* Cobranca (data-bind) — SEMPRE visivel (slot fixo). No modo avulsa fica desabilitada. */}
         <div className="space-y-1.5">
           <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Cobrança vinculada</label>
-          <Select value={paymentId} onValueChange={onPickPayment} disabled={origem !== "payment" || !client}>
-            <SelectTrigger className="bevel-3d h-11">
-              <SelectValue
-                placeholder={
-                  origem !== "payment"
-                    ? "Indisponível no modo avulsa"
-                    : !client
-                      ? "Escolha o cliente primeiro"
-                      : loadingPayments
-                        ? "Carregando cobranças..."
-                        : (payments || []).length === 0
-                          ? "Cliente sem cobranças"
-                          : "Selecione a cobrança"
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
+          {origem !== "payment" ? (
+            <p className="concave-3d px-3 py-2.5 text-[12px] text-muted-foreground">Indisponível no modo nota avulsa.</p>
+          ) : !client ? (
+            <p className="concave-3d px-3 py-2.5 text-[12px] text-muted-foreground">Escolha o cliente primeiro.</p>
+          ) : loadingPayments ? (
+            <p className="concave-3d px-3 py-2.5 text-[12px] text-muted-foreground">Carregando cobranças...</p>
+          ) : (payments || []).length === 0 ? (
+            <p className="concave-3d px-3 py-2.5 text-[12px] text-muted-foreground">Este cliente não tem cobranças.</p>
+          ) : (
+            <div className="grid max-h-56 gap-2 overflow-y-auto p-1">
               {(payments || []).map((p: Payment) => (
-                <SelectItem key={p.id} value={String(p.id)}>
-                  {brl(p.amount)} — {p.description || "sem descrição"} — {p.status}
-                </SelectItem>
+                <button key={p.id} type="button" aria-pressed={paymentId === String(p.id)} onClick={() => onPickPayment(String(p.id))}
+                  className="bevel-3d pax-escolha flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold">
+                  <span>{brl(p.amount)}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{p.description || "sem descrição"}</span>
+                  <span className="text-[10px] uppercase tracking-wider">{p.status}</span>
+                </button>
               ))}
-            </SelectContent>
-          </Select>
+            </div>
+          )}
           {origem === "payment" ? (
             <p className="text-[12px] text-muted-foreground">
               O valor e a descrição abaixo são preenchidos automaticamente a partir da cobrança.
@@ -558,12 +556,16 @@ export default function LancadorNfse() {
             <Button type="button" variant="outline" disabled={!client || importando} onClick={() => void carregarProtocolos()} className="btn-3d-soft h-11 text-[11px] font-bold uppercase tracking-[0.14em]">
               {importando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}Buscar protocolos do cliente
             </Button>
-            <Select value={protocoloId} onValueChange={setProtocoloId} disabled={protocolos.length === 0}>
-              <SelectTrigger className="bevel-3d h-11 flex-1 min-w-[220px]"><SelectValue placeholder={protocolos.length === 0 ? "Busque os protocolos primeiro" : "Escolha o protocolo"} /></SelectTrigger>
-              <SelectContent>
-                {protocolos.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.title}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            {protocolos.length === 0 ? (
+              <p className="concave-3d min-h-11 flex-1 min-w-[220px] px-3 py-3 text-[12px] text-muted-foreground">Busque os protocolos primeiro.</p>
+            ) : (
+              <div className="flex min-w-[220px] flex-1 flex-wrap gap-2">
+                {protocolos.map((p) => (
+                  <button key={p.id} type="button" aria-pressed={protocoloId === String(p.id)} onClick={() => setProtocoloId(String(p.id))}
+                    className="bevel-3d pax-escolha min-h-11 px-3 text-[11px] font-bold uppercase tracking-wider">{p.title}</button>
+                ))}
+              </div>
+            )}
             <Button type="button" disabled={!protocoloId} onClick={importarProtocolo} className="btn-3d h-11 text-[11px] font-bold uppercase tracking-[0.14em]">Importar para o corpo</Button>
           </div>
         </div>
@@ -571,18 +573,14 @@ export default function LancadorNfse() {
         {/* Servico municipal + ISS */}
         <div className="space-y-1.5">
           <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Serviço municipal (Lei Complementar 116/2003)</label>
-          <Select value={municipalCode} onValueChange={(v) => setMunicipalCode(v)}>
-            <SelectTrigger className="bevel-3d h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MUNICIPAL_SERVICES.map((m) => (
-                <SelectItem key={m.code} value={m.code}>
-                  {m.code} — {m.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {MUNICIPAL_SERVICES.map((m) => (
+              <button key={m.code} type="button" aria-pressed={municipalCode === m.code} onClick={() => setMunicipalCode(m.code)}
+                className="bevel-3d pax-escolha flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left text-[11px] font-black uppercase leading-tight tracking-wide">
+                <span className="shrink-0">{m.code}</span><span className="font-bold">{m.name}</span>
+              </button>
+            ))}
+          </div>
           <div className="concave-3d flex items-center gap-2 px-3 py-2 text-[12px] text-muted-foreground">
             <Info className="w-3.5 h-3.5 shrink-0" />
             ISS (Imposto Sobre Serviços) para serviço médico no município de São Paulo: <strong className="text-foreground">{ISS_ALIQUOTA_SP}%</strong>.
@@ -607,7 +605,7 @@ export default function LancadorNfse() {
         </Button>
         {/* Motor próprio da prefeitura: somente TESTE, nunca emite */}
         <div className="concave-3d p-3 space-y-2">
-          <p className="text-[11px] font-black uppercase tracking-wider text-primary">Teste na prefeitura de São Paulo (PADUMANN)</p>
+          <p className="text-[11px] font-black uppercase tracking-wider text-foreground">Teste na prefeitura de São Paulo (PADUMANN)</p>
           <p className="text-[11px] text-muted-foreground">Envia a nota ao ambiente de teste da prefeitura. Não emite nota real e não cobra nada.</p>
           <Button onClick={testarNaPrefeitura} disabled={!client || !valueValid || !descValid || testando} className="bevel-3d w-full h-10 text-[12px] font-bold uppercase tracking-[0.1em]">
             {testando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Receipt className="w-4 h-4 mr-2" />}
@@ -626,17 +624,20 @@ export default function LancadorNfse() {
 
       {/* PRÉVIA da nota: o texto aparece aqui enquanto você digita ou importa; carimbo sempre no fim do corpo */}
       <aside className="panel-3d-sub p-4 space-y-3 lg:sticky lg:top-4">
-        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary">Prévia da nota (simulação)</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-black uppercase tracking-[0.14em] text-foreground">Prévia da nota (simulação)</p>
+          <Button type="button" disabled={!pdfUrl} onClick={() => setAmpliada(true)} className="btn-3d-soft h-9 px-3 text-[11px] font-bold uppercase tracking-[0.1em]">Ampliar nota</Button>
+        </div>
         <div className="rounded-[4px] border border-neutral-400 bg-white shadow-inner" aria-label="Prévia da nota fiscal de São Paulo">
           {pdfUrl ? (
-            <iframe title="Prévia da nota" src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`} className="h-[640px] w-full rounded-[4px]" />
+            <img src={pdfUrl} alt="Nota fiscal de serviços de São Paulo (prévia)" className="block h-auto w-full rounded-[4px]" />
           ) : (
-            <p className="flex h-[640px] items-center justify-center px-6 text-center text-[12px] text-neutral-500">{pdfErro || "Montando a prévia da nota..."}</p>
+            <p className="flex aspect-[595/842] items-center justify-center px-6 text-center text-[12px] text-neutral-500">{pdfErro || "Montando a prévia da nota..."}</p>
           )}
         </div>
 
         <div className="concave-3d space-y-2 p-3">
-          <p className="text-[11px] font-black uppercase tracking-wider text-primary">Carimbo assinado (fim do corpo da nota)</p>
+          <p className="text-[11px] font-black uppercase tracking-wider text-foreground">Carimbo assinado (fim do corpo da nota)</p>
           <p className="text-[11px] text-muted-foreground">Imagem PNG, de preferência com fundo transparente. O carimbo anterior fica arquivado, nunca é apagado.</p>
           <div className="flex flex-wrap gap-2">
             <label className="btn-3d-soft inline-flex h-10 cursor-pointer items-center px-3 text-[11px] font-bold uppercase tracking-[0.1em]">
@@ -651,6 +652,14 @@ export default function LancadorNfse() {
       </aside>
       </div>
 
+      <Dialog open={ampliada} onOpenChange={setAmpliada}>
+        <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto p-4">
+          <DialogHeader><DialogTitle className="text-[13px] font-black uppercase tracking-[0.14em]">Nota fiscal — modelo ampliado</DialogTitle></DialogHeader>
+          {pdfUrl && <img src={pdfUrl} alt="Nota fiscal ampliada" className="block h-auto w-full rounded-[4px] border border-neutral-400 bg-white" />}
+        </DialogContent>
+      </Dialog>
+
+
       {/* RESULTADO — status REAL do Asaas */}
       {result && statusUi && (
         <section className="panel-3d p-5 space-y-4">
@@ -660,7 +669,7 @@ export default function LancadorNfse() {
             ) : (
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
             )}
-            <span className="text-[12px] font-semibold uppercase tracking-[0.12em]">Retorno do Asaas</span>
+            <span className="text-[12px] font-black uppercase tracking-[0.12em] text-foreground">Retorno do Asaas</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
