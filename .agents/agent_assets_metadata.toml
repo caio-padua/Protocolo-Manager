@@ -2006,3 +2006,17 @@ mtime_ms = 1796357870242
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b9310541-0a65-47f9-96db-67fbe2f9f4ba/d38e60e0-9c14-496e-a50b-045849edc842"
 storage_version_token = "1796357879759695"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "RJuLzgJnn0AqOHk-Hg-ax"
+uri = "file://generated-artifacts/central-atendimento.zip"
+type = "unspecified"
+title = "Dossiê da Central de Atendimento (zip)"
+description = "Documento completo, fluxo, organograma, 17 sugestões Kaizen e código-fonte central, para colar no Gemini e no ChatWork."
+logical_id = "f44b2cc6-cb42-4de4-8393-65a6b68ba668"
+content_hash = "sha256:20d20ddee13c283972c38eff170940893e0d7bd9d900894f2cb553cdf850a250"
+size = 68189
+mtime_ms = 1796393369945
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f44b2cc6-cb42-4de4-8393-65a6b68ba668/41f73e75-d05a-43f4-9090-165fbfaeb016"
+storage_version_token = "1796393377902088"
+content_type = "application/octet-stream"
