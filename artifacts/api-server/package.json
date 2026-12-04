@@ -62,6 +62,7 @@
     "qrcode": "^1.5.4",
     "rrule": "^2.8.1",
     "tesseract.js": "^7.0.0",
+    "xml-crypto": "^6.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {

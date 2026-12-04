@@ -34,6 +34,7 @@ const MUNICIPAL_SERVICES: Array<{ code: string; name: string }> = [
   { code: "4.08", name: "Fisioterapia, fonoaudiologia e terapia ocupacional" },
   { code: "4.06", name: "Enfermagem, inclusive serviços auxiliares" },
 ];
+const EMPRESA_PADUMANN_ID = 14; // primeira empresa com motor próprio de nota (fase de teste)
 const ISS_ALIQUOTA_SP = 2; // % — serviço médico no município de São Paulo
 
 type Origem = "payment" | "avulsa";
@@ -190,6 +191,44 @@ export default function LancadorNfse() {
     if (!p) return;
     const novo = textoDoProtocolo(p);
     setCorpoNota((atual) => (atual.trim() ? `${atual.trim()}\n${novo}` : novo));
+  }
+
+  // Motor próprio (prefeitura de São Paulo), fase de TESTE: nunca emite nota real.
+  const [testando, setTestando] = useState(false);
+  const [testePref, setTestePref] = useState<{ ok: boolean; texto: string } | null>(null);
+  async function testarNaPrefeitura() {
+    if (!client) return;
+    setTestando(true);
+    setTestePref(null);
+    try {
+      const token = getCollabToken();
+      const res = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/testar-prefeitura`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          valorCentavos: Math.round(valueNum * 100),
+          codigoServico: "04030", // São Paulo: 4030 = Medicina e biomedicina (comprovante do CCM da PADUMANN)
+          aliquotaPercentual: ISS_ALIQUOTA_SP,
+          tomadorNome: client.name,
+          tomadorDocumento: client.cpf || null,
+          tomadorEmail: client.email || null,
+          dataEmissao: effectiveDate,
+          discriminacao: corpoNota.trim() ? `${serviceDescription.trim()}\n${corpoNota.trim()}` : serviceDescription.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Falha no teste.");
+      if (data.pendencias?.length) { setTestePref({ ok: false, texto: `Falta: ${data.pendencias.join(" ")}` }); return; }
+      if (data.erroRede) { setTestePref({ ok: false, texto: `Sem conexão com a prefeitura: ${data.erroRede}` }); return; }
+      const ret = String(data.corpo || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+      const erros = [...ret.matchAll(/<Codigo>(\d+)<\/Codigo><Descricao>([^<]*)<\/Descricao>/g)].map((m) => `${m[1]}: ${m[2]}`);
+      const sucesso = /<Sucesso>true<\/Sucesso>/.test(ret);
+      setTestePref({ ok: sucesso, texto: sucesso ? "A prefeitura aceitou o teste. Nenhuma nota foi emitida." : erros.length ? erros.join("\n") : `Resposta inesperada (HTTP ${data.httpStatus}).` });
+    } catch (err) {
+      setTestePref({ ok: false, texto: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setTestando(false);
+    }
   }
 
   async function launch() {
@@ -494,6 +533,18 @@ export default function LancadorNfse() {
           {launching ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Receipt className="w-4 h-4 mr-2" />}
           {launching ? "Enviando ao Asaas..." : "Agendar NFS-e"}
         </Button>
+        {/* Motor próprio da prefeitura: somente TESTE, nunca emite */}
+        <div className="concave-3d p-3 space-y-2">
+          <p className="text-[11px] font-black uppercase tracking-wider text-primary">Teste na prefeitura de São Paulo (PADUMANN)</p>
+          <p className="text-[11px] text-muted-foreground">Envia a nota ao ambiente de teste da prefeitura. Não emite nota real e não cobra nada.</p>
+          <Button onClick={testarNaPrefeitura} disabled={!client || !valueValid || !descValid || testando} className="bevel-3d w-full h-10 text-[12px] font-bold uppercase tracking-[0.1em]">
+            {testando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Receipt className="w-4 h-4 mr-2" />}
+            {testando ? "Testando na prefeitura..." : "Testar na prefeitura (sem emitir)"}
+          </Button>
+          {testePref && (
+            <p role="status" className={`whitespace-pre-line text-[12px] ${testePref.ok ? "text-emerald-600" : "text-amber-600 dark:text-amber-400"}`}>{testePref.texto}</p>
+          )}
+        </div>
         {origem === "payment" && client && !payment && (
           <p className="text-[12px] text-amber-600 dark:text-amber-400 text-center">
             Selecione a cobrança a vincular (ou use o modo "Nota avulsa").

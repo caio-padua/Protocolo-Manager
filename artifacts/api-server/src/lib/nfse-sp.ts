@@ -75,15 +75,12 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const reais = (c: number) => (c / 100).toFixed(2);
 
 /** XML do pedido de envio de um RPS (sem a assinatura XML do lote, que é feita no envio). */
-export function xmlPedidoRps(e: RpsEntrada, assinatura: string): string {
+export function xmlRpsFragmento(e: RpsEntrada, assinatura: string, xmlnsVazio = false): string {
   const doc = dig(e.tomadorDocumento);
   const tomador = doc
     ? `<CPFCNPJTomador>${doc.length === 11 ? `<CPF>${doc}</CPF>` : `<CNPJ>${doc}</CNPJ>`}</CPFCNPJTomador>`
     : "";
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<PedidoEnvioRPS xmlns="http://www.prefeitura.sp.gov.br/nfe">
-  <Cabecalho Versao="1"><CPFCNPJRemetente><CNPJ>${dig(e.cnpjPrestador)}</CNPJ></CPFCNPJRemetente></Cabecalho>
-  <RPS>
+  return `  <RPS${xmlnsVazio ? ' xmlns=""' : ""}>
     <Assinatura>${assinatura}</Assinatura>
     <ChaveRPS><InscricaoPrestador>${dig(e.inscricaoPrestador)}</InscricaoPrestador><SerieRPS>${esc(e.serie)}</SerieRPS><NumeroRPS>${e.numero}</NumeroRPS></ChaveRPS>
     <TipoRPS>RPS</TipoRPS>
@@ -100,6 +97,15 @@ export function xmlPedidoRps(e: RpsEntrada, assinatura: string): string {
     ${e.tomadorEmail ? `<EmailTomador>${esc(e.tomadorEmail)}</EmailTomador>` : ""}
     <Discriminacao>${esc(e.discriminacao)}</Discriminacao>
   </RPS>
+`;
+}
+
+/** XML do pedido de envio de um único RPS (prévia). */
+export function xmlPedidoRps(e: RpsEntrada, assinatura: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<PedidoEnvioRPS xmlns="http://www.prefeitura.sp.gov.br/nfe">
+  <Cabecalho Versao="1"><CPFCNPJRemetente><CNPJ>${dig(e.cnpjPrestador)}</CNPJ></CPFCNPJRemetente></Cabecalho>
+${xmlRpsFragmento(e, assinatura)}
 </PedidoEnvioRPS>
 `;
 }
