@@ -202,4 +202,5 @@
 - [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp+Telegram+e-mail.
 - [Aliases e retroalimentação das orientações](orientacoes-aliases-retroalimentacao.md) — apelidos, simulação, lacunas; casamento por palavras limita inéditas.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
-- [Marca PAXTER/PADAXOR](paxter-marca-indice.md) — logo, wordmark, lockup e iluminação oficiais.
+- [Central: catálogo, ações, homologação](central-homologacao-real.md) — envio só com aceite do provedor; NFS-e só via notas_fiscais; menu em camadas.
+- [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
