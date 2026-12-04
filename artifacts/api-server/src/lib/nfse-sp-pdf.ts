@@ -1,19 +1,30 @@
 /**
- * Cópia ilustrativa da NFS-e de São Paulo em PDF (layout inspirado na nota oficial), com o CARIMBO ao final
- * do corpo da nota. É uma PRÉVIA/cópia da clínica: não substitui o PDF oficial emitido pela prefeitura.
+ * Cópia da NFS-e de São Paulo em PDF, reproduzindo o layout do modelo oficial da prefeitura (cabeçalho com brasão,
+ * Prestador, Tomador, Intermediário, Discriminação, Valor total, tributos, Outras informações), com o CARIMBO ao
+ * final do corpo da nota. É uma cópia/prévia da clínica: não substitui o PDF oficial emitido pela prefeitura.
+ * Coordenadas em "unidades do modelo" (largura 668), convertidas para a página A4.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import fs from "node:fs";
+import path from "node:path";
+import { PDFDocument, StandardFonts, rgb, degrees, type PDFFont } from "pdf-lib";
 
 export type DadosNotaPdf = {
   prestador: { nome: string; cnpj: string; ccm: string; endereco: string; municipio: string; email: string };
-  tomador: { nome: string; documento: string; email: string };
-  numero: string; emissao: string; codigoVerificacao: string;
+  tomador: { nome: string; documento: string; email: string; endereco?: string };
+  numero: string; emissao: string; hora?: string; codigoVerificacao: string;
   codigoServico: string; descricaoServico: string; valorCentavos: number; aliquota: number;
   discriminacao: string; simulacao: boolean;
 };
 
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const limpa = (t: string) => t.replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g, "?");
+
+function lerAsset(nome: string): Buffer | null {
+  for (const base of [path.join(__dirname, "assets"), path.join(__dirname, "../assets"), path.join(__dirname, "../../assets")]) {
+    try { return fs.readFileSync(path.join(base, nome)); } catch { /* tenta o próximo */ }
+  }
+  return null;
+}
 
 function quebra(texto: string, font: PDFFont, size: number, largura: number): string[] {
   const linhas: string[] = [];
@@ -30,75 +41,141 @@ function quebra(texto: string, font: PDFFont, size: number, largura: number): st
 
 export async function gerarPdfNota(d: DadosNotaPdf, carimbo: Buffer | null): Promise<Buffer> {
   const pdf = await PDFDocument.create();
-  const page: PDFPage = pdf.addPage([595.28, 841.89]);
+  pdf.setTitle("NFS-e - cópia ilustrativa");
+  const PW = 595.28, PH = 841.89, MX = 20, MT = 22;
+  const page = pdf.addPage([PW, PH]);
   const f = await pdf.embedFont(StandardFonts.Helvetica);
   const b = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const M = 36, W = 595.28 - 2 * M;
-  const cinza = rgb(0.93, 0.93, 0.93), linha = rgb(0.2, 0.2, 0.2);
-  let y = 841.89 - M;
+  const S = (PW - 2 * MX) / 664;          // escala do modelo
+  const X = (x: number) => MX + (x - 2) * S;
+  const Y = (y: number) => PH - MT - y * S;
+  const preto = rgb(0, 0, 0);
 
-  const txt = (t: string, x: number, yy: number, s = 9, bold = false) => page.drawText(limpa(t), { x, y: yy, size: s, font: bold ? b : f, color: rgb(0, 0, 0) });
-  const caixa = (yTopo: number, h: number, titulo?: string) => {
-    page.drawRectangle({ x: M, y: yTopo - h, width: W, height: h, borderColor: linha, borderWidth: 0.7 });
-    if (titulo) { page.drawRectangle({ x: M, y: yTopo - 14, width: W, height: 14, color: cinza, borderColor: linha, borderWidth: 0.7 }); txt(titulo, M + 6, yTopo - 10.5, 8, true); }
+  const linha = (x1: number, y1: number, x2: number, y2: number, w = 1) =>
+    page.drawLine({ start: { x: X(x1), y: Y(y1) }, end: { x: X(x2), y: Y(y2) }, thickness: w * S * 1.1, color: preto });
+  const t = (txt: string, x: number, y: number, size: number, bold = false) =>
+    page.drawText(limpa(txt), { x: X(x), y: Y(y), size: size * S, font: bold ? b : f, color: preto });
+  const tc = (txt: string, x1: number, x2: number, y: number, size: number, bold = false) => {
+    const w = (bold ? b : f).widthOfTextAtSize(limpa(txt), size * S) / S;
+    t(txt, x1 + (x2 - x1 - w) / 2, y, size, bold);
+  };
+  const tr = (txt: string, xDir: number, y: number, size: number, bold = false) => {
+    const w = (bold ? b : f).widthOfTextAtSize(limpa(txt), size * S) / S;
+    t(txt, xDir - w, y, size, bold);
   };
 
-  // Cabeçalho
-  caixa(y, 62);
-  txt("PREFEITURA DO MUNICIPIO DE SAO PAULO", M + 90, y - 18, 11, true);
-  txt("SECRETARIA MUNICIPAL DA FAZENDA", M + 90, y - 32, 9);
-  txt("NOTA FISCAL DE SERVICOS ELETRONICA - NFS-e", M + 90, y - 48, 10, true);
-  page.drawRectangle({ x: M + 12, y: y - 52, width: 62, height: 42, borderColor: linha, borderWidth: 0.7 });
-  txt("SP", M + 33, y - 38, 16, true);
-  const xr = M + W - 150;
-  txt("Numero da Nota", xr, y - 14, 7); txt(d.numero, xr, y - 25, 10, true);
-  txt("Emissao", xr, y - 37, 7); txt(d.emissao, xr, y - 47, 9, true);
-  txt("Cod. verificacao", xr, y - 56, 6.5); txt(d.codigoVerificacao, xr + 62, y - 56, 7, true);
-  y -= 62;
+  const L = 2, R = 666;
+  let y = 0;
 
-  // Prestador
-  caixa(y, 84, "PRESTADOR DE SERVICOS"); 
-  txt(d.prestador.nome, M + 6, y - 28, 9, true);
-  txt(`CPF/CNPJ: ${d.prestador.cnpj}     Inscricao Municipal: ${d.prestador.ccm}`, M + 6, y - 41);
-  txt(`Endereco: ${d.prestador.endereco}`, M + 6, y - 54);
-  txt(`Municipio: ${d.prestador.municipio}     E-mail: ${d.prestador.email}`, M + 6, y - 67);
-  y -= 84;
+  // Marca d'água diagonal
+  if (d.simulacao) {
+    page.drawText("SIMULAÇÃO", { x: X(120), y: Y(780), size: 120 * S, font: b, color: rgb(0.8, 0.8, 0.8), opacity: 0.35, rotate: degrees(52) });
+  }
 
-  // Tomador
-  caixa(y, 58, "TOMADOR DE SERVICOS");
-  txt(d.tomador.nome, M + 6, y - 28, 9, true);
-  txt(`CPF/CNPJ: ${d.tomador.documento || "nao informado"}`, M + 6, y - 41);
-  txt(`E-mail: ${d.tomador.email || "nao informado"}`, M + 6, y - 53);
-  y -= 58;
+  // 1. Cabeçalho
+  const hH = 98;
+  page.drawRectangle({ x: X(L), y: Y(y + hH), width: (R - L) * S, height: hH * S, borderColor: preto, borderWidth: 1.2 * S });
+  const brasao = lerAsset("brasao-sp.png");
+  if (brasao) { const img = await pdf.embedPng(brasao); page.drawImage(img, { x: X(14), y: Y(y + 90), width: 56 * S, height: 71 * S }); }
+  tc("PREFEITURA DO MUNICÍPIO DE SÃO PAULO", 70, 530, y + 30, 19, true);
+  tc("SECRETARIA MUNICIPAL DA FAZENDA", 70, 530, y + 54, 13, true);
+  tc("NOTA FISCAL ELETRÔNICA DE SERVIÇOS - NFS-e", 70, 530, y + 82, 16, true);
+  linha(530, y, 530, y + hH);
+  linha(530, y + 33, R, y + 33, 0.8); linha(530, y + 66, R, y + 66, 0.8);
+  t("Número da Nota", 535, y + 11, 9.5); tc(d.numero, 530, R, y + 28, 14, true);
+  t("Data e Hora de Emissão", 535, y + 44, 9.5); tc(`${d.emissao}${d.hora ? " " + d.hora : ""}`, 530, R, y + 60, 12, true);
+  t("Código de Verificação", 535, y + 77, 9.5); tc(d.codigoVerificacao, 530, R, y + 93, 12, true);
+  y += hH;
 
-  // Discriminação (com carimbo no fim)
-  const corpoTop = y;
-  const corpoH = 330;
-  caixa(corpoTop, corpoH, "DISCRIMINACAO DOS SERVICOS");
-  const linhas = quebra(d.discriminacao, f, 9, W - 14);
-  let ty = corpoTop - 28;
-  const limite = carimbo ? corpoTop - corpoH + 100 : corpoTop - corpoH + 10;
-  for (const l of linhas) { if (ty < limite) { txt("(texto continua...)", M + 6, ty, 8); break; } txt(l, M + 6, ty); ty -= 11.5; }
+  const secao = (titulo: string, h: number) => {
+    page.drawRectangle({ x: X(L), y: Y(y + h), width: (R - L) * S, height: h * S, borderColor: preto, borderWidth: 1.2 * S });
+    tc(titulo, L, R, y + 21, 14, true);
+  };
+  const rot = (rotulo: string, valor: string, x: number, yy: number, bold = true) => {
+    t(rotulo, x, yy, 11);
+    const w = f.widthOfTextAtSize(limpa(rotulo + " "), 11 * S) / S;
+    t(valor, x + w, yy, 11, bold);
+  };
+
+  // 2. Prestador
+  secao("PRESTADOR DE SERVIÇOS", 118);
+  rot("CPF/CNPJ:", d.prestador.cnpj, 100, y + 44); rot("Inscrição Municipal:", d.prestador.ccm, 440, y + 44);
+  rot("Nome/Razão Social:", d.prestador.nome, 100, y + 64);
+  rot("Endereço:", d.prestador.endereco, 100, y + 84);
+  rot("Município:", d.prestador.municipio, 100, y + 104); rot("E-mail:", d.prestador.email, 280, y + 104);
+  y += 118;
+
+  // 3. Tomador
+  secao("TOMADOR DE SERVIÇOS", 112);
+  rot("Nome/Razão Social:", d.tomador.nome, 10, y + 44);
+  rot("CPF/CNPJ:", d.tomador.documento || "----", 10, y + 64); rot("Inscrição Municipal:", "----", 400, y + 64, false);
+  rot("Endereço:", d.tomador.endereco || "", 10, y + 84);
+  rot("Município:", "", 10, y + 104); rot("E-mail:", d.tomador.email || "", 280, y + 104);
+  y += 112;
+
+  // 4. Intermediário
+  secao("INTERMEDIÁRIO DE SERVIÇOS", 46);
+  rot("CPF/CNPJ:", "----", 10, y + 38, false); rot("Nome/Razão Social:", "----", 170, y + 38, false);
+  y += 46;
+
+  // 5. Discriminação (carimbo ao final)
+  const dH = 300;
+  page.drawRectangle({ x: X(L), y: Y(y + dH), width: (R - L) * S, height: dH * S, borderColor: preto, borderWidth: 1.2 * S });
+  tc("DISCRIMINAÇÃO DOS SERVIÇOS", L, R, y + 21, 14, true);
+  const linhas = quebra(d.discriminacao, f, 11 * S, (R - L - 20) * S);
+  let ty = y + 46;
+  const limite = y + dH - (carimbo ? 105 : 12);
+  for (const l of linhas) {
+    if (ty > limite) { t("(texto continua...)", 10, ty, 11); break; }
+    t(l, 10, ty, 11); ty += 15;
+  }
   if (carimbo) {
     const img = await pdf.embedPng(carimbo);
-    const escala = Math.min(150 / img.width, 80 / img.height);
-    const w = img.width * escala, h = img.height * escala;
-    page.drawImage(img, { x: M + 10, y: corpoTop - corpoH + 10, width: w, height: h });
+    const esc = Math.min(210 / img.width, 95 / img.height);
+    page.drawImage(img, { x: X(14), y: Y(y + dH - 8), width: img.width * esc * 0.9, height: img.height * esc * 0.9 });
   }
-  y -= corpoH;
+  y += dH;
 
-  // Valores
-  caixa(y, 24); txt("VALOR TOTAL DO SERVICO", M + 6, y - 15, 9, true); txt(`R$ ${brl(d.valorCentavos)}`, M + W - 90, y - 15, 11, true);
-  y -= 24;
-  caixa(y, 54, "TRIBUTOS");
+  // 6. Valor total
+  page.drawRectangle({ x: X(L), y: Y(y + 28), width: (R - L) * S, height: 28 * S, borderColor: preto, borderWidth: 1.2 * S });
+  tc(`VALOR TOTAL DA NOTA = R$ ${brl(d.valorCentavos)}`, L, R, y + 20, 15, true);
+  y += 28;
+
+  // 7. Tributos federais
+  const celulas = (rotulos: string[], valores: string[], h: number, wBold = true) => {
+    const w = (R - L) / rotulos.length;
+    page.drawRectangle({ x: X(L), y: Y(y + h), width: (R - L) * S, height: h * S, borderColor: preto, borderWidth: 1 * S });
+    rotulos.forEach((r, i) => {
+      const x1 = L + i * w, x2 = x1 + w;
+      if (i > 0) linha(x1, y, x1, y + h, 0.8);
+      tc(r, x1, x2, y + 13, rotulos.length === 5 && r.length > 24 ? 8.5 : 10);
+      tc(valores[i], x1, x2, y + h - 6, 11, wBold);
+    });
+    y += h;
+  };
+  celulas(["INSS (R$)", "IRRF (R$)", "CSLL (R$)", "COFINS (R$)", "PIS/PASEP (R$)"], ["-", "-", "-", "-", "-"], 38);
+
+  // 8. Código do serviço
+  page.drawRectangle({ x: X(L), y: Y(y + 40), width: (R - L) * S, height: 40 * S, borderColor: preto, borderWidth: 1 * S });
+  t("Código do Serviço", 6, y + 12, 9.5);
+  t(`${d.codigoServico} - ${d.descricaoServico}`, 6, y + 30, 11, true);
+  y += 40;
+
+  // 9. Deduções, base, alíquota, ISS, crédito
   const iss = Math.round(d.valorCentavos * d.aliquota);
-  txt(`Codigo do servico: ${d.codigoServico} - ${d.descricaoServico}`, M + 6, y - 28);
-  txt(`Base de calculo: R$ ${brl(d.valorCentavos)}    Aliquota: ${(d.aliquota * 100).toFixed(2).replace(".", ",")}%    Valor do ISS: R$ ${brl(iss)}`, M + 6, y - 41);
-  y -= 54;
+  celulas(["Valor Total das Deduções (R$)", "Base de Cálculo (R$)", "Alíquota (%)", "Valor do ISS (R$)", "Crédito (R$)"],
+    ["0,00", brl(d.valorCentavos), (d.aliquota * 100).toFixed(2).replace(".", ",") + "%", brl(iss), "0,00"], 40);
 
-  if (d.simulacao) {
-    page.drawText("SIMULACAO - SEM VALOR FISCAL", { x: 130, y: 300, size: 26, font: b, color: rgb(0.85, 0.2, 0.2), opacity: 0.18, rotate: { type: "degrees" as never, angle: 28 } as never });
-  }
-  txt("Copia ilustrativa gerada pelo PaxMed. O documento fiscal valido e o emitido pela Prefeitura de Sao Paulo.", M, 30, 7);
+  // 10. Município da prestação etc.
+  celulas(["Município da Prestação do Serviço", "Número Inscrição da Obra", "Valor Aproximado dos Tributos / Fonte"], ["São Paulo", "-", "-"], 38, false);
+
+  // 11. Outras informações
+  secao("OUTRAS INFORMAÇÕES", 84);
+  const info = "(1) Esta NFS-e foi emitida com respaldo na Lei nº 14.097/2005; (2) O crédito gerado estará disponível somente após o recolhimento do ISS desta NFS-e; (3) Data de vencimento do ISS desta NFS-e: dia 10 do mês seguinte.";
+  let iy = y + 40;
+  for (const l of quebra(info, f, 10.5 * S, (R - L - 16) * S)) { t(l, 8, iy, 10.5); iy += 14; }
+  y += 84;
+
+  page.drawText(limpa(d.simulacao ? "Cópia ilustrativa gerada pelo PaxMed, sem valor fiscal. O documento válido é o emitido pela Prefeitura de São Paulo." : "Cópia gerada pelo PaxMed."), { x: MX, y: 10, size: 7, font: f, color: rgb(0.3, 0.3, 0.3) });
   return Buffer.from(await pdf.save());
 }

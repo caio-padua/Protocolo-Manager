@@ -77,9 +77,9 @@ router.post("/ceo/empresas/:empresaId/nfse/pdf-previa", requireCollaborator, asy
   const dataIso = typeof b.dataEmissao === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dataEmissao) ? b.dataEmissao : new Date().toISOString().slice(0, 10);
   const car = b.comCarimbo === false ? null : await carimboAtivo(id);
   const pdf = await gerarPdfNota({
-    prestador: { nome: emp.nome, cnpj: fmtCnpj, ccm, endereco: emp.endereco ?? "", municipio: "Sao Paulo - SP", email: emp.email ?? "" },
+    prestador: { nome: emp.nome, cnpj: fmtCnpj, ccm, endereco: emp.endereco ?? "", municipio: "São Paulo      UF: SP", email: emp.email ?? "" },
     tomador: { nome: String(b.tomadorNome ?? ""), documento: fmtDoc, email: String(b.tomadorEmail ?? "") },
-    numero: "00000001", emissao: dataIso.split("-").reverse().join("/"), codigoVerificacao: "SIMULACAO",
+    numero: "00000001", emissao: dataIso.split("-").reverse().join("/"), hora: "00:00:00", codigoVerificacao: "SIMULAÇÃO",
     codigoServico: String(b.codigoServico ?? "04030"), descricaoServico: "Medicina e biomedicina", valorCentavos: valor, aliquota: aliq,
     discriminacao: String(b.discriminacao ?? ""), simulacao: true,
   }, car ? Buffer.from(car.conteudo) : null);
