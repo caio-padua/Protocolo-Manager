@@ -13,7 +13,14 @@ export async function fonteAtendimentoAindaAutorizada(
   const atual = modo.rows[0] as { modo: string; motivo: string; alterado_por: number | null } | undefined;
   if (atual?.modo === "humano" &&
     (!plano.pausa || atual.motivo !== plano.pausa || atual.alterado_por !== null)) return false;
-  if (plano.orientacaoId) {
+  if (plano.orientacoesUsadas?.length) {
+    // Resposta composta (variáveis ou várias perguntas): cada modelo aprovado precisa continuar vigente e idêntico.
+    for (const u of plano.orientacoesUsadas) {
+      const r = await exec.execute(sql`SELECT id FROM orientacoes_aprovadas WHERE id=${u.id}
+        AND empresa_id=${e.empresaId} AND status='aprovada' AND resposta=${u.modelo}`);
+      if (!r.rows.length) return false;
+    }
+  } else if (plano.orientacaoId) {
     const r = await exec.execute(sql`SELECT id FROM orientacoes_aprovadas WHERE id=${plano.orientacaoId}
       AND empresa_id=${e.empresaId} AND status='aprovada' AND resposta=${plano.resposta}`);
     if (!r.rows.length) return false;

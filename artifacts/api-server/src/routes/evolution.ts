@@ -5,6 +5,7 @@
  * são separadas do tráfego recebido e nunca fingem ser mensagens da pessoa.
  */
 import { formatarSaidaHelenaDoBanco } from "../lib/helena-formatador";
+import { lerConfigClinica, registrarDecisaoDoPlano } from "../lib/atendimento-central-store";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, pool } from "@workspace/db";
 import { getSecret, getSecretStatus } from "../lib/secure-settings";
@@ -244,6 +245,7 @@ async function processarEntradaEvolutionNucleo(p: {
     }
     await pool.query(`UPDATE evolution_mensagens SET plano_atendimento=$3::jsonb,desfecho_atendimento=$4
       WHERE id=$1 AND empresa_id=$2`,[p.mensagemId,p.empresaId,JSON.stringify(plano),plano.desfecho]);
+    await registrarDecisaoDoPlano(entrada, plano);
     if (plano.pausa) {
       await pool.query(
         `INSERT INTO telegram_atendimento (cliente_id, modo, motivo, alterado_por)
@@ -327,7 +329,7 @@ async function processarEntradaEvolutionNucleo(p: {
         [p.mensagemId, p.empresaId]);
       return;
     }
-    const enviado = await enviarUma(p.empresaId, p.telefone, await formatarSaidaHelenaDoBanco(plano.resposta, plano), "motor_evolution", null,
+    const enviado = await enviarUma(p.empresaId, p.telefone, await formatarSaidaHelenaDoBanco(plano.resposta, plano, {assinaturaClinica:(await lerConfigClinica(p.empresaId).catch(()=>null))?.assinatura ?? null}), "motor_evolution", null,
       {clienteId:p.clienteId,mensagemOrigemId:p.mensagemId});
     const dados = enviado.corpo as { ok?: boolean };
     if (dados.ok && plano.documento?.acao === "ofertar_reenvio") await marcarOfertaReenvioEntregue(entrada);
@@ -819,7 +821,7 @@ export async function recuperarEnviosPendentesEvolution(limite = 10, esperaSegun
         await pool.query(`UPDATE evolution_mensagens SET processamento='autorizacao_revogada',atualizado_em=NOW() WHERE id=$1`, [l.id]);
         continue;
       }
-      const env = await enviarUma(l.empresa_id, l.contato, await formatarSaidaHelenaDoBanco(plano.resposta as string, plano), "motor_evolution", null,
+      const env = await enviarUma(l.empresa_id, l.contato, await formatarSaidaHelenaDoBanco(plano.resposta as string, plano, {assinaturaClinica:(await lerConfigClinica(Number(l.empresa_id)).catch(()=>null))?.assinatura ?? null}), "motor_evolution", null,
         { clienteId: Number(l.cliente_id), mensagemOrigemId: Number(l.id) });
       const ok = Boolean(env.corpo.ok);
       const naoEnviado = !ok && (!env.corpo.id || env.corpo.status === "falha");

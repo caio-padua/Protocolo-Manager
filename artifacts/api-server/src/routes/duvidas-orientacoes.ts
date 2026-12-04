@@ -9,6 +9,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { verifyCollaboratorToken } from "../lib/collaborator-auth";
 import { listarLacunas, sugerirOrientacao, adicionarAlias } from "../lib/orientacoes-aprendizado";
+import { garantirCentral, lerConfigClinica, resumoCentral, salvarConfigClinica, variaveisDaClinica } from "../lib/atendimento-central-store";
+import { VARIAVEIS_OFICIAIS, variaveisDesconhecidas } from "../lib/atendimento-deterministico";
 import { LIMITE_RESPOSTA, LIMITE_TOM, CATEGORIAS, validarCategoria, normalizarQuebras, marcadoresPendentes } from "../lib/orientacao-texto";
 import { lerConfigAtendimento, pausarParaHumano, devolverParaIA } from "../lib/atendimento-telegram-store";
 
@@ -172,7 +174,7 @@ router.post("/duvidas-orientacoes/:id/aliases", async (req, res): Promise<void> 
 router.get("/duvidas-orientacoes", async (req, res): Promise<void> => {
   const q = await resolverQuem(req, res);
   if (!q) return;
-  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo AS "perguntasExemplo", aliases, resposta, categoria, subcategoria, status, aprovado_por AS "aprovadoPor", aprovado_em AS "aprovadoEm", atualizado_em AS "atualizadoEm"
+  const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo AS "perguntasExemplo", aliases, resposta, categoria, subcategoria, assunto, tipo_intencao AS "tipoIntencao", prioridade, anexos, status, aprovado_por AS "aprovadoPor", aprovado_em AS "aprovadoEm", atualizado_em AS "atualizadoEm"
     FROM orientacoes_aprovadas WHERE empresa_id = ${q.empresaId} ORDER BY status, id DESC`);
   res.json({ orientacoes: r.rows, podeAprovar: q.medico, categorias: CATEGORIAS, clinica: await nomeDaClinica(q.empresaId) });
 });
@@ -183,7 +185,7 @@ router.post("/duvidas-orientacoes", async (req, res): Promise<void> => {
   const v = validar(req.body);
   if (typeof v === "string") { res.status(400).json({ error: v }); return; }
   const r = await db.execute(sql`INSERT INTO orientacoes_aprovadas (empresa_id, tema, perguntas_exemplo, resposta, criado_por, categoria, subcategoria, aliases)
-    VALUES (${q.empresaId}, ${v.tema}, ${v.perguntasExemplo}, ${v.resposta}, ${q.professionalId}, ${v.cat?.categoria ?? null}, ${v.cat?.subcategoria ?? null}, ${v.aliases ?? []}::text[]) RETURNING id`);
+    VALUES (${q.empresaId}, ${v.tema}, ${v.perguntasExemplo}, ${v.resposta}, ${q.professionalId}, ${v.cat?.categoria ?? null}, ${v.cat?.subcategoria ?? null}, ${aliasesSql(v.aliases ?? [])}) RETURNING id`);
   res.status(201).json({ id: Number((r.rows[0] as { id: number | string }).id), status: "rascunho" });
 });
 
@@ -237,6 +239,68 @@ router.post("/duvidas-orientacoes/:id/inativar", async (req, res): Promise<void>
   const r = await db.execute(sql`UPDATE orientacoes_aprovadas SET status='inativa', atualizado_em=NOW() WHERE id=${id} AND empresa_id=${q.empresaId} RETURNING id`);
   if (r.rows.length === 0) { res.status(404).json({ error: "orientação não encontrada" }); return; }
   res.json({ ok: true });
+});
+
+/* ── Central determinística: configuração institucional por clínica, classificação e resumo ── */
+router.get("/duvidas-orientacoes/central/config", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  const [config, variaveis] = await Promise.all([lerConfigClinica(q.empresaId), variaveisDaClinica(q.empresaId)]);
+  res.json({ config, variaveis, variaveisOficiais: VARIAVEIS_OFICIAIS });
+});
+
+router.put("/duvidas-orientacoes/central/config", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  if (!q.medico) { res.status(403).json({ error: "Somente médico altera a configuração da central." }); return; }
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const t = (v: unknown) => (typeof v === "string" ? v : null);
+  if (b.linkMapa != null && t(b.linkMapa) && !/^https:\/\/\S+$/.test((t(b.linkMapa) ?? "").trim())) { res.status(400).json({ error: "Link do mapa deve começar com https://" }); return; }
+  const curriculo = t(b.curriculoMedico);
+  if (curriculo) {
+    const desc = variaveisDesconhecidas(curriculo);
+    if (desc.length) { res.status(422).json({ error: `Variáveis desconhecidas: ${desc.join(", ")}` }); return; }
+  }
+  await salvarConfigClinica(q.empresaId, {
+    medicoTitular: t(b.medicoTitular), assinatura: t(b.assinatura), equipe: t(b.equipe), telefone: t(b.telefone),
+    linkMapa: t(b.linkMapa), curriculoMedico: curriculo, iaClassificacaoHabilitada: b.iaClassificacaoHabilitada === true,
+  }, q.professionalId);
+  res.json({ ok: true });
+});
+
+router.put("/duvidas-orientacoes/:id/classificacao", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  const id = idDe(req);
+  if (!id) { res.status(400).json({ error: "id inválido" }); return; }
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const assunto = typeof b.assunto === "string" && b.assunto.trim() ? b.assunto.trim().slice(0, 60) : null;
+  const tipo = typeof b.tipoIntencao === "string" && b.tipoIntencao.trim() ? b.tipoIntencao.trim().slice(0, 60) : null;
+  const prioridade = Number.isInteger(b.prioridade) && (b.prioridade as number) >= 1 && (b.prioridade as number) <= 1000 ? (b.prioridade as number) : 100;
+  const anexos = Array.isArray(b.anexos) ? b.anexos.filter((a): a is { tipo: string; referencia: string } =>
+    typeof a?.tipo === "string" && typeof a?.referencia === "string").slice(0, 10) : [];
+  await garantirCentral();
+  // Classificação não altera o texto aprovado; por isso não derruba a aprovação.
+  const r = await db.execute(sql`UPDATE orientacoes_aprovadas SET assunto=${assunto}, tipo_intencao=${tipo}, prioridade=${prioridade},
+      anexos=${JSON.stringify(anexos)}::jsonb, atualizado_em=NOW() WHERE id=${id} AND empresa_id=${q.empresaId} RETURNING id`);
+  if (!r.rows.length) { res.status(404).json({ error: "orientação não encontrada" }); return; }
+  res.json({ ok: true });
+});
+
+router.get("/duvidas-orientacoes/central/resumo", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  res.json(await resumoCentral(q.empresaId, Math.min(365, Math.max(1, Number(req.query.dias) || 30))));
+});
+
+router.get("/duvidas-orientacoes/central/decisoes", async (req, res): Promise<void> => {
+  const q = await resolverQuem(req, res);
+  if (!q) return;
+  await garantirCentral();
+  const r = await db.execute(sql`SELECT id,canal,mensagem_ref AS "mensagemRef",regra,alias_usado AS "aliasUsado",orientacao_ids AS "orientacaoIds",
+    perguntas,assunto,ia_usada AS "iaUsada",motivo,criado_em AS "criadoEm" FROM atendimento_decisao_log
+    WHERE empresa_id=${q.empresaId} ORDER BY id DESC LIMIT 100`);
+  res.json({ decisoes: r.rows });
 });
 
 router.get("/duvidas-orientacoes/atendimento/estado", async (req, res): Promise<void> => {

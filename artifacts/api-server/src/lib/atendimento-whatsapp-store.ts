@@ -11,6 +11,8 @@ import { baseUrlFromEnv } from "./messaging/base-url.js";
 import { brtISODate } from "./brt";
 import { modeloTexto, renderTexto, type CategoriaOperacional } from "./comunicacao-padrao";
 import { getNomeAssistenteAtendimento } from "./atendimento-ia-config";
+import { lerConfigClinica, variaveisDaClinica } from "./atendimento-central-store";
+import { renderizarVariaveis } from "./atendimento-deterministico";
 
 /** Frases sem categoria própria de modelo por clínica (texto vem da tela Frases do Assistente). */
 const SEM_MODELO_DA_CLINICA = new Set(["resposta_quem_e_dr_caio", "resposta_preco_consulta", "continuidade_ajuda", "abertura_consulta_agendada", "abertura_protocolo_andamento", "abertura_paciente_antigo", "abertura_contato_novo", "atendimento_endereco", "atendimento_esclarecer", "atendimento_nao_reconhecida", "atendimento_abertura_livre"]);
@@ -80,7 +82,16 @@ export function depsOperacionaisWhatsapp(
         ORDER BY i.id DESC LIMIT 1`, [e.empresaId,e.clienteId,e.chatId,e.inboxMessageId - 1_000_000_000_000]);
       return r.rows[0]?.intencao === "menu" && r.rows[0]?.processamento === "concluido" && r.rows[0]?.entregue === true;
     },
+    curriculoDisponivel: async () => Boolean((await lerConfigClinica(e.empresaId)).curriculoMedico),
     frase: async (chave, vars) => {
+      // Currículo do médico titular: texto cadastrado PELA clínica, com variáveis do próprio cadastro.
+      if (chave === "resposta_quem_e_dr_caio") {
+        const cfg = await lerConfigClinica(e.empresaId);
+        if (!cfg.curriculoMedico) throw new Error("curriculo_nao_cadastrado");
+        const r = renderizarVariaveis(cfg.curriculoMedico, await variaveisDaClinica(e.empresaId));
+        if (r.faltando.length) throw new Error(`variavel_ausente:${r.faltando.join(",")}`);
+        return r.texto;
+      }
       // Modelo sobrescrito pela própria clínica prevalece; padrão continua
       // vindo da tela Frases do Assistente, sem congelar edições posteriores.
       const modelo = SEM_MODELO_DA_CLINICA.has(chave)
@@ -146,7 +157,9 @@ export function depsOperacionaisWhatsapp(
         "triagem_clinica:equipe": "humano", "recepcao:menu": "menu" };
       return g ? (mapa[`${g.tronco}:${g.ramo}`] ?? null) : null;
     },
+    // IA só classifica (lista fechada) quando a clínica habilitou; padrão desligado e nunca em simulação.
     classificarIA: e.simulacao ? undefined : async (texto) => {
+      if (!(await lerConfigClinica(e.empresaId)).iaClassificacaoHabilitada) return null;
       const r = await classificarIntencaoComIA(texto, e.empresaId, String(e.inboxMessageId));
       return r === "outra" ? null : r;
     },

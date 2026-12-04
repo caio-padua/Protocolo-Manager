@@ -993,7 +993,7 @@ describe("consumidor real do atendimento com banco descartável e somente transp
     await entrada(201,"quantas horas de jejum para o exame de sangue?");
     expect(h.enviados).toHaveLength(0);
     await processarAtendimentosPendentes();await processarAtendimentosPendentes();
-    expect(h.enviados).toHaveLength(1); expect(h.enviados[0].texto).toContain("jejum de 8 horas."); expect(h.enviados[0].texto.endsWith("Instituto Pádua")).toBe(true);
+    expect(h.enviados).toHaveLength(1); expect(h.enviados[0].texto).toContain("jejum de 8 horas."); expect(h.enviados[0].texto.endsWith("Instituto Pádua")).toBe(false); /* orientação aprovada vai verbatim, sem assinatura global */
     const r=await pool.query("SELECT estado,orientacao_id FROM telegram_atendimento_respostas WHERE inbox_message_id=201");
     expect(r.rows[0]).toEqual({estado:"concluido",orientacao_id:"1"});
   });

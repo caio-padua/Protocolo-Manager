@@ -15,7 +15,10 @@ export function escaparHtmlTelegram(t: string): string {
 
 /** Marcadores ainda não preenchidos, como [nome] ou {{horarios}}: nunca podem ir ao paciente. */
 export function marcadoresPendentes(t: string): string[] {
-  return [...new Set([...(t.match(/\[[^\]\n]{1,60}\]/g) ?? []), ...(t.match(/\{\{[^}\n]{1,60}\}\}/g) ?? [])])];
+  // Variáveis institucionais oficiais ({{medico_titular}}, {{endereco}}...) são preenchidas no envio a partir do cadastro da clínica.
+  const oficiais = new Set(["clinica", "medico_titular", "assinatura", "equipe", "telefone", "endereco", "link_mapa", "assistente"]);
+  const chaves = (t.match(/\{\{[^}\n]{1,60}\}\}/g) ?? [] as string[]).filter((m) => !oficiais.has(String(m).slice(2, -2).trim()));
+  return [...new Set([...(t.match(/\[[^\]\n]{1,60}\]/g) ?? []), ...chaves])];
 }
 
 /** Catálogo fixo de categorias e subcategorias (espelhado na tela). Nulo = "Sem categoria" (registros antigos). */

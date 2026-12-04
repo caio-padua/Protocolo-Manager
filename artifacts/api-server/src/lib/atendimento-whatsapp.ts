@@ -73,7 +73,8 @@ export type StatusSilencioso =
 /** Perguntas institucionais com resposta aprovada gravada no banco (sem IA, sem dado clínico). */
 export function perguntaInstitucional(texto: string): "quem_e_dr_caio" | "preco_consulta" | null {
   const n = normalizar(texto);
-  if (/\bquem (?:e|eh) (?:o )?(?:dr|doutor)\.? ?(?:caio|padua)\b|\bcurriculo\b|\bformacao do (?:dr|doutor)\b|\bquem (?:e|eh) o medico\b/.test(n)) return "quem_e_dr_caio";
+  // Genérico por clínica: qualquer "quem é o/a Dr./Dra./médico(a)", currículo ou formação. O nome vem do cadastro, nunca do código.
+  if (/\bquem (?:e|eh) (?:o |a )?(?:dr|dra|doutor|doutora|medico|medica)\b|\bcurriculo\b|\bformacao d[oa] (?:dr|dra|doutor|doutora|medico|medica)\b/.test(n)) return "quem_e_dr_caio";
   if (/\b(?:preco|valor|quanto custa|quanto fica|quanto cobra|quanto e)\b/.test(n) && /\b(?:consulta|atendimento|avaliacao|dr caio|doutor)\b/.test(n)) return "preco_consulta";
   return null;
 }
@@ -92,6 +93,8 @@ export interface DepsOperacionaisWhatsapp {
   agendar: (texto: string) => Promise<PlanoAtendimento | null>;
   /** Endereço do cadastro vigente da clínica de destino; null se ausente. */
   endereco?: () => Promise<string | null>;
+  /** A clínica tem currículo do médico titular cadastrado? Sem cadastro, a pergunta vai para a equipe (nunca texto de outra clínica). */
+  curriculoDisponivel?: () => Promise<boolean>;
   /** IA leve: só devolve uma intenção de lista fechada (nunca texto). Opcional. */
   /** Base Global (somente clínica licenciada): variação genérica conhecida -> intenção. */
   classificarGlobal?: (texto: string) => Promise<IntencaoWhatsapp | null>;
@@ -154,7 +157,9 @@ async function planejarInterno(
   if (intencao === "clinica") return plano;
   // Perguntas institucionais aprovadas (currículo e valor): texto gravado no banco, nunca gerado por IA.
   const inst = perguntaInstitucional(texto);
-  if (inst && ops.linkMarcacao && !(inst === "preco_consulta" && ops.negociar && pedidoDeCondicaoEspecial(texto))) {
+  if (inst === "quem_e_dr_caio" && ops.curriculoDisponivel && !(await ops.curriculoDisponivel())) {
+    // Sem currículo no cadastro desta clínica: segue como não reconhecida (equipe), sem usar texto global.
+  } else if (inst && ops.linkMarcacao && !(inst === "preco_consulta" && ops.negociar && pedidoDeCondicaoEspecial(texto))) {
     const chave = inst === "quem_e_dr_caio" ? "resposta_quem_e_dr_caio" : "resposta_preco_consulta";
     const corpo = await ops.frase(chave, { link: ops.linkMarcacao() });
     const cont = await ops.frase("continuidade_ajuda");

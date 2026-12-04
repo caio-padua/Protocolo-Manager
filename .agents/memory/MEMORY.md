@@ -1,3 +1,4 @@
+- [Central de Atendimento determinística](central-atendimento-deterministica.md) — resposta aprovada verbatim, variáveis da clínica, IA desligada por padrão, log por canal.
 - [NFS-e própria São Paulo](nfse-motor-proprio-sp.md) — só método de TESTE; SOAPAction testeenvio; URI vazia na assinatura; serviço 04030; erro 1202 = CCM não habilitado.
 - [Fila persistente + medicações do cliente](fila-persistente-e-medicacoes-cliente.md) — lease, idempotência, validação humana e consentimento por clínica.
 - [WhatsApp por Evolution](evolution-whatsapp-qr.md) — conta empresarial legada preservada; contas novas isoladas por clínica/chave e autoria não presumida.
@@ -85,7 +86,6 @@
 - [recharts connectNulls não compacta o eixo](recharts-connectnulls-eixo-esticado.md) — gráfico de matriz esparsa estica com datas vazias; filtrar a série por curva ANTES do recharts.
 - [SVG id unico + eixos de variante](svg-id-e-eixos-variantes.md) — gradiente SVG repetido colide entre instancias (use useId()); eixo de variante so existe se TODO shell ramifica por ele.
 - [Botoes validados Paxter + armadilha text-gold](paxter-botoes-validados.md) — botao validado = bevel-3d/btn-3d-soft/btn-3d do skill-layout-paxter; .text-gold (clip) some sobre fundo 3D concorrente,
-- [Marca PAXTER/PADAXOR](paxter-marca-indice.md) — logo, wordmark, lockup e iluminação oficiais.
 - [Marca PADCON = desenho oficial recortado](padcon-marca-desenho-oficial.md) — PADCON e a ARTE oficial (PNG transparente, flutuante, sem placa), nunca texto digitado; no PDF a capa e a regua e as int
 - [Workspace travando = peso do repo](workspace-lento-peso-repo.md) — medir antes de culpar codigo: anexos versionados, size-pack do git e servidores simultaneos; nunca apagar sem ordem escrita.
 - [Área do cliente](area-cliente.md) — telas e orientações usam “App do Cliente”; produto “PaxMed Members”; preservar identificadores internos.
@@ -202,3 +202,4 @@
 - [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp+Telegram+e-mail.
 - [Aliases e retroalimentação das orientações](orientacoes-aliases-retroalimentacao.md) — apelidos, simulação, lacunas; casamento por palavras limita inéditas.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
+- [Marca PAXTER/PADAXOR](paxter-marca-indice.md) — logo, wordmark, lockup e iluminação oficiais.

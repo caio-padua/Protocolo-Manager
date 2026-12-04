@@ -4,6 +4,7 @@
  */
 import { migrarConhecimentoGlobal } from "./global-conhecimento";
 import { formatarSaidaHelenaDoBanco } from "./helena-formatador";
+import { migrarCentralDeterministica, garantirCentral, lerConfigClinica, registrarDecisaoDoPlano, registrarDecisaoLog, ultimoAssunto, variaveisDaClinica } from "./atendimento-central-store";
 import { registrarFicha } from "./atendimento-ficha";
 import { decidirControle } from "./atendimento-controle";
 import { planejarAtendimentoWhatsapp } from "./atendimento-whatsapp";
@@ -97,6 +98,7 @@ export async function aplicarMigracaoAtendimento(exec: ExecutorAtendimento): Pro
   await exec.execute(sql`ALTER TABLE orientacoes_aprovadas ADD COLUMN IF NOT EXISTS categoria TEXT`);
   await exec.execute(sql`ALTER TABLE orientacoes_aprovadas ADD COLUMN IF NOT EXISTS subcategoria TEXT`);
   await aplicarMigracaoAliases(exec);
+  await migrarCentralDeterministica(exec);
   /* Propostas internas: ideias clínicas em revisão. NUNCA são orientação, nunca são usadas pela IA nem enviadas. */
   await exec.execute(sql`
     CREATE TABLE IF NOT EXISTS orientacoes_propostas_internas (
@@ -274,10 +276,26 @@ export function depsReaisAtendimento(
       return r.rows.length > 0;
     },
     carregarOrientacoes: async (eid) => {
-      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo || ' ' || array_to_string(aliases, ' | ') AS perguntas_exemplo, resposta FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY id`);
-      return (r.rows as { id: number | string; tema: string; perguntas_exemplo: string; resposta: string }[]).map((x) => ({
-        id: Number(x.id), tema: x.tema, perguntasExemplo: x.perguntas_exemplo, resposta: x.resposta,
+      await garantirCentral();
+      const r = await db.execute(sql`SELECT id, tema, perguntas_exemplo, aliases, resposta, assunto, tipo_intencao, prioridade, anexos
+        FROM orientacoes_aprovadas WHERE empresa_id=${eid} AND status='aprovada' ORDER BY prioridade, id`);
+      type Linha = { id: number | string; tema: string; perguntas_exemplo: string; aliases: string[] | null; resposta: string; assunto: string | null; tipo_intencao: string | null; prioridade: number; anexos: { tipo: string; referencia: string }[] | null };
+      return (r.rows as Linha[]).map((x) => ({
+        id: Number(x.id), tema: x.tema, resposta: x.resposta,
+        perguntasExemplo: `${x.perguntas_exemplo} ${(x.aliases ?? []).join(" | ")}`,
+        exemplos: x.perguntas_exemplo.split(/[,|\n]/).map((t) => t.trim()).filter(Boolean), aliases: x.aliases ?? [],
+        assunto: x.assunto, tipoIntencao: x.tipo_intencao, prioridade: x.prioridade, anexos: x.anexos ?? [],
       }));
+    },
+    variaveisClinica: (eid) => variaveisDaClinica(eid),
+    contextoAnterior: async (e) => ({ assunto: await ultimoAssunto(e.empresaId, e.clienteId) }),
+    registrarDecisao: async (e, d) => {
+      if (e.simulacao) return;
+      await registrarDecisaoLog({
+        empresaId: e.empresaId, canal: e.canal ?? "telegram", mensagemRef: String(e.inboxMessageId), clienteId: e.clienteId,
+        regra: d.regra, aliasUsado: d.aliasUsado, orientacaoIds: d.orientacaoIds, perguntas: d.perguntas, assunto: d.assunto,
+        iaUsada: d.iaUsada, motivo: d.motivo,
+      });
     },
     textoApresentacao: async (eid) => {
       const r = await db.execute(sql`SELECT nome FROM empresas WHERE id=${eid}`);
@@ -294,10 +312,12 @@ export function depsReaisAtendimento(
       const frases = comGlobais(await carregarFrases(), { clinica: nomeClinica, primeiroNome });
       return frases(motivo === "sem_orientacao_aprovada" ? "orientacao_aprovada_indisponivel" : "sem_orientacao_encaminhada");
     },
-    escolherComIA: (texto, cand) => escolherOrientacaoComIA(texto, cand, empresaId, inboxMessageId, () => {
-      if (uso) uso.interprete = true;
-    }),
-    conferirComIA: (texto, cand, id) => conferirLeitura({
+    // IA só roda se a clínica habilitou explicitamente (padrão: desligada) e só ESCOLHE entre orientações existentes.
+    escolherComIA: async (texto, cand) => {
+      if (!(await lerConfigClinica(empresaId)).iaClassificacaoHabilitada) return null;
+      return escolherOrientacaoComIA(texto, cand, empresaId, inboxMessageId, () => { if (uso) uso.interprete = true; });
+    },
+    conferirComIA: async (texto, cand, id) => !(await lerConfigClinica(empresaId)).iaClassificacaoHabilitada ? false : conferirLeitura({
       texto,
       proposta: `A pergunta corresponde à orientação ${cand.find((c) => c.orientacao.id === id)?.orientacao.tema ?? "selecionada"}.`,
       opcoes: cand.map((c) => `${c.orientacao.id}: ${c.orientacao.tema} — ${c.orientacao.perguntasExemplo}`.slice(0, 400)),
@@ -398,6 +418,7 @@ export async function processarAtendimentosPendentes(): Promise<void> {
       const plano = await planejarAtendimentoWhatsapp(deps, entradaTg, ops);
       plano.interpreteChamado ||= usoIA.interprete;
       plano.conferenteChamado ||= usoIA.conferente;
+      await registrarDecisaoDoPlano(entradaTg, plano).catch(()=>undefined);
       return plano;
     },
     pausar: pausarAtendimentoDuravel,
@@ -407,7 +428,13 @@ export async function processarAtendimentosPendentes(): Promise<void> {
       const modo=await db.execute(sql`SELECT modo,motivo,alterado_por FROM telegram_atendimento WHERE cliente_id=${e.clienteId}`);
       const atual=modo.rows[0] as {modo:string;motivo:string;alterado_por:number|null}|undefined;
       if(atual?.modo==="humano" && (!plano.pausa || atual.motivo!==plano.pausa || atual.alterado_por!==null)) return false;
-      if(plano.orientacaoId){
+      if(plano.orientacoesUsadas?.length){
+        for(const u of plano.orientacoesUsadas){
+          const r=await db.execute(sql`SELECT id FROM orientacoes_aprovadas WHERE id=${u.id}
+            AND empresa_id=${e.empresaId} AND status='aprovada' AND resposta=${u.modelo}`);
+          if(!r.rows.length) return false;
+        }
+      } else if(plano.orientacaoId){
         const r=await db.execute(sql`SELECT id FROM orientacoes_aprovadas WHERE id=${plano.orientacaoId}
           AND empresa_id=${e.empresaId} AND status='aprovada' AND resposta=${plano.resposta}`);
         if(!r.rows.length) return false;
@@ -434,7 +461,8 @@ export async function processarAtendimentosPendentes(): Promise<void> {
       if(contexto?.etapa==="resposta" && contexto.plano.documento?.acao==="confirmar_reenvio"){
         return enviarLinkReceitaConfirmada(chat,contexto.entrada,contexto.plano,contexto.dono);
       }
-      return sendTelegram(chat,escaparHtmlTelegram(await formatarSaidaHelenaDoBanco(texto, contexto?.etapa==="resposta" ? contexto.plano : null))).then(async r=>{
+      const assClinica=contexto?.etapa==="resposta" ? (await lerConfigClinica(contexto.entrada.empresaId).catch(()=>null))?.assinatura ?? null : null;
+      return sendTelegram(chat,escaparHtmlTelegram(await formatarSaidaHelenaDoBanco(texto, contexto?.etapa==="resposta" ? contexto.plano : null, {assinaturaClinica:assClinica}))).then(async r=>{
         if(contexto?.etapa==="resposta"){
           const ent={...contexto.entrada,canal:"telegram" as const};
           if(r.sent&&!r.mock&&r.messageId) idsEnviados.set(ent.inboxMessageId,String(r.messageId));

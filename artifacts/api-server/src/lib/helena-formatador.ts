@@ -77,9 +77,21 @@ export function respostaEhInformativa(plano?: { desfecho?: string; fonteOperacio
 }
 
 /** Assinatura vigente (tabela de frases). Erro de leitura derruba o envio: nunca sai mensagem sem assinatura. */
+/** Resposta montada só de orientação aprovada/ratificada: o conteúdo é preservado palavra por palavra. */
+export function respostaEhOrientacaoRatificada(plano?: { desfecho?: string; orientacaoId?: number | null; orientacoesUsadas?: unknown[] } | null): boolean {
+  return Boolean(plano && (plano.orientacoesUsadas?.length || (plano.orientacaoId && plano.desfecho === "orientacao_enviada")));
+}
+
 export async function formatarSaidaHelenaDoBanco(
-  texto: string, plano?: { desfecho?: string; fonteOperacional?: { chave?: string } | null } | null,
+  texto: string, plano?: { desfecho?: string; orientacaoId?: number | null; orientacoesUsadas?: unknown[]; fonteOperacional?: { chave?: string } | null } | null,
+  opcoes?: { assinaturaClinica?: string | null },
 ): Promise<string> {
+  // Orientação ratificada: nenhum reflow, nenhuma lista, nenhum rodapé global. Só a assinatura DA clínica, se cadastrada.
+  if (respostaEhOrientacaoRatificada(plano)) {
+    const ass = opcoes?.assinaturaClinica?.trim();
+    const base = texto.trim();
+    return ass && !base.endsWith(ass) ? `${base}\n\n${ass}` : base;
+  }
   const { carregarFrases } = await import("./telegram-frases");
   const F = await carregarFrases();
   let corpo = texto;

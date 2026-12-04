@@ -11,6 +11,8 @@
  *  - Desligado por padrão. Uma resposta por mensagem recebida (nunca repete).
  */
 
+import { casarOrientacao, dividirPerguntas, renderizarVariaveis, type OrientacaoCadastrada } from "./atendimento-deterministico";
+
 export type ModoAtendimentoIA = "desligado" | "lista" | "ligado";
 
 export interface ConfigAtendimentoIA {
@@ -25,6 +27,25 @@ export interface OrientacaoAprovada {
   tema: string;
   perguntasExemplo: string;
   resposta: string;
+  /** Cadastro canônico (opcionais; ausentes em dados antigos). */
+  aliases?: string[];
+  exemplos?: string[];
+  assunto?: string | null;
+  tipoIntencao?: string | null;
+  prioridade?: number;
+  /** Documentos/anexos autorizados para esta resposta (referências cadastradas, nunca arquivo livre). */
+  anexos?: { tipo: string; referencia: string }[];
+}
+
+/** Auditoria da decisão determinística (qual regra/alias respondeu e se houve IA). */
+export interface DecisaoAtendimento {
+  regra: "exata" | "alias" | "aproximada" | "palavras" | "prioridade" | "contexto" | "faq" | "documento" | "ia_interprete" | "ia_conferente" | "equipe";
+  aliasUsado: string | null;
+  orientacaoIds: number[];
+  perguntas: number;
+  assunto: string | null;
+  iaUsada: boolean;
+  motivo?: string;
 }
 
 /**
@@ -179,6 +200,12 @@ export interface DepsAtendimento {
   escolherComIA?: (texto: string, c: Candidata[]) => Promise<number | null>;
   /** Confere a leitura do Intérprete quando a regra local não foi suficiente. */
   conferirComIA?: (texto: string, c: Candidata[], idProposto: number) => Promise<boolean>;
+  /** Variáveis institucionais ({{medico_titular}}, {{endereco}}...) lidas do cadastro DA clínica. */
+  variaveisClinica?: (empresaId: number) => Promise<Record<string, string | null>>;
+  /** Assunto da última resposta à mesma pessoa numa janela curta (contexto de perguntas curtas). */
+  contextoAnterior?: (e: EntradaAtendimento) => Promise<{ assunto: string | null } | null>;
+  /** Log de regra/alias selecionado, uso de IA e deduplicação. Nunca altera a decisão. */
+  registrarDecisao?: (e: EntradaAtendimento, d: DecisaoAtendimento) => Promise<void>;
   enviarAoPaciente: (chatId: string, texto: string) => Promise<boolean>;
   registrarSaida: (p: { empresaId: number; clienteId: number; chatId: string; texto: string }) => Promise<void>;
   passarParaHumano: (clienteId: number, motivo: string) => Promise<void>;
@@ -188,6 +215,7 @@ export interface DepsAtendimento {
   registrarDesfecho: (inboxMessageId: number, d: Desfecho, orientacaoId: number | null, meta?: {
     caminho: "cardapio" | "regra" | "interprete" | "conferente" | "documento" | "equipe";
     faqId: number | null; interpreteChamado: boolean; conferenteChamado: boolean; aprendizChamado: boolean;
+    orientacoesUsadas?: { id: number; modelo: string }[];
   }) => Promise<void>;
 }
 
@@ -210,6 +238,7 @@ export async function processarAtendimento(deps: DepsAtendimento, e: EntradaAten
   let interpreteChamado = false;
   let conferenteChamado = false;
   let aprendizChamado = false;
+  let orientacoesUsadas: { id: number; modelo: string }[] | undefined;
   const cfg = await deps.lerConfig();
   if (cfg.modo === "desligado") return "desligado";
   if (cfg.modo === "lista" && !cfg.permitidos.has(e.clienteId)) return "fora_da_lista";
@@ -222,7 +251,7 @@ export async function processarAtendimento(deps: DepsAtendimento, e: EntradaAten
 
   const fechar = async (d: Desfecho, orientacaoId: number | null = null): Promise<Desfecho> => {
     await deps.registrarDesfecho(e.inboxMessageId, d, orientacaoId, {
-      caminho: caminhoResolucao, faqId, interpreteChamado, conferenteChamado, aprendizChamado,
+      caminho: caminhoResolucao, faqId, interpreteChamado, conferenteChamado, aprendizChamado, orientacoesUsadas,
     });
     return d;
   };
@@ -302,14 +331,32 @@ export async function processarAtendimento(deps: DepsAtendimento, e: EntradaAten
   }
 
   const orientacoes = await deps.carregarOrientacoes(e.empresaId);
-  const cand = candidatas(e.texto, orientacoes);
-  let escolhida: OrientacaoAprovada | null = null;
-  if (cand.length > 0) {
-    escolhida = escolhaDeterministica(cand);
-    if (escolhida) caminhoResolucao = "regra";
+  const ctx = await deps.contextoAnterior?.(e).catch(() => null);
+  const assuntoContexto = ctx?.assunto ?? null;
+  type Usada = { o: OrientacaoCadastrada; regra: DecisaoAtendimento["regra"]; alias: string | null };
+  let usadas: Usada[] = [];
+  let totalPerguntas = 1;
+
+  // Duas ou mais perguntas na mesma mensagem: só responde se TODAS casarem com orientações aprovadas distintas.
+  const segmentos = dividirPerguntas(e.texto);
+  if (segmentos.length >= 2) {
+    const rs = segmentos.map((sg) => casarOrientacao(sg, orientacoes, { assuntoContexto }));
+    const achadas = rs.flatMap((r) => (r.tipo === "achou" ? [r] : []));
+    if (achadas.length === rs.length && new Set(achadas.map((r) => r.orientacao.id)).size === achadas.length) {
+      usadas = achadas.map((r) => ({ o: r.orientacao, regra: r.regra, alias: r.aliasUsado }));
+      totalPerguntas = segmentos.length;
+    }
   }
-  if (!escolhida && cand.length > 0) {
-    if (deps.escolherComIA) {
+  if (usadas.length === 0) {
+    const r = casarOrientacao(e.texto, orientacoes, { assuntoContexto });
+    if (r.tipo === "achou") usadas = [{ o: r.orientacao, regra: r.regra, alias: r.aliasUsado }];
+  }
+  if (usadas.length) caminhoResolucao = "regra";
+
+  // IA só entra se NENHUMA regra/alias deu resultado confiável e o recurso está habilitado pela clínica.
+  if (usadas.length === 0) {
+    const cand = candidatas(e.texto, orientacoes);
+    if (cand.length > 0 && deps.escolherComIA) {
       try {
         const id = await deps.escolherComIA(e.texto, cand);
         if (id != null) {
@@ -317,7 +364,7 @@ export async function processarAtendimento(deps: DepsAtendimento, e: EntradaAten
           caminhoResolucao = "interprete";
           const proposta = cand.find((c) => c.orientacao.id === id)?.orientacao ?? null;
           if (proposta && deps.conferirComIA && await deps.conferirComIA(e.texto, cand, id)) {
-            escolhida = proposta;
+            usadas = [{ o: proposta, regra: "ia_conferente", alias: null }];
             conferenteChamado = true;
             caminhoResolucao = "conferente";
           } else if (proposta && deps.conferirComIA) {
@@ -325,22 +372,40 @@ export async function processarAtendimento(deps: DepsAtendimento, e: EntradaAten
           }
         }
       } catch {
-        escolhida = escolhaDeterministica(cand);
-        caminhoResolucao = escolhida ? "regra" : "equipe";
+        caminhoResolucao = "equipe";
       }
     }
   }
 
-  if (escolhida) {
-    const ok = await deps.enviarAoPaciente(e.chatId, escolhida.resposta);
-    if (!ok) return fechar("falha_envio", escolhida.id);
-    await deps.registrarSaida({ empresaId: e.empresaId, clienteId: e.clienteId, chatId: e.chatId, texto: escolhida.resposta });
-    return fechar("orientacao_enviada", escolhida.id);
+  let motivoPausa = "sem_orientacao_aprovada";
+  if (usadas.length) {
+    const vars = await deps.variaveisClinica?.(e.empresaId).catch(() => ({} as Record<string, string | null>)) ?? {};
+    const renderizadas = usadas.map((u) => renderizarVariaveis(u.o.resposta, vars));
+    const faltando = [...new Set(renderizadas.flatMap((r) => r.faltando))];
+    if (faltando.length === 0) {
+      const texto = renderizadas.map((r) => r.texto).join("\n\n");
+      const ok = await deps.enviarAoPaciente(e.chatId, texto);
+      const idUnico = usadas.length === 1 ? usadas[0].o.id : null;
+      orientacoesUsadas = usadas.map((u) => ({ id: u.o.id, modelo: u.o.resposta }));
+      await deps.registrarDecisao?.(e, {
+        regra: usadas[0].regra, aliasUsado: usadas[0].alias, orientacaoIds: usadas.map((u) => u.o.id),
+        perguntas: totalPerguntas, assunto: usadas[0].o.assunto ?? null, iaUsada: interpreteChamado || conferenteChamado,
+      }).catch(() => undefined);
+      if (!ok) return fechar("falha_envio", idUnico);
+      await deps.registrarSaida({ empresaId: e.empresaId, clienteId: e.clienteId, chatId: e.chatId, texto });
+      return fechar("orientacao_enviada", idUnico);
+    }
+    // Variável institucional sem valor no cadastro da clínica: nunca envia texto incompleto.
+    motivoPausa = `variavel_ausente:${faltando.join(",")}`;
   }
 
   // Sem orientação aprovada que sirva: encaminha para pessoa (nada inventado) e pausa a IA nesta conversa.
   caminhoResolucao = "equipe";
-  await deps.passarParaHumano(e.clienteId, "sem_orientacao_aprovada");
+  await deps.registrarDecisao?.(e, {
+    regra: "equipe", aliasUsado: null, orientacaoIds: [], perguntas: totalPerguntas, assunto: null,
+    iaUsada: interpreteChamado || conferenteChamado, motivo: motivoPausa,
+  }).catch(() => undefined);
+  await deps.passarParaHumano(e.clienteId, motivoPausa);
   if (!await deps.alertarEquipe(`Atendimento #${e.inboxMessageId}, cliente #${e.clienteId}, requer equipe. Abra a conversa no Cockpit protegido.`)) return fechar("falha_alerta");
   const textoEnc = await deps.textoEncaminhado(e.empresaId, e.clienteNome, "sem_orientacao_aprovada");
   const ok = await deps.enviarAoPaciente(e.chatId, textoEnc);
@@ -371,6 +436,8 @@ export interface PlanoAtendimento {
   interpreteChamado?: boolean;
   conferenteChamado?: boolean;
   aprendizChamado?: boolean;
+  /** Modelos aprovados (antes das variáveis) que compõem a resposta; usados na revalidação antes do envio. */
+  orientacoesUsadas?: { id: number; modelo: string }[];
 }
 
 /** Usa a MESMA decisão sem executar efeitos. O worker persiste este plano antes da rede. */
@@ -403,6 +470,7 @@ export async function planejarAtendimento(deps: DepsAtendimento, e: EntradaAtend
       plano.interpreteChamado = meta?.interpreteChamado ?? false;
       plano.conferenteChamado = meta?.conferenteChamado ?? false;
       plano.aprendizChamado = meta?.aprendizChamado ?? false;
+      plano.orientacoesUsadas = meta?.orientacoesUsadas;
     },
   }, e);
   return plano;
