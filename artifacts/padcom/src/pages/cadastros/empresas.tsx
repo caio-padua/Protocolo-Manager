@@ -591,12 +591,53 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
 const DOC_TIPO_LABELS: Record<string, string> = {
   contrato_social:  "Contrato Social",
   cartao_cnpj:      "Cartão do CNPJ (Receita)",
+  capa_constituicao:        "Capa de Constituição (Redesim)",
+  declaracao_licenciamento: "Declaração de Licenciamento",
+  declaracao_desimpedimento:"Declaração de Desimpedimento",
+  declaracao_enquadramento: "Declaração de Enquadramento (EPP)",
   termo_licenca:    "Documento de Licença Legado",
   acordo:           "Acordo Operacional",
   ata:              "Ata de Reunião",
   procuracao:       "Procuração",
   outro:            "Outro",
 };
+
+// Capa de cada documento: ícone e faixa por tipo. O "perfil" (dados-chave) vem das linhas "Rótulo: valor" da observação.
+const DOC_CAPA: Record<string, { Icone: typeof FileText; faixa: string }> = {
+  contrato_social:           { Icone: FileSignature, faixa: "#0f2a4a" },
+  cartao_cnpj:               { Icone: Building2,     faixa: "#1d4e7a" },
+  capa_constituicao:         { Icone: Landmark,      faixa: "#3a3f6b" },
+  declaracao_licenciamento:  { Icone: ShieldCheck,   faixa: "#2f6b57" },
+  declaracao_desimpedimento: { Icone: ShieldCheck,   faixa: "#6b4a2f" },
+  declaracao_enquadramento:  { Icone: Receipt,       faixa: "#5a3a6b" },
+};
+
+function CapaDocumento({ tipo }: { tipo: string }) {
+  const { Icone, faixa } = DOC_CAPA[tipo] ?? { Icone: FileText, faixa: "#3b4656" };
+  return (
+    <div className="concave-3d shrink-0 overflow-hidden rounded-[6px]" style={{ width: 64, height: 88 }} aria-hidden>
+      <div className="flex h-full flex-col items-center justify-between py-2"
+        style={{ background: `linear-gradient(160deg, ${faixa}, #0b1626)` }}>
+        <div style={{ height: 4, width: "100%", background: "linear-gradient(90deg,#b8902f,#f1d98a,#b8902f)" }} />
+        <Icone className="h-6 w-6" style={{ color: "#f1d98a" }} />
+        <span className="px-1 text-center text-[7px] font-black uppercase leading-tight tracking-wider" style={{ color: "#f1d98a" }}>
+          {(DOC_TIPO_LABELS[tipo] ?? "Documento").split(" (")[0]}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function perfilDe(obs: string | null): { linhas: [string, string][]; texto: string[] } {
+  const linhas: [string, string][] = [];
+  const texto: string[] = [];
+  for (const l of (obs ?? "").split("\n").map((x) => x.trim()).filter(Boolean)) {
+    const i = l.indexOf(": ");
+    if (i > 0 && i < 32) linhas.push([l.slice(0, i), l.slice(i + 2)]);
+    else texto.push(l);
+  }
+  return { linhas, texto };
+}
 
 interface EmpresaContrato {
   id: number;
@@ -736,13 +777,11 @@ function ContratosList({ empresaId }: { empresaId: number }) {
       ) : (
         <div className="space-y-2">
           {contratos.map((c) => (
-            <div key={c.id} className="panel-3d p-3 flex items-center gap-3">
-              <div className="concave-3d p-2 shrink-0">
-                <FileText className="w-4 h-4 text-primary" />
-              </div>
+            <div key={c.id} className="panel-3d p-3 flex items-start gap-3">
+              <CapaDocumento tipo={c.tipo} />
               <div className="flex-1 min-w-0">
                 <p className="text-[11px] font-black text-foreground truncate">{c.nome}</p>
-                <div className="flex items-center gap-2 mt-0.5">
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
                   <span className="bevel-3d text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 text-primary">
                     {DOC_TIPO_LABELS[c.tipo] ?? c.tipo}
                   </span>
@@ -756,9 +795,24 @@ function ContratosList({ empresaId }: { empresaId: number }) {
                     <span className="text-[9px] text-emerald-600 font-bold">Drive ✓</span>
                   )}
                 </div>
-                {c.observacao && (
-                  <p className="text-[9px] text-muted-foreground/70 mt-0.5">{c.observacao}</p>
-                )}
+                {(() => {
+                  const { linhas, texto } = perfilDe(c.observacao);
+                  return (
+                    <>
+                      {linhas.length > 0 && (
+                        <dl className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-[auto_1fr]">
+                          {linhas.map(([k, v], i) => (
+                            <div key={i} className="contents">
+                              <dt className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">{k}</dt>
+                              <dd className="text-[10px] text-foreground">{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                      {texto.map((t, i) => <p key={i} className="text-[9px] text-muted-foreground/70 mt-0.5">{t}</p>)}
+                    </>
+                  );
+                })()}
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 {c.temArquivo && (
