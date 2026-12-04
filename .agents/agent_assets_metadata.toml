@@ -1992,3 +1992,17 @@ mtime_ms = 1796357696627
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/312add6e-f72b-4fa9-9ffd-e0076b356e30/2dbad491-718a-4787-bb37-363e7107883c"
 storage_version_token = "1796357718002744"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Rp-ApDVc-uSd_rFoyF7YG"
+uri = "file://docs/organogramas/central-atendimento-arvore.pdf"
+type = "pdf"
+title = "Árvore genealógica da Central de Atendimento"
+description = "Organograma horizontal, da esquerda para a direita, em uma página."
+logical_id = "b9310541-0a65-47f9-96db-67fbe2f9f4ba"
+content_hash = "sha256:17edba04ef12841cc8b0b628d987b32f991bbcc11c1c4234a3e48ef067f5b819"
+size = 69303
+mtime_ms = 1796357870242
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b9310541-0a65-47f9-96db-67fbe2f9f4ba/d38e60e0-9c14-496e-a50b-045849edc842"
+storage_version_token = "1796357879759695"
+content_type = "application/pdf"
