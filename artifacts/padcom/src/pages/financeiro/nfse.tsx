@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tituloProprio } from "@/lib/utils";
 import { useListClients, useListPayments, getListPaymentsQueryKey, type Payment } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
@@ -231,6 +231,55 @@ export default function LancadorNfse() {
     }
   }
 
+  // Carimbo/rubrica que sai sempre ao final do corpo da nota (arquivo guardado por empresa).
+  const [carimbo, setCarimbo] = useState<{ nome: string; imagem: string } | null>(null);
+  const [carimboBusy, setCarimboBusy] = useState(false);
+  const authH = (): Record<string, string> => { const t = getCollabToken(); return t ? { Authorization: `Bearer ${t}` } : {}; };
+  async function lerCarimbo() {
+    try {
+      const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/carimbo`, { headers: authH() });
+      const d = await r.json().catch(() => ({}));
+      setCarimbo(r.ok && d.existe ? { nome: d.nome, imagem: d.imagem } : null);
+    } catch { setCarimbo(null); }
+  }
+  useEffect(() => { void lerCarimbo(); }, []);
+  async function enviarCarimbo(file: File | null) {
+    if (!file) return;
+    setCarimboBusy(true);
+    try {
+      const fd = new FormData(); fd.append("arquivo", file); fd.append("nome", file.name);
+      const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/carimbo`, { method: "POST", headers: authH(), body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Não foi possível guardar o carimbo.");
+      await lerCarimbo();
+      toast({ title: "Carimbo guardado", description: "Ele sai ao final do corpo da nota." });
+    } catch (err) { toast({ title: "Erro", description: err instanceof Error ? err.message : String(err), variant: "destructive" }); }
+    finally { setCarimboBusy(false); }
+  }
+  async function carimboDeTeste() {
+    setCarimboBusy(true);
+    try {
+      const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/carimbo-teste`, { method: "POST", headers: authH() });
+      if (!r.ok) throw new Error("Não foi possível criar o carimbo de teste.");
+      await lerCarimbo();
+    } catch (err) { toast({ title: "Erro", description: err instanceof Error ? err.message : String(err), variant: "destructive" }); }
+    finally { setCarimboBusy(false); }
+  }
+  async function abrirPdfPrevia() {
+    if (!client) return;
+    setCarimboBusy(true);
+    try {
+      const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/pdf-previa`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...authH() },
+        body: JSON.stringify({ valorCentavos: Math.round((valueValid ? valueNum : 5) * 100), tomadorNome: client.name, tomadorDocumento: client.cpf || null, tomadorEmail: client.email || null, dataEmissao: effectiveDate, codigoServico: "04030", aliquotaPercentual: ISS_ALIQUOTA_SP, discriminacao: textoDaNota }),
+      });
+      if (!r.ok) throw new Error("Não foi possível gerar o PDF de prévia.");
+      window.open(URL.createObjectURL(await r.blob()), "_blank");
+    } catch (err) { toast({ title: "Erro", description: err instanceof Error ? err.message : String(err), variant: "destructive" }); }
+    finally { setCarimboBusy(false); }
+  }
+  const textoDaNota = [serviceDescription.trim(), corpoNota.trim(), observations.trim()].filter(Boolean).join("\n");
+
   async function launch() {
     setLaunching(true);
     setResult(null);
@@ -272,15 +321,15 @@ export default function LancadorNfse() {
   const statusUi = result ? STATUS_UI[result.status] || { label: result.status, cls: "text-muted-foreground" } : null;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6">
       {/* HERO navy com a marca PAXTER (vidro + ouro) */}
       <div className="relative overflow-hidden rounded-[10px] border border-[#26406e] bg-[#16284a] px-6 py-7 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="flex flex-col items-center gap-3">
           <PaxterLogo variant="appHeader" tone="dark" />
           <div className="mt-1">
-            <h1 className="text-lg font-bold tracking-tight text-[#e9d7a7]">Lançador de NFS-e</h1>
+            <h1 className="text-lg font-bold tracking-tight text-[#e9d7a7]">Lançador de Nota Fiscal</h1>
             <p className="text-[11px] uppercase tracking-[0.22em] text-cyan-200/70 mt-0.5">
-              Nota Fiscal de Serviço — emissão pelo Asaas com dados do protocolo
+              Nota Fiscal de Serviço — São Paulo, com prévia do texto e carimbo
             </p>
           </div>
         </div>
@@ -297,6 +346,7 @@ export default function LancadorNfse() {
       </div>
 
       {/* FORMULARIO — todos os campos sempre visiveis (slot fixo) */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
       <section className="panel-3d p-5 space-y-5">
         {/* Origem da nota */}
         <div className="space-y-1.5">
@@ -443,7 +493,7 @@ export default function LancadorNfse() {
               value={value}
               readOnly={valueLocked}
               onChange={(e) => setValue(mascaraReais(e.target.value))}
-              className={`bevel-3d h-11 ${valueLocked ? "opacity-70 cursor-not-allowed" : ""}`}
+              className={`field-engraved h-11 ${valueLocked ? "opacity-70 cursor-not-allowed" : ""}`}
             />
             {valueLocked ? (
               <p className="text-[12px] text-muted-foreground">Valor protegido (puxado da cobrança). Clique em "Editar valor" para alterar.</p>
@@ -456,7 +506,7 @@ export default function LancadorNfse() {
           </div>
           <div className="space-y-1.5">
             <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Data de emissão</label>
-            <Input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} className="bevel-3d h-11" />
+            <Input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} className="field-engraved h-11" />
           </div>
         </div>
 
@@ -467,7 +517,7 @@ export default function LancadorNfse() {
             placeholder="Ex.: Protocolo injetável — aplicação endovenosa"
             value={serviceDescription}
             onChange={(e) => setServiceDescription(e.target.value)}
-            className="bevel-3d h-11"
+            className="field-engraved h-11"
           />
         </div>
 
@@ -480,7 +530,7 @@ export default function LancadorNfse() {
             placeholder="Digite o que foi feito, ou importe do protocolo abaixo e edite à vontade."
             value={corpoNota}
             onChange={(e) => setCorpoNota(e.target.value)}
-            className="bevel-3d"
+            className="field-engraved"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" disabled={!client || importando} onClick={() => void carregarProtocolos()} className="btn-3d-soft h-11 text-[11px] font-bold uppercase tracking-[0.14em]">
@@ -524,7 +574,7 @@ export default function LancadorNfse() {
             placeholder="Texto livre para constar na nota"
             value={observations}
             onChange={(e) => setObservations(e.target.value)}
-            className="bevel-3d h-11"
+            className="field-engraved h-11"
           />
         </div>
 
@@ -551,6 +601,50 @@ export default function LancadorNfse() {
           </p>
         )}
       </section>
+
+      {/* PRÉVIA da nota: o texto aparece aqui enquanto você digita ou importa; carimbo sempre no fim do corpo */}
+      <aside className="panel-3d-sub p-4 space-y-3 lg:sticky lg:top-4">
+        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary">Prévia da nota (simulação)</p>
+        <div className="rounded-[4px] border border-neutral-400 bg-white text-neutral-900 text-[10px] leading-snug shadow-inner" aria-label="Prévia da nota fiscal de São Paulo">
+          <div className="flex items-center gap-3 border-b border-neutral-400 p-2">
+            <div className="flex h-10 w-12 items-center justify-center border border-neutral-500 text-[14px] font-black">SP</div>
+            <div className="flex-1">
+              <p className="text-[11px] font-bold">PREFEITURA DO MUNICÍPIO DE SÃO PAULO</p>
+              <p>Secretaria Municipal da Fazenda</p>
+              <p className="font-bold">NOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e</p>
+            </div>
+            <div className="text-right"><p>Emissão</p><p className="font-bold">{fmtDateBR(effectiveDate)}</p></div>
+          </div>
+          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">PRESTADOR DE SERVIÇOS</p>
+          <p className="px-2 py-1">PADUMANN CLÍNICA MÉDICA LTDA — CNPJ 69.410.873/0001-79 — Inscrição Municipal 0.612.285-0</p>
+          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">TOMADOR DE SERVIÇOS</p>
+          <p className="px-2 py-1">{client ? `${client.name}${client.cpf ? ` — CPF ${client.cpf}` : ""}` : "Escolha o cliente"}</p>
+          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">DISCRIMINAÇÃO DOS SERVIÇOS</p>
+          <div className="flex min-h-[200px] flex-col justify-between px-2 py-1.5">
+            <p className="whitespace-pre-line break-words">{textoDaNota || "O texto que você digitar ou importar aparece aqui, do jeito que sairá no corpo da nota."}</p>
+            <div className="pt-3">
+              {carimbo ? <img src={carimbo.imagem} alt="Carimbo assinado" className="max-h-20 max-w-[160px] object-contain" /> : <p className="border border-dashed border-neutral-400 px-2 py-3 text-center text-neutral-500">Espaço do carimbo (nenhum carimbo guardado)</p>}
+            </div>
+          </div>
+          <div className="flex items-center justify-between border-t border-neutral-400 bg-neutral-200 px-2 py-1 text-[11px] font-bold"><span>VALOR TOTAL DO SERVIÇO</span><span>{valueValid ? brl(valueNum) : "R$ 0,00"}</span></div>
+          <p className="px-2 py-1 text-[9px] text-neutral-600">Código 04030 — Medicina e biomedicina — ISS {ISS_ALIQUOTA_SP}%</p>
+        </div>
+
+        <div className="concave-3d space-y-2 p-3">
+          <p className="text-[11px] font-black uppercase tracking-wider text-primary">Carimbo assinado (fim do corpo da nota)</p>
+          <p className="text-[11px] text-muted-foreground">Imagem PNG, de preferência com fundo transparente. O carimbo anterior fica arquivado, nunca é apagado.</p>
+          <div className="flex flex-wrap gap-2">
+            <label className="btn-3d-soft inline-flex h-10 cursor-pointer items-center px-3 text-[11px] font-bold uppercase tracking-[0.1em]">
+              Enviar carimbo (PNG)
+              <input type="file" accept="image/png" className="sr-only" disabled={carimboBusy} onChange={(e) => { void enviarCarimbo(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+            </label>
+            <Button type="button" disabled={carimboBusy} onClick={() => void carimboDeTeste()} className="btn-3d-soft h-10 text-[11px] font-bold uppercase tracking-[0.1em]">Usar carimbo de teste</Button>
+            <Button type="button" disabled={carimboBusy || !client} onClick={() => void abrirPdfPrevia()} className="btn-3d h-10 text-[11px] font-bold uppercase tracking-[0.1em]">Ver PDF de prévia</Button>
+          </div>
+          {carimbo && <p className="text-[11px] text-muted-foreground">Carimbo ativo: {carimbo.nome}</p>}
+        </div>
+      </aside>
+      </div>
 
       {/* RESULTADO — status REAL do Asaas */}
       {result && statusUi && (
