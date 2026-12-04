@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { empresasTable, arvoreLicenciamentoTable, cargosTable, colaboradoresTable, locationsTable, empresaContratosTable } from "@workspace/db/schema";
-import { and, eq, isNotNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { isDriveConnected, uploadFileToDrive, driveListChildren, removeDiacritics, driveDownloadFile } from "../lib/google-drive";
 import { google } from "googleapis";
 import { ai } from "@workspace/integrations-gemini-ai";
@@ -878,9 +878,12 @@ router.get("/empresas/:id/contratos", async (req, res): Promise<void> => {
   const id = typeof rawId === "string" && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
   const docs = await db.select().from(empresaContratosTable)
-    .where(eq(empresaContratosTable.empresaId, id))
+    .where(and(eq(empresaContratosTable.empresaId, id), isNull(empresaContratosTable.arquivadoEm)))
     .orderBy(empresaContratosTable.criadoEm);
-  res.json(docs);
+  // Quais documentos têm o arquivo guardado no sistema (permite baixar sempre uma cópia).
+  const guardados = await db.execute(sql`SELECT id FROM empresa_contratos WHERE empresa_id = ${id} AND conteudo IS NOT NULL`);
+  const comArquivo = new Set((guardados.rows as { id: number }[]).map((r) => r.id));
+  res.json(docs.map((d) => ({ ...d, temArquivo: comArquivo.has(d.id) })));
 });
 
 // ── POST /empresas/:id/contratos — upload de documento ──────────────────────
@@ -928,14 +931,34 @@ router.post("/empresas/:id/contratos", upload.single("file"), async (req, res): 
     observacao,
   }).returning();
 
-  res.status(201).json(doc);
+  // Cópia permanente dentro do sistema: baixar depois nunca depende do Drive.
+  await db.execute(sql`UPDATE empresa_contratos SET conteudo = ${req.file.buffer} WHERE id = ${doc.id}`);
+
+  res.status(201).json({ ...doc, temArquivo: true });
 });
 
-// ── DELETE /empresas/:id/contratos/:docId — remove documento ─────────────────
+// ── GET /empresas/:id/contratos/:docId/arquivo — baixa uma cópia (o original continua guardado) ──
+router.get("/empresas/:id/contratos/:docId/arquivo", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  const docId = Number(req.params.docId);
+  if (!Number.isSafeInteger(id) || !Number.isSafeInteger(docId)) { res.status(400).json({ error: "ID inválido" }); return; }
+  const r = await db.execute(sql`SELECT nome, mime_type, conteudo FROM empresa_contratos
+    WHERE id = ${docId} AND empresa_id = ${id}`);
+  const row = r.rows[0] as { nome: string; mime_type: string | null; conteudo: Buffer | null } | undefined;
+  if (!row) { res.status(404).json({ error: "Documento não encontrado nesta empresa." }); return; }
+  if (!row.conteudo) { res.status(404).json({ error: "Este documento foi cadastrado sem o arquivo guardado no sistema. Envie o arquivo novamente." }); return; }
+  res.setHeader("Content-Type", row.mime_type || "application/octet-stream");
+  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(row.nome)}`);
+  res.send(row.conteudo);
+});
+
+// ── DELETE /empresas/:id/contratos/:docId — ARQUIVA o documento (nunca apaga; Regra de Ouro) ──
 router.delete("/empresas/:id/contratos/:docId", async (req, res): Promise<void> => {
-  const docId = parseInt(req.params.docId);
-  if (isNaN(docId)) { res.status(400).json({ error: "ID inválido" }); return; }
-  await db.delete(empresaContratosTable).where(eq(empresaContratosTable.id, docId));
+  const id = Number(req.params.id);
+  const docId = Number(req.params.docId);
+  if (!Number.isSafeInteger(id) || !Number.isSafeInteger(docId)) { res.status(400).json({ error: "ID inválido" }); return; }
+  await db.update(empresaContratosTable).set({ arquivadoEm: new Date() })
+    .where(and(eq(empresaContratosTable.id, docId), eq(empresaContratosTable.empresaId, id)));
   res.json({ ok: true });
 });
 

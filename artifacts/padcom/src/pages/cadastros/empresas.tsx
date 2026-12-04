@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Loader2, Minus, Plus, FileText, Upload, ExternalLink, X, FolderSearch, Check, AlertCircle,
+  Loader2, Minus, Plus, FileText, Upload, Download, ExternalLink, X, FolderSearch, Check, AlertCircle,
   Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned,
 } from "lucide-react";
 import { AbasRolaveis, type AbaItem } from "@/components/AbasRolaveis";
@@ -590,6 +590,7 @@ function PainelEquipe({ empresa, onClose }: { empresa: Empresa; onClose: () => v
 // ── Tipos de documento (contratos da empresa) ─────────────────────────────────
 const DOC_TIPO_LABELS: Record<string, string> = {
   contrato_social:  "Contrato Social",
+  cartao_cnpj:      "Cartão do CNPJ (Receita)",
   termo_licenca:    "Documento de Licença Legado",
   acordo:           "Acordo Operacional",
   ata:              "Ata de Reunião",
@@ -608,6 +609,7 @@ interface EmpresaContrato {
   driveUrl: string | null;
   observacao: string | null;
   criadoEm: string;
+  temArquivo?: boolean;
 }
 
 // ── Sub-componente: lista e upload de contratos ────────────────────────────────
@@ -654,14 +656,28 @@ function ContratosList({ empresaId }: { empresaId: number }) {
     }
   }
 
+  async function handleDownload(c: EmpresaContrato) {
+    const r = await fetch(`${apiBase}/empresas/${empresaId}/contratos/${c.id}/arquivo`, { headers: collabAuthHeaders() });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      toast.error(j.error || "Não foi possível baixar o documento.");
+      return;
+    }
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = c.nome; a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Cópia baixada. O original continua guardado no sistema.");
+  }
+
   async function handleDelete(docId: number, nome: string) {
-    if (!confirm(`Remover "${nome}" do sistema?`)) return;
+    if (!confirm(`Arquivar "${nome}"? Ele sai da lista, mas a cópia continua guardada no sistema.`)) return;
     await fetch(`${apiBase}/empresas/${empresaId}/contratos/${docId}`, {
       method: "DELETE",
       headers: collabAuthHeaders(),
     });
     queryClient.invalidateQueries({ queryKey: ["empresa-contratos", empresaId] });
-    toast.success("Documento removido.");
+    toast.success("Documento arquivado.");
   }
 
   function fmtSize(bytes: number | null) {
@@ -706,7 +722,7 @@ function ContratosList({ empresaId }: { empresaId: number }) {
             accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip,.xml" />
         </label>
         <p className="text-[9px] text-muted-foreground/60">
-          PDF, DOC, DOCX, imagem ou ZIP — até 100 MB. Se a empresa tiver pasta no Google Drive, o arquivo é enviado automaticamente.
+          PDF, DOC, DOCX, imagem ou ZIP — até 100 MB. O arquivo fica guardado no sistema (baixar é só uma cópia) e também vai ao Google Drive, se a empresa tiver pasta.
         </p>
       </div>
 
@@ -745,6 +761,12 @@ function ContratosList({ empresaId }: { empresaId: number }) {
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {c.temArquivo && (
+                  <button type="button" onClick={() => void handleDownload(c)}
+                    className="bevel-3d p-1.5 text-primary hover:text-primary/80" title="Baixar uma cópia">
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 {c.driveUrl && (
                   <a href={c.driveUrl} target="_blank" rel="noopener noreferrer"
                     className="bevel-3d p-1.5 text-primary hover:text-primary/80" title="Abrir no Drive">
@@ -752,7 +774,7 @@ function ContratosList({ empresaId }: { empresaId: number }) {
                   </a>
                 )}
                 <button type="button" onClick={() => handleDelete(c.id, c.nome)}
-                  className="bevel-3d p-1.5 text-destructive hover:text-destructive/80" title="Remover">
+                  className="bevel-3d p-1.5 text-destructive hover:text-destructive/80" title="Arquivar">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>

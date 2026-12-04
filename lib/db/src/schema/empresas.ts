@@ -210,6 +210,9 @@ export const empresaContratosTable = pgTable("empresa_contratos", {
   driveFolderId: text("drive_folder_id"),
   observacao: text("observacao"),
   criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow(),
+  // Regra de Ouro: documento nunca é apagado, só arquivado. O conteúdo do arquivo (coluna bytea "conteudo")
+  // fica no banco e é lido só por SQL direto, para não trafegar na listagem.
+  arquivadoEm: timestamp("arquivado_em", { withTimezone: true }),
 });
 
 export type EmpresaContrato = typeof empresaContratosTable.$inferSelect;
