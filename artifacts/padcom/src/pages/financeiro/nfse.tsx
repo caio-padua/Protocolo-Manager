@@ -278,6 +278,28 @@ export default function LancadorNfse() {
     } catch (err) { toast({ title: "Erro", description: err instanceof Error ? err.message : String(err), variant: "destructive" }); }
     finally { setCarimboBusy(false); }
   }
+  // Prévia ao vivo: o mesmo PDF que será gerado, atualizado 0,6 s depois da última digitação.
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfErro, setPdfErro] = useState<string>("");
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`${apiBase}/ceo/empresas/${EMPRESA_PADUMANN_ID}/nfse/pdf-previa`, {
+          method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", ...authH() },
+          body: JSON.stringify({ valorCentavos: Math.round((valueValid ? valueNum : 0.01) * 100), tomadorNome: client?.name ?? "(escolha o cliente)", tomadorDocumento: client?.cpf || null, tomadorEmail: client?.email || null, dataEmissao: effectiveDate, codigoServico: "04030", aliquotaPercentual: ISS_ALIQUOTA_SP, discriminacao: textoDaNota }),
+        });
+        if (!r.ok) throw new Error(r.status === 403 ? "A prévia é visível só para o CEO." : "Não foi possível montar a prévia.");
+        const url = URL.createObjectURL(await r.blob());
+        setPdfErro("");
+        setPdfUrl((antigo) => { if (antigo) URL.revokeObjectURL(antigo); return url; });
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") setPdfErro(e instanceof Error ? e.message : "Falha na prévia.");
+      }
+    }, 600);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client?.id, valueNum, valueValid, effectiveDate, serviceDescription, corpoNota, observations, carimbo?.nome]);
   const textoDaNota = [serviceDescription.trim(), corpoNota.trim(), observations.trim()].filter(Boolean).join("\n");
 
   async function launch() {
@@ -605,29 +627,12 @@ export default function LancadorNfse() {
       {/* PRÉVIA da nota: o texto aparece aqui enquanto você digita ou importa; carimbo sempre no fim do corpo */}
       <aside className="panel-3d-sub p-4 space-y-3 lg:sticky lg:top-4">
         <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary">Prévia da nota (simulação)</p>
-        <div className="rounded-[4px] border border-neutral-400 bg-white text-neutral-900 text-[10px] leading-snug shadow-inner" aria-label="Prévia da nota fiscal de São Paulo">
-          <div className="flex items-center gap-3 border-b border-neutral-400 p-2">
-            <div className="flex h-10 w-12 items-center justify-center border border-neutral-500 text-[14px] font-black">SP</div>
-            <div className="flex-1">
-              <p className="text-[11px] font-bold">PREFEITURA DO MUNICÍPIO DE SÃO PAULO</p>
-              <p>Secretaria Municipal da Fazenda</p>
-              <p className="font-bold">NOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e</p>
-            </div>
-            <div className="text-right"><p>Emissão</p><p className="font-bold">{fmtDateBR(effectiveDate)}</p></div>
-          </div>
-          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">PRESTADOR DE SERVIÇOS</p>
-          <p className="px-2 py-1">PADUMANN CLÍNICA MÉDICA LTDA — CNPJ 69.410.873/0001-79 — Inscrição Municipal 0.612.285-0</p>
-          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">TOMADOR DE SERVIÇOS</p>
-          <p className="px-2 py-1">{client ? `${client.name}${client.cpf ? ` — CPF ${client.cpf}` : ""}` : "Escolha o cliente"}</p>
-          <p className="bg-neutral-200 px-2 py-0.5 text-[9px] font-bold">DISCRIMINAÇÃO DOS SERVIÇOS</p>
-          <div className="flex min-h-[200px] flex-col justify-between px-2 py-1.5">
-            <p className="whitespace-pre-line break-words">{textoDaNota || "O texto que você digitar ou importar aparece aqui, do jeito que sairá no corpo da nota."}</p>
-            <div className="pt-3">
-              {carimbo ? <img src={carimbo.imagem} alt="Carimbo assinado" className="max-h-20 max-w-[160px] object-contain" /> : <p className="border border-dashed border-neutral-400 px-2 py-3 text-center text-neutral-500">Espaço do carimbo (nenhum carimbo guardado)</p>}
-            </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-neutral-400 bg-neutral-200 px-2 py-1 text-[11px] font-bold"><span>VALOR TOTAL DO SERVIÇO</span><span>{valueValid ? brl(valueNum) : "R$ 0,00"}</span></div>
-          <p className="px-2 py-1 text-[9px] text-neutral-600">Código 04030 — Medicina e biomedicina — ISS {ISS_ALIQUOTA_SP}%</p>
+        <div className="rounded-[4px] border border-neutral-400 bg-white shadow-inner" aria-label="Prévia da nota fiscal de São Paulo">
+          {pdfUrl ? (
+            <iframe title="Prévia da nota" src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`} className="h-[640px] w-full rounded-[4px]" />
+          ) : (
+            <p className="flex h-[640px] items-center justify-center px-6 text-center text-[12px] text-neutral-500">{pdfErro || "Montando a prévia da nota..."}</p>
+          )}
         </div>
 
         <div className="concave-3d space-y-2 p-3">
