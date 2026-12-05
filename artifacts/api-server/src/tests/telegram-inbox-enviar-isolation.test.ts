@@ -26,6 +26,7 @@ vi.mock("@workspace/db", async () => ({
   ...await import("@workspace/db/schema"),
   db: { select: mocks.select, execute: mocks.execute, insert: mocks.insert },
 }));
+process.env.PUBLIC_BASE_URL = "https://app.sintetico.test"; // domínio oficial sintético exigido pela rota de guia
 vi.mock("../lib/telegram", () => ({ sendTelegram: mocks.send }));
 vi.mock("../lib/whatsapp", () => ({
   sendWhatsapp: mocks.whatsapp, registrarLogMensagem: mocks.log,

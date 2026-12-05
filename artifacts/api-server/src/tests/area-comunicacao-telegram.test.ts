@@ -22,7 +22,7 @@ vi.mock("@workspace/db", () => {
   };
   const nomes = ["clientsTable","protocolsTable","protocolItemsTable","substancesTable","sessionsTable","substanceApplicationsTable","paymentsTable","rasTable","examRequestPdfsTable","professionalsTable","validationCodesTable","agendaResourcesTable"];
   return {
-    db: { select: () => chain(), update: () => ({ set: (v: unknown) => ({ where: async () => { estado.updates.push(v); } }) }) },
+    db: { execute: async () => ({ rows: estado.cliente ? [{ exigido: false, completo_em: null }] : [] }), select: () => chain(), update: () => ({ set: (v: unknown) => ({ where: async () => { estado.updates.push(v); } }) }) },
     ...Object.fromEntries(nomes.map((n) => [n, {}])),
   };
 });

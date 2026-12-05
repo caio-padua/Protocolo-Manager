@@ -86,6 +86,8 @@ function withLogInsert() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // O ambiente de homologação liga o modo teste do WhatsApp; este teste cobre o caminho de produção do provedor.
+  vi.stubEnv("WHATSAPP_MODO_TESTE", "false");
   filtrosCliente.length = 0;
   withLogInsert();
   // Por padrão, paciente TEM chatId (pior caso — queremos ver se o bloqueio é gravado)

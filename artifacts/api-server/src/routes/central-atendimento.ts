@@ -15,6 +15,7 @@ import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "..
 import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
 import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
+import { garantirEquipe, equipeDaClinica, vincular, desvincular, definirPermissao, podeAssinarNaClinica } from "../lib/atendimento-equipe.js";
 
 const router: IRouter = Router();
 const TIPOS: TipoAcao[] = ["documento", "orientacao", "humano", "texto", "modulo"];
@@ -131,6 +132,10 @@ router.post("/central-atendimento/planos/:tipo/:prescricaoId/assinar", requireCo
   const tab = tipo === "treino" ? "treino_prescricao" : "dieta_prescricao";
   const pr = (await db.execute(sql.raw(`SELECT client_id,professional_id,status FROM ${tab} WHERE id=${prescricaoId} AND empresa_id=${Number(empresaId)}`))).rows[0] as { client_id: number; professional_id: number | null; status: string } | undefined;
   if (!pr) { res.status(404).json({ error: "Prescrição não encontrada nesta clínica." }); return; }
+  // Assinatura cruzada: o profissional autenticado precisa ter permissão de assinar NESTA clínica.
+  const autenticado = req.collaborator?.professionalId;
+  const permissao = autenticado ? await podeAssinarNaClinica(empresaId, autenticado) : { ok: false, motivo: "sem_identidade" };
+  if (!permissao.ok) { res.status(403).json({ error: "Este profissional não está autorizado a assinar documentos desta clínica.", motivo: permissao.motivo }); return; }
   try {
     const r = await withLoggedDoctorCertificate(req, pr.client_id, async () => {
       await emitirPlanoDaPrescricao(tipo as TipoPlano, prescricaoId);
@@ -142,6 +147,36 @@ router.post("/central-atendimento/planos/:tipo/:prescricaoId/assinar", requireCo
     const m = (e as Error).message;
     res.status(m === "prescricao_nao_ativa" ? 409 : 422).json({ error: m === "prescricao_nao_ativa" ? "Só prescrição ativa pode ser emitida." : "Não foi possível assinar: confira o certificado do médico." });
   }
+});
+
+// Equipe da clínica/unidade: vínculos, responsável técnico e permissão de assinatura (sempre da clínica da sessão).
+router.get("/central-atendimento/equipe", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  await garantirEquipe();
+  res.json({ itens: await equipeDaClinica(req.messageEmpresaId!) });
+});
+router.post("/central-atendimento/equipe/:professionalId/vinculo", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const r = await vincular(req.messageEmpresaId!, Number(req.params.professionalId));
+  if (r === "inexistente") { res.status(404).json({ error: "Profissional ativo não encontrado." }); return; }
+  if (r === "limite") { res.status(409).json({ error: "O profissional já atende o máximo de unidades permitido." }); return; }
+  res.json({ ok: true });
+});
+router.delete("/central-atendimento/equipe/:professionalId/vinculo", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const r = await desvincular(req.messageEmpresaId!, Number(req.params.professionalId));
+  if (r === "e_origem") { res.status(409).json({ error: "Esta é a unidade de origem do profissional; a transferência exige outro procedimento." }); return; }
+  res.json({ ok: true });
+});
+router.put("/central-atendimento/equipe/:professionalId/permissao", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  await garantirEquipe();
+  const b = (req.body ?? {}) as { responsavelTecnico?: unknown; podeAssinar?: unknown };
+  // Só o dono da plataforma ou o responsável técnico da própria clínica altera permissões de assinatura.
+  const quem = req.collaborator?.professionalId;
+  const rt = quem ? (await db.execute(sql`SELECT 1 FROM empresa_profissional_permissao WHERE empresa_id=${req.messageEmpresaId!} AND professional_id=${quem} AND responsavel_tecnico=true`)).rows.length > 0 : false;
+  if (!req.tenantContext?.isPlatformOwner && !rt) { res.status(403).json({ error: "Somente o dono da plataforma ou o responsável técnico da clínica altera permissões." }); return; }
+  const ok = await definirPermissao(req.messageEmpresaId!, Number(req.params.professionalId),
+    { responsavelTecnico: typeof b.responsavelTecnico === "boolean" ? b.responsavelTecnico : undefined,
+      podeAssinar: typeof b.podeAssinar === "boolean" ? b.podeAssinar : undefined }, req.collaborator?.professionalId ?? null);
+  if (!ok) { res.status(404).json({ error: "Profissional sem vínculo válido com esta clínica." }); return; }
+  res.json({ ok: true });
 });
 
 // Homologação real: somente dono da plataforma.
