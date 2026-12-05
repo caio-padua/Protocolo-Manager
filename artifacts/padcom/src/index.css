@@ -2048,7 +2048,7 @@ html, body { max-width: 100%; overflow-x: clip; }
    Neon do ladrilho selecionado = halo dourado respirando (sem apagar o relevo).
    ============================================================ */
 .comm-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 640px) { .comm-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .comm-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .comm-ladrilho {
   position: relative; height: 128px; width: 100%;
   display: grid; grid-template-rows: 16px 28px 16px 18px; justify-items: center; align-content: center; row-gap: 4px;

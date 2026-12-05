@@ -14,6 +14,7 @@ import { descobrirParticipante, painel, proximaRodada, garantirHomologacao, type
 import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "../lib/plano-prescricao-pdf.js";
 import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
 import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
+import { pendentesDaEquipe, conversaParaEquipe, responderPelaEquipe, ChatInvalido } from "../lib/paxcare-chat.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
 import { garantirEquipe, equipeDaClinica, vincular, desvincular, definirPermissao, podeAssinarNaClinica } from "../lib/atendimento-equipe.js";
 
@@ -198,6 +199,22 @@ router.post("/central-atendimento/homologacao/descobrir", requireCollaborator, r
 router.post("/central-atendimento/homologacao/proxima-rodada", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
   await garantirHomologacao();
   res.json(await proximaRodada(req.messageEmpresaId!, req.collaborator?.professionalId ?? null));
+});
+
+// Conversa interna do PaxCare (lado da equipe): sempre da clínica da sessão.
+router.get("/central-atendimento/conversa-paxcare", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  res.json({ itens: await pendentesDaEquipe(req.messageEmpresaId!) });
+});
+router.get("/central-atendimento/conversa-paxcare/:clienteId", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = Number(req.params.clienteId);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Cliente inválido." }); return; }
+  res.json({ mensagens: await conversaParaEquipe(req.messageEmpresaId!, id) });
+});
+router.post("/central-atendimento/conversa-paxcare/:clienteId/responder", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = Number(req.params.clienteId);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Cliente inválido." }); return; }
+  try { res.status(201).json(await responderPelaEquipe(req.messageEmpresaId!, id, String(req.body?.texto ?? ""), req.collaborator?.professionalId ?? null)); }
+  catch (e) { if (e instanceof ChatInvalido) { res.status(400).json({ error: e.message }); return; } throw e; }
 });
 
 export default router;

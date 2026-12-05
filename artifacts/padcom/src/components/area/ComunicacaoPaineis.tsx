@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { BookOpen, MessageCircle, Send, Smartphone } from "lucide-react";
+import { BookOpen, MessageCircle, MessagesSquare, Send, Smartphone } from "lucide-react";
+import { ConversaPaxcare } from "./ConversaPaxcare";
 import { PaxmedNoCelular } from "./PaxmedNoCelular";
 import { BotaoCopiar, Etiqueta, Ladrilhos, Passo, type Ladrilho } from "./comunicacao-ui";
 
 export interface DadosComunicacao { vinculado: boolean; botUsername: string; botLink: string; clinicaSlug?: string | null }
 
 /**
- * Aba COMUNICACAO: 4 ladrilhos iguais (Telegram, Celular, WhatsApp, Manual) e UM painel de detalhe
+ * Aba COMUNICACAO: 5 ladrilhos iguais (Telegram, Celular, WhatsApp, Manual, Conversa) e UM painel de detalhe
  * com passos de mesma altura. Telegram abre selecionado: e o canal principal.
  * Nenhuma mensagem e enviada daqui; so se gera o link individual (acao ja existente).
  */
 export function ComunicacaoPaineis(p: {
-  data: DadosComunicacao; link: string | null; gerando: boolean; erroLink: string; onGerar: () => void; guiaHref: string;
+  data: DadosComunicacao; link: string | null; gerando: boolean; erroLink: string; onGerar: () => void; guiaHref: string; token: string; onAbrirDocumentos?: () => void;
 }) {
-  const { data, link, gerando, erroLink, onGerar, guiaHref } = p;
+  const { data, link, gerando, erroLink, onGerar, guiaHref, token, onAbrirDocumentos } = p;
   const [ativo, setAtivo] = useState("telegram");
 
   const ladrilhos: Ladrilho[] = [
@@ -21,6 +22,7 @@ export function ComunicacaoPaineis(p: {
       etiqueta: data.vinculado ? <Etiqueta cor="verde">Ativo</Etiqueta> : <Etiqueta cor="ambar">Ativar</Etiqueta> },
     { key: "celular", n: 2, icone: <Smartphone className="h-6 w-6" />, nome: "Celular", etiqueta: <Etiqueta cor="cinza">Atalho</Etiqueta> },
     { key: "whatsapp", n: 3, icone: <MessageCircle className="h-6 w-6" />, nome: "WhatsApp", etiqueta: <Etiqueta cor="ambar">Em breve</Etiqueta> },
+    { key: "conversa", n: 5, icone: <MessagesSquare className="h-6 w-6" />, nome: "Conversa", etiqueta: <Etiqueta cor="verde">Aqui no app</Etiqueta> },
     { key: "manual", n: 4, icone: <BookOpen className="h-6 w-6" />, nome: "Manual", etiqueta: <Etiqueta cor="cinza">Ajuda</Etiqueta> },
   ];
 
@@ -90,6 +92,16 @@ export function ComunicacaoPaineis(p: {
               <b>Em preparação.</b> Ainda não está ativo. Por enquanto, os avisos chegam pelo Telegram.
             </p>
             <button type="button" onClick={() => setAtivo("telegram")} className="comm-btn btn-3d-soft">Voltar ao Telegram</button>
+          </>
+        )}
+
+        {ativo === "conversa" && (
+          <>
+            <div className="comm-detalhe-topo">
+              <span className="comm-detalhe-titulo">Conversa com a clínica</span>
+              <Etiqueta cor="verde">Aqui no app</Etiqueta>
+            </div>
+            <ConversaPaxcare token={token} onAbrirDocumentos={onAbrirDocumentos} />
           </>
         )}
 

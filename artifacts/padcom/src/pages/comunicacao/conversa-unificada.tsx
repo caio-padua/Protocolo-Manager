@@ -6,6 +6,7 @@ import { collabAuthHeaders } from "@/lib/collab-auth";
 import { api } from "./api-comunicacao";
 import { BotaoMinMax } from "./botao-min-max";
 import { BolhaMensagem, FundoConversa } from "./bolhas-mensagem";
+import { PainelConversaPaxcare } from "./painel-conversa-paxcare";
 import { PainelCategorias, PainelFinanceiro, ROT_ESTADO } from "./categorias-auditoria";
 
 // Conversa unificada WWP (WhatsApp) + TG (Telegram), tarifas e backup. Dados sempre da clinica da sessao.
@@ -326,6 +327,7 @@ export function SecaoComunicacaoUnificada({ periodo }: { periodo: Periodo }) {
       <PainelRecolhivel titulo="Conversa unificada · WWP + TG" subtitulo="Todas as mensagens da clínica, enviadas e recebidas. Clique numa linha para ver o conteúdo completo.">
         <Tabela periodo={periodo} />
       </PainelRecolhivel>
+      <PainelRecolhivel titulo="Conversa interna PaxCare" subtitulo="Mensagens do app do cliente que aguardam resposta da equipe" inicialAberto={false}><PainelConversaPaxcare /></PainelRecolhivel>
       <PainelRecolhivel titulo="Categorias e regras" subtitulo="Agrupe as mensagens: com valor financeiro, sem valor ou sem categoria · regras versionadas e trilha de auditoria" inicialAberto={false}><PainelCategorias /></PainelRecolhivel>
       <PainelRecolhivel titulo="Etapas financeiras · três trilhas separadas" subtitulo="Tarifa da mensagem (clínica) · cobrança do serviço (cliente) · pagamento e conciliação (Asaas)" inicialAberto={false}><PainelFinanceiro /></PainelRecolhivel>
       <PainelRecolhivel titulo="Tarifas e valores" subtitulo="Tarifas ativas da clínica" inicialAberto={false}><PainelTarifas /></PainelRecolhivel>

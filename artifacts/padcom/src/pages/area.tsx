@@ -333,7 +333,7 @@ export default function Area() {
         {tab === "clubvip" && (
           <ClubVipCliente token={client.token} onAbrirBoloes={() => { setBoloesOrigem("clubvip"); setTab("boloes"); }} onAbrirMeusJogos={() => setTab("meusjogos")} />
         )}
-        {tab === "comunicacao" && <ComunicacaoTab client={client} />}
+        {tab === "comunicacao" && <ComunicacaoTab client={client} onGo={setTab} />}
         {tab === "paxcare" && (
           <div className="space-y-6">
             <MeusMedicamentos token={client.token} somenteLeitura={adminMode} />
@@ -1260,7 +1260,7 @@ function ValidarCodigo({ client }: { client: ClientInfo }) {
   );
 }
 
-function ComunicacaoTab({ client }: { client: ClientInfo }) {
+function ComunicacaoTab({ client, onGo }: { client: ClientInfo; onGo: (t: TabKey) => void }) {
   const { data, loading, error } = useApi<{ vinculado: boolean; botUsername: string; botLink: string; clinicaSlug?: string | null }>(client, "comunicacao");
   const [link, setLink] = useState<string | null>(null);
   const [erroLink, setErroLink] = useState("");
@@ -1283,7 +1283,7 @@ function ComunicacaoTab({ client }: { client: ClientInfo }) {
   if (error || !data) return <p className="text-sm text-destructive">{error || "Erro ao carregar."}</p>;
   return (
     <ComunicacaoPaineis
-      data={data} link={link} gerando={gerando} erroLink={erroLink} onGerar={gerarLink}
+      data={data} link={link} gerando={gerando} erroLink={erroLink} onGerar={gerarLink} token={client.token} onAbrirDocumentos={() => onGo("documentos")}
       guiaHref={`${import.meta.env.BASE_URL}guia-digital${data.clinicaSlug ? `?tenant=${encodeURIComponent(data.clinicaSlug)}` : ""}`} />
   );
 }
