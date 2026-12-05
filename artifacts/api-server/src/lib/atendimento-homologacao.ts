@@ -23,6 +23,8 @@ export type TipoCaso = "documento" | "orientacao" | "substancias" | "misto";
 export async function migrarHomologacao(exec: Exec): Promise<void> {
   // Evidência guarda só ponteiro para a mensagem original (o texto vive no registro do canal), nunca uma cópia.
   await exec.execute(sql`ALTER TABLE IF EXISTS homologacao_execucoes ADD COLUMN IF NOT EXISTS saida_ref TEXT`);
+  // Referência única da entrada correlacionada ao caso exato (tg:<id> ou ev:<id>), para auditoria.
+  await exec.execute(sql`ALTER TABLE IF EXISTS homologacao_execucoes ADD COLUMN IF NOT EXISTS entrada_ref TEXT`);
   await exec.execute(sql`CREATE TABLE IF NOT EXISTS homologacao_casos (
     id BIGSERIAL PRIMARY KEY, ordem INTEGER NOT NULL, codigo TEXT NOT NULL UNIQUE, titulo TEXT NOT NULL, texto TEXT NOT NULL,
     tipo TEXT NOT NULL CHECK (tipo IN ('documento','orientacao','substancias','misto')),
@@ -59,6 +61,15 @@ export async function garantirCasosExtras(exec: Exec): Promise<void> {
   for (const [ordem, codigo, titulo, texto] of [[8, "treino", "Ficha de treino", "Quero minha ficha de treino"], [9, "plano_alimentar", "Plano alimentar", "Preciso do meu plano alimentar"]] as Array<[number, string, string, string]>) {
     await exec.execute(sql`INSERT INTO homologacao_casos (ordem,codigo,titulo,texto,tipo,assunto) VALUES (${ordem},${codigo},${titulo},${texto},'documento',NULL) ON CONFLICT DO NOTHING`);
   }
+}
+
+/**
+ * Correlação estrita: a mensagem do participante só pertence ao caso se CONTIVER o texto do caso
+ * (comparação sem acento, caixa ou pontuação). A primeira mensagem aleatória depois do disparo NUNCA conta.
+ */
+export function entradaCorrespondeAoCaso(textoCaso: string, textoEntrada: string | null | undefined): boolean {
+  const caso = normalizar(textoCaso), ent = normalizar(textoEntrada ?? "");
+  return caso.length > 0 && ent.includes(caso);
 }
 
 export const garantirHomologacao = () => (pronto ??= migrarHomologacao(db).then(() => garantirCasosExtras(db)).catch((e) => { pronto = null; throw e; }));
@@ -203,25 +214,33 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
     WHERE e.empresa_id=${empresaId} AND e.status_final IN ('aguardando_cliente','aguardando_motor') AND e.despachado_em IS NOT NULL`);
   for (const x of r.rows as Array<{ id: number; canal: Canal; cliente_id: number; despachado_em: string; texto_caso: string }>) {
     if (x.canal === "telegram") {
-      const ent = (await db.execute(sql`SELECT id,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
-        AND direcao='entrada' AND recebida_em>${x.despachado_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; recebida_em: string } | undefined;
+      const cands = (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
+        AND direcao='entrada' AND recebida_em>${x.despachado_em} ORDER BY id LIMIT 30`)).rows as Array<{ id: number; texto: string; recebida_em: string }>;
+      const ent = cands.find((c) => entradaCorrespondeAoCaso(x.texto_caso, c.texto));
       if (!ent) continue;
-      const sai = (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
-        AND direcao='saida' AND recebida_em>=${ent.recebida_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; texto: string; recebida_em: string } | undefined;
+      // Saída vinculada: a ficha da MESMA entrada precisa existir; a saída é a primeira antes da próxima entrada do cliente.
+      const ficha = (await db.execute(sql`SELECT id,estado_final FROM (SELECT f.id, (SELECT e.estado FROM atendimento_ficha_evento e WHERE e.ficha_id=f.id AND e.tipo='estado' ORDER BY e.id DESC LIMIT 1) AS estado_final
+        FROM atendimento_ficha f WHERE f.empresa_id=${empresaId} AND f.canal='telegram' AND f.mensagem_ref=${`tg:${ent.id}`}) q`).catch(() => ({ rows: [] }))).rows[0] as { id: number; estado_final: string | null } | undefined;
+      const prox = (await db.execute(sql`SELECT recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
+        AND direcao='entrada' AND id>${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { recebida_em: string } | undefined;
+      const sai = ficha ? (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
+        AND direcao='saida' AND recebida_em>=${ent.recebida_em} AND (${prox?.recebida_em ?? null}::timestamptz IS NULL OR recebida_em<${prox?.recebida_em ?? null}::timestamptz) ORDER BY id LIMIT 1`)).rows[0] as { id: number; texto: string; recebida_em: string } | undefined : undefined;
       const est = (await db.execute(sql`SELECT estado,desfecho FROM telegram_atendimento_respostas WHERE inbox_message_id=${ent.id}`)).rows[0] as { estado?: string; desfecho?: string } | undefined;
-      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.recebida_em},saida_ref=${sai ? `tg:${sai.id}` : null},resposta_real_em=${sai?.recebida_em ?? null},
-        status_provedor_resposta=${sai ? "aceito_pelo_telegram" : (est?.estado ?? null)},motivo=${est?.desfecho ?? est?.estado ?? null},
-        status_final=${sai ? "respondido" : "aguardando_motor"} WHERE id=${x.id}`);
+      const provedorOk = !!sai && !!ficha && ["enviado", "entregue"].includes(ficha.estado_final ?? "");
+      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.recebida_em},entrada_ref=${`tg:${ent.id}`},saida_ref=${provedorOk ? `tg:${sai!.id}` : null},resposta_real_em=${provedorOk ? sai!.recebida_em : null},
+        status_provedor_resposta=${ficha?.estado_final ?? est?.estado ?? null},motivo=${est?.desfecho ?? est?.estado ?? null},
+        status_final=${provedorOk ? "respondido" : sai && ficha ? "falha_envio_resposta" : "aguardando_motor"} WHERE id=${x.id}`);
     } else {
       const v = (await db.execute(sql`SELECT telefone FROM evolution_vinculos_cliente WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}`)).rows[0] as { telefone?: string } | undefined;
       if (!v?.telefone) continue;
-      const ent = (await db.execute(sql`SELECT id,criado_em FROM evolution_mensagens WHERE empresa_id=${empresaId} AND contato=${v.telefone}
-        AND direcao='entrada' AND criado_em>${x.despachado_em} ORDER BY id LIMIT 1`)).rows[0] as { id: number; criado_em: string } | undefined;
+      const cands = (await db.execute(sql`SELECT id,corpo,criado_em FROM evolution_mensagens WHERE empresa_id=${empresaId} AND contato=${v.telefone}
+        AND direcao='entrada' AND criado_em>${x.despachado_em} ORDER BY id LIMIT 30`)).rows as Array<{ id: number; corpo: string; criado_em: string }>;
+      const ent = cands.find((c) => entradaCorrespondeAoCaso(x.texto_caso, c.corpo));
       if (!ent) continue;
       const sai = (await db.execute(sql`SELECT id,corpo,status,erro,criado_em,desfecho_atendimento FROM evolution_mensagens WHERE empresa_id=${empresaId}
         AND contato=${v.telefone} AND direcao='saida' AND mensagem_origem_id=${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { id: number; corpo: string; status: string; erro: string | null; criado_em: string; desfecho_atendimento: string | null } | undefined;
       const ok = sai && ["aceito", "enviado", "entregue", "lido"].includes(sai.status);
-      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},saida_ref=${sai ? `ev:${sai.id}` : null},resposta_real_em=${sai?.criado_em ?? null},
+      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},entrada_ref=${`ev:${ent.id}`},saida_ref=${sai ? `ev:${sai.id}` : null},resposta_real_em=${sai?.criado_em ?? null},
         status_provedor_resposta=${sai?.status ?? null},motivo=${sai?.erro ?? sai?.desfecho_atendimento ?? null},
         status_final=${sai ? (ok ? "respondido" : "falha_envio_resposta") : "aguardando_motor"} WHERE id=${x.id}`);
     }
