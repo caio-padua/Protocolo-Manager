@@ -208,6 +208,25 @@ export async function comporRespostaConfirmada(empresaId: number, nome: string, 
   return { texto: partes.join("\n\n"), docs, pendentes };
 }
 
+/**
+ * Expediente por clínica em app_settings: gmail.expediente.<empresa> = {"inicio":"08:00","fim":"18:00","dias":[1,2,3,4,5]}
+ * e gmail.resposta_institucional.<empresa> = texto cadastrado. Sem expediente cadastrado = sempre dentro (nada é presumido).
+ */
+export async function foraDoExpediente(empresaId: number, agora: Date = new Date()): Promise<{ texto: string } | null> {
+  const get = async (k: string) => ((await db.execute(sql`SELECT value FROM app_settings WHERE key=${k}`)).rows[0] as { value?: string } | undefined)?.value ?? null;
+  const cfg = await get(`gmail.expediente.${empresaId}`);
+  if (!cfg) return null;
+  let x: { inicio: string; fim: string; dias: number[] };
+  try { x = JSON.parse(cfg); } catch { return null; }
+  const partes = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(agora);
+  const v = (t: string) => partes.find((q) => q.type === t)!.value;
+  const dia = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[v("weekday")];
+  const hm = `${v("hour")}:${v("minute")}`;
+  if (x.dias.includes(dia) && hm >= x.inicio && hm < x.fim) return null;
+  const inst = await get(`gmail.resposta_institucional.${empresaId}`);
+  return { texto: inst?.trim() || `${(await comporRespostaGenerica(empresaId))}` };
+}
+
 // ───────────── Processamento de uma mensagem ─────────────
 interface LinhaMensagem { id: number; empresa_id: number; conta_id: number; thread_id: string; rfc_message_id: string | null; referencias: string[]; de_email: string | null;
   assunto: string; texto: string; estado: string; suspeita_injecao: boolean; recebida_em: string | null; de_nome: string | null }
@@ -225,7 +244,12 @@ export async function processarMensagem(m: LinhaMensagem, conta: LinhaConta, por
   const id = await identificarRemetente(e, m.de_email);
   const base = { identidade: id.nivel, clienteId: id.clienteId };
   let texto: string; let itens: ItemResolvido[] = []; let flyer = false; let estadoMsg = "atendimento_pendente";
-  if (id.nivel !== "confirmado") {
+  const fora = await foraDoExpediente(e);
+  if (fora) {
+    // Fora do expediente: resposta institucional cadastrada, pendência registrada, nada de documento.
+    texto = fora.texto;
+    await marcar(m.id, estadoMsg, "fora_expediente", { categoria: "fora_expediente", ...base });
+  } else if (id.nivel !== "confirmado") {
     texto = await comporRespostaGenerica(e);
     await marcar(m.id, estadoMsg, `identidade_${id.nivel}`, { categoria: "identificacao", ...base });
   } else {

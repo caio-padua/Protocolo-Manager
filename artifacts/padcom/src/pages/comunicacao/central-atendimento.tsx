@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { BookOpenCheck, Headset, MessageSquareText, Paperclip, Instagram } from "lucide-react";
+import { BookOpenCheck, Headset, MessageSquareText, Paperclip, Instagram, Mail } from "lucide-react";
 import { ConsoleShell } from "./_shared";
 import { DuvidasOrientacoesConteudo } from "./duvidas-orientacoes";
 import { FrasesAssistente } from "./frases-assistente";
 import { ModelosComunicacao } from "./modelos-comunicacao";
 import { InstagramFunil } from "./instagram-funil";
+import { GmailCaixa } from "./gmail-caixa";
 import "../cadastros/locais/locais.css";
 
 // Central de Atendimento de Mensagens: reune, sem perder nada, as telas "Dúvidas e Orientações"
 // (biblioteca aprovada, atendimento humano, entregas, lacunas) e "Frases do Assistente"
 // (textos automáticos, perguntas aprendidas, modelos de comunicação).
-type Aba = "orientacoes" | "frases" | "modelos" | "instagram";
+type Aba = "orientacoes" | "frases" | "modelos" | "instagram" | "gmail";
 
 const ABAS: Array<{ id: Aba; titulo: string; ajuda: string; icon: typeof Headset }> = [
   { id: "orientacoes", titulo: "Orientações e atendimento", ajuda: "Biblioteca aprovada, conversas com a equipe, entregas e lacunas", icon: BookOpenCheck },
   { id: "frases", titulo: "Frases e aprendizado", ajuda: "Textos automáticos, perguntas aprendidas e modelos", icon: MessageSquareText },
   { id: "modelos", titulo: "Modelos e anexos", ajuda: "Texto padrão, flyer e arquivos (PAM, MFC) com interruptor por mensagem", icon: Paperclip },
   { id: "instagram", titulo: "Instagram", ajuda: "Conexão, campanhas por publicação e leads de pacientes", icon: Instagram },
+  { id: "gmail", titulo: "E-mail", ajuda: "Gmail da clínica: pedidos, respostas na mesma conversa e estados de envio", icon: Mail },
 ];
 
 export default function CentralAtendimento() {
@@ -27,7 +29,7 @@ export default function CentralAtendimento() {
       title="Central de Atendimento de Mensagens"
       subtitle="Tudo do atendimento por WhatsApp e Telegram em um só lugar: o que o assistente sabe, o que responde e o que aprende"
     >
-      <nav role="tablist" aria-label="Seções da central" className="concave-3d grid gap-2 p-2 sm:grid-cols-4">
+      <nav role="tablist" aria-label="Seções da central" className="concave-3d grid gap-2 p-2 sm:grid-cols-5">
         {ABAS.map((a) => {
           const Icon = a.icon;
           return (
@@ -53,6 +55,7 @@ export default function CentralAtendimento() {
       {aba === "orientacoes" && <DuvidasOrientacoesConteudo />}
       {aba === "frases" && <FrasesAssistente />}
       {aba === "instagram" && <InstagramFunil />}
+      {aba === "gmail" && <GmailCaixa />}
       {aba === "modelos" && <div className="panel-3d p-5"><ModelosComunicacao /></div>}
     </ConsoleShell>
   );

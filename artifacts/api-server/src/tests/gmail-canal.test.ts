@@ -222,6 +222,18 @@ describe("resolvedor compartilhado e resposta", () => {
   });
 });
 
+describe("fora do expediente", () => {
+  it("responde o texto institucional cadastrado, registra pendência e não anexa documento", async () => {
+    await pool.query(`INSERT INTO app_settings (key,value) VALUES ('gmail.expediente.1','{"inicio":"00:00","fim":"00:01","dias":[]}'),('gmail.resposta_institucional.1','Estamos fora do expediente. Retornaremos no próximo dia útil.')`);
+    const { porta } = criarPorta("clinica-a@gmail.test", [email("fe1", { de: "ana@exemplo.test", texto: "última nota fiscal" })]);
+    await g.ingerir(porta);
+    const r = await resposta("fe1");
+    expect(r.texto).toContain("fora do expediente"); expect(r.itens).toEqual([]);
+    const m = await msgRow("fe1"); expect(m.estado).toBe("atendimento_pendente"); expect(m.motivo).toBe("fora_expediente");
+    await pool.query(`DELETE FROM app_settings WHERE key LIKE 'gmail.%'`);
+  });
+});
+
 describe("estados de envio e falhas do Gmail", () => {
   it("aceito ≠ enviado ≠ entregue", async () => {
     const { porta } = criarPorta("clinica-a@gmail.test", [email("est1", { texto: "Qual o horário?" })]);
