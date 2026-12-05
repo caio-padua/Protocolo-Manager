@@ -195,9 +195,7 @@
 - [Negociação extraordinária + cadência 30 min](negociacao-extraordinaria-orcamento.md) — centavos inteiros, trava de margem, cadência desligada por padrão, trilha em budget_eventos/cascata_eventos.
 - [Exames: classificações e código semântico](exames-classificacoes-codigo-semantico.md) — tabela de classificações dos dropdowns; código de 5 blocos existe nos dados, sem spec escrita.
 - [Sinapses clínicas pendentes](sinapses-propostas-pendentes.md) — propostas não conduzem até aprovação; destino vazio ou inativo nunca é saída real nem entra na simulação.
-- [Lei do lugar fixo (TDAH)](lei-lugar-fixo-tdah.md) — botão não muda de lugar/texto; confirmar em slot reservado; aviso junto do mouse; ler a skill antes de toda tela.
 - [Formatador da Helena e cérebro global](helena-formatador-global.md) — formato aplicado no envio; base global anonimizada com consentimento.
-- [Teste real Telegram Dayana/Carlúcia](teste-telegram-dayana-carlucia.md) — rota enviar-teste + três listas de autorização distintas; envio pelo Cockpit pausa a IA.
 - [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
 - [Cliente sem resposta — diagnóstico](atendimento-sem-resposta-diagnostico.md) — modo humano, número repetido e scripts de simulação de entrada.
 - [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp+Telegram+e-mail.
@@ -205,3 +203,6 @@
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
 - [Central: catálogo, ações, homologação](central-homologacao-real.md) — envio só com aceite do provedor; NFS-e só via notas_fiscais; menu em camadas.
 - [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
+- [Gmail quinto canal](gmail-quinto-canal.md) — remetente≠identidade; resposta genérica sem confirmação; envio automático desligado.
+- [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — botão fixo; teste real em teste-telegram-dayana-carlucia.md.
+- [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.
