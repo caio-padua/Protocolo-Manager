@@ -10,6 +10,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
+import { embedPadesSignature } from "./pdf-signer";
 import { brtISODate, brtDisplayDate } from "./brt";
 import type { DocumentoSelecionavel } from "./clinical-document-selection";
 
@@ -33,6 +34,11 @@ export function garantirTabelasPlanos(): Promise<void> {
       prescricao_id INTEGER NOT NULL, professional_id INTEGER, pdf_storage_key TEXT, pdf_bytes INTEGER,
       emitido_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (prescricao_id))`);
     await db.execute(sql`ALTER TABLE IF EXISTS dieta_planos_emitidos ADD COLUMN IF NOT EXISTS prescricao_id INTEGER`);
+    for (const t of ["dieta_planos_emitidos", "treino_planos_emitidos"]) {
+      await db.execute(sql.raw(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS assinatura_status TEXT NOT NULL DEFAULT 'not_signed'`));
+      await db.execute(sql.raw(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS assinado_em TIMESTAMPTZ`));
+      await db.execute(sql.raw(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS assinado_por INTEGER`));
+    }
   })().catch((e) => { pronto = null; throw e; }));
 }
 
@@ -116,14 +122,14 @@ export async function emitirPlanoDaPrescricao(tipo: TipoPlano, prescricaoId: num
   return { id, reutilizada: false };
 }
 
-/** Planos (dieta e treino) emitidos do cliente: só com PDF arquivado e clínica/unidade conferidas. */
+/** Planos (dieta e treino) emitidos do cliente: só ASSINADOS digitalmente, com PDF arquivado e clínica/unidade conferidas. */
 export async function listarPlanosEmitidos(p: { clienteId: number; empresaId: number; locationId: number }): Promise<ItemPlano[]> {
   await garantirTabelasPlanos();
   const [d, t] = await Promise.all([
     db.execute(sql`SELECT id,prescricao_id,pdf_storage_key,emitido_em FROM dieta_planos_emitidos WHERE cliente_id=${p.clienteId} AND empresa_id=${p.empresaId}
-      AND location_id=${p.locationId} AND prescricao_id IS NOT NULL AND pdf_storage_key IS NOT NULL ORDER BY emitido_em DESC,id DESC LIMIT 50`),
+      AND location_id=${p.locationId} AND prescricao_id IS NOT NULL AND pdf_storage_key IS NOT NULL AND assinatura_status='signed' ORDER BY emitido_em DESC,id DESC LIMIT 50`),
     db.execute(sql`SELECT id,prescricao_id,pdf_storage_key,emitido_em FROM treino_planos_emitidos WHERE cliente_id=${p.clienteId} AND empresa_id=${p.empresaId}
-      AND location_id=${p.locationId} AND pdf_storage_key IS NOT NULL ORDER BY emitido_em DESC,id DESC LIMIT 50`),
+      AND location_id=${p.locationId} AND pdf_storage_key IS NOT NULL AND assinatura_status='signed' ORDER BY emitido_em DESC,id DESC LIMIT 50`),
   ]);
   const mk = (rows: unknown[], tipo: TipoPlano): ItemPlano[] => (rows as Array<{ id: number; prescricao_id: number; pdf_storage_key: string; emitido_em: Date | string }>).map((x) => ({
     documentType: tipo, documentId: Number(x.id), label: tipo === "treino" ? "Ficha de treino" : "Plano alimentar",
@@ -136,4 +142,27 @@ export async function lerPdfPlano(item: ItemPlano): Promise<Buffer> {
   const b = await storage.readPrivateObject(item.pdfStorageKey);
   if (!b.length || b.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("pdf_invalido");
   return b;
+}
+
+/** Assina o PDF com o certificado ativo no contexto (do médico logado; nunca o global). Falha alta, nunca devolve sem assinar. */
+export async function assinarPdfBytes(pdf: Buffer, nome: string, motivo: string): Promise<Buffer> {
+  const doc = await PDFDocument.load(pdf);
+  const out = await embedPadesSignature(doc, { name: nome, reason: motivo, location: "Brasil" });
+  return Buffer.from(out);
+}
+
+/** Assina o PDF já emitido do plano e marca como assinado. Deve rodar dentro do certificado do médico autenticado. */
+export async function assinarPlanoEmitido(tipo: TipoPlano, prescricaoId: number, empresaId: number, professionalId: number): Promise<{ id: number; jaAssinado: boolean }> {
+  await garantirTabelasPlanos();
+  const tab = tipo === "treino" ? "treino_planos_emitidos" : "dieta_planos_emitidos";
+  const r = (await db.execute(sql.raw(`SELECT id,pdf_storage_key,assinatura_status,professional_id FROM ${tab} WHERE prescricao_id=${Number(prescricaoId)} AND empresa_id=${Number(empresaId)} AND pdf_storage_key IS NOT NULL ORDER BY id DESC LIMIT 1`))).rows[0] as { id: number; pdf_storage_key: string; assinatura_status: string; professional_id: number | null } | undefined;
+  if (!r) throw new Error("plano_nao_emitido");
+  if (r.assinatura_status === "signed") return { id: r.id, jaAssinado: true };
+  if (r.professional_id !== professionalId) throw new Error("profissional_diferente_do_emissor");
+  const nome = ((await db.execute(sql`SELECT name FROM professionals WHERE id=${professionalId}`)).rows[0] as { name: string }).name;
+  const original = await storage.readPrivateObject(r.pdf_storage_key);
+  const assinado = await assinarPdfBytes(original, nome, tipo === "treino" ? "Assinatura digital da ficha de treino" : "Assinatura digital do plano alimentar");
+  await storage.savePrivateObject(r.pdf_storage_key, assinado, "application/pdf");
+  await db.execute(sql.raw(`UPDATE ${tab} SET assinatura_status='signed',assinado_em=NOW(),assinado_por=${Number(professionalId)},pdf_bytes=${assinado.length} WHERE id=${r.id}`));
+  return { id: r.id, jaAssinado: false };
 }

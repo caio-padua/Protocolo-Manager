@@ -29,6 +29,7 @@ export default function CentralCuradoria() {
   const [totais, setTotais] = useState<Record<string, number | null> | null>(null);
   const [porOrigem, setPorOrigem] = useState<Record<string, { perguntas: number; aliases: number }>>({});
   const [hab, setHab] = useState<{ segmentos: string[]; origem: string; disponiveis: { codigo: string; rotulo: string; integracao: { modulo: string; rotulo: string; implementado: boolean } | null }[] } | null>(null);
+  const [planos, setPlanos] = useState<{ tipo: string; id: number; cliente: string; situacao: string }[]>([]);
   const [semPermissao, setSemPermissao] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -38,6 +39,7 @@ export default function CentralCuradoria() {
       const m = await apiJson<{ resumo: { porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] }; totais: Record<string, number | null>; porOrigem: Record<string, { perguntas: number; aliases: number }> }>("/central-atendimento/metricas");
       setMetricas(m.resumo); setTotais(m.totais); setPorOrigem(m.porOrigem);
       setHab(await apiJson("/central-atendimento/segmentos"));
+      setPlanos((await apiJson<{ itens: typeof planos }>("/central-atendimento/planos")).itens);
     } catch (e) { toast({ title: "Falha ao carregar a Central", description: (e as Error).message, variant: "destructive" }); }
     try { setPainel(await apiJson<Painel>("/central-atendimento/homologacao")); setSemPermissao(false); }
     catch { setSemPermissao(true); }
@@ -65,6 +67,12 @@ export default function CentralCuradoria() {
       toast({ title: r.fim ? "Todos os casos já foram enviados" : "Rodada disparada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
       await carregar();
     } catch (e) { toast({ title: "Falha", description: (e as Error).message, variant: "destructive" }); } finally { setOcupado(false); }
+  }
+  async function assinarPlano(tipo: string, id: number) {
+    try {
+      await apiJson(`/central-atendimento/planos/${tipo}/${id}/assinar`, { method: "POST" });
+      toast({ title: "PDF emitido e assinado com o certificado do médico logado" }); await carregar();
+    } catch (e) { toast({ title: "Não assinou", description: (e as Error).message, variant: "destructive" }); }
   }
   async function alternarSegmento(codigo: string) {
     if (!hab) return;
@@ -120,6 +128,18 @@ export default function CentralCuradoria() {
               <td><button className="btn-3d-soft px-2 py-0.5" onClick={() => salvar(a, "clinica")}>Salvar para esta clínica</button></td>
             </tr>))}</tbody></table>
         <pre className="concave-3d whitespace-pre-wrap p-2 text-xs">{previa}</pre>
+      </div>
+
+      <div className="panel-3d-sub space-y-2 p-4 text-xs">
+        <BlockTitle icon={Save}>Planos alimentares e fichas de treino (prescrições ativas)</BlockTitle>
+        <p>Só entram no catálogo da Central depois de emitidos e assinados pelo médico responsável, logado com o próprio certificado.</p>
+        <table className="w-full"><thead><tr className="text-left"><th>Tipo</th><th>Prescrição</th><th>Cliente</th><th>Situação</th><th /></tr></thead>
+          <tbody>{planos.map((p) => (
+            <tr key={`${p.tipo}-${p.id}`} className="border-t">
+              <td>{p.tipo === "treino" ? "Ficha de treino" : "Plano alimentar"}</td><td>{p.id}</td><td>{p.cliente}</td>
+              <td>{p.situacao === "signed" ? "Assinado" : p.situacao === "not_signed" ? "Emitido, sem assinatura" : "Ainda não emitido"}</td>
+              <td>{p.situacao !== "signed" && <button className="btn-3d-soft px-2 py-0.5" onClick={() => void assinarPlano(p.tipo, p.id)}>Emitir e assinar</button>}</td>
+            </tr>))}</tbody></table>
       </div>
 
       <div className="panel-3d-sub space-y-2 p-4 text-xs">

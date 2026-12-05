@@ -94,3 +94,26 @@ describe("nomes comerciais x identificadores técnicos", () => {
     expect(JSON.stringify(ROTULO_MODULO)).not.toMatch(/Nutrition|Fit/);
   });
 });
+
+import forge from "node-forge";
+import { PDFDocument } from "pdf-lib";
+import { runWithDoctorCertificate } from "../lib/cert-source";
+import { assinarPdfBytes } from "../lib/plano-prescricao-pdf";
+describe("assinatura do plano com certificado do médico (sintético)", () => {
+  it("assina com o certificado do contexto e deixa a marca de assinatura no PDF", async () => {
+    const par = forge.pki.rsa.generateKeyPair(2048);
+    const c = forge.pki.createCertificate();
+    c.publicKey = par.publicKey; c.serialNumber = "1";
+    c.validity.notBefore = new Date("2020-01-01"); c.validity.notAfter = new Date("2040-01-01");
+    c.setSubject([{ name: "commonName", value: "MEDICO SINTETICO" }]); c.setIssuer(c.subject.attributes);
+    c.sign(par.privateKey, forge.md.sha256.create());
+    const senha = "sintetica-somente-teste";
+    const buffer = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [c], senha, { algorithm: "3des" })).getBytes(), "binary");
+    const d = await PDFDocument.create(); d.addPage([300, 300]);
+    const original = Buffer.from(await d.save());
+    const assinado = await runWithDoctorCertificate({ buffer, password: senha }, () => assinarPdfBytes(original, "MEDICO SINTETICO", "teste"));
+    expect(assinado.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(assinado.toString("latin1")).toContain("/ByteRange");
+    expect(assinado.length).toBeGreaterThan(original.length);
+  }, 60000);
+});

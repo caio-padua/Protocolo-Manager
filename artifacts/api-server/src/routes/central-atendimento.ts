@@ -11,6 +11,9 @@ import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { menuDaClinica, salvarAcao, montarMenuNumerado, montarTecladoTelegram, habilitacaoDaClinica, definirHabilitacao, SEGMENTOS, INTEGRACAO_SEGMENTO, ROTULO_SEGMENTO, ROTULO_MODULO, type EscopoAcao, type TipoAcao } from "../lib/atendimento-acoes.js";
 import { listarCatalogo } from "../lib/atendimento-catalogo-documental.js";
 import { descobrirParticipante, painel, proximaRodada, garantirHomologacao, type Canal } from "../lib/atendimento-homologacao.js";
+import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "../lib/plano-prescricao-pdf.js";
+import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
+import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
 
 const router: IRouter = Router();
@@ -99,6 +102,46 @@ router.get("/central-atendimento/metricas", requireCollaborator, requireMessageC
     },
     porOrigem,
   });
+});
+
+router.get("/central-atendimento/planos", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const empresaId = req.messageEmpresaId!;
+  const { garantirTabelasPlanos } = await import("../lib/plano-prescricao-pdf.js");
+  await garantirTabelasPlanos();
+  const [d, t] = await Promise.all([
+    db.execute(sql`SELECT p.id,p.client_id,c.name AS cliente,p.professional_id,COALESCE(e.assinatura_status,'nao_emitido') AS situacao FROM dieta_prescricao p JOIN clients c ON c.id=p.client_id
+      LEFT JOIN LATERAL (SELECT assinatura_status FROM dieta_planos_emitidos x WHERE x.prescricao_id=p.id ORDER BY x.id DESC LIMIT 1) e ON TRUE
+      WHERE p.empresa_id=${empresaId} AND p.status='ativa' ORDER BY p.id DESC LIMIT 50`),
+    db.execute(sql`SELECT p.id,p.client_id,c.name AS cliente,p.professional_id,COALESCE(e.assinatura_status,'nao_emitido') AS situacao FROM treino_prescricao p JOIN clients c ON c.id=p.client_id
+      LEFT JOIN LATERAL (SELECT assinatura_status FROM treino_planos_emitidos x WHERE x.prescricao_id=p.id ORDER BY x.id DESC LIMIT 1) e ON TRUE
+      WHERE p.empresa_id=${empresaId} AND p.status='ativa' ORDER BY p.id DESC LIMIT 50`),
+  ]);
+  res.json({ itens: [...d.rows.map((x) => ({ tipo: "plano_alimentar", ...(x as object) })), ...t.rows.map((x) => ({ tipo: "treino", ...(x as object) }))] });
+});
+
+/**
+ * Emite (se preciso) e assina o PDF de uma prescrição de dieta ou de treino. A assinatura usa o certificado do
+ * médico AUTENTICADO, que precisa ser o profissional da prescrição. Sem certificado dele: recusa, sem usar o global.
+ */
+router.post("/central-atendimento/planos/:tipo/:prescricaoId/assinar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const tipo = req.params.tipo === "treino" ? "treino" : req.params.tipo === "plano_alimentar" ? "plano_alimentar" : null;
+  const prescricaoId = Number(req.params.prescricaoId);
+  if (!tipo || !Number.isSafeInteger(prescricaoId) || prescricaoId <= 0) { res.status(400).json({ error: "Tipo ou prescrição inválidos." }); return; }
+  const empresaId = req.messageEmpresaId!;
+  const tab = tipo === "treino" ? "treino_prescricao" : "dieta_prescricao";
+  const pr = (await db.execute(sql.raw(`SELECT client_id,professional_id,status FROM ${tab} WHERE id=${prescricaoId} AND empresa_id=${Number(empresaId)}`))).rows[0] as { client_id: number; professional_id: number | null; status: string } | undefined;
+  if (!pr) { res.status(404).json({ error: "Prescrição não encontrada nesta clínica." }); return; }
+  try {
+    const r = await withLoggedDoctorCertificate(req, pr.client_id, async () => {
+      await emitirPlanoDaPrescricao(tipo as TipoPlano, prescricaoId);
+      return assinarPlanoEmitido(tipo as TipoPlano, prescricaoId, empresaId, pr.professional_id ?? -1);
+    }, { expectedProfessionalId: pr.professional_id });
+    res.json({ ok: true, ...r });
+  } catch (e) {
+    if (e instanceof ClinicalIdentityError) { res.status(e.status).json({ error: e.message }); return; }
+    const m = (e as Error).message;
+    res.status(m === "prescricao_nao_ativa" ? 409 : 422).json({ error: m === "prescricao_nao_ativa" ? "Só prescrição ativa pode ser emitida." : "Não foi possível assinar: confira o certificado do médico." });
+  }
 });
 
 // Homologação real: somente dono da plataforma.
