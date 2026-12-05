@@ -283,6 +283,34 @@ export function iniciarJobAgendaMedicacaoDiaria(logger: pino.Logger, scheduler: 
 }
 
 /** Rotina de calendário e preços oficiais; somente leitura da CAIXA, sem pagamento ou registro de apostas. */
+/**
+ * Ingestão do Gmail (quinto canal da Central), a cada 2 minutos. DESLIGADA por padrão (GMAIL_INGESTAO_ATIVA=1 liga).
+ * Exclusividade entre processos: trava consultiva no banco por conta; mensagem repetida é ignorada por índice único.
+ */
+export function iniciarJobGmailIngestao(logger: pino.Logger, scheduler: CronScheduler): void {
+  let rodando = false;
+  scheduler.schedule(
+    "*/2 * * * *",
+    async () => {
+      if (process.env["GMAIL_INGESTAO_ATIVA"] !== "1" || rodando) return;
+      rodando = true;
+      try {
+        const [{ ingerir }, { portaGmailReal }] = await Promise.all([
+          import("../../api-server/src/lib/gmail-canal.js" as string),
+          import("../../api-server/src/lib/gmail-porta.js" as string),
+        ]);
+        const r = await ingerir(portaGmailReal);
+        if (r.novas > 0 || r.motivo) logger.info({ novas: r.novas, processadas: r.processadas, motivo: r.motivo }, "Worker: ingestão Gmail");
+      } catch (err) {
+        logger.error({ errorType: err instanceof Error ? err.constructor.name : typeof err, errorCategory: categorizarErroDeWorker(err) }, "Worker: falha na ingestão Gmail");
+      } finally {
+        rodando = false;
+      }
+    },
+    { timezone: "America/Sao_Paulo" }
+  );
+}
+
 export function iniciarJobCalendarioMeusJogos(logger: pino.Logger, scheduler: CronScheduler): void {
   let rodando = false;
   scheduler.schedule(
@@ -382,6 +410,7 @@ export function startWorkerJobs(
   // ─── Job 2: Lembrete por período — tick a cada minuto ───────────────────
   iniciarJobLembretes(logger, scheduler);
   iniciarJobCalendarioMeusJogos(logger, scheduler);
+  iniciarJobGmailIngestao(logger, scheduler);
   iniciarJobAgendaMedicacaoDiaria(logger, scheduler);
 
   // ─── Job 3: Receituário magistral 06h BRT ───────────────────────────────

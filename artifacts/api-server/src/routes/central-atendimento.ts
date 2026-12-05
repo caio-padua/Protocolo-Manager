@@ -15,6 +15,9 @@ import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "..
 import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
 import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
 import { pendentesDaEquipe, conversaParaEquipe, responderPelaEquipe, conversaParaEquipePorConta, responderPelaEquipePorConta, ChatInvalido, VinculoBloqueado } from "../lib/paxcare-chat.js";
+import { garantirGmail, registrarConta, ingerir, enviarResposta, conferirEnvio, reprocessarMensagem } from "../lib/gmail-canal.js";
+import { portaGmailReal, probeEscopoGmail } from "../lib/gmail-porta.js";
+import { preflightRodada1 } from "../lib/homologacao-preflight.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
 import { garantirEquipe, equipeDaClinica, vincular, desvincular, definirPermissao, podeAssinarNaClinica } from "../lib/atendimento-equipe.js";
 
@@ -235,5 +238,44 @@ router.post("/central-atendimento/conversa-paxcare/:clienteId/responder", requir
   try { res.status(201).json(await responderPelaEquipe(req.messageEmpresaId!, id, String(req.body?.texto ?? ""), req.collaborator?.professionalId ?? null)); }
   catch (e) { if (!erroConversa(res, e)) throw e; }
 });
+
+// ── Gmail: quinto canal da Central. A clínica vem sempre da sessão; conta→clínica é mapeamento explícito. ──
+router.get("/central-atendimento/gmail", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  await garantirGmail();
+  const e = req.messageEmpresaId!;
+  const [contas, mensagens] = await Promise.all([
+    db.execute(sql`SELECT id,endereco,ativo,envio_automatico,estado_conexao,proximo_em FROM gmail_contas WHERE empresa_id=${e} ORDER BY id`),
+    // Sem o corpo do e-mail: a lista mostra assunto, categoria, identidade e estado da resposta.
+    db.execute(sql`SELECT m.id,m.assunto,m.estado,m.motivo,m.categoria,m.identidade,m.recebida_em,regexp_replace(COALESCE(m.de_email,''),'^(.{2}).*(@.*)$','\\1***\\2') AS de,
+        r.id AS resposta_id,r.estado AS resposta_estado,r.erro AS resposta_erro,r.texto AS resposta_texto
+      FROM gmail_mensagens m LEFT JOIN gmail_respostas r ON r.mensagem_id=m.id WHERE m.empresa_id=${e} ORDER BY m.id DESC LIMIT 100`),
+  ]);
+  res.json({ contas: contas.rows, mensagens: mensagens.rows });
+});
+router.get("/central-atendimento/gmail/probe", requireCollaborator, requirePlatformOwner, async (_req, res): Promise<void> => { res.json(await probeEscopoGmail()); });
+router.post("/central-atendimento/gmail/contas", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  try { res.status(201).json({ id: await registrarConta({ empresaId: req.messageEmpresaId!, endereco: String(req.body?.endereco ?? ""), por: req.collaborator?.professionalId ?? null }) }); }
+  catch (err) { res.status(409).json({ error: (err as Error).message }); }
+});
+router.post("/central-atendimento/gmail/sincronizar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (_req, res): Promise<void> => { res.json(await ingerir(portaGmailReal)); });
+router.post("/central-atendimento/gmail/respostas/:id/aprovar-envio", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  const dono = (await db.execute(sql`SELECT 1 FROM gmail_respostas WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
+  if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Resposta não encontrada." }); return; }
+  res.json(await enviarResposta(id, portaGmailReal));
+});
+router.post("/central-atendimento/gmail/respostas/:id/conferir", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  const dono = (await db.execute(sql`SELECT 1 FROM gmail_respostas WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
+  if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Resposta não encontrada." }); return; }
+  res.json({ estado: await conferirEnvio(id, portaGmailReal) });
+});
+router.post("/central-atendimento/gmail/mensagens/:id/reprocessar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  const dono = (await db.execute(sql`SELECT 1 FROM gmail_mensagens WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
+  if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Mensagem não encontrada." }); return; }
+  res.json({ resultado: await reprocessarMensagem(id, portaGmailReal) });
+});
+router.get("/central-atendimento/homologacao/preflight", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => { res.json(await preflightRodada1(req.messageEmpresaId!)); });
 
 export default router;

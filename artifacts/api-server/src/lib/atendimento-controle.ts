@@ -8,7 +8,7 @@
  */
 import { pool } from "@workspace/db";
 
-export type CanalAtendimento = "whatsapp" | "telegram";
+export type CanalAtendimento = "whatsapp" | "telegram" | "gmail";
 export type ModoAtendimento = "automatico" | "assistido" | "humano";
 export type EscopoControle = "clinica" | "canal" | "contato";
 
@@ -28,7 +28,7 @@ export function garantirControle(): Promise<void> {
         id BIGSERIAL PRIMARY KEY,
         empresa_id INTEGER NOT NULL,
         escopo TEXT NOT NULL CHECK (escopo IN ('clinica','canal','contato')),
-        canal TEXT CHECK (canal IN ('whatsapp','telegram')),
+        canal TEXT CHECK (canal IN ('whatsapp','telegram','gmail')),
         cliente_id INTEGER,
         ligado BOOLEAN NOT NULL DEFAULT TRUE,
         modo TEXT NOT NULL DEFAULT 'automatico' CHECK (modo IN ('automatico','assistido','humano')),
@@ -39,6 +39,9 @@ export function garantirControle(): Promise<void> {
         CHECK ((escopo='clinica' AND canal IS NULL AND cliente_id IS NULL)
             OR (escopo='canal' AND canal IS NOT NULL AND cliente_id IS NULL)
             OR (escopo='contato' AND cliente_id IS NOT NULL AND canal IS NULL)))`);
+      // Quinto canal (Gmail): só amplia a regra de valores; nenhuma linha é alterada.
+      await c.query(`ALTER TABLE atendimento_controle DROP CONSTRAINT IF EXISTS atendimento_controle_canal_check`);
+      await c.query(`ALTER TABLE atendimento_controle ADD CONSTRAINT atendimento_controle_canal_check CHECK (canal IN ('whatsapp','telegram','gmail'))`);
       await c.query(`CREATE UNIQUE INDEX IF NOT EXISTS atendimento_controle_unico
         ON atendimento_controle (empresa_id, escopo, COALESCE(canal,''), COALESCE(cliente_id,0))`);
       await c.query(`CREATE TABLE IF NOT EXISTS atendimento_controle_log (
@@ -126,7 +129,7 @@ export async function alterarControle(m: MudancaControle): Promise<string[]> {
   if (m.ligado === undefined && m.modo === undefined && m.bloqueioEmergencial === undefined) throw new ControleInvalido("nada_a_alterar");
   const canal = m.escopo === "canal" ? m.canal ?? null : null;
   const clienteId = m.escopo === "contato" ? m.clienteId ?? null : null;
-  if (m.escopo === "canal" && !["whatsapp", "telegram"].includes(String(canal))) throw new ControleInvalido("canal_invalido");
+  if (m.escopo === "canal" && !["whatsapp", "telegram", "gmail"].includes(String(canal))) throw new ControleInvalido("canal_invalido");
   if (m.escopo === "contato" && !(Number.isSafeInteger(clienteId) && (clienteId as number) > 0)) throw new ControleInvalido("contato_invalido");
   const c = await pool.connect();
   try {

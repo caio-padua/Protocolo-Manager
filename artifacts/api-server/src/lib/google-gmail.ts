@@ -78,10 +78,15 @@ export async function getUncachableGmailClient() {
   return google.gmail({ version: 'v1', auth: oauth2Client });
 }
 
-function buildMimeMessage(options: {
+const limpaCabecalho = (v: string): string => v.replace(/[\r\n]+/g, " ").trim();
+
+export function buildMimeMessage(options: {
   to: string;
   subject: string;
   html: string;
+  /** Resposta na mesma conversa: cabeçalhos RFC 5322 (opcionais; sem eles o formato antigo é preservado). */
+  inReplyTo?: string;
+  references?: string[];
   attachments?: Array<{
     filename: string;
     content: Buffer;
@@ -92,7 +97,9 @@ function buildMimeMessage(options: {
   const hasAttachments = options.attachments && options.attachments.length > 0;
 
   let message = "";
-  message += `To: ${options.to}\r\n`;
+  message += `To: ${limpaCabecalho(options.to)}\r\n`;
+  if (options.inReplyTo) message += `In-Reply-To: ${limpaCabecalho(options.inReplyTo)}\r\n`;
+  if (options.references?.length) message += `References: ${limpaCabecalho(options.references.join(" "))}\r\n`;
   message += `Subject: =?UTF-8?B?${Buffer.from(options.subject).toString('base64')}?=\r\n`;
   message += `MIME-Version: 1.0\r\n`;
 
@@ -124,12 +131,15 @@ export async function sendGmailMessage(options: {
   to: string;
   subject: string;
   html: string;
+  threadId?: string;
+  inReplyTo?: string;
+  references?: string[];
   attachments?: Array<{
     filename: string;
     content: Buffer;
     contentType: string;
   }>;
-}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+}): Promise<{ success: boolean; messageId?: string; threadId?: string; error?: string }> {
   try {
     const rawMessage = buildMimeMessage(options);
     const encodedMessage = Buffer.from(rawMessage)
@@ -145,14 +155,14 @@ export async function sendGmailMessage(options: {
     const response = await fetch(`${connectors.getProxyUrl()}/gmail/v1/users/me/messages/send`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ raw: encodedMessage }),
+      body: JSON.stringify(options.threadId ? { raw: encodedMessage, threadId: options.threadId } : { raw: encodedMessage }),
     });
     if (!response.ok) {
       return { success: false, error: `O Gmail não confirmou o envio (código ${response.status}). Verifique antes de reenviar.` };
     }
-    const result = await response.json() as { id?: string };
+    const result = await response.json() as { id?: string; threadId?: string };
     if (!result.id) return { success: false, error: "O Gmail não confirmou o envio. Verifique antes de reenviar." };
-    return { success: true, messageId: result.id };
+    return { success: true, messageId: result.id, threadId: result.threadId };
   } catch (err: any) {
     console.error("Failed to send Gmail message:", err.message);
     return { success: false, error: "Não foi possível confirmar o envio pelo Gmail. Verifique antes de reenviar." };
