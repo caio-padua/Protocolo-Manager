@@ -2020,3 +2020,31 @@ mtime_ms = 1796393369945
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f44b2cc6-cb42-4de4-8393-65a6b68ba668/41f73e75-d05a-43f4-9090-165fbfaeb016"
 storage_version_token = "1796393377902088"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "U4AxBItgAPuDnFOrlV4vM"
+uri = "file://generated-artifacts/NFSe-1-Dayana.pdf"
+type = "pdf"
+title = "NFS-e nº 1 — R$ 5,00 — Dayana"
+description = "Nota real, produção, Padumann para Dayana"
+logical_id = "7efdf774-427b-4faf-980e-95aea5ab58ef"
+content_hash = "sha256:5f782b05528c9c41fc6b1a493b49292a746edef843c3faf1dd512c7a35a2460b"
+size = 98777
+mtime_ms = 1796439541158
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/7efdf774-427b-4faf-980e-95aea5ab58ef/5b2705e0-1094-4fe8-b78b-5c6faf3cd5f4"
+storage_version_token = "1796439542456496"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "ul5IJphWcy8iJxnTj8xio"
+uri = "file://generated-artifacts/NFSe-2-Dayana.pdf"
+type = "pdf"
+title = "NFS-e nº 2 — R$ 7,00 — Dayana"
+description = "Nota real, produção, Padumann para Dayana"
+logical_id = "b029f67a-4ed6-41b0-8155-7bd1d0314df6"
+content_hash = "sha256:3960226cb8cbc02cd286b2b39d97b7a671e9640d63f96d625f525978fe9d2745"
+size = 98809
+mtime_ms = 1796439541238
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b029f67a-4ed6-41b0-8155-7bd1d0314df6/252b9d5d-f9c0-442c-9fed-d55c85d759cc"
+storage_version_token = "1796439542860777"
+content_type = "application/pdf"
