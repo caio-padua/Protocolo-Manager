@@ -79,7 +79,7 @@ describe("biblioteca por herança e isolamento de segmento", () => {
     expect(r).toEqual(["endereco", "odonto_x", "fisio_x", "fisio_pelve", "minha"]);
   });
   it("módulo não implementado (PAXCARE Nutrition/Fit) nunca finge resposta", () => {
-    expect(resolverExecucaoAcao(a("n", "segmento", { tipoAcao: "modulo", parametros: { modulo: "paxcare_nutrition" } }))).toEqual({ executavel: false, motivo: "modulo_paxcare_nutrition_nao_implementado" });
+    expect(resolverExecucaoAcao(a("n", "segmento", { tipoAcao: "modulo", parametros: { modulo: "paxcare_inexistente" } }))).toEqual({ executavel: false, motivo: "modulo_paxcare_inexistente_nao_implementado" });
     expect(resolverExecucaoAcao(a("d", "global")).executavel).toBe(true);
   });
 });

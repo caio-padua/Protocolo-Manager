@@ -39,8 +39,9 @@ export const ROTULO_MODULO: Record<string, string> = {
  * (sem copiar plano alimentar nem treino); enquanto o módulo não existir, a ação vira encaminhamento humano.
  */
 export const INTEGRACAO_SEGMENTO: Partial<Record<Segmento, { modulo: string; implementado: boolean }>> = {
-  nutricao: { modulo: "paxcare_nutrition", implementado: false },
-  personal_trainer: { modulo: "paxcare_fit", implementado: false },
+  // Fonte já existente: Órgão Dieta (plano alimentar) e Órgão Treino (ficha). Os apps comerciais PAXCARE ainda não existem como produto.
+  nutricao: { modulo: "paxcare_nutrition", implementado: true },
+  personal_trainer: { modulo: "paxcare_fit", implementado: true },
 };
 
 /** Pergunta de um segmento só aparece se a clínica oferece o segmento (ou a especialidade "segmento/especialidade"). */
@@ -136,8 +137,11 @@ export async function migrarAcoes(exec: Exec): Promise<void> {
   await semente("segmento", "fisioterapia", "fisio_marcar_sessao", "Marcar sessão de fisioterapia", ["sessao de fisio", "marcar fisioterapia"], "orientacao", { assunto: "fisio_sessao" }, 15);
   await semente("segmento", "fisioterapia", "fisio_exercicios_casa", "Exercícios orientados para casa", ["exercicios da fisio", "alongamentos"], "orientacao", { assunto: "fisio_exercicios" }, 25);
   await semente("segmento", "pilates", "pilates_horarios", "Horários das aulas de pilates", ["aula de pilates", "grade do pilates"], "orientacao", { assunto: "pilates_horarios" }, 15);
-  await semente("segmento", "nutricao", "nutri_plano_alimentar", "Meu plano alimentar", ["minha dieta", "plano alimentar"], "modulo", { modulo: "paxcare_nutrition", funcao: "plano_alimentar", fonte: "paxcare_nutrition" }, 15);
-  await semente("segmento", "personal_trainer", "fit_meu_treino", "Meu treino", ["minha ficha de treino", "treino da semana"], "modulo", { modulo: "paxcare_fit", funcao: "treino", fonte: "paxcare_fit" }, 15);
+  await semente("segmento", "nutricao", "nutri_plano_alimentar", "Meu plano alimentar", ["minha dieta", "plano alimentar"], "modulo", { modulo: "paxcare_nutrition", funcao: "plano_alimentar", tipo: "plano_alimentar", posicao: "ultimo", fonte: "orgao_dieta" }, 15);
+  await semente("segmento", "personal_trainer", "fit_meu_treino", "Meu treino", ["minha ficha de treino", "treino da semana"], "modulo", { modulo: "paxcare_fit", funcao: "treino", tipo: "treino", posicao: "ultimo", fonte: "orgao_treino" }, 15);
+  // Ações já semeadas antes da ligação: só completam o apontamento (sem trocar rótulo, aliases nem ordem).
+  await exec.execute(sql`UPDATE atendimento_acoes SET parametros = parametros || '{"tipo":"plano_alimentar","posicao":"ultimo","fonte":"orgao_dieta"}'::jsonb WHERE codigo='nutri_plano_alimentar' AND NOT (parametros ? 'tipo')`);
+  await exec.execute(sql`UPDATE atendimento_acoes SET parametros = parametros || '{"tipo":"treino","posicao":"ultimo","fonte":"orgao_treino"}'::jsonb WHERE codigo='fit_meu_treino' AND NOT (parametros ? 'tipo')`);
 }
 
 let pronto: Promise<void> | null = null;

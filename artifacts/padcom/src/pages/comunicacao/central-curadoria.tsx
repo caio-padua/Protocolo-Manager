@@ -106,7 +106,7 @@ export default function CentralCuradoria() {
           <span>Segmentos oferecidos ({hab?.origem === "derivada_do_cadastro" ? "derivado do cadastro; marque para configurar" : "configurado"}):</span>
           {hab?.disponiveis.map((d) => (
             <label key={d.codigo}><input type="checkbox" checked={hab.segmentos.includes(d.codigo)} onChange={() => void alternarSegmento(d.codigo)} /> {d.rotulo}
-              {d.integracao ? ` (${d.integracao.rotulo}: módulo ainda não construído)` : ""}</label>))}
+              {d.integracao ? ` (${d.integracao.rotulo}: ${d.integracao.implementado ? "ligado ao Órgão Dieta/Treino" : "módulo ainda não construído"})` : ""}</label>))}
         </div>
         <table className="w-full text-xs"><thead><tr className="text-left"><th>Nº</th><th>Código</th><th>Rótulo</th><th>Aliases (vírgula)</th><th>Ordem</th><th>Ativo</th><th>Origem</th><th /></tr></thead>
           <tbody>{acoes.map((a, i) => (

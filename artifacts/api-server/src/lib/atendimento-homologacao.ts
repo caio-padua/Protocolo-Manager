@@ -55,7 +55,13 @@ export async function migrarHomologacao(exec: Exec): Promise<void> {
 }
 
 let pronto: Promise<void> | null = null;
-export const garantirHomologacao = () => (pronto ??= migrarHomologacao(db).catch((e) => { pronto = null; throw e; }));
+export async function garantirCasosExtras(exec: Exec): Promise<void> {
+  for (const [ordem, codigo, titulo, texto] of [[8, "treino", "Ficha de treino", "Quero minha ficha de treino"], [9, "plano_alimentar", "Plano alimentar", "Preciso do meu plano alimentar"]] as Array<[number, string, string, string]>) {
+    await exec.execute(sql`INSERT INTO homologacao_casos (ordem,codigo,titulo,texto,tipo,assunto) VALUES (${ordem},${codigo},${titulo},${texto},'documento',NULL) ON CONFLICT DO NOTHING`);
+  }
+}
+
+export const garantirHomologacao = () => (pronto ??= migrarHomologacao(db).then(() => garantirCasosExtras(db)).catch((e) => { pronto = null; throw e; }));
 
 const semAcento = (s: string) => normalizar(s);
 

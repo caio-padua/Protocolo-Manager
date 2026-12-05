@@ -8,6 +8,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { listIssuedDocumentsForClient, type IssuedDocumentSummary } from "./clinical-document-share";
+import { listarPlanosEmitidos, type ItemPlano } from "./plano-prescricao-pdf";
 import { selectClinicalDocuments, type DocumentoSelecionavel } from "./clinical-document-selection";
 
 export interface ItemNotaFiscal extends DocumentoSelecionavel {
@@ -16,12 +17,12 @@ export interface ItemNotaFiscal extends DocumentoSelecionavel {
   url: string;
   numero: string | null;
 }
-export type ItemCatalogo = IssuedDocumentSummary | ItemNotaFiscal;
+export type ItemCatalogo = IssuedDocumentSummary | ItemNotaFiscal | ItemPlano;
 
 export const ROTULO_TIPO: Record<string, string> = {
   prescricao: "Prescrição", pedido_exames: "Pedido de exames", atestado: "Atestado", encaminhamento: "Encaminhamento",
   protocolo: "Protocolo", ras_fap: "Relatório RAS FAP", carta_tratamento: "Carta de Tratamento",
-  documento_assinado: "Documento assinado", nota_fiscal: "Nota fiscal (NFS-e)",
+  documento_assinado: "Documento assinado", nota_fiscal: "Nota fiscal (NFS-e)", plano_alimentar: "Plano alimentar", treino: "Ficha de treino",
 };
 
 const STATUS_NOTA_EMITIDA = new Set(["authorized", "autorizada", "emitida", "issued"]);
@@ -48,11 +49,12 @@ export async function listarNotasFiscais(clienteId: number, empresaId: number): 
 }
 
 export async function listarCatalogo(p: { clienteId: number; empresaId: number; locationId: number }): Promise<ItemCatalogo[]> {
-  const [pdfs, notas] = await Promise.all([
+  const [pdfs, notas, planos] = await Promise.all([
     listIssuedDocumentsForClient({ clientId: p.clienteId, empresaId: p.empresaId, locationId: p.locationId }),
     listarNotasFiscais(p.clienteId, p.empresaId),
+    listarPlanosEmitidos(p),
   ]);
-  return [...pdfs, ...notas].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || b.documentId - a.documentId);
+  return [...pdfs, ...notas, ...planos].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || b.documentId - a.documentId);
 }
 
 /** Substâncias das prescrições EMITIDAS do cliente (nunca de rascunho). */

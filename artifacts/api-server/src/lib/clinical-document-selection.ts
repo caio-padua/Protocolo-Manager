@@ -15,6 +15,8 @@ const terms: Record<string, string[]> = {
   ras_fap: ["ras fap", "relatorio", "relatorios"],
   carta_tratamento: ["carta de tratamento", "carta tratamento"],
   documento_assinado: ["documento assinado", "consentimento", "termo assinado", "termo", "termos"],
+  plano_alimentar: ["plano alimentar", "planos alimentares", "dieta", "dietas", "cardapio"],
+  treino: ["treino", "treinos", "ficha de treino", "ficha"],
   nota_fiscal: ["nota fiscal", "notas fiscais", "nfse", "nfs e"],
 };
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
