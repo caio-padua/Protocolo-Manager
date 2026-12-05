@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api-comunicacao";
 
-type Pendente = { clienteId: number; clienteNome: string; pendentes: number; ultima: string };
+type Pendente = { contaId: number; clienteId: number | null; clienteNome: string; pendentes: number; ultima: string };
 type Msg = { id: number; autor: "cliente" | "sistema" | "equipe"; texto: string; encaminhada: boolean; criadoEm: string };
 const dh = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
@@ -23,14 +23,14 @@ export function PainelConversaPaxcare() {
   }
 
   const lista = useCallback(() => api<{ itens: Pendente[] }>("/central-atendimento/conversa-paxcare").then((r) => setItens(r.itens)).catch((e) => setErro(e.message)), []);
-  const abrir = useCallback((p: Pendente) => { setSel(p); api<{ mensagens: Msg[] }>(`/central-atendimento/conversa-paxcare/${p.clienteId}`).then((r) => setMsgs(r.mensagens)).catch((e) => setErro(e.message)); }, []);
+  const abrir = useCallback((p: Pendente) => { setSel(p); api<{ mensagens: Msg[] }>(`/central-atendimento/conversa-paxcare/conta/${p.contaId}`).then((r) => setMsgs(r.mensagens)).catch((e) => setErro(e.message)); }, []);
   useEffect(() => { void lista(); }, [lista]);
 
   async function responder() {
     if (!sel || !texto.trim() || busy) return;
     setBusy(true); setErro("");
     try {
-      await api(`/central-atendimento/conversa-paxcare/${sel.clienteId}/responder`, { method: "POST", body: JSON.stringify({ texto }) });
+      await api(`/central-atendimento/conversa-paxcare/conta/${sel.contaId}/responder`, { method: "POST", body: JSON.stringify({ texto }) });
       setTexto(""); abrir(sel); void lista();
     } catch (e) { setErro((e as Error).message); } finally { setBusy(false); }
   }
@@ -46,7 +46,7 @@ export function PainelConversaPaxcare() {
       <div className="space-y-1">
         <p className="text-[11px] font-bold uppercase text-muted-foreground">Aguardando a equipe</p>
         {itens.map((p) => (
-          <button key={p.clienteId} type="button" onClick={() => abrir(p)} className={`${sel?.clienteId === p.clienteId ? "concave-3d" : "bevel-3d"} flex h-10 w-full items-center justify-between px-3 text-left`}>
+          <button key={p.contaId} type="button" onClick={() => abrir(p)} className={`${sel?.contaId === p.contaId ? "concave-3d" : "bevel-3d"} flex h-10 w-full items-center justify-between px-3 text-left`}>
             <span className="truncate">{p.clienteNome}</span><span className="text-xs font-bold">{p.pendentes}</span>
           </button>
         ))}

@@ -2,7 +2,7 @@
  * Central de Atendimento: ações de menu (herança global -> segmento -> clínica), catálogo documental do cliente
  * e painel de homologação real. A clínica vem da sessão autenticada, nunca do corpo da requisição.
  */
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
@@ -14,7 +14,7 @@ import { descobrirParticipante, painel, proximaRodada, garantirHomologacao, type
 import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "../lib/plano-prescricao-pdf.js";
 import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
 import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
-import { pendentesDaEquipe, conversaParaEquipe, responderPelaEquipe, ChatInvalido } from "../lib/paxcare-chat.js";
+import { pendentesDaEquipe, conversaParaEquipe, responderPelaEquipe, conversaParaEquipePorConta, responderPelaEquipePorConta, ChatInvalido, VinculoBloqueado } from "../lib/paxcare-chat.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
 import { garantirEquipe, equipeDaClinica, vincular, desvincular, definirPermissao, podeAssinarNaClinica } from "../lib/atendimento-equipe.js";
 
@@ -205,16 +205,35 @@ router.post("/central-atendimento/homologacao/proxima-rodada", requireCollaborat
 router.get("/central-atendimento/conversa-paxcare", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   res.json({ itens: await pendentesDaEquipe(req.messageEmpresaId!) });
 });
+// A clínica vem SEMPRE da sessão do colaborador (nunca de body, query ou URL). Vínculo ausente/revogado = "não encontrada", igual a ID inexistente.
+const idPositivo = (v: unknown): number | null => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+const naoEncontrada = (res: Response) => res.status(404).json({ error: "Conversa não encontrada." });
+function erroConversa(res: Response, e: unknown): boolean {
+  if (e instanceof VinculoBloqueado) { naoEncontrada(res); return true; }
+  if (e instanceof ChatInvalido) { res.status(400).json({ error: e.message }); return true; }
+  return false;
+}
+router.get("/central-atendimento/conversa-paxcare/conta/:contaId", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = idPositivo(req.params.contaId);
+  if (!id) { res.status(400).json({ error: "Conversa inválida." }); return; }
+  try { res.json({ mensagens: await conversaParaEquipePorConta(req.messageEmpresaId!, id) }); } catch (e) { if (!erroConversa(res, e)) throw e; }
+});
+router.post("/central-atendimento/conversa-paxcare/conta/:contaId/responder", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const id = idPositivo(req.params.contaId);
+  if (!id) { res.status(400).json({ error: "Conversa inválida." }); return; }
+  try { res.status(201).json(await responderPelaEquipePorConta(req.messageEmpresaId!, id, String(req.body?.texto ?? ""), req.collaborator?.professionalId ?? null)); }
+  catch (e) { if (!erroConversa(res, e)) throw e; }
+});
 router.get("/central-atendimento/conversa-paxcare/:clienteId", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
-  const id = Number(req.params.clienteId);
-  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Cliente inválido." }); return; }
-  res.json({ mensagens: await conversaParaEquipe(req.messageEmpresaId!, id) });
+  const id = idPositivo(req.params.clienteId);
+  if (!id) { res.status(400).json({ error: "Cliente inválido." }); return; }
+  try { res.json({ mensagens: await conversaParaEquipe(req.messageEmpresaId!, id) }); } catch (e) { if (!erroConversa(res, e)) throw e; }
 });
 router.post("/central-atendimento/conversa-paxcare/:clienteId/responder", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
-  const id = Number(req.params.clienteId);
-  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Cliente inválido." }); return; }
+  const id = idPositivo(req.params.clienteId);
+  if (!id) { res.status(400).json({ error: "Cliente inválido." }); return; }
   try { res.status(201).json(await responderPelaEquipe(req.messageEmpresaId!, id, String(req.body?.texto ?? ""), req.collaborator?.professionalId ?? null)); }
-  catch (e) { if (e instanceof ChatInvalido) { res.status(400).json({ error: e.message }); return; } throw e; }
+  catch (e) { if (!erroConversa(res, e)) throw e; }
 });
 
 export default router;

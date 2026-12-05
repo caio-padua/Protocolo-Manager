@@ -4,6 +4,9 @@ import { Send } from "lucide-react";
 interface DocumentoRef { documentType: string; documentId: number; rotulo: string; emitidoEm: string }
 interface Mensagem { id: number; autor: "cliente" | "sistema" | "equipe"; texto: string; encaminhada: boolean; documentos: DocumentoRef[]; criadoEm: string }
 interface Opcao { numero: number; codigo: string; rotulo: string }
+interface Clinica { empresaId: number; nome: string; estado: "ativo" | "revogado"; origem: boolean }
+const AVISO_PADRAO = "As mensagens de cada clínica ficam separadas. Nada que você escreve aqui é compartilhado automaticamente com outra clínica.";
+const chaveEnvio = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "").padEnd(8, "0").slice(0, 60);
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -19,18 +22,35 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [clinicas, setClinicas] = useState<Clinica[]>([]);
+  const [empresaId, setEmpresaId] = useState<number | null>(null);
+  const [bloqueio, setBloqueio] = useState("");
+  const [separacao, setSeparacao] = useState(AVISO_PADRAO);
+  const seq = useRef(0);
   const fim = useRef<HTMLDivElement>(null);
   const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 
-  const carregar = useCallback(async () => {
-    try {
-      const r = await fetch(`${API_BASE}/api/area-paciente/conversa`, { headers: auth });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error ?? "Falha ao abrir a conversa.");
-      setMsgs(j.mensagens); setMenu(j.menu); setEstado("ok");
-    } catch (e) { setAviso((e as Error).message); setEstado("erro"); }
+  // Lista de clínicas vinculadas (ativas e revogadas). A escolha é só um pedido: o servidor valida o vínculo a cada chamada.
+  useEffect(() => {
+    fetch(`${API_BASE}/api/area-paciente/conversa/clinicas`, { headers: auth }).then((r) => r.json()).then((j) => {
+      if (Array.isArray(j.clinicas)) { setClinicas(j.clinicas); setEmpresaId((atual) => atual ?? j.padraoEmpresaId ?? null); if (j.aviso) setSeparacao(j.aviso); }
+    }).catch(() => undefined);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  const carregar = useCallback(async () => {
+    const minha = ++seq.current; // troca rápida de clínica: só a última resposta vale
+    try {
+      const q = empresaId ? `?empresaId=${empresaId}` : "";
+      const r = await fetch(`${API_BASE}/api/area-paciente/conversa${q}`, { headers: auth });
+      const j = await r.json().catch(() => ({}));
+      if (minha !== seq.current) return;
+      if (r.status === 403) { setMsgs([]); setMenu([]); setBloqueio(j.error ?? "Sem acesso a esta clínica."); setEstado("ok"); return; }
+      if (!r.ok) throw new Error(j.error ?? "Falha ao abrir a conversa.");
+      setBloqueio(""); setMsgs(j.mensagens); setMenu(j.menu); if (j.aviso) setSeparacao(j.aviso); setEstado("ok");
+    } catch (e) { if (minha === seq.current) { setAviso((e as Error).message); setEstado("erro"); } }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, empresaId]);
 
   useEffect(() => { void carregar(); }, [carregar]);
   // A equipe responde pelo mesmo canal: atualiza em silêncio a cada 20 s enquanto a aba está visível.
@@ -42,9 +62,10 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
 
   async function enviar(corpo: { texto?: string; acaoCodigo?: string }) {
     if (enviando) return;
+    if (bloqueio) return;
     setEnviando(true); setAviso("");
     try {
-      const r = await fetch(`${API_BASE}/api/area-paciente/conversa`, { method: "POST", headers: auth, body: JSON.stringify(corpo) });
+      const r = await fetch(`${API_BASE}/api/area-paciente/conversa`, { method: "POST", headers: auth, body: JSON.stringify({ ...corpo, empresaId, chave: chaveEnvio() }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "Não foi possível enviar.");
       setMsgs((a) => [...a, ...j.mensagens]); setTexto("");
@@ -57,11 +78,26 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
 
   return (
     <div className="space-y-3" data-testid="conversa-paxcare">
+      {clinicas.length > 1 && (
+        <div className="space-y-1" aria-label="Clínicas">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Conversar com a clínica</p>
+          <div className="flex flex-wrap gap-2">
+            {clinicas.map((c) => (
+              <button key={c.empresaId} type="button" onClick={() => { setEmpresaId(c.empresaId); setEstado("carregando"); }} data-testid={`conversa-clinica-${c.empresaId}`}
+                className={`${empresaId === c.empresaId ? "concave-3d" : "bevel-3d"} h-10 max-w-full truncate px-3 text-sm`}>
+                {c.nome}{c.estado === "revogado" ? " (vínculo revogado)" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground" data-testid="conversa-separacao">{separacao}</p>
+      {bloqueio && <p className="panel-3d-sub p-3 text-sm text-destructive" data-testid="conversa-bloqueio">{bloqueio}</p>}
       <div className="space-y-1" aria-label="Opções rápidas">
         <p className="text-xs font-bold uppercase text-muted-foreground">Escolha uma opção ou escreva abaixo</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {menu.map((o) => (
-            <button key={o.codigo} type="button" disabled={enviando} onClick={() => void enviar({ acaoCodigo: o.codigo })}
+            <button key={o.codigo} type="button" disabled={enviando || !!bloqueio} onClick={() => void enviar({ acaoCodigo: o.codigo })}
               data-testid={`conversa-opcao-${o.codigo}`} className="bevel-3d flex h-11 items-center gap-2 px-3 text-left text-sm">
               <span className="concave-3d flex h-6 w-6 shrink-0 items-center justify-center text-xs font-bold">{o.numero}</span>
               <span className="truncate">{o.rotulo}</span>
@@ -90,9 +126,9 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
       </div>
 
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (texto.trim()) void enviar({ texto }); }}>
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} placeholder="Escreva sua mensagem" disabled={enviando}
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} placeholder="Escreva sua mensagem" disabled={enviando || !!bloqueio}
           data-testid="conversa-texto" className="concave-3d h-11 min-w-0 flex-1 bg-transparent px-3 text-sm" />
-        <button type="submit" disabled={enviando || !texto.trim()} data-testid="conversa-enviar" aria-label="Enviar mensagem" className="comm-btn comm-btn-primario h-11 w-12 shrink-0">
+        <button type="submit" disabled={enviando || !!bloqueio || !texto.trim()} data-testid="conversa-enviar" aria-label="Enviar mensagem" className="comm-btn comm-btn-primario h-11 w-12 shrink-0">
           <Send className="h-4 w-4" aria-hidden />
         </button>
       </form>
