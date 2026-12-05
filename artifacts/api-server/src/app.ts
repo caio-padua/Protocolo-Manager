@@ -63,7 +63,7 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // 7. Tenant context — só para as rotas autenticadas.
 app.use(corsMiddleware);
 app.use(helmetMiddleware);
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({ limit: "50mb", verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 app.use(
   clerkMiddleware((req) => ({

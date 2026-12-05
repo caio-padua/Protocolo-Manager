@@ -162,6 +162,7 @@ import empresaSociosRouter from "./empresa-socios";
 import empresaCertificadosRouter from "./empresa-certificados";
 import nfseSpPreviaRouter from "./nfse-sp-previa";
 import nfseNacionalRouter from "./nfse-nacional";
+import instagramRouter from "./instagram";
 import nfseSpPdfRouter from "./nfse-sp-pdf";
 import adminPreviewRouter from "./admin-preview";
 import adminDriveRouter from "./admin-drive";
@@ -215,6 +216,9 @@ router.use(telegramWebhookRouter);
 // Webhook de STATUS do Twilio (StatusCallback): atualiza a entrega da mensagem.
 // Registrado ANTES do portao; autenticidade via assinatura X-Twilio-Signature.
 router.use(whatsappWebhookRouter);
+
+// Instagram Direct (Meta): webhook, OAuth e formulário públicos; painel protegido por requireCollaborator dentro do roteador.
+router.use(instagramRouter);
 
 // Webhook de ENTRADA do Twilio (InboundRequestUrl): recebe mensagens dos usuários
 // e responde via Aurora ADM com contexto clínico. Registrado ANTES do portão.

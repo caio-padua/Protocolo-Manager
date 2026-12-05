@@ -55,6 +55,9 @@ const BYPASS_PREFIXES = [
   "/api/webhooks",
   "/api/whatsapp/inbound",
   "/api/whatsapp/status",
+  "/api/instagram/webhook",         // Meta: autenticidade pela assinatura X-Hub-Signature-256
+  "/api/instagram/oauth/callback",  // retorno do OAuth; state assinado com validade
+  "/api/instagram/formulario",      // formulário público por token único com validade
   "/api/asaas",
   "/api/vitrine-leads",    // POST público (captação); GET/PATCH com requireCollaborator interno
   "/api/vitrine-convites", // POST público (pedido de convite PAXMED e consulta de status); GET/PATCH com requireCollaborator + titular
