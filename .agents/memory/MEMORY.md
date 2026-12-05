@@ -1,5 +1,6 @@
 - [Central de Atendimento determinística](central-atendimento-deterministica.md) — resposta aprovada verbatim, variáveis da clínica, IA desligada por padrão, log por canal.
 - [NFS-e própria São Paulo](nfse-motor-proprio-sp.md) — só método de TESTE; SOAPAction testeenvio; URI vazia na assinatura; serviço 04030; erro 1202 = CCM não habilitado.
+- [NFS-e Nacional motor próprio](nfse-nacional-motor-proprio.md) — SP recusa quem está no CNC; leiaute produção x restrita difere; nota ligada à Central.
 - [Fila persistente + medicações do cliente](fila-persistente-e-medicacoes-cliente.md) — lease, idempotência, validação humana e consentimento por clínica.
 - [WhatsApp por Evolution](evolution-whatsapp-qr.md) — conta empresarial legada preservada; contas novas isoladas por clínica/chave e autoria não presumida.
 - [WhatsApp: segurança de entrada](whatsapp-seguranca-entrada.md) — prova de posse, vínculo único e preservação dos limites da homologação.
