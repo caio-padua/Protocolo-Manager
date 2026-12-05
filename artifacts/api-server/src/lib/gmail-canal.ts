@@ -17,6 +17,7 @@ import { getIssuedDocument, type ClinicalDocumentType } from "./clinical-documen
 import { modeloTexto, renderTexto, decidirFlyer, carregarRegras, CATEGORIAS, FLYER_VERSAO } from "./comunicacao-padrao";
 import { renderFlyerPaxmed } from "./flyer-paxmed";
 import { decidirControle } from "./atendimento-controle";
+import { rotearPorDestinatarios, type RotaDepartamento } from "./email-departamentos";
 import { getNomeAssistenteAtendimento } from "./atendimento-ia-config";
 
 // ───────────── Porta (provedor) ─────────────
@@ -25,7 +26,7 @@ export interface PortaGmail {
   endereco(): Promise<string | null>;
   listarNovas(p: { historyId: string | null; max: number }): Promise<{ ids: string[]; historyId: string | null }>;
   obter(id: string): Promise<MensagemGmailApi>;
-  enviar(o: { to: string; subject: string; html: string; threadId?: string; inReplyTo?: string; references?: string[]; attachments?: AnexoSaida[] }):
+  enviar(o: { to: string; subject: string; html: string; threadId?: string; inReplyTo?: string; references?: string[]; from?: string; attachments?: AnexoSaida[] }):
     Promise<{ success: boolean; messageId?: string; threadId?: string; error?: string }>;
 }
 export class ErroQuotaGmail extends Error {}
@@ -64,6 +65,13 @@ export function garantirGmail(): Promise<void> {
       await c.query(`CREATE UNIQUE INDEX IF NOT EXISTS gmail_confirmacoes_unica ON gmail_confirmacoes (empresa_id, cliente_id, lower(email))`);
       await c.query(`CREATE TABLE IF NOT EXISTS gmail_auditoria (
         id BIGSERIAL PRIMARY KEY, empresa_id INTEGER, conta_id INTEGER, evento TEXT NOT NULL, detalhe JSONB NOT NULL DEFAULT '{}'::jsonb, em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+      await c.query(`ALTER TABLE gmail_mensagens ADD COLUMN IF NOT EXISTS destinatarios TEXT[] NOT NULL DEFAULT '{}'`);
+      await c.query(`ALTER TABLE gmail_mensagens ADD COLUMN IF NOT EXISTS departamento TEXT`);
+      await c.query(`ALTER TABLE gmail_mensagens ADD COLUMN IF NOT EXISTS sla_vence_em TIMESTAMPTZ`);
+      await c.query(`ALTER TABLE gmail_mensagens ADD COLUMN IF NOT EXISTS alerta_equipe BOOLEAN NOT NULL DEFAULT FALSE`);
+      await c.query(`ALTER TABLE gmail_mensagens ADD COLUMN IF NOT EXISTS protocolo_ouvidoria TEXT`);
+      await c.query(`ALTER TABLE gmail_respostas ADD COLUMN IF NOT EXISTS remetente TEXT`);
+      await c.query(`ALTER TABLE gmail_respostas ADD COLUMN IF NOT EXISTS automatica_permitida BOOLEAN NOT NULL DEFAULT TRUE`);
       await c.query("COMMIT");
     } catch (e) {
       await c.query("ROLLBACK").catch(() => undefined);
@@ -228,7 +236,7 @@ export async function foraDoExpediente(empresaId: number, agora: Date = new Date
 }
 
 // ───────────── Processamento de uma mensagem ─────────────
-interface LinhaMensagem { id: number; empresa_id: number; conta_id: number; thread_id: string; rfc_message_id: string | null; referencias: string[]; de_email: string | null;
+interface LinhaMensagem { destinatarios?: string[]; id: number; empresa_id: number; conta_id: number; thread_id: string; rfc_message_id: string | null; referencias: string[]; de_email: string | null;
   assunto: string; texto: string; estado: string; suspeita_injecao: boolean; recebida_em: string | null; de_nome: string | null }
 interface LinhaConta { id: number; empresa_id: number; endereco: string; envio_automatico: boolean; history_id: string | null }
 
@@ -244,8 +252,28 @@ export async function processarMensagem(m: LinhaMensagem, conta: LinhaConta, por
   const id = await identificarRemetente(e, m.de_email);
   const base = { identidade: id.nivel, clienteId: id.clienteId };
   let texto: string; let itens: ItemResolvido[] = []; let flyer = false; let estadoMsg = "atendimento_pendente";
-  const fora = await foraDoExpediente(e);
-  if (fora) {
+  const temDeptos = Number(((await db.execute(sql`SELECT count(*)::int AS n FROM email_departamentos WHERE empresa_id=${e} AND ativo`).catch(() => ({ rows: [{ n: 0 }] }))).rows[0] as { n: number }).n) > 0;
+  const rota: RotaDepartamento | null = temDeptos ? await rotearPorDestinatarios(e, m.destinatarios ?? []) : null;
+  let respostaAutomaticaOk = true; let remetente: string | null = null; let protocolo: string | null = null;
+  if (rota) {
+    remetente = rota.endereco;
+    await db.execute(sql`UPDATE gmail_mensagens SET departamento=${rota.departamento ?? "triagem"},sla_vence_em=NOW()+${`${rota.slaHoras ?? 24} hours`}::interval WHERE id=${m.id}`);
+    await auditar(e, conta.id, "roteado", { mensagem: m.id, departamento: rota.departamento ?? "triagem" });
+  }
+  const fora = rota?.departamento === "ouvidoria" || (rota && !rota.departamento) ? null : await foraDoExpediente(e);
+  if (rota?.departamento === "ouvidoria") {
+    // Ouvidoria: prioridade humana. Só um aviso de recebimento com protocolo; nenhum conteúdo clínico, nenhum documento, nunca envio automático.
+    protocolo = `OUV-${e}-${m.id}`;
+    texto = `Recebemos a sua manifestação na ouvidoria sob o protocolo ${protocolo}. A equipe responsável vai analisá-la com prioridade e retornar pessoalmente.`;
+    respostaAutomaticaOk = false;
+    await db.execute(sql`UPDATE gmail_mensagens SET alerta_equipe=TRUE,protocolo_ouvidoria=${protocolo} WHERE id=${m.id}`);
+    await marcar(m.id, estadoMsg, "ouvidoria_prioridade_humana", { categoria: "ouvidoria", ...base });
+    await auditar(e, conta.id, "alerta_equipe_ouvidoria", { mensagem: m.id, protocolo });
+  } else if (rota && !rota.departamento) {
+    texto = await comporRespostaGenerica(e);
+    respostaAutomaticaOk = false;
+    await marcar(m.id, estadoMsg, "triagem_humana", { categoria: "triagem", ...base });
+  } else if (fora) {
     // Fora do expediente: resposta institucional cadastrada, pendência registrada, nada de documento.
     texto = fora.texto;
     await marcar(m.id, estadoMsg, "fora_expediente", { categoria: "fora_expediente", ...base });
@@ -254,20 +282,22 @@ export async function processarMensagem(m: LinhaMensagem, conta: LinhaConta, por
     await marcar(m.id, estadoMsg, `identidade_${id.nivel}`, { categoria: "identificacao", ...base });
   } else {
     itens = await resolverPerguntas(e, id, m.texto);
+    // O departamento que recebeu o e-mail limita quais documentos podem sair por ele.
+    if (rota?.departamento) itens = itens.map((i) => i.resultado === "documento" && !rota.permiteDocumentos.includes(i.documento!.tipo) ? { pergunta: i.pergunta, resultado: "equipe" as const } : i);
     const c = await comporRespostaConfirmada(e, (await nomeCliente(id.clienteId!)) ?? "Olá", itens);
     texto = c.texto;
     flyer = c.docs.length > 0 && decidirFlyer(await carregarRegras(e), e, "documento");
     estadoMsg = c.pendentes ? "atendimento_pendente" : "respondida_pendente_envio";
     await marcar(m.id, estadoMsg, c.pendentes ? "parte_para_equipe" : null, { categoria: c.docs.length ? "documento" : "orientacao", ...base });
   }
-  const ins = await db.execute(sql`INSERT INTO gmail_respostas (mensagem_id,empresa_id,thread_id,para,assunto,texto,itens,flyer)
-    VALUES (${m.id},${e},${m.thread_id},${m.de_email},${/^re:/i.test(m.assunto) ? m.assunto : `Re: ${m.assunto || "(sem assunto)"}`},${texto},${JSON.stringify(itens)}::jsonb,${flyer})
+  const ins = await db.execute(sql`INSERT INTO gmail_respostas (mensagem_id,empresa_id,thread_id,para,assunto,texto,itens,flyer,remetente,automatica_permitida)
+    VALUES (${m.id},${e},${m.thread_id},${m.de_email},${/^re:/i.test(m.assunto) ? m.assunto : `Re: ${m.assunto || "(sem assunto)"}`},${texto},${JSON.stringify(itens)}::jsonb,${flyer},${remetente},${respostaAutomaticaOk})
     ON CONFLICT (mensagem_id) DO NOTHING RETURNING id`);
   const respId = Number((ins.rows[0] as { id?: number } | undefined)?.id);
   if (!respId) return "resposta_ja_existente";
   await auditar(e, conta.id, "resposta_preparada", { mensagem: m.id, identidade: id.nivel, itens: itens.map((i) => i.resultado) });
   // Envio automático só com: conta liberada, controle automático, identidade confirmada e e-mail sem suspeita de manipulação.
-  if (conta.envio_automatico && controle.acao === "automatico" && !m.suspeita_injecao) await enviarResposta(respId, porta, deps);
+  if (conta.envio_automatico && controle.acao === "automatico" && !m.suspeita_injecao && respostaAutomaticaOk) await enviarResposta(respId, porta, deps);
   return "resposta_preparada";
 }
 
@@ -280,7 +310,7 @@ async function nomeCliente(id: number): Promise<string | null> {
 export async function enviarResposta(respostaId: number, porta: PortaGmail, deps: DepsComposicao = {}): Promise<{ estado: string; erro?: string }> {
   await garantirGmail();
   const claim = (await db.execute(sql`UPDATE gmail_respostas SET estado='enviando',atualizado_em=NOW() WHERE id=${respostaId} AND estado='pendente_aprovacao' RETURNING *`)).rows[0] as
-    { id: number; mensagem_id: number; empresa_id: number; thread_id: string; para: string; assunto: string; texto: string; itens: ItemResolvido[]; flyer: boolean } | undefined;
+    { id: number; mensagem_id: number; empresa_id: number; thread_id: string; para: string; assunto: string; texto: string; itens: ItemResolvido[]; flyer: boolean; remetente: string | null; automatica_permitida: boolean } | undefined;
   if (!claim) return { estado: "ja_tratada" };
   const msg = (await db.execute(sql`SELECT * FROM gmail_mensagens WHERE id=${claim.mensagem_id}`)).rows[0] as unknown as LinhaMensagem & { cliente_id: number | null };
   const falha = async (estado: string, erro: string) => { await db.execute(sql`UPDATE gmail_respostas SET estado=${estado},erro=${erro},atualizado_em=NOW() WHERE id=${claim.id}`); await auditar(claim.empresa_id, msg.conta_id, `envio_${estado}`, { resposta: claim.id }); return { estado, erro }; };
@@ -309,7 +339,7 @@ export async function enviarResposta(respostaId: number, porta: PortaGmail, deps
   let r: Awaited<ReturnType<PortaGmail["enviar"]>>;
   try {
     r = await porta.enviar({ to: claim.para, subject: claim.assunto, html: textoParaHtmlSeguro(claim.texto), threadId: msg.thread_id,
-      inReplyTo: msg.rfc_message_id ?? undefined, references: [...(msg.referencias ?? []), ...(msg.rfc_message_id ? [msg.rfc_message_id] : [])], attachments: anexos.length ? anexos : undefined });
+      from: claim.remetente ?? undefined, inReplyTo: msg.rfc_message_id ?? undefined, references: [...(msg.referencias ?? []), ...(msg.rfc_message_id ? [msg.rfc_message_id] : [])], attachments: anexos.length ? anexos : undefined });
   } catch {
     return falha("resultado_incerto", "excecao_no_envio_confirmar_antes_de_repetir");
   }
@@ -363,8 +393,8 @@ export async function ingerir(porta: PortaGmail, opts: { max?: number; deps?: De
         let api: MensagemGmailApi;
         try { api = await porta.obter(gid); } catch (e) { return await tratarErroProvedor(e, conta, res); }
         const em = lerEmailGmail(api, conta.endereco);
-        const ins = (await db.execute(sql`INSERT INTO gmail_mensagens (empresa_id,conta_id,gmail_message_id,thread_id,rfc_message_id,referencias,de_email,de_nome,assunto,texto,anexos,suspeita_injecao,recebida_em,estado,motivo)
-          VALUES (${conta.empresa_id},${conta.id},${em.gmailMessageId},${em.threadId},${em.rfcMessageId},${`{${em.references.map((r) => `"${r.replace(/["\\]/g, "")}"`).join(",")}}`}::text[],${em.deEmail},${em.deNome},${em.assunto},${em.texto},
+        const ins = (await db.execute(sql`INSERT INTO gmail_mensagens (empresa_id,conta_id,gmail_message_id,thread_id,rfc_message_id,referencias,de_email,de_nome,destinatarios,assunto,texto,anexos,suspeita_injecao,recebida_em,estado,motivo)
+          VALUES (${conta.empresa_id},${conta.id},${em.gmailMessageId},${em.threadId},${em.rfcMessageId},${`{${em.references.map((r) => `"${r.replace(/["\\]/g, "")}"`).join(",")}}`}::text[],${em.deEmail},${em.deNome},${`{${em.destinatarios.map((r) => `"${r.replace(/["\\]/g, "")}"`).join(",")}}`}::text[],${em.assunto},${em.texto},
           ${JSON.stringify(em.anexos)}::jsonb,${em.suspeitaInjecao},${em.recebidoEm},${em.autoGerada ? "ignorada_auto" : "recebida"},${em.motivoAuto})
           ON CONFLICT (conta_id,gmail_message_id) DO NOTHING RETURNING *`)).rows[0] as unknown as LinhaMensagem | undefined;
         if (!ins) { res.ignoradas++; continue; }

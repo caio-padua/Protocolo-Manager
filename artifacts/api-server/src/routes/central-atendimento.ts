@@ -16,6 +16,7 @@ import { withLoggedDoctorCertificate } from "../lib/prescription-signing.js";
 import { ClinicalIdentityError } from "../lib/clinical-emitter.js";
 import { pendentesDaEquipe, conversaParaEquipe, responderPelaEquipe, conversaParaEquipePorConta, responderPelaEquipePorConta, ChatInvalido, VinculoBloqueado } from "../lib/paxcare-chat.js";
 import { garantirGmail, registrarConta, ingerir, enviarResposta, conferirEnvio, reprocessarMensagem } from "../lib/gmail-canal.js";
+import { painelEmailDepartamentos, provisionarDepartamentos, prepararDepartamentos, solicitarAlteracao } from "../lib/email-departamentos.js";
 import { portaGmailReal, probeEscopoGmail } from "../lib/gmail-porta.js";
 import { preflightRodada1 } from "../lib/homologacao-preflight.js";
 import { resumoCentral } from "../lib/atendimento-central-store.js";
@@ -251,6 +252,21 @@ router.get("/central-atendimento/gmail", requireCollaborator, requireMessageClin
       FROM gmail_mensagens m LEFT JOIN gmail_respostas r ON r.mensagem_id=m.id WHERE m.empresa_id=${e} ORDER BY m.id DESC LIMIT 100`),
   ]);
   res.json({ contas: contas.rows, mensagens: mensagens.rows });
+});
+// ── E-mails departamentais da clínica: o CEO provisiona; a clínica só visualiza e solicita ──
+router.get("/central-atendimento/email-departamentos", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  res.json({ ...(await painelEmailDepartamentos(req.messageEmpresaId!)), podeProvisionar: Boolean(req.tenantContext?.isPlatformOwner) });
+});
+router.post("/central-atendimento/email-departamentos/preparar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  res.json({ novos: await prepararDepartamentos(req.messageEmpresaId!, req.collaborator?.professionalId ?? null) });
+});
+router.post("/central-atendimento/email-departamentos/provisionar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const dominioId = Number(req.body?.dominioId);
+  res.json(await provisionarDepartamentos({ empresaId: req.messageEmpresaId!, dominioId: Number.isSafeInteger(dominioId) && dominioId > 0 ? dominioId : null, por: req.collaborator?.professionalId ?? null }));
+});
+router.post("/central-atendimento/email-departamentos/solicitacoes", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  try { res.status(201).json({ id: await solicitarAlteracao(req.messageEmpresaId!, typeof req.body?.departamento === "string" ? req.body.departamento : null, String(req.body?.pedido ?? ""), req.collaborator?.professionalId ?? null) }); }
+  catch { res.status(400).json({ error: "pedido_invalido" }); }
 });
 router.get("/central-atendimento/gmail/probe", requireCollaborator, requirePlatformOwner, async (_req, res): Promise<void> => { res.json(await probeEscopoGmail()); });
 router.post("/central-atendimento/gmail/contas", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {

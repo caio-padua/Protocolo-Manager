@@ -15,7 +15,7 @@ export interface MensagemGmailApi {
 export interface AnexoReferencia { nome: string; mime: string; tamanho: number; attachmentId: string | null }
 export interface EmailLido {
   gmailMessageId: string; threadId: string; rfcMessageId: string | null; inReplyTo: string | null; references: string[];
-  deNome: string | null; deEmail: string | null; assunto: string; texto: string; anexos: AnexoReferencia[];
+  deNome: string | null; deEmail: string | null; destinatarios: string[]; assunto: string; texto: string; anexos: AnexoReferencia[];
   autoGerada: boolean; motivoAuto: string | null; suspeitaInjecao: boolean; recebidoEm: Date | null;
 }
 
@@ -89,6 +89,14 @@ function coletar(p: PartePayloadGmail | undefined, acc: { plain: string[]; html:
   for (const f of p.parts ?? []) coletar(f, acc);
 }
 
+/** Endereços de destino (To, Cc, Delivered-To, X-Original-To) em minúsculas, sem duplicados. */
+export function extrairDestinatarios(p: PartePayloadGmail | undefined): string[] {
+  const out = new Set<string>();
+  for (const h of ["To", "Cc", "Delivered-To", "X-Original-To"]) for (const h2 of p?.headers?.filter((x) => x.name.toLowerCase() === h.toLowerCase()) ?? [])
+    for (const m of h2.value.match(/[^\s<>,;"']+@[^\s<>,;"']+/g) ?? []) out.add(m.toLowerCase());
+  return [...out].slice(0, 20);
+}
+
 export function lerEmailGmail(m: MensagemGmailApi, enderecoDaConta?: string | null): EmailLido {
   const acc = { plain: [] as string[], html: [] as string[], anexos: [] as AnexoReferencia[] };
   coletar(m.payload, acc);
@@ -101,7 +109,7 @@ export function lerEmailGmail(m: MensagemGmailApi, enderecoDaConta?: string | nu
   return {
     gmailMessageId: m.id, threadId: m.threadId, rfcMessageId: cab(m.payload, "Message-ID") ?? cab(m.payload, "Message-Id"),
     inReplyTo: cab(m.payload, "In-Reply-To"), references: (cab(m.payload, "References") ?? "").split(/\s+/).filter(Boolean).slice(0, 30),
-    deNome: de.nome, deEmail: de.email, assunto, texto, anexos: acc.anexos, autoGerada: motivoAuto !== null, motivoAuto,
+    deNome: de.nome, deEmail: de.email, destinatarios: extrairDestinatarios(m.payload), assunto, texto, anexos: acc.anexos, autoGerada: motivoAuto !== null, motivoAuto,
     suspeitaInjecao: detectarInjecao(`${assunto}\n${texto}`), recebidoEm: Number.isFinite(ms) && ms > 0 ? new Date(ms) : null,
   };
 }

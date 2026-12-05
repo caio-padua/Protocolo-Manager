@@ -87,6 +87,8 @@ export function buildMimeMessage(options: {
   /** Resposta na mesma conversa: cabeçalhos RFC 5322 (opcionais; sem eles o formato antigo é preservado). */
   inReplyTo?: string;
   references?: string[];
+  /** Remetente departamental (só vale se for um "enviar como" configurado no Gmail; senão o Gmail usa a conta). */
+  from?: string;
   attachments?: Array<{
     filename: string;
     content: Buffer;
@@ -97,6 +99,7 @@ export function buildMimeMessage(options: {
   const hasAttachments = options.attachments && options.attachments.length > 0;
 
   let message = "";
+  if (options.from) message += `From: ${limpaCabecalho(options.from)}\r\n`;
   message += `To: ${limpaCabecalho(options.to)}\r\n`;
   if (options.inReplyTo) message += `In-Reply-To: ${limpaCabecalho(options.inReplyTo)}\r\n`;
   if (options.references?.length) message += `References: ${limpaCabecalho(options.references.join(" "))}\r\n`;
@@ -134,6 +137,7 @@ export async function sendGmailMessage(options: {
   threadId?: string;
   inReplyTo?: string;
   references?: string[];
+  from?: string;
   attachments?: Array<{
     filename: string;
     content: Buffer;
