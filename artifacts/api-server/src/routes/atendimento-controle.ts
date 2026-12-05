@@ -6,6 +6,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { requireCollaborator } from "./collaborator";
 import { listarFichas, detalharFicha, acrescentarEvento, ESTADOS_FICHA } from "../lib/atendimento-ficha";
 import { alterarControle, lerControles, ControleInvalido } from "../lib/atendimento-controle";
+import { definirModoEmpresa, lerModosEmpresa, ModoInvalido } from "../lib/atendimento-modo-empresa";
 import { pool } from "@workspace/db";
 import { listarRevisoes, ratificarRevisao, retificarRevisao, migrarCascata } from "../lib/atendimento-cascata-store";
 
@@ -86,6 +87,26 @@ router.put("/atendimento/controle", requireCollaborator, async (req, res) => {
   }
 });
 
+
+router.get("/atendimento/modo", requireCollaborator, async (req, res) => {
+  const empresaId = exige(req, res, false); if (empresaId === null) return;
+  res.json(await lerModosEmpresa(empresaId));
+});
+
+router.put("/atendimento/modo", requireCollaborator, async (req, res) => {
+  const empresaId = exige(req, res, true); if (empresaId === null) return;
+  const b = req.body ?? {};
+  try {
+    await definirModoEmpresa({
+      empresaId, canal: b.canal, modo: b.modo, permitidos: Array.isArray(b.permitidos) ? b.permitidos.map(Number) : [],
+      motivo: String(b.motivo ?? ""), usuarioId: usuarioDaSessao(req),
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    if (e instanceof ModoInvalido) { res.status(400).json({ error: e.message }); return; }
+    res.status(500).json({ error: "Falha ao gravar o modo do atendimento." });
+  }
+});
 
 // Fila de revisão da cascata (desativada: só lista o que o modo "sombra" gravou). Ratificar/retificar exigem administrador.
 let cascataPronta: Promise<void> | null = null;

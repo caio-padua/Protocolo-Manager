@@ -2,6 +2,7 @@
  * Banco, IA e envio reais do atendimento por IA no Telegram. A regra de decisão está em
  * lib/atendimento-telegram.ts (pura e testada); aqui só ficam as ligações.
  */
+import { lerModoEmpresa } from "./atendimento-modo-empresa";
 import { migrarConhecimentoGlobal } from "./global-conhecimento";
 import { formatarSaidaHelenaDoBanco } from "./helena-formatador";
 import { migrarCentralDeterministica, garantirCentral, lerConfigClinica, registrarDecisaoDoPlano, registrarDecisaoLog, ultimoAssunto, variaveisDaClinica } from "./atendimento-central-store";
@@ -192,8 +193,16 @@ export async function devolverParaIA(exec: ExecutorAtendimento, clienteId: numbe
     ON CONFLICT (cliente_id) DO UPDATE SET modo='ia', motivo='devolvido_pela_equipe', alterado_em=NOW(), alterado_por=${porProfissional}`);
 }
 
-export async function lerConfigAtendimento(): Promise<ConfigAtendimentoIA> {
+export async function lerConfigAtendimento(empresaId?: number, canal: "telegram" | "whatsapp" = "telegram"): Promise<ConfigAtendimentoIA> {
   try {
+    if (empresaId !== undefined) {
+      // Configuração própria da clínica para o canal manda; sem ela, vale o padrão global antigo.
+      const propria = await lerModoEmpresa(empresaId, canal);
+      if (propria) {
+        const queixa = (await getSetting("atendimento.queixa.revisado"))?.trim().toLowerCase() === "true";
+        return { modo: propria.modo, permitidos: propria.permitidos, queixaRevisada: queixa };
+      }
+    }
     const m = (await getSetting("atendimento.ia.modo"))?.trim().toLowerCase();
     const modo = m === "lista" || m === "ligado" ? m : "desligado";
     const permitidos = new Set<number>();
@@ -261,12 +270,13 @@ export function depsReaisAtendimento(
   empresaId: number,
   inboxMessageId?: number,
   uso?: { interprete: boolean; conferente: boolean },
+  canal: "telegram" | "whatsapp" = "telegram",
 ): DepsAtendimento {
   const conferirLeitura = criarConferenteLeitura(empresaId, inboxMessageId, (etapa) => {
     if (etapa === "conferente" && uso) uso.conferente = true;
   });
   return {
-    lerConfig: lerConfigAtendimento,
+    lerConfig: () => lerConfigAtendimento(empresaId, canal),
     modoDoCliente: async (clienteId) => {
       const r = await db.execute(sql`SELECT modo FROM telegram_atendimento WHERE cliente_id=${clienteId}`);
       return (r.rows[0] as { modo?: string } | undefined)?.modo === "humano" ? "humano" : "ia";
@@ -345,7 +355,7 @@ export function depsReaisAtendimento(
 
 /** Somente registro durável; falha lança para o webhook solicitar reentrega. Não envia. */
 export async function atenderMensagemTelegram(e: EntradaAtendimento): Promise<void> {
-  const cfg = await lerConfigAtendimento();
+  const cfg = await lerConfigAtendimento(e.empresaId, "telegram");
   await registrarAtendimentoDuravel(db,e.inboxMessageId,
     cfg.modo==="ligado" || (cfg.modo==="lista" && cfg.permitidos.has(e.clienteId)));
 }
@@ -377,7 +387,7 @@ export async function processarAtendimentosPendentes(): Promise<void> {
           mensagemRef:`tg:${e.inboxMessageId}`,estado:ctl.acao==="assistido"?"pendente":"bloqueado",motivo:`controle:${ctl.motivo}`});
         return false;
       }
-      const cfg=await lerConfigAtendimento();
+      const cfg=await lerConfigAtendimento(e.empresaId,"telegram");
       if(!(cfg.modo==="ligado" || (cfg.modo==="lista" && cfg.permitidos.has(e.clienteId)))) return false;
       const { getSecretStatus } = await import("./secure-settings.js");
       if((await getSetting("telegram.active"))!=="true" || !(await getSecretStatus("telegram.botToken")).isSet) return false;
@@ -450,7 +460,7 @@ export async function processarAtendimentosPendentes(): Promise<void> {
       if(plano.caminhoResolucao==="documento"){
         if(!await respostaDocumentoAindaAtual(db,e,plano)) return false;
       }
-      const cfg=await lerConfigAtendimento();
+      const cfg=await lerConfigAtendimento(e.empresaId,"telegram");
       if(!(cfg.modo==="ligado" || (cfg.modo==="lista" && cfg.permitidos.has(e.clienteId)))) return false;
       if(plano.documento?.acao==="ofertar_reenvio" && !await autorizarOfertaReenvio(db,e,plano)) return false;
       if(plano.documento?.acao==="confirmar_reenvio" && !await autorizarConfirmacaoReenvio(db,e,plano)) return false;

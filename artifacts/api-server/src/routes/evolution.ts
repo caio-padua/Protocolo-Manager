@@ -164,7 +164,7 @@ async function autorizarSaidaEvolution(entrada: EntradaAtendimento, plano: Plano
   if ((await resolverIdentidadeWhatsapp(db, entrada.empresaId, entrada.chatId))?.id !== entrada.clienteId) return false;
   const config = await pool.query(`SELECT motor_ativo FROM evolution_homologacao_config WHERE empresa_id=$1`, [entrada.empresaId]);
   if (!config.rows[0]?.motor_ativo) return false;
-  const cfg = await depsReaisAtendimento(entrada.empresaId).lerConfig();
+  const cfg = await depsReaisAtendimento(entrada.empresaId, undefined, undefined, "whatsapp").lerConfig();
   if (!(cfg.modo === "ligado" || (cfg.modo === "lista" && cfg.permitidos.has(entrada.clienteId)))) return false;
   if (plano.desfecho === "queixa_texto_enviado" && !cfg.queixaRevisada) return false;
   if (plano.desfecho === "apresentacao_enviada" &&
@@ -220,7 +220,7 @@ async function processarEntradaEvolutionNucleo(p: {
       return;
     }
     const uso = { interprete: false, conferente: false };
-    const deps = depsReaisAtendimento(p.empresaId, eventoMotorId, uso);
+    const deps = depsReaisAtendimento(p.empresaId, eventoMotorId, uso, "whatsapp");
     const plano = await planejarAtendimentoWhatsapp(deps, entrada, depsOperacionaisWhatsapp(entrada,
       () => autorizarSaidaEvolution(entrada, {pausa:null,alerta:null,resposta:null,orientacaoId:null,desfecho:"agendamento_conduzido"})));
     if (plano.desfecho === "desligado" || plano.desfecho === "fora_da_lista" || plano.desfecho === "pausado_humano") {
@@ -591,7 +591,7 @@ router.post("/evolution/homologacao/planejar", requireCollaborator, async (req, 
     simulacao: true,
   };
   try {
-    const deps = depsReaisAtendimento(empresaId, undefined, uso);
+    const deps = depsReaisAtendimento(empresaId, undefined, uso, "whatsapp");
     if (await deps.modoDoCliente(clienteId) === "humano") {
       res.status(409).json({ error: "Atendimento humano ativo. A conversa não foi reativada automaticamente e nada foi enviado.", desfecho: "pausado_humano" }); return;
     }
@@ -658,7 +658,7 @@ router.post("/evolution/homologacao/enviar-resposta", requireCollaborator, async
       inboxMessageId: 0, empresaId, clienteId, clienteNome: cliente.name ?? "", chatId: destino,
       texto: pergunta, canal: "whatsapp", simulacao: true,
     };
-    const deps = depsReaisAtendimento(empresaId, undefined, uso);
+    const deps = depsReaisAtendimento(empresaId, undefined, uso, "whatsapp");
     if (await deps.modoDoCliente(clienteId) === "humano") {
       res.status(409).json({ error: "Atendimento humano ativo. A conversa não foi reativada automaticamente e nada foi enviado.", desfecho: "pausado_humano" }); return;
     }

@@ -306,7 +306,7 @@ router.get("/duvidas-orientacoes/central/decisoes", async (req, res): Promise<vo
 router.get("/duvidas-orientacoes/atendimento/estado", async (req, res): Promise<void> => {
   const q = await resolverQuem(req, res);
   if (!q) return;
-  const cfg = await lerConfigAtendimento();
+  const cfg = await lerConfigAtendimento(q.empresaId);
   const r = await db.execute(sql`SELECT a.cliente_id AS "clienteId", c.name AS nome, a.motivo, a.alterado_em AS "alteradoEm"
     FROM telegram_atendimento a JOIN clients c ON c.id = a.cliente_id
     WHERE a.modo='humano' AND c.empresa_id=${q.empresaId} ORDER BY a.alterado_em DESC LIMIT 200`);

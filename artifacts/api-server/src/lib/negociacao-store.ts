@@ -110,7 +110,7 @@ export function depsCadenciaReais(): DepsCadencia {
     podeEnviar: async (n) => {
       const cfg = await pool.query("SELECT motor_ativo FROM evolution_homologacao_config WHERE empresa_id=$1", [n.empresaId]);
       if (!cfg.rows[0]?.motor_ativo) return { ok: false, motivo: "motor_desligado" };
-      const modo = await depsReaisAtendimento(n.empresaId).lerConfig();
+      const modo = await depsReaisAtendimento(n.empresaId, undefined, undefined, n.canal === "telegram" ? "telegram" : "whatsapp").lerConfig();
       if (!(modo.modo === "ligado" || (modo.modo === "lista" && modo.permitidos.has(n.clienteId)))) return { ok: false, motivo: "fora_da_lista_de_homologacao" };
       const d = await decidirControle({ empresaId: n.empresaId, canal: n.canal, clienteId: n.clienteId });
       if (d.acao !== "automatico") return { ok: false, motivo: d.motivo ?? "controle_bloqueado" };
