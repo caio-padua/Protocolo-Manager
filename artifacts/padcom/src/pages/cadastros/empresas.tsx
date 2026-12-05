@@ -1290,6 +1290,7 @@ export default function CadastroEmpresas() {
             <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase">EMPRESAS CLÍNICAS INDEPENDENTES</h1>
             <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest mt-0.5">Cadastros clínicos</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
+              <a href={`${import.meta.env.BASE_URL}cadastros/notas-fiscais-nacional`} data-testid="empresas-notas-fiscais" className="bevel-3d inline-flex items-center px-3 py-1.5 text-[10px] font-black uppercase tracking-widest">Notas fiscais</a>
               <label className="bevel-3d inline-flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest">
                 Mostrar inativas
                 <ChaveOuro checked={mostrarInativas} onCheckedChange={setMostrarInativas} data-testid="empresas-mostrar-inativas"

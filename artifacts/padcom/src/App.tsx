@@ -146,6 +146,7 @@ const CommandCenter = lazy(() => import("@/pages/CommandCenter"));
 const CabineComando = lazy(() => import("@/pages/CabineComando"));
 const ConciergePenalidades = lazy(() => import("@/pages/ConciergePenalidades"));
 const Governanca = lazy(() => import("@/pages/governanca"));
+const NotasFiscaisNacional = lazy(() => import("@/pages/cadastros/notas-fiscais-nacional"));
 const EmpresasLicenciadas = lazy(() => import("@/pages/cadastros/empresas-licenciadas"));
 const ImportarDrive = lazy(() => import("@/pages/importar-drive"));
 const Atestados = lazy(() => import("@/pages/arsenal/atestados"));
@@ -354,6 +355,7 @@ function Router() {
                   <Route path="/cadastros/listas" component={CadastroListas} />
                   <Route path="/cadastros/clinicas" component={CadastroClinicas} />
                   <Route path="/cadastros/empresas" component={CadastroEmpresas} />
+                  <Route path="/cadastros/notas-fiscais-nacional" component={NotasFiscaisNacional} />
                   <Route path="/cadastros/empresas-licenciadas" component={EmpresasLicenciadas} />
                   <Route path="/cadastros/agendas-google" component={CadastroAgendasGoogle} />
                   <Route path="/cadastros/equipe" component={CadastroEquipe} />

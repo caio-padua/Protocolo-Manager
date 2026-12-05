@@ -4,7 +4,8 @@ import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getJsonSetting, getSecret } from "../lib/secure-settings";
-import { emitirNacional, proximoNumero, baixarDanfse, garantirTabelaNacional, type AmbienteNfse, type DpsEntrada } from "../lib/nfse-nacional";
+import { gerarDanfse } from "../lib/danfse-nacional";
+import { emitirNacional, proximoNumero, garantirTabelaNacional, type AmbienteNfse, type DpsEntrada } from "../lib/nfse-nacional";
 
 // NFS-e Padrão Nacional: motor próprio, paralelo ao da prefeitura de São Paulo. Somente o CEO da plataforma.
 const router: IRouter = Router();
@@ -70,17 +71,27 @@ export async function registrarNaCentral(empresaId: number, clientId: number, ch
     ON CONFLICT (asaas_invoice_id) DO NOTHING`);
 }
 
+router.get("/ceo/nfse-nacional/notas", requireCollaborator, async (req, res): Promise<void> => {
+  if (!soCeo(req, res)) return;
+  await garantirTabelaNacional();
+  const r = await db.execute(sql`SELECT n.id, n.empresa_id AS "empresaId", e.nome AS "empresaNome", n.client_id AS "clientId", c.name AS "clienteNome", n.ambiente, n.status,
+      n.numero_nfse AS numero, n.chave_acesso AS chave, n.valor_centavos AS "valorCentavos", n.criado_em AS "criadoEm"
+    FROM nfse_nacional_emissoes n LEFT JOIN empresas e ON e.id=n.empresa_id LEFT JOIN clients c ON c.id=n.client_id
+    WHERE n.status='emitida' ORDER BY n.criado_em DESC, n.id DESC LIMIT 200`);
+  res.json({ notas: r.rows });
+});
+
+// PDF da nota (DANFSe com brasão), gerado do XML autorizado guardado. ?baixar=1 força download.
 router.get("/ceo/empresas/:empresaId/nfse-nacional/:chave/pdf", requireCollaborator, async (req, res): Promise<void> => {
   if (!soCeo(req, res)) return;
   const empresaId = Number(req.params.empresaId), chave = dig(req.params.chave);
   await garantirTabelaNacional();
-  const x = (await db.execute(sql`SELECT ambiente FROM nfse_nacional_emissoes WHERE empresa_id=${empresaId} AND chave_acesso=${chave} AND status='emitida'`)).rows[0] as { ambiente: AmbienteNfse } | undefined;
-  if (!x) { res.status(404).json({ error: "Nota não encontrada para esta empresa." }); return; }
-  const cert = await certificado(empresaId);
-  if (!cert) { res.status(422).json({ error: "Certificado não encontrado." }); return; }
-  const r = await baixarDanfse(x.ambiente, chave, cert.pfx, cert.senha);
-  if (r.httpStatus !== 200) { res.status(502).json({ error: "O serviço do governo ainda não entregou o PDF.", httpStatus: r.httpStatus, linkConsulta: linkConsulta(chave) }); return; }
-  res.json({ linkConsulta: linkConsulta(chave), tamanhoResposta: r.bruto.length });
+  const x = (await db.execute(sql`SELECT xml_nfse FROM nfse_nacional_emissoes WHERE empresa_id=${empresaId} AND chave_acesso=${chave} AND status='emitida'`)).rows[0] as { xml_nfse: string | null } | undefined;
+  if (!x?.xml_nfse) { res.status(404).json({ error: "Nota não encontrada para esta empresa." }); return; }
+  const pdf = await gerarDanfse(x.xml_nfse, chave);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `${req.query.baixar === "1" ? "attachment" : "inline"}; filename="NFSe-${chave.slice(-12)}.pdf"`);
+  res.send(pdf);
 });
 
 export default router;
