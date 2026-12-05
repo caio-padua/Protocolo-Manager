@@ -34,7 +34,7 @@ export function idDps(e: DpsEntrada): string {
 }
 
 function dhEmi(d: Date): string {
-  const b = new Date(d.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 19);
+  const b = new Date(d.getTime() - 3 * 3600 * 1000 - 120000).toISOString().slice(0, 19);
   return `${b}-03:00`;
 }
 
