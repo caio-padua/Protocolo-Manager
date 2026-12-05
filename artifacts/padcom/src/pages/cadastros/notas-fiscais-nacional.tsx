@@ -22,7 +22,7 @@ export default function NotasFiscaisNacional() {
   const [notas, setNotas] = useState<Nota[]>([]);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresaId, setEmpresaId] = useState("");
-  const [clientId, setClientId] = useState<number | null>(null);
+  const [clientId, setClientId] = useState<number | null>(() => { const v = Number(new URLSearchParams(window.location.search).get("clienteId")); return Number.isSafeInteger(v) && v > 0 ? v : null; });
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [codigo, setCodigo] = useState("040101");

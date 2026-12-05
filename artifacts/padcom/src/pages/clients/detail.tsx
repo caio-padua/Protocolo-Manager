@@ -182,6 +182,11 @@ export default function ClientDetail() {
                 <FileText className="w-4 h-4 mr-2" /> PRONTUÁRIO
               </Button>
             </Link>
+            <Link href={`/cadastros/notas-fiscais-nacional?clienteId=${client.id}`}>
+              <Button className="btn-3d" data-testid="cliente-notas-fiscais">
+                <FileText className="w-4 h-4 mr-2" /> NOTAS FISCAIS
+              </Button>
+            </Link>
             <Link href={`/clients/${client.id}/edit`}>
               <Button className="btn-3d-soft">
                 <Pencil className="w-4 h-4 mr-2" /> EDITAR
