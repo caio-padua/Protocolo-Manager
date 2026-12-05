@@ -9,6 +9,8 @@ const dec = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replac
 const brl = (v: string) => `R$ ${Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 const cnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 const cpf = (d: string) => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+// Brasão e QR Code ocupam a mesma faixa: mesma margem superior e mesma margem inferior.
+const CAB_H = 68, CAB_Y = 744;
 const brasaoPath = () => [path.resolve(process.cwd(), "assets/brasao-sao-paulo.png"), path.resolve(process.cwd(), "artifacts/api-server/assets/brasao-sao-paulo.png")];
 
 export function linkConsultaPublica(chave: string) { return `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${chave}`; }
@@ -24,13 +26,13 @@ export async function gerarDanfse(xml: string, chave: string): Promise<Buffer> {
   const t = (s: string, x: number, y: number, o: { b?: boolean; sz?: number; c?: ReturnType<typeof rgb> } = {}) => pg.drawText(s, { x, y, size: o.sz ?? 9, font: o.b ? b : f, color: o.c ?? rgb(0.1, 0.1, 0.1) });
   const linhas = (s: string, max: number) => { const out: string[] = []; let cur = ""; for (const w of s.split(/\s+/)) { if ((cur + " " + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; } if (cur) out.push(cur); return out; };
   // Cabeçalho: brasão à esquerda
-  for (const p of brasaoPath()) { try { const img = await pdf.embedPng(readFileSync(p)); const h = 70, w = (img.width / img.height) * h; pg.drawImage(img, { x: 40, y: 842 - 40 - h, width: w, height: h }); break; } catch { /* tenta o próximo caminho */ } }
+  for (const p of brasaoPath()) { try { const img = await pdf.embedPng(readFileSync(p)); const w = (img.width / img.height) * CAB_H; pg.drawImage(img, { x: 40, y: CAB_Y, width: w, height: CAB_H }); break; } catch { /* tenta o próximo caminho */ } }
   t("DANFSe v1.0", 150, 790, { b: true, sz: 16, c: azul });
   t("Documento Auxiliar da Nota Fiscal de Serviço Eletrônica", 150, 774, { sz: 10, c: azul });
   t(`Prefeitura do Município de ${dec(tag(xml, "xLocEmi")) || "São Paulo"}`, 150, 760, { sz: 9, c: cinza });
   t(producao ? "AMBIENTE DE PRODUÇÃO" : "AMBIENTE DE HOMOLOGAÇÃO - SEM VALIDADE FISCAL", 150, 746, { b: true, sz: 8, c: producao ? rgb(0.05, 0.45, 0.2) : rgb(0.7, 0.1, 0.1) });
   const qr = await pdf.embedPng(Buffer.from((await QRCode.toDataURL(linkConsultaPublica(chave), { margin: 0, width: 220 })).split(",")[1], "base64"));
-  pg.drawImage(qr, { x: 485, y: 762, width: 70, height: 70 });
+  pg.drawImage(qr, { x: 555 - CAB_H, y: CAB_Y, width: CAB_H, height: CAB_H });
   pg.drawLine({ start: { x: 40, y: 735 }, end: { x: 555, y: 735 }, thickness: 1, color: azul });
   let y = 718;
   const campo = (rot: string, val: string, x: number, yy: number) => { t(rot.toUpperCase(), x, yy, { b: true, sz: 7, c: cinza }); t(val, x, yy - 11, { sz: 9 }); };
