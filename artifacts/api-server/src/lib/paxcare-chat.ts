@@ -30,14 +30,14 @@ export type EnviadorEmail = (p: { to: string; subject: string; html: string }) =
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /**
- * Aviso por e-mail quando a equipe responde no chat. Opt-in por clínica (padrão desligado).
+ * Aviso por e-mail quando a equipe responde no chat. Ligado por padrão para todas as clínicas (decisão do Dr. Caio); só o valor "false" desliga.
  * O e-mail NUNCA leva o conteúdo da resposta (dado clínico): só avisa que há resposta no app.
  * Falha de e-mail não desfaz a resposta; o estado fica gravado na mensagem.
  */
 export async function avisarPorEmail(empresaId: number, clienteId: number, msgId: number, enviar: EnviadorEmail = sendGmailMessage): Promise<AvisoEmail> {
   const cfg = await pool.query(`SELECT value FROM app_settings WHERE key=$1`, [chaveAvisoEmail(empresaId)]);
   let estado: AvisoEmail;
-  if (cfg.rows[0]?.value !== "true") estado = "desligado";
+  if (cfg.rows[0]?.value === "false") estado = "desligado";
   else {
     const r = await pool.query(`SELECT c.email, e.nome FROM clients c JOIN empresas e ON e.id=c.empresa_id WHERE c.id=$1 AND c.empresa_id=$2`, [clienteId, empresaId]);
     const email = String(r.rows[0]?.email ?? "").trim();

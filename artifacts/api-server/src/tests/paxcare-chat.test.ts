@@ -84,19 +84,19 @@ describe("conversa interna PaxCare", () => {
     expect((await abrirConversa(1)).mensagens.length).toBe(conv.length);
     expect((await conversaParaEquipe(2, 1)).length).toBe(0);
   });
-  it("aviso por e-mail: desligado por padrao, sem conteudo clinico, falha nao derruba, sem e-mail registrado", async () => {
+  it("aviso por e-mail: ligado por padrao, so false desliga, sem conteudo clinico, falha nao derruba, sem e-mail registrado", async () => {
     const enviados: any[] = [];
     const ok = async (p: any) => { enviados.push(p); return { success: true }; };
     const m = await responderPelaEquipe(1, 1, "Segredo clinico X", 9);
-    expect(enviados.length).toBe(0);
+    await b.pool.query(`INSERT INTO app_settings VALUES ($1,'false')`, [chaveAvisoEmail(1)]);
     expect(await avisarPorEmail(1, 1, m.id, ok)).toBe("desligado");
-    await b.pool.query(`INSERT INTO app_settings VALUES ($1,'true')`, [chaveAvisoEmail(1)]);
+    expect(enviados.length).toBe(0);
+    await b.pool.query(`UPDATE app_settings SET value='true' WHERE key=$1`, [chaveAvisoEmail(1)]);
     expect(await avisarPorEmail(1, 1, m.id, ok)).toBe("enviado");
     expect(enviados[0].to).toBe("a@exemplo.test");
     expect(enviados[0].html).not.toContain("Segredo clinico X");
     expect(await avisarPorEmail(1, 1, m.id, async () => ({ success: false }))).toBe("falhou");
     expect(await avisarPorEmail(1, 1, m.id, async () => { throw new Error("x"); })).toBe("falhou");
-    await b.pool.query(`INSERT INTO app_settings VALUES ($1,'true')`, [chaveAvisoEmail(2)]);
     expect(await avisarPorEmail(2, 2, m.id, ok)).toBe("sem_email");
     const r = await b.pool.query(`SELECT aviso_email FROM paxcare_chat_mensagens WHERE id=$1`, [m.id]);
     expect(r.rows[0].aviso_email).toBe("sem_email");

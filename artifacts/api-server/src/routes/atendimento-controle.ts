@@ -109,11 +109,11 @@ router.put("/atendimento/modo", requireCollaborator, async (req, res) => {
   }
 });
 
-// Aviso por e-mail da conversa interna PaxCare (opt-in por clínica; o e-mail nunca leva o conteúdo da resposta).
+// Aviso por e-mail da conversa interna PaxCare (ligado por padrão; só "false" desliga; o e-mail nunca leva o conteúdo da resposta).
 router.get("/atendimento/conversa-paxcare/aviso-email", requireCollaborator, async (req, res) => {
   const empresaId = exige(req, res, false); if (empresaId === null) return;
   const r = await pool.query(`SELECT value FROM app_settings WHERE key=$1`, [chaveAvisoEmail(empresaId)]);
-  res.json({ ativo: r.rows[0]?.value === "true" });
+  res.json({ ativo: r.rows[0]?.value !== "false" });
 });
 router.put("/atendimento/conversa-paxcare/aviso-email", requireCollaborator, async (req, res) => {
   const empresaId = exige(req, res, true); if (empresaId === null) return;
