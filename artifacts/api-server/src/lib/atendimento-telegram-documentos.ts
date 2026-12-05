@@ -2,7 +2,8 @@ import { sql, type SQL } from "drizzle-orm";
 import type { EntradaAtendimento, OrientacaoAprovada, PlanoAtendimento, RespostaDocumento } from "./atendimento-telegram";
 import { normalizar } from "./atendimento-telegram";
 import { vinculoTelegramAtualUnico } from "./telegram-vinculo-atual";
-import { listIssuedDocumentsForClient, type IssuedDocumentSummary } from "./clinical-document-share";
+import { type IssuedDocumentSummary } from "./clinical-document-share";
+import { listarCatalogo, ROTULO_TIPO } from "./atendimento-catalogo-documental";
 import { createReissueRequest } from "./clinical-document-reissue-policy";
 import { createHash } from "node:crypto";
 import { carregarFrases } from "./telegram-frases";
@@ -153,7 +154,7 @@ function tituloReceita(receita: ReceitaEmitida): string {
   return receita.title || `Receita ${receita.id}`;
 }
 
-const DOCUMENT_TYPE_LABEL: Record<IssuedDocumentSummary["documentType"], string> = {
+const DOCUMENT_TYPE_LABEL_CLINICO: Record<IssuedDocumentSummary["documentType"], string> = {
   prescricao: "Prescrição",
   pedido_exames: "Pedido de exames",
   atestado: "Atestado",
@@ -163,6 +164,12 @@ const DOCUMENT_TYPE_LABEL: Record<IssuedDocumentSummary["documentType"], string>
   carta_tratamento: "Carta de Tratamento",
   documento_assinado: "Documento assinado",
 };
+/** Rótulo de qualquer item do catálogo unificado (clínico, nota fiscal, plano alimentar, treino). */
+const DOCUMENT_TYPE_LABEL = new Proxy({} as Record<string, string>, {
+  get: (_t, k: string) => DOCUMENT_TYPE_LABEL_CLINICO[k as IssuedDocumentSummary["documentType"]] ?? ROTULO_TIPO[k] ?? k,
+});
+/** Tipos que seguem o fluxo de segunda via com assinatura e cobrança opcional. Os demais só são localizados e vão à equipe. */
+const TIPOS_SEGUNDA_VIA = new Set(Object.keys(DOCUMENT_TYPE_LABEL_CLINICO));
 
 function dataBR(date: string): string {
   const parsed = new Date(`${date}T12:00:00.000Z`);
@@ -189,8 +196,9 @@ async function localizarDocumentosParaSegundaVia(
     return handoff("clinica_do_cadastro_nao_confirmada");
   }
 
-  const docs = await listIssuedDocumentsForClient({
-    clientId: e.clienteId,
+  // Catálogo unificado: PDFs clínicos assinados, notas fiscais autorizadas com PDF oficial, planos alimentares e treinos.
+  const docs = await listarCatalogo({
+    clienteId: e.clienteId,
     empresaId: e.empresaId,
     locationId,
   });
@@ -252,15 +260,21 @@ async function localizarDocumentosParaSegundaVia(
   }
 
   const selected = candidates[0];
-  const isPrescription = selected.documentType === "prescricao";
-  const actionLabel = `${DOCUMENT_TYPE_LABEL[selected.documentType]} emitido em ${dataBR(selected.issuedAt)}`;
+  if (!TIPOS_SEGUNDA_VIA.has(selected.documentType)) {
+    // Nota fiscal, plano alimentar e treino: o catálogo localiza o original, mas a entrega é feita pela equipe (sem cobrança, sem nova via).
+    return handoff("documento_catalogo_entrega_pela_equipe",
+      `Localizei ${DOCUMENT_TYPE_LABEL[selected.documentType]}, ${selected.label}, emitido em ${dataBR(selected.issuedAt)}. A entrega desse documento é feita pela nossa equipe, que já foi avisada.`);
+  }
+  const clinico = selected as IssuedDocumentSummary;
+  const isPrescription = clinico.documentType === "prescricao";
+  const actionLabel = `${DOCUMENT_TYPE_LABEL[clinico.documentType]} emitido em ${dataBR(clinico.issuedAt)}`;
   const reissue = e.simulacao ? null : await createReissueRequest({
     operationKey: operationKey(e.inboxMessageId),
     clientId: e.clienteId,
     empresaId: e.empresaId,
     locationId,
-    documentType: selected.documentType,
-    documentId: selected.documentId,
+    documentType: clinico.documentType,
+    documentId: clinico.documentId,
     requestedByChannel: e.canal ?? "telegram",
     clientConsent: false,
   });
@@ -268,7 +282,7 @@ async function localizarDocumentosParaSegundaVia(
     return resposta(
       frases("documento_simulacao_reenvio", { titulo: actionLabel }),
       isPrescription ? "reenvio_receita_ofertado" : "reenvio_documento_ofertado",
-      { documento: { acao: "ofertar_reenvio", documentType: selected.documentType, documentId: selected.documentId, titulo: selected.label } },
+      { documento: { acao: "ofertar_reenvio", documentType: clinico.documentType, documentId: clinico.documentId, titulo: clinico.label } },
     );
   }
   if (!reissue) return handoff("solicitacao_de_segunda_via_nao_foi_criada");
@@ -289,11 +303,11 @@ async function localizarDocumentosParaSegundaVia(
     {
       documento: {
         acao: "ofertar_reenvio",
-        documentType: selected.documentType,
-        documentId: selected.documentId,
+        documentType: clinico.documentType,
+        documentId: clinico.documentId,
         reissueRequestId: reissue.id,
-        ...(isPrescription ? { receitaId: selected.documentId } : {}),
-        titulo: selected.label,
+        ...(isPrescription ? { receitaId: clinico.documentId } : {}),
+        titulo: clinico.label,
       },
     },
   );

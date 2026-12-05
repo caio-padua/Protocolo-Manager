@@ -13,6 +13,13 @@ import { modeloTexto, renderTexto, type CategoriaOperacional } from "./comunicac
 import { getNomeAssistenteAtendimento } from "./atendimento-ia-config";
 import { lerConfigClinica, variaveisDaClinica } from "./atendimento-central-store";
 import { renderizarVariaveis } from "./atendimento-deterministico";
+import { menuDaClinica, montarMenuNumerado } from "./atendimento-acoes";
+import { createHash } from "node:crypto";
+
+/** Versão estável do menu: muda quando qualquer código, rótulo, ordem ou alias muda na curadoria. */
+export function versaoDoMenu(acoes: Array<{ codigo: string; rotulo: string; ordem: number; aliases: string[] }>): string {
+  return createHash("sha256").update(JSON.stringify(acoes.map((a) => [a.codigo, a.rotulo, a.ordem, a.aliases]))).digest("hex").slice(0, 12);
+}
 
 /** Frases sem categoria própria de modelo por clínica (texto vem da tela Frases do Assistente). */
 const SEM_MODELO_DA_CLINICA = new Set(["resposta_quem_e_dr_caio", "resposta_preco_consulta", "continuidade_ajuda", "abertura_consulta_agendada", "abertura_protocolo_andamento", "abertura_paciente_antigo", "abertura_contato_novo", "atendimento_endereco", "atendimento_esclarecer", "atendimento_nao_reconhecida", "atendimento_abertura_livre"]);
@@ -72,6 +79,18 @@ export function depsOperacionaisWhatsapp(
 ): DepsOperacionaisWhatsapp {
   return {
     menuNumeradoAtivo: () => menuNumeradoLigado(e.empresaId),
+    menuClinica: async () => {
+      const m = await menuDaClinica(e.empresaId);
+      return { acoes: m.acoes, versao: versaoDoMenu(m.acoes) };
+    },
+    menuEntregueVersao: async () => {
+      const r = await pool.query(`SELECT i.plano_atendimento->'fonteOperacional'->'variaveis'->>'versao' AS versao
+        FROM evolution_mensagens i
+        WHERE i.empresa_id=$1 AND i.cliente_id=$2 AND i.contato=$3 AND i.direcao='entrada' AND i.id<>$4
+          AND i.plano_atendimento->>'intencao'='menu' AND i.criado_em>NOW()-interval '30 minutes'
+        ORDER BY i.id DESC LIMIT 1`, [e.empresaId, e.clienteId, e.chatId, e.inboxMessageId - 1_000_000_000_000]);
+      return (r.rows[0]?.versao as string | undefined) ?? null;
+    },
     menuAtivo: async () => {
       const r = await pool.query(`SELECT i.plano_atendimento->>'intencao' AS intencao,i.processamento,
           EXISTS(SELECT 1 FROM evolution_mensagens s WHERE s.empresa_id=i.empresa_id
@@ -84,6 +103,18 @@ export function depsOperacionaisWhatsapp(
     },
     curriculoDisponivel: async () => Boolean((await lerConfigClinica(e.empresaId)).curriculoMedico),
     frase: async (chave, vars) => {
+      // Menu e respostas de texto fixo vêm SEMPRE da curadoria viva: se mudou depois do plano, a conferência de saída reprova.
+      if (chave === "atendimento_menu_clinica") {
+        const m = await menuDaClinica(e.empresaId);
+        if (!m.acoes.length) throw new Error("menu_da_clinica_vazio");
+        return montarMenuNumerado(m.acoes, "Como podemos ajudar?");
+      }
+      if (chave === "atendimento_acao_texto") {
+        const a = (await menuDaClinica(e.empresaId)).acoes.find((x) => x.codigo === vars?.codigo);
+        const t = (a?.parametros as { texto?: unknown } | undefined)?.texto;
+        if (typeof t !== "string" || !t.trim()) throw new Error("acao_texto_indisponivel");
+        return t.trim();
+      }
       // Currículo do médico titular: texto cadastrado PELA clínica, com variáveis do próprio cadastro.
       if (chave === "resposta_quem_e_dr_caio") {
         const cfg = await lerConfigClinica(e.empresaId);

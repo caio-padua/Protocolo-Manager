@@ -112,7 +112,7 @@ beforeAll(async () => {
   for (let i = 0; i < 60; i++) { if (existsSync(join(dir, ".s.PGSQL.5432"))) break; await new Promise((r) => setTimeout(r, 250)); }
   pool = new pg.Pool({ host: dir, user: "teste", database: "postgres", max: 30 });
   for (let i = 0; i < 80; i++) { try { await pool.query("SELECT 1"); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
-  await pool.query(`CREATE TABLE empresas(id integer primary key,nome text);
+  await pool.query(`CREATE TABLE empresas(id integer primary key,nome text,area_atuacao text);
     INSERT INTO empresas(id,nome) VALUES(5,'Clínica de teste'),(7,'Outra clínica de teste');
     CREATE TABLE clients(
       id integer primary key,empresa_id integer,location_id integer DEFAULT 10,name text,
@@ -124,6 +124,7 @@ beforeAll(async () => {
             (2,5,'Cliente alternativo','12345678902',NULL,'C2'),
             (3,7,'Outro cliente','12345678903',NULL,'C3');
     CREATE TABLE app_settings(key text primary key,value text,updated_at timestamptz DEFAULT NOW());
+    CREATE TABLE notas_fiscais(id serial primary key,client_id integer,empresa_id integer,numero text,status text,data_emissao text,pdf_url text,criado_em timestamptz DEFAULT NOW());
     CREATE TABLE prescriptions(id integer primary key,client_id integer,empresa_id integer,status text,emitted_at timestamptz);
     CREATE TABLE prescription_items(id serial primary key,prescription_id integer,name text,dose text,order_index integer DEFAULT 0);
     CREATE TABLE recipes(id integer primary key,title text,prescription_id integer,pdf_data text);

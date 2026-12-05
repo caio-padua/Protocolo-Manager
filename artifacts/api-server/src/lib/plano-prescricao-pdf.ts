@@ -12,6 +12,7 @@ import { db } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { embedPadesSignature } from "./pdf-signer";
 import { brtISODate, brtDisplayDate } from "./brt";
+import { ensureDietaPlanosTable } from "./dieta-planos-storage";
 import type { DocumentoSelecionavel } from "./clinical-document-selection";
 
 export type TipoPlano = "plano_alimentar" | "treino";
@@ -29,6 +30,8 @@ let pronto: Promise<void> | null = null;
 /** Migração aditiva: tabela de emissão do treino e vínculo da emissão de dieta com a prescrição. Nada é alterado ou apagado. */
 export function garantirTabelasPlanos(): Promise<void> {
   return (pronto ??= (async () => {
+    // A tabela de dieta precisa existir antes das colunas de assinatura (a ordem de inicialização não é garantida).
+    await ensureDietaPlanosTable();
     await db.execute(sql`CREATE TABLE IF NOT EXISTS treino_planos_emitidos (
       id SERIAL PRIMARY KEY, cliente_id INTEGER NOT NULL, empresa_id INTEGER NOT NULL, location_id INTEGER,
       prescricao_id INTEGER NOT NULL, professional_id INTEGER, pdf_storage_key TEXT, pdf_bytes INTEGER,

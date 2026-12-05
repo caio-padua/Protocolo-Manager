@@ -4,6 +4,7 @@
  * Todas as dependências de dados/agenda são injetadas para teste sem rede.
  */
 import { pedidoDeCondicaoEspecial } from "./budget-negociacao";
+import { montarMenuNumerado, resolverOpcaoNumerada, resolverPorAlias, type AcaoMenu } from "./atendimento-acoes";
 import {
   classificarQueixa, ehPedidoApresentacao, normalizar, pedidoClinicoExigeEquipe, planejarAtendimento,
   type DepsAtendimento, type EntradaAtendimento, type PlanoAtendimento,
@@ -11,6 +12,7 @@ import {
 
 export type IntencaoWhatsapp = "apresentacao" | "menu" | "agendar" | "retorno" |
   "orcamento" | "documentos" | "exames" | "endereco" | "humano" | "clinica" | "ambigua" | "desconhecida";
+/** LEGADO: só vale quando o chamador NÃO injeta `menuClinica` (testes e simulações antigas). Na execução real o menu vem da curadoria. */
 export const OPCOES_MENU: Record<string, string> = {
   "1": "Quero agendar uma consulta", "2": "Quero consultar meu retorno agendado",
   "3": "Quero um orçamento", "4": "Quero a segunda via de um documento",
@@ -85,6 +87,10 @@ export interface DepsOperacionaisWhatsapp {
   /** Link inteligente de agendamento da clínica. */
   linkMarcacao?: () => string;
   menuAtivo: () => Promise<boolean>;
+  /** Menu vivo da curadoria (herança global > segmento > especialidade > clínica) com versão. Presente = o menu fixo legado NÃO é usado. */
+  menuClinica?: () => Promise<{ acoes: AcaoMenu[]; versao: string }>;
+  /** Versão do menu da última entrega a este contato (snapshot por conversa). null = desconhecida. */
+  menuEntregueVersao?: () => Promise<string | null>;
   /** Interruptor do menu numerado ("1 — ... 6 —"). Ausente = ligado. Desligado: abertura conversacional, sem números. */
   menuNumeradoAtivo?: () => Promise<boolean>;
   frase: (chave: string, vars?: Record<string, string>) => Promise<string>;
@@ -131,9 +137,24 @@ async function planejarInterno(
   // A opção numérica pertence exclusivamente ao menu mais recente entregue.
   const n = normalizar(e.texto);
   const menuNumerado = await (ops.menuNumeradoAtivo?.() ?? true);
-  const numero = menuNumerado ? n.match(/^(?:(?:opcao|numero) )?([1-6])$/)?.[1] : undefined;
-  const opcao = numero ? OPCOES_MENU[numero] : undefined;
-  const texto = opcao && await ops.menuAtivo() ? opcao : e.texto;
+  const catalogo = ops.menuClinica ? await ops.menuClinica() : null;
+  let acaoCat: AcaoMenu | null = null;
+  let texto: string;
+  if (catalogo) {
+    const nCat = menuNumerado ? n.match(/^(?:(?:opcao|numero) )?(\d{1,2})$/)?.[1] : undefined;
+    texto = e.texto;
+    if (nCat && await ops.menuAtivo()) {
+      const entregue = await ops.menuEntregueVersao?.().catch(() => null);
+      acaoCat = entregue && entregue !== catalogo.versao ? null : resolverOpcaoNumerada(nCat, catalogo.acoes);
+      // Menu mudou desde a entrega, ou número fora da lista: nunca adivinha; reenvia o menu atual.
+      if (!acaoCat) texto = "menu";
+    } else if (!nCat) acaoCat = resolverPorAlias(e.texto, catalogo.acoes);
+    if (acaoCat) texto = textoDaAcao(acaoCat);
+  } else {
+    const numero = menuNumerado ? n.match(/^(?:(?:opcao|numero) )?([1-6])$/)?.[1] : undefined;
+    const opcao = numero ? OPCOES_MENU[numero] : undefined;
+    texto = opcao && await ops.menuAtivo() ? opcao : e.texto;
+  }
   const tc0 = Date.now();
   let intencao = classificarIntencaoWhatsapp(texto);
   m.classificacaoMs += Date.now() - tc0;
@@ -198,6 +219,14 @@ async function planejarInterno(
     fonteOperacional: { chave: "atendimento_pedido_equipe" },
   });
 
+  if (acaoCat?.tipoAcao === "modulo") return equipe(`acao_modulo_${String(acaoCat.parametros.modulo ?? "desconhecido")}`);
+  if (acaoCat?.tipoAcao === "texto" && intencao === "desconhecida") {
+    const t = (acaoCat.parametros as { texto?: unknown }).texto;
+    if (typeof t === "string" && t.trim()) {
+      return { ...respostaRegra(await ops.frase("atendimento_acao_texto", { codigo: acaoCat.codigo })), intencao: "desconhecida",
+        fonteOperacional: { chave: "atendimento_acao_texto", variaveis: { codigo: acaoCat.codigo } } };
+    }
+  }
   if (intencao === "humano") return equipe("solicitou_equipe");
   if (intencao === "ambigua") {
     // Dois pedidos na mesma mensagem: nenhuma combinação está prevista, então nenhum é escolhido em silêncio.
@@ -242,8 +271,32 @@ async function planejarInterno(
     return { ...respostaRegra(await ops.frase("atendimento_abertura_livre")), intencao: "menu",
       fonteOperacional: { chave: "atendimento_abertura_livre" } };
   }
+  if (catalogo) {
+    if (!catalogo.acoes.length) return equipe("menu_da_clinica_vazio");
+    return { ...respostaRegra(await ops.frase("atendimento_menu_clinica", { versao: catalogo.versao }), "menu_enviado"), intencao: "menu",
+      fonteOperacional: { chave: "atendimento_menu_clinica", variaveis: { versao: catalogo.versao } } };
+  }
   return { ...respostaRegra(await ops.frase("atendimento_menu"), "menu_enviado"), intencao: "menu",
     fonteOperacional: {chave:"atendimento_menu"} };
+}
+
+const TERMO_DOCUMENTO: Record<string, string> = {
+  prescricao: "receita", protocolo: "protocolo", nota_fiscal: "nota fiscal", pedido_exames: "pedido de exames",
+  plano_alimentar: "plano alimentar", treino: "ficha de treino", atestado: "atestado", encaminhamento: "encaminhamento",
+};
+/** Traduz a ação da curadoria para a frase que o motor determinístico existente já entende (nenhuma regra nova de resposta). */
+export function textoDaAcao(a: AcaoMenu): string {
+  const par = a.parametros as { tipo?: unknown; posicao?: unknown; assunto?: unknown };
+  if (a.tipoAcao === "documento" || (a.tipoAcao === "modulo" && typeof par.tipo === "string")) {
+    const termo = TERMO_DOCUMENTO[String(par.tipo ?? "")];
+    if (termo) return `quero a segunda via do ${par.posicao === "penultimo" ? "penúltimo" : "último"} ${termo}`;
+  }
+  if (a.tipoAcao === "humano") return "quero falar com a equipe";
+  if (a.tipoAcao === "orientacao") {
+    if (par.assunto === "endereco") return "qual o endereço da clínica";
+    if (par.assunto === "retorno") return "quero consultar meu retorno agendado";
+  }
+  return a.rotulo;
 }
 
 /** Escolhe uma das 4 aberturas gravadas no banco conforme a situação real do cadastro. */
