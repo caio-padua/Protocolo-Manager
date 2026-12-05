@@ -70,6 +70,11 @@ router.post("/payments", async (req, res): Promise<void> => {
 
   const installments = body.method === "credit" && body.installments ? Math.max(1, Math.min(12, parseInt(body.installments))) : null;
   const empresaId = resolveEmpresaId(req);
+  const [dono] = await db.select({ empresaId: clientsTable.empresaId }).from(clientsTable).where(eq(clientsTable.id, body.clientId));
+  if (!dono || dono.empresaId !== empresaId) {
+    res.status(404).json({ error: "Cliente nao encontrado." });
+    return;
+  }
 
   const [payment] = await db.insert(paymentsTable).values({
     clientId: body.clientId,
@@ -100,7 +105,8 @@ router.put("/payments/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [payment] = await db.update(paymentsTable).set(parsed.data).where(eq(paymentsTable.id, params.data.id)).returning();
+  const [payment] = await db.update(paymentsTable).set(parsed.data)
+    .where(and(eq(paymentsTable.id, params.data.id), eq(paymentsTable.empresaId, resolveEmpresaId(req)))).returning();
   if (!payment) {
     res.status(404).json({ error: "Payment not found" });
     return;

@@ -25,6 +25,7 @@ import { getSecret } from "../lib/secure-settings.js";
 import { finalizeConciergeBooking } from "../lib/concierge-finalize.js";
 import { registrarFalha } from "../lib/concierge-penalidade.js";
 import { requireCollaborator } from "./collaborator.js";
+import { resolveEmpresaId } from "../middleware/tenantContext.js";
 import { gravarNotaFiscal } from "../lib/notas-fiscais.js";
 import { aplicarStatusTeste } from "../lib/asaas-teste-cobrancas.js";
 import { deliverApprovedClinicalDocumentReissue } from "../lib/atendimento-telegram-reenvio.js";
@@ -77,6 +78,12 @@ function validateChargeInput(clientId: unknown, amount: unknown): string | null 
   return null;
 }
 
+// Isolamento multiclinica: o registro so e acessivel se pertencer a empresa ativa da sessao.
+// Registro sem empresa (legado) nunca e liberado por ID conhecido.
+function pertenceAEmpresaAtiva(req: Parameters<typeof resolveEmpresaId>[0], empresaDoRegistro: number | null | undefined): boolean {
+  return empresaDoRegistro != null && empresaDoRegistro === resolveEmpresaId(req);
+}
+
 // Motor UNICO de criacao de cobranca (usado pelo /charge e pelo /charge/launch).
 // Cria o customer (idempotente), gera a cobranca no Asaas e grava em payments.
 async function createChargeForClient(
@@ -115,6 +122,7 @@ async function createChargeForClient(
         asaasChargeId: charge.id,
         asaasInvoiceUrl: charge.invoiceUrl,
         billingType: charge.billingType,
+        empresaId: client.empresaId,
       })
       .returning();
   } catch {
@@ -134,7 +142,7 @@ router.post("/asaas/charge", requireCollaborator, async (req, res): Promise<void
       return;
     }
     const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId));
-    if (!client) {
+    if (!client || !pertenceAEmpresaAtiva(req, client.empresaId)) {
       res.status(404).json({ error: "Cliente nao encontrado." });
       return;
     }
@@ -175,7 +183,7 @@ router.post("/asaas/charge/launch", requireCollaborator, async (req, res): Promi
       return;
     }
     const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId));
-    if (!client) {
+    if (!client || !pertenceAEmpresaAtiva(req, client.empresaId)) {
       res.status(404).json({ error: "Cliente nao encontrado." });
       return;
     }
@@ -331,7 +339,7 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
 
     if (paymentId) {
       const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, paymentId));
-      if (!payment) {
+      if (!payment || !pertenceAEmpresaAtiva(req, payment.empresaId)) {
         res.status(404).json({ error: "Cobranca (payment) nao encontrada." });
         return;
       }
@@ -347,7 +355,7 @@ router.post("/asaas/invoice/launch", requireCollaborator, async (req, res): Prom
       notaPaymentId = payment.id;
     } else if (clientId) {
       const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId));
-      if (!client) {
+      if (!client || !pertenceAEmpresaAtiva(req, client.empresaId)) {
         res.status(404).json({ error: "Cliente nao encontrado." });
         return;
       }
