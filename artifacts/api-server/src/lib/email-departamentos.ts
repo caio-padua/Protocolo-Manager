@@ -132,6 +132,24 @@ export async function prepararDepartamentos(empresaId: number, por: number | nul
   return novos;
 }
 
+/** Define os endereços de cada departamento como PENDENTE DE PROVISIONAMENTO (nenhuma chamada ao Zoho; não exige verificação). */
+export async function atribuirEnderecosPendentes(empresaId: number, dominioId: number, por: number | null): Promise<{ ok: true; dominio: string } | { ok: false; motivo: string }> {
+  await garantirEmailDepartamentos();
+  const d = (await db.execute(sql`SELECT dominio,empresa_id,status FROM dominios WHERE id=${dominioId}`)).rows[0] as { dominio: string; empresa_id: number | null; status: string } | undefined;
+  if (!d) return { ok: false, motivo: "dominio_inexistente" };
+  const dom = d.dominio.toLowerCase();
+  if (DOMINIOS_TECNOLOGICOS.includes(dom)) return { ok: false, motivo: "dominio_tecnologico_nao_e_dominio_clinico" };
+  if (d.empresa_id !== empresaId) return { ok: false, motivo: "dominio_nao_vinculado_a_esta_empresa" };
+  await prepararDepartamentos(empresaId, por);
+  for (const x of (await db.execute(sql`SELECT codigo FROM email_departamentos WHERE empresa_id=${empresaId} AND ativo`)).rows as Array<{ codigo: string }>) {
+    const end = `${x.codigo}@${dom}`;
+    await db.execute(sql`UPDATE email_departamento_enderecos SET dominio_id=${dominioId},endereco=${end},estado='pendente_provisionamento',erro='aguardando_zoho_e_dns'
+      WHERE empresa_id=${empresaId} AND departamento_codigo=${x.codigo} AND estado='pendente_dominio'`);
+  }
+  await aud(empresaId, null, "enderecos_pendentes_atribuidos", { dominio: dom }, por);
+  return { ok: true, dominio: dom };
+}
+
 export async function validarDominioDaEmpresa(empresaId: number, dominioId: number): Promise<{ ok: true; dominio: string } | { ok: false; motivo: string }> {
   const d = (await db.execute(sql`SELECT dominio,empresa_id,zoho_verificado,status FROM dominios WHERE id=${dominioId}`)).rows[0] as { dominio: string; empresa_id: number | null; zoho_verificado: boolean; status: string } | undefined;
   if (!d) return { ok: false, motivo: "dominio_inexistente" };

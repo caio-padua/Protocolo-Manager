@@ -3,6 +3,8 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
+import { painelPreMigracao, criarZonaCloudflare, aplicarRegistrosDns } from "../lib/dns-migracao.js";
+import { atribuirEnderecosPendentes } from "../lib/email-departamentos.js";
 
 const router: IRouter = Router();
 router.use(["/dominios", "/registradores"], requireCollaborator, requirePlatformOwner);
@@ -412,6 +414,26 @@ async function getZohoCreds(): Promise<{ orgId: string; token: string } | null> 
 }
 
 // GET /api/dominios/:id/emails
+// ── Migração do provedor DNS (Registro.br -> Cloudflare) de domínio clínico vinculado a empresa. Só o CEO; nada de NS/DS aqui. ──
+router.get("/dominios/:id/pre-migracao", async (req, res): Promise<void> => {
+  const r = await painelPreMigracao(Number(req.params.id));
+  res.status(r.ok ? 200 : 422).json(r);
+});
+router.post("/dominios/:id/cloudflare/zona", async (req, res): Promise<void> => {
+  const r = await criarZonaCloudflare({ dominioId: Number(req.params.id), por: req.collaborator?.professionalId ?? null });
+  res.status(r.estado === "fora_do_escopo" ? 422 : 200).json(r);
+});
+router.post("/dominios/:id/cloudflare/registros", async (req, res): Promise<void> => {
+  const subs = Array.isArray(req.body?.substituir) ? (req.body.substituir as unknown[]).filter((x): x is "mx" | "spf" => x === "mx" || x === "spf") : [];
+  const r = await aplicarRegistrosDns({ dominioId: Number(req.params.id), espelhar: req.body?.espelhar !== false, substituir: subs, por: req.collaborator?.professionalId ?? null });
+  res.status(r.estado === "fora_do_escopo" ? 422 : 200).json(r);
+});
+router.post("/dominios/:id/departamentos/preparar", async (req, res): Promise<void> => {
+  const d = (await db.execute(sql`SELECT empresa_id FROM dominios WHERE id=${Number(req.params.id)}`)).rows[0] as { empresa_id: number | null } | undefined;
+  if (!d || d.empresa_id === null) { res.status(422).json({ ok: false, motivo: "dominio_sem_vinculo_com_empresa_fora_do_escopo" }); return; }
+  const r = await atribuirEnderecosPendentes(d.empresa_id, Number(req.params.id), req.collaborator?.professionalId ?? null);
+  res.status(r.ok ? 200 : 422).json(r);
+});
 router.get("/dominios/:id/emails", async (req, res): Promise<void> => {
   const creds = await getZohoCreds();
   if (!creds) {

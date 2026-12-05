@@ -9,6 +9,7 @@ import {
 import { ConsoleShell, BlockTitle, ExplainRow, BASE } from "./_shared";
 import { PaxterLogo } from "@/components/branding/PaxterLogo";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import { PreMigracaoDns } from "./pre-migracao-dns";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tipos
@@ -533,6 +534,9 @@ export default function PainelDominios() {
         </div>
       </section>
 
+      {dominioEmail && dominioEmail.empresa_id !== null && (
+        <section className="panel-3d p-5"><PreMigracaoDns dominioId={dominioEmail.id} /></section>
+      )}
       {/* ─── Seção D — Gerenciar E-mail (aparece ao clicar no @) ──────────── */}
       {dominioEmail && (
         <section className="panel-3d p-5 space-y-4">
