@@ -46,3 +46,29 @@ describe("Instagram: eventos", () => {
     expect(dentroDaJanela(null, ag)).toBe(false);
   });
 });
+
+import { extrairComentarios, decidirRespostaPrivada, type CampanhaInstagram } from "../lib/instagram-webhook";
+describe("Instagram: funil comentário -> resposta privada", () => {
+  const ev = (texto: string, extra: object = {}) => ({ object: "instagram", entry: [{ id: "C1", time: 1796000000, changes: [{ field: "comments", value: { id: "k1", text: texto, from: { id: "U1" }, media: { id: "M1" }, ...extra } }] }] });
+  const camp: CampanhaInstagram = { id: 1, ativa: true, contaInstagramId: "C1", mediaId: "M1", palavrasChave: ["EU QUERO"], inicio: null, fim: null, limiteEnvios: 2, enviados: 0 };
+  const agora = new Date(1796000000 * 1000 + 3600e3);
+  const c = () => extrairComentarios(ev("Eu quero!!"))[0];
+  it("extrai comentário e ignora resposta a comentário e comentário da própria clínica", () => {
+    expect(c()).toMatchObject({ chaveEvento: "igc:k1", contaInstagramId: "C1", comentarioId: "k1", mediaId: "M1" });
+    expect(extrairComentarios(ev("x", { parent_id: "p" }))).toEqual([]);
+    expect(extrairComentarios(ev("x", { from: { id: "C1" } }))).toEqual([]);
+  });
+  it("autoriza só com palavra-chave (sem acento, sem pontuação)", () => {
+    expect(decidirRespostaPrivada(c(), camp, agora, false)).toEqual({ enviar: true });
+    expect(decidirRespostaPrivada(extrairComentarios(ev("lindo!"))[0], camp, agora, false)).toEqual({ enviar: false, motivo: "sem_palavra_chave" });
+  });
+  it("recusa duplicado, outra mídia, outra conta, inativa, vigência, limite e 7 dias", () => {
+    expect(decidirRespostaPrivada(c(), camp, agora, true)).toMatchObject({ motivo: "comentario_ja_respondido" });
+    expect(decidirRespostaPrivada(c(), { ...camp, mediaId: "M2" }, agora, false)).toMatchObject({ motivo: "outra_midia" });
+    expect(decidirRespostaPrivada(c(), { ...camp, contaInstagramId: "C2" }, agora, false)).toMatchObject({ motivo: "outra_conta" });
+    expect(decidirRespostaPrivada(c(), { ...camp, ativa: false }, agora, false)).toMatchObject({ motivo: "campanha_inativa" });
+    expect(decidirRespostaPrivada(c(), { ...camp, fim: new Date(1796000000 * 1000) }, agora, false)).toMatchObject({ motivo: "fora_da_vigencia" });
+    expect(decidirRespostaPrivada(c(), { ...camp, enviados: 2 }, agora, false)).toMatchObject({ motivo: "limite_atingido" });
+    expect(decidirRespostaPrivada(c(), camp, new Date(1796000000 * 1000 + 8 * 86400e3), false)).toMatchObject({ motivo: "prazo_de_7_dias_expirado" });
+  });
+});

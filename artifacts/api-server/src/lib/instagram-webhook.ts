@@ -65,3 +65,55 @@ export const JANELA_RESPOSTA_HORAS = 24;
 export function dentroDaJanela(ultimaMensagemDoUsuario: Date | null, agora: Date): boolean {
   return !!ultimaMensagemDoUsuario && agora.getTime() - ultimaMensagemDoUsuario.getTime() <= JANELA_RESPOSTA_HORAS * 3600e3;
 }
+
+/* ===== Funil comentário -> resposta privada (Private Replies) ===== */
+
+export interface ComentarioInstagram {
+  chaveEvento: string;       // idempotência por comentário
+  contaInstagramId: string;  // conta profissional da clínica
+  comentarioId: string;      // comment_id: único alvo permitido da resposta privada
+  mediaId: string | null;
+  autorIgsid: string | null; // ID do autor no Instagram (não é identidade clínica)
+  texto: string;
+  criadoEm: Date | null;
+}
+
+/** Eventos do campo "comments" do webhook (entry[].changes[] com field="comments"). */
+export function extrairComentarios(corpo: unknown): ComentarioInstagram[] {
+  const out: ComentarioInstagram[] = [];
+  const b = corpo as { object?: string; entry?: { id?: string; time?: number; changes?: { field?: string; value?: { id?: string; text?: string; from?: { id?: string }; media?: { id?: string }; parent_id?: string } }[] }[] };
+  if (!b || b.object !== "instagram" || !Array.isArray(b.entry)) return out;
+  for (const en of b.entry) for (const c of en.changes ?? []) {
+    const v = c.value;
+    if (c.field !== "comments" || !v?.id || !en.id || typeof v.text !== "string") continue;
+    if (v.parent_id) continue; // resposta a outro comentário: não participa do funil
+    if (v.from?.id && v.from.id === en.id) continue; // comentário da própria clínica
+    out.push({ chaveEvento: `igc:${v.id}`, contaInstagramId: en.id, comentarioId: v.id, mediaId: v.media?.id ?? null, autorIgsid: v.from?.id ?? null, texto: v.text, criadoEm: en.time ? new Date(en.time * 1000) : null });
+  }
+  return out;
+}
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+export interface CampanhaInstagram {
+  id: number; ativa: boolean; contaInstagramId: string; mediaId: string | null;
+  palavrasChave: string[]; inicio: Date | null; fim: Date | null; limiteEnvios: number | null; enviados: number;
+}
+
+export type Decisao = { enviar: true } | { enviar: false; motivo: "campanha_inativa" | "fora_da_vigencia" | "outra_conta" | "outra_midia" | "sem_palavra_chave" | "limite_atingido" | "comentario_ja_respondido" | "prazo_de_7_dias_expirado" };
+
+export const PRAZO_RESPOSTA_PRIVADA_DIAS = 7;
+
+/** Decide se o comentário autoriza UMA resposta privada. Nunca envia a quem não comentou a palavra-chave. */
+export function decidirRespostaPrivada(c: ComentarioInstagram, camp: CampanhaInstagram, agora: Date, jaRespondido: boolean): Decisao {
+  if (!camp.ativa) return { enviar: false, motivo: "campanha_inativa" };
+  if (camp.contaInstagramId !== c.contaInstagramId) return { enviar: false, motivo: "outra_conta" };
+  if ((camp.inicio && agora < camp.inicio) || (camp.fim && agora > camp.fim)) return { enviar: false, motivo: "fora_da_vigencia" };
+  if (camp.mediaId && camp.mediaId !== c.mediaId) return { enviar: false, motivo: "outra_midia" };
+  const t = ` ${semAcento(c.texto).replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ")} `;
+  if (!camp.palavrasChave.some((p) => p.trim() && t.includes(` ${semAcento(p)} `))) return { enviar: false, motivo: "sem_palavra_chave" };
+  if (jaRespondido) return { enviar: false, motivo: "comentario_ja_respondido" };
+  if (c.criadoEm && agora.getTime() - c.criadoEm.getTime() > PRAZO_RESPOSTA_PRIVADA_DIAS * 86400e3) return { enviar: false, motivo: "prazo_de_7_dias_expirado" };
+  if (camp.limiteEnvios != null && camp.enviados >= camp.limiteEnvios) return { enviar: false, motivo: "limite_atingido" };
+  return { enviar: true };
+}
