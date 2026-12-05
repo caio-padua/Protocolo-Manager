@@ -10,7 +10,7 @@ const brl = (v: string) => `R$ ${Number(v || 0).toFixed(2).replace(".", ",").rep
 const cnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 const cpf = (d: string) => d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
 // Brasão e QR Code ocupam a mesma faixa: mesma margem superior e mesma margem inferior.
-const CAB_H = 68, CAB_Y = 744;
+const CAB_H = 60, CAB_Y = 748;
 const brasaoPath = () => [path.resolve(process.cwd(), "assets/brasao-sao-paulo.png"), path.resolve(process.cwd(), "artifacts/api-server/assets/brasao-sao-paulo.png")];
 
 export function linkConsultaPublica(chave: string) { return `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${chave}`; }
