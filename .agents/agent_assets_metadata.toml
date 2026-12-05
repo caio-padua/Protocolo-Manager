@@ -2048,3 +2048,17 @@ mtime_ms = 1796440193402
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b029f67a-4ed6-41b0-8155-7bd1d0314df6/4fbfe40b-e643-41cc-8d03-f0b2fdb7d866"
 storage_version_token = "1796440198065917"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "qVCikm73pKE2JM77k_hNx"
+uri = "file://generated-artifacts/mapa-canais.html"
+type = "html"
+title = "Mapa visual dos canais de comunicação"
+description = "Verde = pronto, amarelo = quase, vermelho = falta. Mostra por onde o cliente fala, o que a Central faz e o que ainda falta."
+logical_id = "68414182-21af-48b9-9494-9c6e4059d285"
+content_hash = "sha256:905dfcb1794cc5d7565b639ff2c5c51c98985ad54e1dfffae62ed0ec2df9f6d9"
+size = 3756
+mtime_ms = 1796491354185
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/68414182-21af-48b9-9494-9c6e4059d285/f34cdae8-0d79-4a1d-bb9c-884f3957b6f9"
+storage_version_token = "1796491360024482"
+content_type = "text/html"
