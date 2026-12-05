@@ -1,3 +1,4 @@
+- [Homologação real: aprovação por supervisor](homologacao-real-aprovacao-supervisor.md) — OK só com presença declarada; avanço por canal só após aprovação; Kaizen na reprovação.
 - [Instagram comentário→DM](instagram-funil-comentario-dm.md) — private reply único em 7 dias, janela 24h, lead de paciente separado do B2B, segredos no cofre.
 - [Central de Atendimento determinística](central-atendimento-deterministica.md) — resposta aprovada verbatim, variáveis da clínica, IA desligada por padrão, log por canal.
 - [NFS-e própria São Paulo](nfse-motor-proprio-sp.md) — só método de TESTE; SOAPAction testeenvio; URI vazia na assinatura; serviço 04030; erro 1202 = CCM não habilitado.
@@ -72,7 +73,6 @@
 - [Emissão de documento substitui variáveis no servidor](emissao-documento-variaveis-servidor.md) — /emitir aplica {{...}} e grava corpo final no back (idempotente); rotas gêmeas com contrato idêntico
 - [Fusão mestre-detalhe (exames)](fusao-mestre-detalhe-exames.md) — detalhe async exige guard de corrida por reqId em useRef; lista por merge tem de ser UNIÃO (left-join esconde linhas).
 - [Postgres upper() não remove acento](postgres-upper-nao-remove-acento.md) — match por nome entre rotas gêmeas exige normalização igual dos 2 lados (removeDiacritics em JS); upper() cru vs valor sem
-- **Seeds** — [idempotência por completude](seed-idempotencia-por-completude.md) · [materializer não destrutivo](seed-materializer-nao-destrutivo.md).
 - [Governança por camada de tela](governanca-camada-de-tela.md) — matriz Ferramenta×Papel obedecida no front; item read-only NÃO entra no filtro de menu; rota legada fora do gate = brecha.
 - [Halo neon sem apagar relevo 3D](neon-halo-pseudoelemento.md) — box-shadow não é aditivo: brilho animado vai em ::after, nunca no elemento com bevel/btn-3d (Padrão 21).
 - [Telegram — índice de decisões](indice-telegram.md) — arquitetura, bot, chat, agendamento e lembretes.
@@ -197,7 +197,6 @@
 - [Sinapses clínicas pendentes](sinapses-propostas-pendentes.md) — propostas não conduzem até aprovação; destino vazio ou inativo nunca é saída real nem entra na simulação.
 - [Formatador da Helena e cérebro global](helena-formatador-global.md) — formato aplicado no envio; base global anonimizada com consentimento.
 - [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
-- [Cliente sem resposta — diagnóstico](atendimento-sem-resposta-diagnostico.md) — modo humano, número repetido e scripts de simulação de entrada.
 - [Código de acesso do cliente](codigo-acesso-cliente-multicanal.md) — 6 dígitos, anti-enumeração, WhatsApp+Telegram+e-mail.
 - [Aliases e retroalimentação das orientações](orientacoes-aliases-retroalimentacao.md) — apelidos, simulação, lacunas; casamento por palavras limita inéditas.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.

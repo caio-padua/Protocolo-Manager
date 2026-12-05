@@ -9,7 +9,11 @@ type Execucao = {
   id: number; rodada: number; canal: string; codigo: string; titulo: string; destino_mascarado: string | null; texto_caso: string;
   status_envio: string; erro_envio: string | null; resposta_esperada: string; resposta_real: string | null;
   status_provedor_resposta: string | null; status_final: string; motivo: string | null;
+  provider_id: string | null; despachado_em: string | null; entrada_em: string | null; resposta_real_em: string | null;
+  avaliacao_status: string; avaliador: string | null; avaliado_em: string | null; avaliado_via: string | null; resposta_hash: string | null; observacao_avaliacao: string | null;
 };
+type Kaizen = { id: number; execucao_id: number; titulo: string; observacao: string; status: string };
+const AVALIACAO: Record<string, string> = { nao_avaliada: "Aguardando o supervisor", aprovada: "APROVADA", reprovada: "REPROVADA", reprovada_liberada: "Reprovada e liberada pelo supervisor" };
 type Painel = { participantes: { canal: string; name: string }[]; execucoes: Execucao[]; totalCasos: number };
 
 const ESTADO: Record<string, string> = {
@@ -31,6 +35,9 @@ export default function CentralCuradoria() {
   const [hab, setHab] = useState<{ segmentos: string[]; origem: string; disponiveis: { codigo: string; rotulo: string; integracao: { modulo: string; rotulo: string; implementado: boolean } | null }[] } | null>(null);
   const [planos, setPlanos] = useState<{ tipo: string; id: number; cliente: string; situacao: string }[]>([]);
   const [semPermissao, setSemPermissao] = useState(false);
+  const [kaizen, setKaizen] = useState<Kaizen[]>([]);
+  const [presente, setPresente] = useState<{ ate: string } | null>(null);
+  const [obs, setObs] = useState<Record<number, string>>({});
 
   const carregar = useCallback(async () => {
     try {
@@ -43,6 +50,7 @@ export default function CentralCuradoria() {
     } catch (e) { toast({ title: "Falha ao carregar a Central", description: (e as Error).message, variant: "destructive" }); }
     try { setPainel(await apiJson<Painel>("/central-atendimento/homologacao")); setSemPermissao(false); }
     catch { setSemPermissao(true); }
+    try { const k = await apiJson<{ kaizen: Kaizen[]; supervisorPresente: { ate: string } | null }>("/central-atendimento/homologacao/kaizen"); setKaizen(k.kaizen); setPresente(k.supervisorPresente); } catch { /* sem permissão: já tratado acima */ }
   }, [toast]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -63,10 +71,20 @@ export default function CentralCuradoria() {
   async function proxima() {
     setOcupado(true);
     try {
-      const r = await apiJson<{ fim: boolean; resultados: { canal: string; statusEnvio: string; erro: string | null }[] }>("/central-atendimento/homologacao/proxima-rodada", { method: "POST" });
-      toast({ title: r.fim ? "Todos os casos já foram enviados" : "Rodada disparada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
+      const r = await apiJson<{ fim: boolean; aguardandoAprovacao?: boolean; resultados: { canal: string; statusEnvio: string; erro: string | null }[] }>("/central-atendimento/homologacao/proxima-rodada", { method: "POST" });
+      toast({ title: r.fim ? "Todos os casos já foram enviados" : r.aguardandoAprovacao ? "Nenhum canal livre: falta aprovar a resposta pendente" : "Rodada disparada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
       await carregar();
     } catch (e) { toast({ title: "Falha", description: (e as Error).message, variant: "destructive" }); } finally { setOcupado(false); }
+  }
+  async function presenca(encerrar: boolean) {
+    try { await apiJson("/central-atendimento/homologacao/supervisor-presente", { method: "POST", body: JSON.stringify(encerrar ? { encerrar: true } : { minutos: 60 }) }); await carregar(); }
+    catch (e) { toast({ title: "Falha", description: (e as Error).message, variant: "destructive" }); }
+  }
+  async function avaliar(id: number, decisao: "aprovar" | "reprovar" | "liberar") {
+    try {
+      await apiJson(`/central-atendimento/homologacao/execucoes/${id}/avaliar`, { method: "POST", body: JSON.stringify({ decisao, observacao: obs[id] ?? "" }) });
+      toast({ title: decisao === "aprovar" ? "Rodada aprovada" : decisao === "reprovar" ? "Reprovada; card de melhoria aberto" : "Canal liberado" }); await carregar();
+    } catch (e) { toast({ title: "Não registrou", description: (e as Error).message, variant: "destructive" }); }
   }
   async function assinarPlano(tipo: string, id: number) {
     try {
@@ -93,18 +111,30 @@ export default function CentralCuradoria() {
             <label>Telegram (nome)<input className="field-engraved block px-2 py-1" value={nomes.telegram} onChange={(e) => setNomes({ ...nomes, telegram: e.target.value })} /></label>
             <button className="btn-3d-soft px-3 py-1" disabled={ocupado} onClick={descobrir}>Vincular participantes</button>
             <button className="bevel-3d px-3 py-1 font-semibold" disabled={ocupado || (painel?.participantes.length ?? 0) < 2} onClick={proxima}>Próxima rodada</button>
+            <button className="btn-3d-soft px-3 py-1" onClick={() => void presenca(!!presente)}>{presente ? "Encerrar presença do supervisor" : "Declarar supervisor presente (60 minutos)"}</button>
             <button className="btn-3d-soft px-3 py-1" onClick={() => void carregar()}><RefreshCw className="inline h-3 w-3" /> Atualizar</button>
           </div>
+          <p className="text-xs">Supervisor: {presente ? `presente até ${new Date(presente.ate).toLocaleTimeString("pt-BR")}; a palavra OK da participante aprova a rodada pendente` : "não declarado presente; a palavra OK por mensagem NÃO aprova, use os botões abaixo"}. A próxima pergunta de cada canal só sai depois da aprovação.</p>
           <p className="text-xs">Vinculados: {painel?.participantes.map((p) => `${p.canal} = ${p.name}`).join(" | ") || "nenhum"}. Casos: {painel?.totalCasos ?? 0}.</p>
           <div className="overflow-x-auto"><table className="w-full text-xs">
-            <thead><tr className="text-left"><th>Rodada</th><th>Caso</th><th>Canal / destino</th><th>Envio</th><th>Esperado (catálogo)</th><th>Resposta real do motor</th><th>Estado</th></tr></thead>
+            <thead><tr className="text-left"><th>Rodada</th><th>Caso</th><th>Canal / destino</th><th>Envio</th><th>Esperado (catálogo)</th><th>Resposta real do motor</th><th>Estado</th><th>Evidências e decisão</th></tr></thead>
             <tbody>{painel?.execucoes.map((x) => (
               <tr key={x.id} className="border-t align-top">
                 <td>{x.rodada}</td><td>{x.titulo}<br />{x.texto_caso}</td><td>{x.canal}<br />{x.destino_mascarado}</td>
                 <td>{x.status_envio}{x.erro_envio ? ` (${x.erro_envio})` : ""}</td><td>{x.resposta_esperada}</td>
                 <td>{x.resposta_real ?? "-"}<br />{x.status_provedor_resposta ? `provedor: ${x.status_provedor_resposta}` : ""}{x.motivo ? ` | ${x.motivo}` : ""}</td>
                 <td>{ESTADO[x.status_final] ?? x.status_final}</td>
+                <td>
+                  Identificador da rodada: R{x.id}<br />Código do provedor: {x.provider_id ?? "-"}<br />Enviado: {x.despachado_em ?? "-"}<br />Pergunta recebida: {x.entrada_em ?? "-"}<br />Resposta: {x.resposta_real_em ?? "-"}<br />
+                  Avaliação: {AVALIACAO[x.avaliacao_status] ?? x.avaliacao_status}{x.avaliador ? ` (${x.avaliador}, ${x.avaliado_via}, ${x.avaliado_em})` : ""}{x.resposta_hash ? <><br />Hash da resposta: {x.resposta_hash.slice(0, 16)}</> : null}{x.observacao_avaliacao ? <><br />Observação: {x.observacao_avaliacao}</> : null}
+                  {x.status_final === "respondido" && x.avaliacao_status === "nao_avaliada" && (<div className="space-y-1">
+                    <input className="field-engraved block w-full px-1" placeholder="Observação (obrigatória para reprovar)" value={obs[x.id] ?? ""} onChange={(e) => setObs({ ...obs, [x.id]: e.target.value })} />
+                    <button className="bevel-3d px-2 py-0.5" onClick={() => void avaliar(x.id, "aprovar")}>Aprovar resposta</button>{" "}
+                    <button className="btn-3d-soft px-2 py-0.5" onClick={() => void avaliar(x.id, "reprovar")}>Reprovar com observação</button></div>)}
+                  {x.avaliacao_status === "reprovada" && <button className="btn-3d-soft px-2 py-0.5" onClick={() => void avaliar(x.id, "liberar")}>Liberar próxima pergunta mesmo assim</button>}
+                </td>
               </tr>))}</tbody></table></div>
+          <div className="text-xs"><b>Melhorias abertas (Kaizen)</b>: {kaizen.length ? kaizen.map((k) => `#${k.id} ${k.titulo}: ${k.observacao}`).join(" | ") : "nenhuma"}. Nenhum texto clínico é alterado automaticamente.</div>
         </>)}
       </div>
 

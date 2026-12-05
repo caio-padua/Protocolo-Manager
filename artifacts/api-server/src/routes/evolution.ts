@@ -207,6 +207,15 @@ async function processarEntradaEvolutionNucleo(p: {
     canal: "whatsapp" as const,
     simulacao: false,
   };
+  // Homologação real: "OK" do supervisor ao lado da participante aprova a rodada pendente e NÃO é pergunta de cliente.
+  try {
+    const { tratarOkSupervisor } = await import("../lib/homologacao-supervisor");
+    const ok = await tratarOkSupervisor({ empresaId: p.empresaId, canal: "whatsapp", clienteId: p.clienteId, texto: p.texto, msgRef: `ev:${p.mensagemId}` });
+    if (ok.tratada) {
+      await pool.query(`UPDATE evolution_mensagens SET processamento='homologacao_avaliacao',desfecho_atendimento='homologacao_avaliacao',cliente_id=$3,atualizado_em=NOW() WHERE id=$1 AND empresa_id=$2`, [p.mensagemId, p.empresaId, p.clienteId]);
+      return;
+    }
+  } catch (e) { logger.error({ errorType: (e as Error).name }, "[homologacao] falha ao tratar OK do supervisor; segue fluxo normal"); }
   await pool.query(`UPDATE evolution_mensagens SET processamento='processando',cliente_id=$3,atualizado_em=NOW() WHERE id=$1 AND empresa_id=$2`, [p.mensagemId, p.empresaId,p.clienteId]);
   try {
     // Interruptores: emergência > modo humano > clínica > canal > contato. A lista de homologação continua depois.

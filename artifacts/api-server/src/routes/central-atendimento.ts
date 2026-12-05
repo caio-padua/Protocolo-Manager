@@ -205,6 +205,26 @@ router.post("/central-atendimento/homologacao/proxima-rodada", requireCollaborat
   res.json(await proximaRodada(req.messageEmpresaId!, req.collaborator?.professionalId ?? null));
 });
 
+router.post("/central-atendimento/homologacao/supervisor-presente", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const { declararPresenca, encerrarPresenca } = await import("../lib/homologacao-supervisor.js");
+  if (req.body?.encerrar === true) { await encerrarPresenca(req.messageEmpresaId!); res.json({ presente: false }); return; }
+  res.json({ presente: true, ...(await declararPresenca(req.messageEmpresaId!, Number(req.body?.minutos ?? 60), req.collaborator?.professionalId ?? null)) });
+});
+
+router.post("/central-atendimento/homologacao/execucoes/:id/avaliar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const { avaliarExecucao } = await import("../lib/homologacao-supervisor.js");
+  const id = Number(req.params.id); const d = String(req.body?.decisao ?? "");
+  if (!Number.isSafeInteger(id) || id <= 0 || !["aprovar", "reprovar", "liberar"].includes(d)) { res.status(400).json({ error: "Informe a execução e a decisão (aprovar, reprovar ou liberar)." }); return; }
+  const r = await avaliarExecucao({ empresaId: req.messageEmpresaId!, execucaoId: id, decisao: d as "aprovar" | "reprovar" | "liberar", observacao: typeof req.body?.observacao === "string" ? req.body.observacao : null,
+    avaliador: `colaborador:${req.collaborator?.professionalId ?? "?"}`, via: "painel" });
+  res.status(r.ok ? 200 : 409).json(r);
+});
+
+router.get("/central-atendimento/homologacao/kaizen", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const { listarKaizen, presencaAtiva } = await import("../lib/homologacao-supervisor.js");
+  res.json({ kaizen: await listarKaizen(req.messageEmpresaId!), supervisorPresente: await presencaAtiva(req.messageEmpresaId!) });
+});
+
 // Conversa interna do PaxCare (lado da equipe): sempre da clínica da sessão.
 router.get("/central-atendimento/conversa-paxcare", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   res.json({ itens: await pendentesDaEquipe(req.messageEmpresaId!) });

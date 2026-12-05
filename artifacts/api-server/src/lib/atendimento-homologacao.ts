@@ -165,15 +165,19 @@ async function enviar(empresaId: number, canal: Canal, dest: Destino, texto: str
 /** Um clique: pergunta N no WhatsApp e N+1 no Telegram, em sequência. Só avança com novo clique. */
 export async function proximaRodada(empresaId: number, usuarioId: number | null) {
   await garantirHomologacao();
+  // Cada canal só recebe a próxima pergunta depois que a resposta anterior foi APROVADA (ou liberada de forma explícita). Nunca por tempo.
+  const { canaisLivres } = await import("./homologacao-supervisor");
+  const livres = await canaisLivres(empresaId);
+  if (livres.length === 0) return { fim: false as const, rodada: null, aguardandoAprovacao: true as const, resultados: [] };
   const ult = (await db.execute(sql`SELECT COALESCE(MAX(rodada),0)::int AS r FROM homologacao_execucoes WHERE empresa_id=${empresaId}`)).rows[0] as { r: number };
   // Casos ainda sem envio comprovado pelo provedor; envio que falhou é repetido no próximo clique.
   const casos = (await db.execute(sql`SELECT k.id,k.ordem,k.titulo,k.texto,k.tipo,k.assunto FROM homologacao_casos k
     WHERE k.ativo AND NOT EXISTS (SELECT 1 FROM homologacao_execucoes e WHERE e.empresa_id=${empresaId} AND e.caso_id=k.id AND e.despachado_em IS NOT NULL)
-    ORDER BY k.ordem LIMIT 2`)).rows as Array<{ id: number; ordem: number; titulo: string; texto: string; tipo: TipoCaso; assunto: string | null }>;
+    ORDER BY k.ordem LIMIT ${livres.length}`)).rows as Array<{ id: number; ordem: number; titulo: string; texto: string; tipo: TipoCaso; assunto: string | null }>;
   if (casos.length === 0) return { fim: true as const, resultados: [] };
   const rodada = ult.r + 1;
   const resultados: Array<{ canal: Canal; casoId: number; statusEnvio: string; erro: string | null }> = [];
-  const canais: Canal[] = ["whatsapp", "telegram"];
+  const canais: Canal[] = livres;
   for (let i = 0; i < canais.length; i++) {
     const caso = casos[i];
     if (!caso) break;
@@ -248,6 +252,7 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
 }
 
 export async function painel(empresaId: number) {
+  await (await import("./homologacao-supervisor")).garantirSupervisor();
   await atualizarEvidencias(empresaId);
   const participantes = (await db.execute(sql`SELECT p.canal,p.cliente_id,c.name FROM homologacao_participantes p JOIN clients c ON c.id=p.cliente_id WHERE p.empresa_id=${empresaId}`)).rows;
   const execucoes = (await db.execute(sql`SELECT e.*,k.codigo,k.titulo FROM homologacao_execucoes e JOIN homologacao_casos k ON k.id=e.caso_id

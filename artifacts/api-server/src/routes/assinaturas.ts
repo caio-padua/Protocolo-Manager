@@ -732,7 +732,14 @@ telegramWebhookRouter.post("/webhooks/telegram", async (req, res): Promise<void>
           if (repasseId !== null) void tentarRepasseAgora(repasseId);
         }
         // Registro durável ANTES do aceite, inclusive na reentrega; nenhum envio aqui.
+        let aprovacaoHomologacao = false;
         if ((resultado?.kind === "gravado" || resultado?.kind === "duplicado") && resultado.mensagemId > 0 && cliente.empresaId > 0) {
+          try {
+            const { tratarOkSupervisor } = await import("../lib/homologacao-supervisor");
+            aprovacaoHomologacao = (await tratarOkSupervisor({ empresaId: cliente.empresaId, canal: "telegram", clienteId: cliente.id, texto, msgRef: `tg:${resultado.mensagemId}` })).tratada;
+          } catch (err) { logger.error({ errorType: err instanceof Error ? err.constructor.name : typeof err }, "[homologacao] falha ao tratar OK do supervisor; segue fluxo normal"); }
+        }
+        if ((resultado?.kind === "gravado" || resultado?.kind === "duplicado") && resultado.mensagemId > 0 && cliente.empresaId > 0 && !aprovacaoHomologacao) {
           await atenderMensagemTelegram({
             inboxMessageId: resultado.mensagemId, empresaId: cliente.empresaId, clienteId: cliente.id,
             clienteNome: cliente.name, chatId, texto,
