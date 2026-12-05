@@ -206,3 +206,4 @@
 - [Gmail quinto canal](gmail-quinto-canal.md) — remetente≠identidade; resposta genérica sem confirmação; envio automático desligado.
 - [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — botão fixo; teste real em teste-telegram-dayana-carlucia.md.
 - [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.
+- [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
