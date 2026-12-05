@@ -13,6 +13,14 @@ export function PainelConversaPaxcare() {
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
   const [busy, setBusy] = useState(false);
+  const [emailAtivo, setEmailAtivo] = useState<boolean | null>(null);
+  useEffect(() => { api<{ ativo: boolean }>("/atendimento/conversa-paxcare/aviso-email").then((r) => setEmailAtivo(r.ativo)).catch(() => setEmailAtivo(null)); }, []);
+  async function alternarEmail() {
+    if (emailAtivo === null) return;
+    setErro("");
+    try { await api("/atendimento/conversa-paxcare/aviso-email", { method: "PUT", body: JSON.stringify({ ativo: !emailAtivo }) }); setEmailAtivo(!emailAtivo); }
+    catch (e) { setErro((e as Error).message); }
+  }
 
   const lista = useCallback(() => api<{ itens: Pendente[] }>("/central-atendimento/conversa-paxcare").then((r) => setItens(r.itens)).catch((e) => setErro(e.message)), []);
   const abrir = useCallback((p: Pendente) => { setSel(p); api<{ mensagens: Msg[] }>(`/central-atendimento/conversa-paxcare/${p.clienteId}`).then((r) => setMsgs(r.mensagens)).catch((e) => setErro(e.message)); }, []);
@@ -28,7 +36,13 @@ export function PainelConversaPaxcare() {
   }
 
   return (
-    <div className="grid gap-3 text-sm md:grid-cols-[16rem_1fr]" data-testid="painel-conversa-paxcare">
+    <div className="space-y-3" data-testid="painel-conversa-paxcare">
+    <div className="panel-3d-sub flex items-center justify-between gap-3 p-3 text-sm">
+      <span>Avisar o cliente por e-mail quando a equipe responder (o e-mail nunca leva o texto da resposta)</span>
+      <button type="button" onClick={() => void alternarEmail()} disabled={emailAtivo === null} data-testid="conversa-aviso-email"
+        className={`${emailAtivo ? "concave-3d" : "bevel-3d"} h-10 w-28 shrink-0 font-bold`}>{emailAtivo === null ? "..." : emailAtivo ? "Ligado" : "Desligado"}</button>
+    </div>
+    <div className="grid gap-3 text-sm md:grid-cols-[16rem_1fr]">
       <div className="space-y-1">
         <p className="text-[11px] font-bold uppercase text-muted-foreground">Aguardando a equipe</p>
         {itens.map((p) => (
@@ -55,6 +69,7 @@ export function PainelConversaPaxcare() {
         </>)}
         {erro && <p className="text-xs text-destructive">{erro}</p>}
       </div>
+    </div>
     </div>
   );
 }

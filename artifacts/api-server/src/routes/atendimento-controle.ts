@@ -2,6 +2,7 @@
  * Ficha auditável e interruptores do atendimento automático. A clínica vem SEMPRE da sessão.
  * Reaproveitada pela Central de Conversas/Auditoria; não existe tela duplicada.
  */
+import { chaveAvisoEmail } from "../lib/paxcare-chat.js";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireCollaborator } from "./collaborator";
 import { listarFichas, detalharFicha, acrescentarEvento, ESTADOS_FICHA } from "../lib/atendimento-ficha";
@@ -106,6 +107,19 @@ router.put("/atendimento/modo", requireCollaborator, async (req, res) => {
     if (e instanceof ModoInvalido) { res.status(400).json({ error: e.message }); return; }
     res.status(500).json({ error: "Falha ao gravar o modo do atendimento." });
   }
+});
+
+// Aviso por e-mail da conversa interna PaxCare (opt-in por clínica; o e-mail nunca leva o conteúdo da resposta).
+router.get("/atendimento/conversa-paxcare/aviso-email", requireCollaborator, async (req, res) => {
+  const empresaId = exige(req, res, false); if (empresaId === null) return;
+  const r = await pool.query(`SELECT value FROM app_settings WHERE key=$1`, [chaveAvisoEmail(empresaId)]);
+  res.json({ ativo: r.rows[0]?.value === "true" });
+});
+router.put("/atendimento/conversa-paxcare/aviso-email", requireCollaborator, async (req, res) => {
+  const empresaId = exige(req, res, true); if (empresaId === null) return;
+  if (typeof req.body?.ativo !== "boolean") { res.status(400).json({ error: "Informe ativo verdadeiro ou falso." }); return; }
+  await pool.query(`INSERT INTO app_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [chaveAvisoEmail(empresaId), String(req.body.ativo)]);
+  res.json({ ok: true, ativo: req.body.ativo });
 });
 
 // Fila de revisão da cascata (desativada: só lista o que o modo "sombra" gravou). Ratificar/retificar exigem administrador.

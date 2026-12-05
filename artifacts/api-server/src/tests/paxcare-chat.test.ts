@@ -26,15 +26,17 @@ vi.mock("../lib/mensageria-credito", () => ({
   registrarEvento: async (p: any) => { h.eventos.push(p); return { ok: true }; },
   podeAtenderAutomatico: async () => ({ pode: h.credito }),
 }));
-import { abrirConversa, enviarDoCliente, pendentesDaEquipe, responderPelaEquipe, conversaParaEquipe, ChatInvalido } from "../lib/paxcare-chat";
+import { avisarPorEmail, chaveAvisoEmail, abrirConversa, enviarDoCliente, pendentesDaEquipe, responderPelaEquipe, conversaParaEquipe, ChatInvalido } from "../lib/paxcare-chat";
 
 let b: Awaited<ReturnType<typeof bancoAtendimentoIsolado>>;
 beforeAll(async () => {
   b = await bancoAtendimentoIsolado(); h.pg = b.pool;
-  await b.pool.query(`CREATE TABLE clients (id SERIAL PRIMARY KEY, empresa_id INT, location_id INT, name TEXT, status TEXT DEFAULT 'active', deleted_at TIMESTAMPTZ)`);
-  await b.pool.query(`INSERT INTO clients (empresa_id,location_id,name) VALUES (1,10,'Cliente A'),(2,20,'Cliente B')`);
+  await b.pool.query(`CREATE TABLE clients (id SERIAL PRIMARY KEY, empresa_id INT, location_id INT, name TEXT, email TEXT, status TEXT DEFAULT 'active', deleted_at TIMESTAMPTZ)`);
+  await b.pool.query(`INSERT INTO clients (empresa_id,location_id,name,email) VALUES (1,10,'Cliente A','a@exemplo.test'),(2,20,'Cliente B',NULL)`);
   await b.pool.query(`CREATE TABLE orientacoes_aprovadas (id SERIAL PRIMARY KEY, empresa_id INT, tema TEXT, perguntas_exemplo TEXT, resposta TEXT, status TEXT)`);
+  await b.pool.query(`CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)`);
   await b.pool.query(`CREATE TABLE empresas (id INT, nome TEXT, endereco TEXT, bairro TEXT, cidade TEXT, estado TEXT, cep TEXT)`);
+  await b.pool.query(`INSERT INTO empresas (id,nome) VALUES (1,'Clinica A'),(2,'Clinica B')`);
   await b.pool.query(`CREATE TABLE sessions (empresa_id INT, client_id INT, status TEXT, agenda_archived BOOL DEFAULT false, scheduled_date TEXT, scheduled_time TEXT)`);
 }, 120_000);
 afterAll(async () => { await b.fechar(); });
@@ -81,6 +83,23 @@ describe("conversa interna PaxCare", () => {
     expect(conv[conv.length - 1]).toMatchObject({ autor: "equipe", texto: "Já conferimos." });
     expect((await abrirConversa(1)).mensagens.length).toBe(conv.length);
     expect((await conversaParaEquipe(2, 1)).length).toBe(0);
+  });
+  it("aviso por e-mail: desligado por padrao, sem conteudo clinico, falha nao derruba, sem e-mail registrado", async () => {
+    const enviados: any[] = [];
+    const ok = async (p: any) => { enviados.push(p); return { success: true }; };
+    const m = await responderPelaEquipe(1, 1, "Segredo clinico X", 9);
+    expect(enviados.length).toBe(0);
+    expect(await avisarPorEmail(1, 1, m.id, ok)).toBe("desligado");
+    await b.pool.query(`INSERT INTO app_settings VALUES ($1,'true')`, [chaveAvisoEmail(1)]);
+    expect(await avisarPorEmail(1, 1, m.id, ok)).toBe("enviado");
+    expect(enviados[0].to).toBe("a@exemplo.test");
+    expect(enviados[0].html).not.toContain("Segredo clinico X");
+    expect(await avisarPorEmail(1, 1, m.id, async () => ({ success: false }))).toBe("falhou");
+    expect(await avisarPorEmail(1, 1, m.id, async () => { throw new Error("x"); })).toBe("falhou");
+    await b.pool.query(`INSERT INTO app_settings VALUES ($1,'true')`, [chaveAvisoEmail(2)]);
+    expect(await avisarPorEmail(2, 2, m.id, ok)).toBe("sem_email");
+    const r = await b.pool.query(`SELECT aviso_email FROM paxcare_chat_mensagens WHERE id=$1`, [m.id]);
+    expect(r.rows[0].aviso_email).toBe("sem_email");
   });
   it("entradas invalidas sao recusadas", async () => {
     await expect(enviarDoCliente(1, { texto: "  " })).rejects.toThrow("mensagem_vazia");

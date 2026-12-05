@@ -11,6 +11,7 @@ import {
   menuDaClinica, resolverOpcaoNumerada, resolverPorAlias, resolverExecucaoAcao, norm, type AcaoMenu,
 } from "./atendimento-acoes";
 import { listarCatalogo, ROTULO_TIPO, dataBR, type ItemCatalogo } from "./atendimento-catalogo-documental";
+import { sendGmailMessage } from "./google-gmail";
 import { podeAtenderAutomatico, registrarEvento } from "./mensageria-credito";
 
 export type AutorChat = "cliente" | "sistema" | "equipe";
@@ -20,6 +21,39 @@ export interface MensagemChat {
   documentos: DocumentoRef[]; criadoEm: string;
 }
 export interface OpcaoMenuChat { numero: number; codigo: string; rotulo: string }
+
+export type AvisoEmail = "enviado" | "sem_email" | "falhou" | "desligado";
+export const chaveAvisoEmail = (empresaId: number) => `paxcare.chat.aviso_email.ativo.${empresaId}`;
+/** Envio injetável (testes usam simulação; produção usa o Gmail conectado). */
+export type EnviadorEmail = (p: { to: string; subject: string; html: string }) => Promise<{ success: boolean }>;
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/**
+ * Aviso por e-mail quando a equipe responde no chat. Opt-in por clínica (padrão desligado).
+ * O e-mail NUNCA leva o conteúdo da resposta (dado clínico): só avisa que há resposta no app.
+ * Falha de e-mail não desfaz a resposta; o estado fica gravado na mensagem.
+ */
+export async function avisarPorEmail(empresaId: number, clienteId: number, msgId: number, enviar: EnviadorEmail = sendGmailMessage): Promise<AvisoEmail> {
+  const cfg = await pool.query(`SELECT value FROM app_settings WHERE key=$1`, [chaveAvisoEmail(empresaId)]);
+  let estado: AvisoEmail;
+  if (cfg.rows[0]?.value !== "true") estado = "desligado";
+  else {
+    const r = await pool.query(`SELECT c.email, e.nome FROM clients c JOIN empresas e ON e.id=c.empresa_id WHERE c.id=$1 AND c.empresa_id=$2`, [clienteId, empresaId]);
+    const email = String(r.rows[0]?.email ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) estado = "sem_email";
+    else {
+      const clinica = esc(String(r.rows[0]?.nome ?? "Sua clínica"));
+      try {
+        const ok = await enviar({ to: email, subject: `${String(r.rows[0]?.nome ?? "Sua clínica")}: você tem uma resposta no aplicativo`,
+          html: `<p>Olá.</p><p>A equipe da <b>${clinica}</b> respondeu a sua mensagem. Abra o aplicativo, aba Comunicação, quadro Conversa, para ler.</p><p>Por segurança, não escrevemos o conteúdo por e-mail.</p>` });
+        estado = ok.success ? "enviado" : "falhou";
+      } catch { estado = "falhou"; }
+    }
+  }
+  await pool.query(`UPDATE paxcare_chat_mensagens SET aviso_email=$2 WHERE id=$1`, [msgId, estado]);
+  return estado;
+}
 
 export class ChatInvalido extends Error {}
 
@@ -37,7 +71,9 @@ export function garantirChat(): Promise<void> {
       documentos JSONB NOT NULL DEFAULT '[]'::jsonb,
       respondida_por INTEGER,
       lida_pela_equipe_em TIMESTAMPTZ,
+      aviso_email TEXT,
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    await pool.query(`ALTER TABLE paxcare_chat_mensagens ADD COLUMN IF NOT EXISTS aviso_email TEXT`);
     await pool.query(`CREATE INDEX IF NOT EXISTS paxcare_chat_conversa_idx ON paxcare_chat_mensagens (empresa_id, cliente_id, id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS paxcare_chat_pendente_idx ON paxcare_chat_mensagens (empresa_id, id) WHERE encaminhada AND lida_pela_equipe_em IS NULL`);
   })().catch((e) => { pronto = null; throw e; });
@@ -206,5 +242,6 @@ export async function responderPelaEquipe(empresaId: number, clienteId: number, 
   const m = await gravar(empresaId, clienteId, "equipe", t, { por: usuarioId });
   await pool.query(`UPDATE paxcare_chat_mensagens SET lida_pela_equipe_em=NOW() WHERE empresa_id=$1 AND cliente_id=$2 AND encaminhada AND lida_pela_equipe_em IS NULL AND id<$3`, [empresaId, clienteId, m.id]);
   await medir(empresaId, "enviada", m.id);
+  await avisarPorEmail(empresaId, clienteId, m.id).catch(() => undefined);
   return m;
 }
