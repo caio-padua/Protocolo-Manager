@@ -201,11 +201,11 @@ async function esignaturePayload(): Promise<unknown> {
   return { provider: "zapsign", active: activeRaw === "true", tokenStatus };
 }
 
-router.get("/settings/esignature", requireCollaborator, async (_req, res): Promise<void> => {
+router.get("/settings/esignature", requireCollaborator, requirePlatformOwner, async (_req, res): Promise<void> => {
   res.json(await esignaturePayload());
 });
 
-router.put("/settings/esignature", requireCollaborator, async (req, res): Promise<void> => {
+router.put("/settings/esignature", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   const parsed = UpdateESignatureSettingsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Dados invalidos", details: parsed.error.issues });

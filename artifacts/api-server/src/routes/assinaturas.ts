@@ -17,6 +17,7 @@ import {
 } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import { requireMessageClinic } from "../middleware/messageClinic";
+import { requirePlatformOwner } from "../middleware/tenantContext";
 import { vinculoTelegramAtualUnico } from "../lib/telegram-vinculo-atual";
 import {
   enviarAssinatura,
@@ -218,7 +219,7 @@ assinaturasRouter.get("/assinaturas/toggles", requireCollaborator, async (_req, 
   }
 });
 
-assinaturasRouter.put("/assinaturas/toggles", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.put("/assinaturas/toggles", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   const trava = Boolean(req.body?.travaConsentimentoAtiva);
   await db
     .insert(assinaturaTogglesAdminTable)
@@ -262,7 +263,7 @@ assinaturasRouter.get("/assinaturas/clausulas", requireCollaborator, async (req,
   }
 });
 
-assinaturasRouter.post("/assinaturas/clausulas", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/clausulas", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   try {
     const body = (req.body || {}) as UpsertClausulaInput;
     if (!body.codigo || typeof body.codigo !== "string") {
@@ -282,7 +283,7 @@ assinaturasRouter.post("/assinaturas/clausulas", requireCollaborator, async (req
   }
 });
 
-assinaturasRouter.delete("/assinaturas/clausulas/:codigo", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.delete("/assinaturas/clausulas/:codigo", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   try {
     const clausula = await desativarClausula(String(req.params.codigo));
     res.status(200).json({ clausula });
@@ -307,7 +308,7 @@ assinaturasRouter.get("/assinaturas/templates", requireCollaborator, async (req,
   }
 });
 
-assinaturasRouter.post("/assinaturas/templates", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/templates", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   try {
     const body = (req.body || {}) as UpsertTemplateInput;
     if (!body.codigo || typeof body.codigo !== "string") {
@@ -327,7 +328,7 @@ assinaturasRouter.post("/assinaturas/templates", requireCollaborator, async (req
   }
 });
 
-assinaturasRouter.post("/assinaturas/processar-notificacoes", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/processar-notificacoes", requireCollaborator, requirePlatformOwner, async (req, res): Promise<void> => {
   try {
     const r = await processarNotificacoes();
     res.status(200).json(r);

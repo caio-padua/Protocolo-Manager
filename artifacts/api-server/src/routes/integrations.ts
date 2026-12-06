@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request } from "express";
 import { requireCollaborator } from "./collaborator";
+import { requirePlatformOwner } from "../middleware/tenantContext";
 import {
   getSecret,
   setSecret,
@@ -29,6 +30,28 @@ import {
 // ===========================================================================
 
 const router: IRouter = Router();
+
+function requireCentralZapsignOperator(
+  req: Request,
+  res: Parameters<typeof requirePlatformOwner>[1],
+  next: Parameters<typeof requirePlatformOwner>[2],
+): void {
+  if (String(req.params.provider ?? "").toLowerCase() !== "zapsign") {
+    next();
+    return;
+  }
+  requirePlatformOwner(req, res, next);
+}
+
+export function visibleIntegrationsForActor<T extends { provider: string }>(
+  integrations: T[],
+  isAuthenticatedPlatformOwner: boolean,
+): T[] {
+  return integrations.filter(
+    (integration) =>
+      integration.provider !== "zapsign" || isAuthenticatedPlatformOwner,
+  );
+}
 
 interface CustomMeta {
   slug: string;
@@ -81,7 +104,9 @@ function publicWebhookUrl(webhookPath?: string): string | null {
 }
 
 // Monta o payload seguro de uma plataforma (nunca inclui valor de segredo).
-async function buildPayload(def: IntegrationDef): Promise<unknown> {
+type SafeIntegrationPayload = { provider: string; [key: string]: unknown };
+
+async function buildPayload(def: IntegrationDef): Promise<SafeIntegrationPayload> {
   const fieldEntries = await Promise.all(
     def.fields.map(async (f) => {
       if (f.kind === "config") {
@@ -150,12 +175,15 @@ async function buildPayload(def: IntegrationDef): Promise<unknown> {
 }
 
 // ----------------------------------------------------------------- LISTA -----
-router.get("/integrations", requireCollaborator, async (_req, res): Promise<void> => {
+router.get("/integrations", requireCollaborator, async (req, res): Promise<void> => {
   const payloads = await Promise.all(Object.values(INTEGRATIONS).map(buildPayload));
-  res.json({ integrations: payloads });
+  const isOwner = Boolean(
+    req.tenantContext?.authenticated && req.tenantContext.isPlatformOwner,
+  );
+  res.json({ integrations: visibleIntegrationsForActor(payloads, isOwner) });
 });
 
-router.get("/integrations/:provider", requireCollaborator, async (req, res): Promise<void> => {
+router.get("/integrations/:provider", requireCollaborator, requireCentralZapsignOperator, async (req, res): Promise<void> => {
   const def = getIntegration(String(req.params.provider));
   if (!def) {
     res.status(404).json({ error: "Integração desconhecida" });
@@ -168,6 +196,7 @@ router.get("/integrations/:provider", requireCollaborator, async (req, res): Pro
 router.put(
   "/integrations/:provider/credentials",
   requireCollaborator,
+  requireCentralZapsignOperator,
   async (req, res): Promise<void> => {
     const def = getIntegration(String(req.params.provider));
     if (!def) {
@@ -225,6 +254,7 @@ router.put(
 router.post(
   "/integrations/:provider/reveal",
   requireCollaborator,
+  requireCentralZapsignOperator,
   async (req, res): Promise<void> => {
     const def = getIntegration(String(req.params.provider));
     if (!def) {
@@ -260,6 +290,7 @@ router.post(
 router.post(
   "/integrations/:provider/toggle",
   requireCollaborator,
+  requireCentralZapsignOperator,
   async (req, res): Promise<void> => {
     const def = getIntegration(String(req.params.provider));
     if (!def) {
@@ -284,6 +315,7 @@ router.post(
 router.post(
   "/integrations/:provider/custom",
   requireCollaborator,
+  requireCentralZapsignOperator,
   async (req, res): Promise<void> => {
     const def = getIntegration(String(req.params.provider));
     if (!def) {
@@ -336,6 +368,7 @@ router.post(
 router.delete(
   "/integrations/:provider/custom/:slug",
   requireCollaborator,
+  requireCentralZapsignOperator,
   async (req, res): Promise<void> => {
     const def = getIntegration(String(req.params.provider));
     if (!def) {

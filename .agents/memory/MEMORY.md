@@ -20,7 +20,7 @@
 - [Regra de Ouro — Nunca Destruir](regra-de-ouro-preservar.md) — preservar dados, arquivos e menus; desativar funções sem retirá-las do menu.
 - [Lei do Numeral — "O Mostrador"](lei-do-numeral-mostrador.md) — numero é expressão (símbolo+inteiro+centavos+unidade) e nasce de components/numeral/Numeral.tsx; a gaveta unicode-range NUNCA conserta
 - [Lei das 4 fontes do Paxter](fonte-unica-eb-garamond.md) — EB Garamond principal (max 800), Inter operacional, Lora PERMANENTE na anamnese, Cardo secundaria so em PDF; Cormorant aposentado 13/08/202
-- **SaaS multiclínica** — [fundação](saas-multitenant-onda-abc.md) · [comercialização](comercializacao-multiempresa.md) · [assinaturas](assinatura-multiclinica-isolamento.md) — serviço central, documento atribuído à clínica; exceção Pádua em definição.
+- **SaaS multiclínica** — [fundação](saas-multitenant-onda-abc.md) · [comercialização](comercializacao-multiempresa.md) · [assinaturas](assinatura-multiclinica-isolamento.md) — serviço central, documento atribuído à clínica; Instituto Pádua isento da cobrança externa.
 - [Restrição SQL do vínculo empresarial](empresa-check-relacionamento.md) — a restrição de valores pode existir no PostgreSQL sem estar declarada no esquema Drizzle; alinhar restrição, padrão e valida
 - [CEO Command Center + Pirâmide](ceo-command-center.md) — SSE /api/ceo/stream push 30s; moduleGuard fábrica fail-open; stockTable=stockItemsTable (nome real); scheduledDate é TEXT "YYYY-MM-DD" (eq, n
 - [api-zod barrel TS2308](api-zod-barrel-ts2308.md) — index.ts exporta SÓ generated/api; reexportar generated/types colide const zod x type homônimo; export type * não resolve.
