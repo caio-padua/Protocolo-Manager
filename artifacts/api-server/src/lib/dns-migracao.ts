@@ -41,6 +41,7 @@ export function garantirDnsMigracao(): Promise<void> {
       await c.query("BEGIN");
       await c.query("SELECT pg_advisory_xact_lock(19872033)");
       await c.query(`CREATE TABLE IF NOT EXISTS dns_zonas (dominio_id INTEGER PRIMARY KEY, zone_id TEXT NOT NULL, status TEXT NOT NULL, name_servers TEXT[] NOT NULL DEFAULT '{}', atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+      await c.query(`CREATE TABLE IF NOT EXISTS dns_zoho_dominio (dominio_id INTEGER PRIMARY KEY, org_ref TEXT, estado TEXT NOT NULL, codigo_verificacao TEXT, dkim_selector TEXT, dkim_publica TEXT, mx_ok BOOLEAN, spf_ok BOOLEAN, dkim_ok BOOLEAN, atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
       await c.query(`CREATE TABLE IF NOT EXISTS dns_migracao_auditoria (id BIGSERIAL PRIMARY KEY, dominio_id INTEGER NOT NULL, evento TEXT NOT NULL, detalhe JSONB NOT NULL DEFAULT '{}'::jsonb, por INTEGER, em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
       await c.query("COMMIT");
     } catch (e) { await c.query("ROLLBACK").catch(() => undefined); pronto = null; throw e; } finally { c.release(); }
@@ -113,8 +114,18 @@ const paraRemoto = (r: { id: string; type: TipoDns; name: string; content: strin
 export const portaCloudflareReal: PortaCloudflare = {
   async token() {
     const c = await credCloudflare(); if (!c) return "ausente";
+    // Token de USUÁRIO valida em /user/tokens/verify; token de CONTA (prefixo cfat_) só valida em /accounts/{id}/tokens/verify.
+    // Usar o endpoint errado devolve "Invalid API Token" mesmo com token bom; por isso tentamos os dois caminhos.
     let x = await cf(c, "GET", "/user/tokens/verify");
-    if (c.accountId && x && !x.j.success) x = await cf(c, "GET", `/accounts/${encodeURIComponent(c.accountId)}/tokens/verify`);
+    if (x && !x.j.success) {
+      let conta = c.accountId;
+      if (!conta && c.token.startsWith("cfat_")) {
+        const a = await cf(c, "GET", "/accounts?per_page=5");
+        const lista = (a?.j.result as Array<{ id: string }> | undefined) ?? [];
+        if (a?.j.success && lista.length === 1) conta = lista[0].id;
+      }
+      if (conta) x = await cf(c, "GET", `/accounts/${encodeURIComponent(conta)}/tokens/verify`);
+    }
     if (!x) return "indisponivel";
     return x.j.success ? "valido" : "invalido";
   },
@@ -270,7 +281,7 @@ export interface ResultadoRegistro { chave: string; situacao: Situacao; detalhe?
 const chaveDe = (r: RegistroDns) => `${r.tipo} ${r.nome}${r.tipo === "MX" ? ` ${r.prioridade ?? ""}` : ""} ${r.conteudo}`.trim();
 const mesmo = (a: RegistroDns, b: RegistroDns) => a.tipo === b.tipo && a.nome === b.nome && normalizar(a.tipo, a.conteudo) === normalizar(b.tipo, b.conteudo) && (a.tipo !== "MX" || (a.prioridade ?? 0) === (b.prioridade ?? 0));
 
-export async function aplicarRegistrosDns(p: { dominioId: number; porta?: PortaCloudflare; leitor?: LeitorPublico; regiao?: RegiaoZoho; espelhar?: boolean; substituir?: Array<"mx" | "spf">; por?: number | null }):
+export async function aplicarRegistrosDns(p: { dominioId: number; porta?: PortaCloudflare; leitor?: LeitorPublico; regiao?: RegiaoZoho; espelhar?: boolean; substituir?: Array<"mx" | "spf">; extras?: RegistroDns[]; por?: number | null }):
   Promise<{ estado: "aguardando_credencial" | "aguardando_zona" | "concluido" | "erro" | "fora_do_escopo"; motivo?: string; resultados: ResultadoRegistro[] }> {
   await garantirDnsMigracao();
   const porta = p.porta ?? portaCloudflareReal; const leitor = p.leitor ?? leitorPublicoReal;
@@ -291,10 +302,17 @@ export async function aplicarRegistrosDns(p: { dominioId: number; porta?: PortaC
   if (p.espelhar) desejados.push(...(await lerDnsAtual(esc.dominio, leitor)).registros.filter((r) => !(r.grupo && substituir.includes(r.grupo))));
   const zoho = planejarRegistrosZoho(esc.dominio, regiao);
   if (regiao.confirmada) desejados.push(...zoho); else for (const r of zoho) resultados.push({ chave: chaveDe(r), situacao: "regiao_zoho_nao_confirmada", detalhe: "MX e SPF do Zoho só são aplicados depois que a região da organização for confirmada pelo Zoho" });
+  // Registros emitidos pelo Zoho (verificação do domínio, DKIM): só entram se o chamador os trouxe da organização correta.
+  if (regiao.confirmada) desejados.push(...(p.extras ?? []).map((x) => ({ ...x, nome: x.nome.toLowerCase(), conteudo: normalizar(x.tipo, x.conteudo) })));
   const apagados = new Set<string>();
   for (const r of desejados) {
     const chave = chaveDe(r);
     if (existentes.some((e) => mesmo(e, r))) { resultados.push({ chave, situacao: "ja_existe" }); continue; }
+    // Política DMARC já existente nunca é sobreposta nem duplicada (dois registros DMARC invalidam a política).
+    if (r.tipo === "TXT" && r.nome.startsWith("_dmarc.") && /^v=DMARC1/i.test(r.conteudo)) {
+      const dm = existentes.filter((e) => e.tipo === "TXT" && e.nome === r.nome && /^v=DMARC1/i.test(e.conteudo));
+      if (dm.length) { resultados.push({ chave, situacao: "conflito_exige_autorizacao", detalhe: `existe ${dm.map((c) => c.conteudo).join(" | ")}; mantido` }); continue; }
+    }
     let houveSubstituicao = false;
     if (r.grupo) {
       const aDesejar = zoho.filter((x) => x.grupo === r.grupo);
@@ -352,7 +370,28 @@ export async function painelPreMigracao(dominioId: number, deps: { porta?: Porta
   acoes.push({ quem: "titular", acao: "No Registro.br: trocar os servidores de nomes para os que o Cloudflare atribuir (o domínio continua registrado no Registro.br)" });
   acoes.push({ quem: "sistema", acao: "Auditar registros, aplicar MX/SPF do Zoho com autorização por grupo e adicionar o domínio no Zoho" });
   acoes.push({ quem: "titular", acao: "Opcional: ativar DNSSEC no Cloudflare e colocar o novo DS no Registro.br" });
-  return { ok: true as const, dominio: esc.dominio, dominioId, empresaId: esc.empresaId,
+  const zz = (await db.execute(sql`SELECT estado,codigo_verificacao IS NOT NULL AS tem_codigo,dkim_publica IS NOT NULL AS tem_dkim,mx_ok,spf_ok,dkim_ok FROM dns_zoho_dominio WHERE dominio_id=${dominioId}`)).rows[0] as { estado: string; tem_codigo: boolean; tem_dkim: boolean; mx_ok: boolean | null; spf_ok: boolean | null; dkim_ok: boolean | null } | undefined;
+  const nsCf = zona?.nameServers ?? zdb?.name_servers ?? [];
+  const nsAtuais = (rdap?.nameservers ?? []).map((n) => n.toLowerCase());
+  const delegado = nsCf.length > 0 && nsCf.every((n) => nsAtuais.includes(n.toLowerCase()));
+  const dsAtivo = rdap?.dnssecAtivo === true;
+  const nCaixas = deptos.filter((x) => ["criado", "duplicado_existente"].includes(String((x as { estado: string }).estado))).length;
+  type Et = { ordem: number; etapa: string; dono: "titular" | "sistema"; estado: "concluida" | "pendente" | "bloqueada"; bloqueadaPor?: string };
+  const etapas: Et[] = [
+    { ordem: 1, etapa: "Token válido do Cloudflare (somente DNS) no cofre", dono: "titular", estado: token === "valido" ? "concluida" : "pendente" },
+    { ordem: 2, etapa: "Zona criada no Cloudflare", dono: "sistema", estado: zona || zdb ? "concluida" : token === "valido" ? "pendente" : "bloqueada", bloqueadaPor: token === "valido" ? undefined : "token_cloudflare" },
+    { ordem: 3, etapa: "Registros atuais importados para a zona (MX, SPF, DMARC)", dono: "sistema", estado: (registrosNaZona?.length ?? 0) > 0 ? "concluida" : zona ? "pendente" : "bloqueada", bloqueadaPor: zona ? undefined : "zona" },
+    { ordem: 4, etapa: "Remover o DS (DNSSEC) no Registro.br", dono: "titular", estado: delegado || !dsAtivo ? "concluida" : "pendente" },
+    { ordem: 5, etapa: "Trocar os dois servidores de nomes no Registro.br", dono: "titular", estado: delegado ? "concluida" : !zona && !zdb ? "bloqueada" : dsAtivo ? "bloqueada" : "pendente",
+      bloqueadaPor: delegado ? undefined : !zona && !zdb ? "servidores_de_nomes_do_cloudflare_ainda_nao_existem" : dsAtivo ? "ds_antigo_ainda_ativo" : undefined },
+    { ordem: 6, etapa: "Credencial administrativa do Zoho aceita pelo Zoho", dono: "titular", estado: credZoho && regiao.confirmada ? "concluida" : "pendente" },
+    { ordem: 7, etapa: "Domínio adicionado no Zoho e código de verificação emitido", dono: "sistema", estado: zz?.tem_codigo || d.zoho_verificado ? "concluida" : regiao.confirmada ? "pendente" : "bloqueada", bloqueadaPor: regiao.confirmada ? undefined : "credencial_zoho" },
+    { ordem: 8, etapa: "Domínio verificado pelo Zoho", dono: "sistema", estado: d.zoho_verificado ? "concluida" : zz?.tem_codigo && delegado ? "pendente" : "bloqueada", bloqueadaPor: d.zoho_verificado ? undefined : !zz?.tem_codigo ? "codigo_de_verificacao" : "delegacao_para_o_cloudflare" },
+    { ordem: 9, etapa: "MX, SPF e DKIM do Zoho aplicados e conferidos", dono: "sistema", estado: zz?.mx_ok && zz?.spf_ok && zz?.dkim_ok ? "concluida" : d.zoho_verificado ? "pendente" : "bloqueada", bloqueadaPor: d.zoho_verificado ? undefined : "dominio_nao_verificado_no_zoho" },
+    { ordem: 10, etapa: "Caixas atendimento/financeiro/ouvidoria e aliases documentos/agendamento/administrativo criados", dono: "sistema", estado: nCaixas >= 6 ? "concluida" : d.zoho_verificado ? "pendente" : "bloqueada", bloqueadaPor: d.zoho_verificado ? undefined : "dominio_nao_verificado_no_zoho" },
+    { ordem: 11, etapa: "Teste real de entrada e saída de e-mail", dono: "titular", estado: "pendente" },
+  ];
+  return { ok: true as const, etapas, servidoresDeNomesDoCloudflare: nsCf, trocaDeServidoresLiberada: !dsAtivo && nsCf.length > 0 && !delegado, dominio: esc.dominio, dominioId, empresaId: esc.empresaId,
     registro: { registrador: d.registrador, expiraEm: rdap?.expiracao ?? d.expira_em, status: rdap?.status ?? null, permanece: "O domínio continua registrado no Registro.br; só o provedor de DNS muda" },
     dnsAtual: { registros: atual.registros, falhasDeConsulta: atual.falhas, nameserversNoRegistro: rdap?.nameservers ?? null, provedorAtual: d.dns_provider },
     dnssec: { ativo: rdap?.dnssecAtivo ?? null, ds: rdap?.ds ?? [], aviso: rdap?.dnssecAtivo ? "DS ativo: remover no Registro.br antes de trocar os servidores de nomes, senão o domínio falha na validação" : null },

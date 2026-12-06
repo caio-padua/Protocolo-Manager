@@ -14,6 +14,8 @@ type Painel = {
   registrosPlanejados: Array<Reg & { situacaoHoje: string; aplicavel: boolean }>;
   departamentos: Array<{ departamento_codigo: string; endereco: string | null; estado: string }>;
   acoesPendentes: Array<{ quem: string; acao: string }>;
+  etapas: Array<{ ordem: number; etapa: string; dono: string; estado: "concluida" | "pendente" | "bloqueada"; bloqueadaPor?: string }>;
+  servidoresDeNomesDoCloudflare: string[]; trocaDeServidoresLiberada: boolean;
 };
 const TOKEN: Record<string, string> = { ausente: "Ausente: falta colar no cofre", invalido: "Inválido: o Cloudflare recusou", valido: "Válido", indisponivel: "Cloudflare sem resposta" };
 
@@ -30,7 +32,7 @@ export function PreMigracaoDns({ dominioId }: { dominioId: number }) {
   const acao = async (caminho: string) => {
     const r = await fetch(`${BASE}/api/dominios/${dominioId}/${caminho}`, { method: "POST", headers: { ...collabAuthHeaders(), "Content-Type": "application/json" }, body: "{}" });
     const j = await r.json().catch(() => ({}));
-    setMsg(!r.ok ? `Recusado (erro ${r.status}).` : (j as { estado?: string }).estado === "aguardando_credencial" ? "Aguardando o token do Cloudflare no cofre." : null);
+    setMsg(!r.ok ? `Recusado (erro ${r.status}).` : (j as { estado?: string }).estado === "aguardando_credencial" ? "Aguardando o token do Cloudflare no cofre." : (j as { estado?: string }).estado === "aguardando_credencial_zoho" ? "Aguardando credencial do Zoho aceita pelo Zoho." : null);
     await carregar();
   };
   if (!p) return <p className="text-[12px]" data-testid="pre-migracao-dns">{msg ?? "Carregando pré-migração..."}</p>;
@@ -39,6 +41,11 @@ export function PreMigracaoDns({ dominioId }: { dominioId: number }) {
       <h3 className="text-[13px] font-black uppercase tracking-wide">Pré-migração do DNS de {p.dominio}</h3>
       {msg && <p role="alert" className="font-bold">{msg}</p>}
       <p>{p.registro.permanece}. Vence em {p.registro.expiraEm ?? "data não informada"}.</p>
+      <table className="w-full" data-testid="etapas-onboarding-dominio">
+        <caption className="text-left font-black uppercase">Etapas do onboarding do domínio (estado real)</caption>
+        <tbody>{p.etapas.map((e) => <tr key={e.ordem}><td>{e.ordem}</td><td>{e.etapa}</td><td>{e.dono === "titular" ? "Titular" : "Sistema"}</td><td><b>{e.estado === "concluida" ? "Concluída" : e.estado === "bloqueada" ? "Bloqueada" : "Pendente"}</b>{e.bloqueadaPor ? ` (${e.bloqueadaPor.replace(/_/g, " ")})` : ""}</td></tr>)}</tbody>
+      </table>
+      <p>{p.trocaDeServidoresLiberada ? `Troca de servidores liberada. Usar exatamente: ${p.servidoresDeNomesDoCloudflare.join(" e ")}.` : "Troca de servidores de nomes BLOQUEADA até existir zona no Cloudflare e o DS antigo ser removido no Registro.br."}</p>
       <table className="w-full">
         <caption className="text-left font-black uppercase">Situação atual</caption>
         <tbody>
@@ -67,6 +74,7 @@ export function PreMigracaoDns({ dominioId }: { dominioId: number }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="bevel-3d px-3 py-2 font-black uppercase" onClick={() => acao("departamentos/preparar")}>Preparar endereços pendentes</button>
         <button type="button" className="bevel-3d px-3 py-2 font-black uppercase" onClick={() => acao("cloudflare/zona")}>Criar zona no Cloudflare</button>
+        <button type="button" className="bevel-3d px-3 py-2 font-black uppercase" onClick={() => acao("zoho/preparar")}>Adicionar domínio no Zoho e aplicar verificação</button>
         <button type="button" className="bevel-3d px-3 py-2 font-black uppercase" onClick={() => void carregar()}>Atualizar</button>
       </div>
     </div>

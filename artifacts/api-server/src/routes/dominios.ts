@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 import { painelPreMigracao, criarZonaCloudflare, aplicarRegistrosDns } from "../lib/dns-migracao.js";
+import { aplicarEVerificarZoho } from "../lib/zoho-dominio.js";
 import { atribuirEnderecosPendentes } from "../lib/email-departamentos.js";
 
 const router: IRouter = Router();
@@ -427,6 +428,10 @@ router.post("/dominios/:id/cloudflare/registros", async (req, res): Promise<void
   const subs = Array.isArray(req.body?.substituir) ? (req.body.substituir as unknown[]).filter((x): x is "mx" | "spf" => x === "mx" || x === "spf") : [];
   const r = await aplicarRegistrosDns({ dominioId: Number(req.params.id), espelhar: req.body?.espelhar !== false, substituir: subs, por: req.collaborator?.professionalId ?? null });
   res.status(r.estado === "fora_do_escopo" ? 422 : 200).json(r);
+});
+router.post("/dominios/:id/zoho/preparar", async (req, res): Promise<void> => {
+  const r = await aplicarEVerificarZoho({ dominioId: Number(req.params.id), por: req.collaborator?.professionalId ?? null });
+  res.status(r.estado === "fora_do_escopo" ? 422 : 200).json({ estado: r.estado, motivo: r.motivo ?? null, verificado: r.verificado ?? false, registrosDns: r.dns, verificacoes: r.verificacoes });
 });
 router.post("/dominios/:id/departamentos/preparar", async (req, res): Promise<void> => {
   const d = (await db.execute(sql`SELECT empresa_id FROM dominios WHERE id=${Number(req.params.id)}`)).rows[0] as { empresa_id: number | null } | undefined;

@@ -179,3 +179,82 @@ describe("registros DNS: idempotência, região Zoho e autorização antes de su
     expect(JSON.stringify((await pool.query(`SELECT * FROM dns_migracao_auditoria`)).rows)).not.toContain(TOKEN_SECRETO);
   });
 });
+
+describe("etapas operacionais: troca de servidores de nomes bloqueada enquanto existir DS antigo", () => {
+  it("DS ativo bloqueia a etapa 5; sem DS e com zona ela fica liberada; após delegação fica concluída", async () => {
+    const { porta } = cfFalso();
+    const id = (await m.cadastrarDominioClinico({ empresaId: 2, dominio: "clinica-c.test" })).id;
+    const ant: any = await m.painelPreMigracao(id, { porta: cfFalso({ token: "invalido" }).porta, leitor: leitor(true), regiao: { codigo: "com", confirmada: false } });
+    expect(ant.etapas.find((x: any) => x.ordem === 5)).toMatchObject({ estado: "bloqueada", bloqueadaPor: "servidores_de_nomes_do_cloudflare_ainda_nao_existem" });
+    await m.criarZonaCloudflare({ dominioId: id, porta });
+    const ds: any = await m.painelPreMigracao(id, { porta, leitor: leitor(true), regiao: ZOHO });
+    expect(ds.etapas.find((x: any) => x.ordem === 5)).toMatchObject({ estado: "bloqueada", bloqueadaPor: "ds_antigo_ainda_ativo" });
+    expect(ds.trocaDeServidoresLiberada).toBe(false);
+    const livre: any = await m.painelPreMigracao(id, { porta, leitor: leitor(false), regiao: ZOHO });
+    expect(livre.etapas.find((x: any) => x.ordem === 5).estado).toBe("pendente");
+    expect(livre.trocaDeServidoresLiberada).toBe(true); expect(livre.servidoresDeNomesDoCloudflare).toEqual(["ana.ns.cloudflare.test", "bob.ns.cloudflare.test"]);
+    const deleg = { ...leitor(false), rdap: async () => ({ status: ["active"], expiracao: null, nameservers: ["ana.ns.cloudflare.test", "bob.ns.cloudflare.test"], dnssecAtivo: false, ds: [] }) };
+    const ok: any = await m.painelPreMigracao(id, { porta, leitor: deleg, regiao: ZOHO });
+    expect(ok.etapas.find((x: any) => x.ordem === 5).estado).toBe("concluida");
+  });
+});
+
+describe("Zoho: domínio, verificação e DKIM só com valores emitidos pelo Zoho", () => {
+  type Z = import("../lib/zoho-dominio").DominioZoho;
+  function zohoFalso(o: { existe?: boolean; verificado?: boolean; codigo?: string | null; dkim?: boolean; verificaOk?: boolean } = {}) {
+    const st = { adicionar: 0, verificar: 0, dkimGerado: 0, existe: o.existe ?? false, verificado: o.verificado ?? false };
+    const porta: import("../lib/zoho-dominio").PortaZohoDominio = {
+      obter: async () => st.existe ? { ok: true, valor: { verificado: st.verificado, codigoVerificacao: o.codigo === undefined ? "zb12345678" : o.codigo, dkim: o.dkim || st.dkimGerado ? { selector: "zmail", chavePublica: "MIIBpublica" } : null, mxOk: null, spfOk: null, dkimOk: null } as Z } : { ok: true, valor: null },
+      adicionar: async () => { st.adicionar++; st.existe = true; return { ok: true, valor: true }; },
+      gerarDkim: async () => { st.dkimGerado++; return { ok: true, valor: true }; },
+      verificar: async () => { st.verificar++; if (o.verificaOk) st.verificado = true; return { ok: true, valor: o.verificaOk === true }; },
+    };
+    return { st, porta };
+  }
+  it("região Zoho não confirmada: nada é adicionado nem alegado", async () => {
+    const z = await import("../lib/zoho-dominio"); const { porta, st } = zohoFalso();
+    const id = (await pool.query(`SELECT id FROM dominios WHERE dominio='clinica-c.test'`)).rows[0].id;
+    const r = await z.prepararZohoDominio({ dominioId: id, porta, regiao: { codigo: "com", confirmada: false } });
+    expect(r.estado).toBe("aguardando_credencial_zoho"); expect(st.adicionar).toBe(0);
+    expect((await pool.query(`SELECT zoho_verificado v FROM dominios WHERE id=$1`, [id])).rows[0].v).toBe(false);
+  });
+  it("fora do escopo (tecnológico ou sem vínculo) não toca o Zoho", async () => {
+    const z = await import("../lib/zoho-dominio"); const { porta, st } = zohoFalso();
+    for (const dom of ["pawards.com.br", "outro-sem-vinculo.test"]) {
+      const id = (await pool.query(`SELECT id FROM dominios WHERE dominio=$1`, [dom])).rows[0].id;
+      expect((await z.prepararZohoDominio({ dominioId: id, porta, regiao: ZOHO })).estado).toBe("fora_do_escopo");
+    }
+    expect(st.adicionar).toBe(0);
+  });
+  it("adiciona uma vez, aplica o TXT de verificação emitido, não é verificado sem afirmação do Zoho e repetir não duplica", async () => {
+    const z = await import("../lib/zoho-dominio"); const { porta: zp, st } = zohoFalso();
+    const { porta: cp, st: cs } = cfFalso();
+    const id = (await pool.query(`SELECT id FROM dominios WHERE dominio='clinica-c.test'`)).rows[0].id;
+    await m.criarZonaCloudflare({ dominioId: id, porta: cp });
+    const aplicar = (a: any) => m.aplicarRegistrosDns({ ...a, porta: cp, leitor: leitor(false) });
+    const r1 = await z.aplicarEVerificarZoho({ dominioId: id, porta: zp, regiao: ZOHO, aplicar });
+    expect(st.adicionar).toBe(1); expect(r1.verificado).toBe(false);
+    expect(cs.regs.some((x) => x.tipo === "TXT" && x.conteudo === "zoho-verification=zb12345678.zmverify.zoho.com")).toBe(true);
+    expect((await pool.query(`SELECT zoho_verificado v FROM dominios WHERE id=$1`, [id])).rows[0].v).toBe(false);
+    const n = cs.regs.length;
+    await z.aplicarEVerificarZoho({ dominioId: id, porta: zp, regiao: ZOHO, aplicar });
+    expect(st.adicionar).toBe(1); expect(cs.regs.length).toBe(n);
+  });
+  it("quando o Zoho afirma a verificação, o domínio passa a verificado e o DKIM emitido entra no DNS; sem o Zoho afirmar, nada muda", async () => {
+    const z = await import("../lib/zoho-dominio");
+    const { porta: zp } = zohoFalso({ existe: true, verificado: true, dkim: true });
+    const { porta: cp, st: cs } = cfFalso();
+    const id = (await pool.query(`SELECT id FROM dominios WHERE dominio='clinica-c.test'`)).rows[0].id;
+    await m.criarZonaCloudflare({ dominioId: id, porta: cp });
+    await z.aplicarEVerificarZoho({ dominioId: id, porta: zp, regiao: ZOHO, aplicar: (a: any) => m.aplicarRegistrosDns({ ...a, porta: cp, leitor: leitor(false) }) });
+    expect(cs.regs.some((x) => x.nome === "zmail._domainkey.clinica-c.test" && x.conteudo === "v=DKIM1; k=rsa; p=MIIBpublica")).toBe(true);
+    expect((await pool.query(`SELECT zoho_verificado v FROM dominios WHERE id=$1`, [id])).rows[0].v).toBe(true);
+  });
+  it("política DMARC existente não é sobreposta por registro extra", async () => {
+    const { porta, st } = cfFalso({ zona: true });
+    await m.aplicarRegistrosDns({ dominioId: idA, porta, leitor: leitor(), regiao: { codigo: "com", confirmada: false }, espelhar: true });
+    const r = await m.aplicarRegistrosDns({ dominioId: idA, porta, leitor: leitor(), regiao: ZOHO, extras: [{ tipo: "TXT", nome: "_dmarc.clinica-a.test", conteudo: "v=DMARC1; p=none;" }] });
+    expect(r.resultados.some((x) => x.situacao === "conflito_exige_autorizacao" && /DMARC1; p=none/.test(x.chave))).toBe(true);
+    expect(st.regs.filter((x) => x.nome.startsWith("_dmarc.")).length).toBe(1);
+  });
+});
