@@ -5,6 +5,25 @@ Cadastrar materiais que não são substâncias (agulhas, seringas, assepsia, EPI
 com categoria e subcategoria, marcas e fornecedores em campos distintos, e cotá-los na mesma
 matriz de fornecedores, por um interruptor "Substâncias | Insumos".
 
+## Reforma da edição — 06/12/2026
+- Reutilizar o formulário e as rotas existentes, sem novo módulo, tabela ou importação automática do anexo.
+- Todos os campos comerciais do item permanecem editáveis, inclusive preço da embalagem e preço unitário por fornecedor.
+- Alterar embalagem ou quantidade recalcula o unitário; alterar unitário recalcula embalagem, com arredondamento em centavos conforme o contrato existente.
+- Abrir a edição também na matriz, usando o mesmo formulário; trocar o item deve reinicializar os campos.
+- Invalidar catálogo e matriz após gravação; impedir envio de oferta parcialmente preenchida e preservar mensagens de conflito de versão.
+- Identidade, empresa, identificadores, versão e procedência não são campos comerciais editáveis.
+- Falhas previstas: troca de item mantendo dados antigos (reinicialização por chave); oferta incompleta apagada silenciosamente (recusa explícita); preço da embalagem sobrescrito ao salvar (enviar valor próprio); duplo envio durante gravação (campos bloqueados).
+- Aceite: testes sintéticos de edição, recálculo nos dois sentidos, reabertura, cancelamento, erro e atualização das duas consultas; conferência de tipos e captura de tela quando acessível.
+- Não alterar estoques, protocolos, cálculo de orçamento, prescrições nem integrações externas.
+
+### Evidência da reforma
+- `pnpm exec playwright test e2e/insumos-edicao.spec.ts --workers=1 --max-failures=1`: cinco testes aprovados; componentes reais montados em navegador com transporte sintético explicitamente rotulado, sem banco nem autenticação reais.
+- Casos: todos os campos comerciais, quatro fabricantes, troca de fornecedor, embalagem/quantidade/unitário, reabertura, troca de item, cancelamento, oferta incompleta, matriz no celular e conflito de versão.
+- Conferência de tipos do painel administrativo aprovada; compilação Vite aprovada com avisos de mapas de código-fonte em componentes existentes.
+- Capturas dos componentes reais conferidas no monitor e no celular; a captura da rota real `/substances` não tinha sessão reconhecida e não comprovou a edição autenticada.
+- Limite: persistência em banco e isolamento entre empresas não foram reexecutados nesta reforma exclusivamente de interface; rotas e permissões não foram modificadas.
+- Sem importação do catálogo anexado, publicação ou operação externa.
+
 ## Regras
 1. Sem tela nova: o cadastro é um painel horizontal (Minimizar/Maximizar) na tela de Substâncias; a cotação é um interruptor na tela da Matriz de fornecedores.
 2. Marca (fabricante do produto) e fornecedor (quem vende) são conceitos distintos. Marcas ficam em `insumo_marcas` (até 4 por insumo); fornecedores são os de `fornecedores_cadastrados`.
