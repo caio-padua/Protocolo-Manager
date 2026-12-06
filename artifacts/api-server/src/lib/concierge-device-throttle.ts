@@ -204,7 +204,7 @@ export async function checkDeviceThrottle(
     if (count >= LIMIT_VERIFICATION) {
       return {
         allowed: true,
-        remaining: LIMIT_THROTTLE - count,
+        remaining: Math.max(0, LIMIT_THROTTLE - count),
         throttled: false,
         requiresVerification: true,
         message: "Para seguir com a reserva, confirme seu contato — enviamos um código para o seu WhatsApp.",
@@ -213,7 +213,7 @@ export async function checkDeviceThrottle(
 
     return {
       allowed: true,
-      remaining: LIMIT_THROTTLE - count,
+      remaining: Math.max(0, LIMIT_THROTTLE - count),
       throttled: false,
       requiresVerification: false,
     };

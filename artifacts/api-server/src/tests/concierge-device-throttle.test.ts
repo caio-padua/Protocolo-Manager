@@ -143,8 +143,8 @@ describe("checkDeviceThrottle — lógica de limites", () => {
     expect(r.allowed).toBe(true);
   });
 
-  it("Cenário 13 — 51ª oferta (count=51) → throttled=true, requiresVerification=false", async () => {
-    mockExec().mockResolvedValueOnce(qr(51));
+  it.each([51, 100, 2_147_483_647])("Cenário 13 — count=%i acima do teto → remaining=0, nunca negativo", async (count) => {
+    mockExec().mockResolvedValueOnce(qr(count));
     const r = await checkDeviceThrottle("fp-51-offers", false);
     expect(r.throttled).toBe(true);
     expect(r.requiresVerification).toBe(false);
@@ -158,6 +158,7 @@ describe("checkDeviceThrottle — lógica de limites", () => {
     const r = await checkDeviceThrottle("fp-50-offers", false);
     expect(r.throttled).toBe(true);
     expect(r.allowed).toBe(false);
+    expect(r.remaining).toBe(0);
   });
 
   it("Cenário — 49ª oferta (count=49) → ainda requiresVerification (não throttled)", async () => {
@@ -166,6 +167,7 @@ describe("checkDeviceThrottle — lógica de limites", () => {
     expect(r.throttled).toBe(false);
     expect(r.requiresVerification).toBe(true);
     expect(r.allowed).toBe(true);
+    expect(r.remaining).toBe(1);
   });
 });
 
