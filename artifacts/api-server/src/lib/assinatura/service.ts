@@ -9,7 +9,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import {
   db,
   assinaturaSolicitacoesTable,
@@ -19,6 +19,7 @@ import {
   assinaturaNotificacoesTable,
   assinaturaTogglesAdminTable,
   clientsTable,
+  empresasTable,
 } from "@workspace/db";
 import { logger } from "../logger";
 import { getSecret } from "../secure-settings";
@@ -83,6 +84,12 @@ async function ensureToggles() {
 // ---------------------------------------------------------------------------
 export interface EnviarAssinaturaInput {
   pacienteId: number;
+  /**
+   * Clinica da SESSAO autenticada. Quando informada, o cliente precisa pertencer a ela
+   * (senao paciente_nao_encontrado, 404 uniforme). A clinica gravada vem sempre do
+   * cadastro do cliente, nunca do corpo da requisicao.
+   */
+  empresaId?: number;
   /** Template registrado em assinatura_templates.codigo (RAS/TCLE/termo). */
   templateCodigo?: string;
   /** HTML cru do documento, alternativa ao template. */
@@ -137,6 +144,12 @@ export async function enviarAssinatura(
     .limit(1);
   const paciente = pacRows[0];
   if (!paciente) throw new Error("paciente_nao_encontrado");
+  // Isolamento multiclinica: cliente sem clinica e ambiguo (bloqueia); de outra clinica = 404 uniforme.
+  if (paciente.empresaId == null) throw new Error("paciente_sem_empresa: cadastro do cliente sem clinica definida");
+  if (input.empresaId != null && paciente.empresaId !== input.empresaId) throw new Error("paciente_nao_encontrado");
+  const empresaId = paciente.empresaId;
+  const [clinica] = await db.select({ nome: empresasTable.nome }).from(empresasTable).where(eq(empresasTable.id, empresaId)).limit(1);
+  const marca = clinica?.nome?.trim() || "PaxMed";
 
   // Caso extremo 4: sem telefone E sem email -> não criar solicitação órfã.
   if (!paciente.phone && !paciente.email) {
@@ -158,6 +171,7 @@ export async function enviarAssinatura(
         and(
           eq(assinaturaTemplatesTable.codigo, input.templateCodigo),
           eq(assinaturaTemplatesTable.ativo, true),
+          or(isNull(assinaturaTemplatesTable.empresaId), eq(assinaturaTemplatesTable.empresaId, empresaId)),
         ),
       )
       .limit(1);
@@ -225,7 +239,7 @@ export async function enviarAssinatura(
   // call the external provider. The unique partial index on zapsign_external_id
   // (WHERE NOT NULL) enforces this at the database level.
   const externalId =
-    input.externalId || `${tipoDoc.toLowerCase()}-${input.pacienteId}-${Date.now()}`;
+    input.externalId || `e${empresaId}-${tipoDoc.toLowerCase()}-${input.pacienteId}-${Date.now()}`;
   const provedor = (toggles.provedorPrincipalCodigo || "zapsign") as ProvedorCodigo;
   const adapter = getAdapter(provedor);
   const canais: string[] = input.canais || ["WHATSAPP"];
@@ -234,6 +248,7 @@ export async function enviarAssinatura(
     .insert(assinaturaSolicitacoesTable)
     .values({
       pacienteId: input.pacienteId,
+      empresaId,
       templateId: templateId ?? null,
       tipoDoc,
       titulo: titulo ?? null,
@@ -257,7 +272,7 @@ export async function enviarAssinatura(
     const [existente] = await db
       .select({ id: assinaturaSolicitacoesTable.id })
       .from(assinaturaSolicitacoesTable)
-      .where(eq(assinaturaSolicitacoesTable.zapsignExternalId, externalId))
+      .where(and(eq(assinaturaSolicitacoesTable.zapsignExternalId, externalId), eq(assinaturaSolicitacoesTable.empresaId, empresaId)))
       .limit(1);
     if (!existente) throw new Error(`conflict_sem_existente:${externalId}`);
     return {
@@ -282,6 +297,7 @@ export async function enviarAssinatura(
   try {
     resultado = await adapter.createDocumentEnvelope({
       templateCodigo: input.templateCodigo || tipoDoc,
+      marca,
       conteudoHtml: htmlHidratado,
       pdfBase64,
       hashOriginal,
@@ -359,9 +375,9 @@ export async function enviarAssinatura(
     undefined;
   const primeiroNome = paciente.name.split(" ")[0] || paciente.name;
   const corpoMsg = linkPaciente
-    ? `Ola ${primeiroNome}, o Instituto Pádua preparou um documento para sua assinatura digital. ` +
+    ? `Ola ${primeiroNome}, ${marca} preparou um documento para sua assinatura digital. ` +
       `Acesse com seguranca: ${linkPaciente}`
-    : `Ola ${primeiroNome}, o Instituto Pádua preparou um documento para sua assinatura digital.`;
+    : `Ola ${primeiroNome}, ${marca} preparou um documento para sua assinatura digital.`;
 
   const canaisMsg = mock ? [] : canais.filter((c) => c !== "DRIVE");
   for (const canal of canaisMsg) {
@@ -643,7 +659,7 @@ export async function receberWebhook(
               canal: "WHATSAPP",
               momento: "POS_ASSINATURA",
               destinatario: p.phone,
-              corpo: `Obrigado, ${primeiroNome}! Seu documento foi assinado e arquivado com seguranca pelo Instituto Pádua.`,
+              corpo: `Obrigado, ${primeiroNome}! Seu documento foi assinado e arquivado com seguranca pela clinica.`,
               status: "PENDENTE",
             });
           }
@@ -724,7 +740,7 @@ async function notificarCEO(solicitacaoId: number, tipo: "ASSINADO" | "REJEITADO
 // ---------------------------------------------------------------------------
 // Timeline (DTO para tela / curl).
 // ---------------------------------------------------------------------------
-export async function listarTimeline(opts: { limite?: number; pacienteId?: number } = {}) {
+export async function listarTimeline(opts: { limite?: number; pacienteId?: number; empresaId: number }) {
   const limite = opts.limite ?? 200;
   const rows = await db
     .select({
@@ -744,9 +760,10 @@ export async function listarTimeline(opts: { limite?: number; pacienteId?: numbe
     .from(assinaturaSolicitacoesTable)
     .leftJoin(clientsTable, eq(clientsTable.id, assinaturaSolicitacoesTable.pacienteId))
     .where(
-      opts.pacienteId != null
-        ? eq(assinaturaSolicitacoesTable.pacienteId, opts.pacienteId)
-        : undefined,
+      and(
+        eq(assinaturaSolicitacoesTable.empresaId, opts.empresaId),
+        opts.pacienteId != null ? eq(assinaturaSolicitacoesTable.pacienteId, opts.pacienteId) : undefined,
+      ),
     )
     .orderBy(desc(assinaturaSolicitacoesTable.criadoEm))
     .limit(limite);
@@ -758,11 +775,12 @@ export async function listarTimeline(opts: { limite?: number; pacienteId?: numbe
 // ---------------------------------------------------------------------------
 export async function obterPdfAssinado(
   solicitacaoId: number,
+  empresaId: number,
 ): Promise<{ buffer: Buffer; filename: string } | null> {
   const rows = await db
     .select()
     .from(assinaturaSolicitacoesTable)
-    .where(eq(assinaturaSolicitacoesTable.id, solicitacaoId))
+    .where(and(eq(assinaturaSolicitacoesTable.id, solicitacaoId), eq(assinaturaSolicitacoesTable.empresaId, empresaId)))
     .limit(1);
   const sol = rows[0];
   if (!sol || !sol.pdfStorageKey) return null;

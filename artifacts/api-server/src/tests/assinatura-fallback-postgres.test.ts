@@ -38,11 +38,14 @@ const recibo = { envelopeId: "real-sintetico", linksAssinatura: [
 ], rawProvider: null };
 
 beforeAll(async () => {
+  // Provedor simulado em sandbox: o ambiente de desenvolvimento pode ter ZAPSIGN_BASE_URL de producao,
+  // o que (corretamente) bloqueia escrita.
+  process.env["ZAPSIGN_BASE_URL"] = "https://sandbox.api.zapsign.com.br";
   isolated = await startIsolatedPostgres();
   state.database = drizzle(isolated.pool);
   await q(`
     CREATE TABLE assinatura_solicitacoes (
-      id serial PRIMARY KEY, paciente_id int, template_id int, tipo_doc text NOT NULL DEFAULT 'TERMO', titulo text,
+      id serial PRIMARY KEY, paciente_id int, empresa_id int, template_id int, tipo_doc text NOT NULL DEFAULT 'TERMO', titulo text,
       escopo text, provedor_codigo text NOT NULL DEFAULT 'zapsign', provedor_envelope_id text,
       status text NOT NULL DEFAULT 'RASCUNHO', dados_hidratacao jsonb NOT NULL DEFAULT '{}',
       hash_original text, hash_assinado text, signatarios_snapshot jsonb NOT NULL DEFAULT '[]',
@@ -50,7 +53,7 @@ beforeAll(async () => {
       zapsign_external_id text UNIQUE, metadata jsonb NOT NULL DEFAULT '{}', enviado_em timestamptz, concluido_em timestamptz,
       criado_em timestamptz NOT NULL DEFAULT now(), atualizado_em timestamptz NOT NULL DEFAULT now());
     CREATE TABLE assinatura_templates (
-      id serial PRIMARY KEY, codigo text, titulo text, tipo_doc text, corpo_html text,
+      id serial PRIMARY KEY, codigo text, empresa_id int, titulo text, tipo_doc text, corpo_html text,
       placeholders jsonb DEFAULT '[]', exige_medico boolean DEFAULT false, exige_clinica boolean DEFAULT false,
       exige_testemunhas boolean DEFAULT false, ativo boolean DEFAULT true,
       criado_em timestamptz DEFAULT now(), atualizado_em timestamptz DEFAULT now());

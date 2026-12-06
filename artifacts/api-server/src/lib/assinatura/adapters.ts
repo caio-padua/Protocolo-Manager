@@ -389,7 +389,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
 
   /** Nome corporativo apresentado no envelope ZapSign. */
   private get brandName() {
-    return process.env["ZAPSIGN_BRAND_NAME"] || "Instituto Pádua";
+    return process.env["ZAPSIGN_BRAND_NAME"] || "PaxMed";
   }
 
   /**
@@ -443,7 +443,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
     const body: Record<string, unknown> = {
       name: payload.templateCodigo,
       base64_pdf,
-      brand_name: this.brandName,
+      brand_name: payload.marca || this.brandName,
       lang: "pt-br",
       disable_signer_emails: payload.enviarEmailAutomatico === false,
       signed_file_only_finished: true,

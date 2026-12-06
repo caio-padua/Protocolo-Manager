@@ -62,6 +62,8 @@ export interface Signatario {
 }
 
 export interface PayloadEnvelope {
+  /** Nome da clinica (empresas.nome) exibido no envelope do provedor. */
+  marca?: string;
   templateCodigo: string;
   /**
    * Conteúdo do documento. Se for HTML/texto, é convertido a base64 PDF pelo

@@ -25,7 +25,7 @@ vi.mock("../lib/assinatura/htmlParaPdf", () => ({ htmlParaPdfBase64: vi.fn(async
 vi.mock("../lib/assinatura/objectStorage", () => ({ uploadPdfAssinado: state.upload, readPdfAssinado: vi.fn() }));
 import {
   assinaturaSolicitacoesTable, assinaturaSignatariosTable, assinaturaNotificacoesTable,
-  assinaturaTogglesAdminTable, clientsTable,
+  assinaturaTogglesAdminTable, clientsTable, empresasTable,
 } from "@workspace/db";
 import { enviarAssinatura, processarNotificacoes } from "../lib/assinatura/service";
 let isolated: Awaited<ReturnType<typeof startIsolatedPostgres>>;
@@ -34,7 +34,7 @@ beforeAll(async () => {
   isolated = await startIsolatedPostgres();
   state.database = drizzle(isolated.pool);
   // Estrutura sintética derivada dos tipos, nunca conecta ao banco configurado da aplicação.
-  for (const table of [assinaturaSolicitacoesTable, assinaturaSignatariosTable, assinaturaNotificacoesTable, assinaturaTogglesAdminTable, clientsTable]) {
+  for (const table of [assinaturaSolicitacoesTable, assinaturaSignatariosTable, assinaturaNotificacoesTable, assinaturaTogglesAdminTable, clientsTable, empresasTable]) {
     const cfg = getTableConfig(table);
     const cols = cfg.columns.map(c => `"${c.name}" ${c.name === "id" ? "serial PRIMARY KEY" : c.getSQLType()}`);
     await q(`CREATE TABLE "${cfg.name}" (${cols.join(",")})`);
@@ -44,8 +44,9 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { if (isolated) await isolated.stop(); }, 60_000);
 beforeEach(async () => {
-  await q("TRUNCATE assinatura_solicitacoes, assinatura_signatarios, assinatura_notificacoes, assinatura_toggles_admin, clients RESTART IDENTITY");
-  await q("INSERT INTO clients(name,phone,email) VALUES('Cliente Sintético','5500000000000','cliente@example.invalid')");
+  await q("TRUNCATE assinatura_solicitacoes, assinatura_signatarios, assinatura_notificacoes, assinatura_toggles_admin, clients, empresas RESTART IDENTITY");
+  await q("INSERT INTO empresas(id,nome) VALUES(5,'Clinica Sintetica')");
+  await q("INSERT INTO clients(name,phone,email,empresa_id) VALUES('Cliente Sintético','5500000000000','cliente@example.invalid',5)");
   state.criar.mockReset().mockRejectedValue(new Error("ZapSign create failed 402: plano inativo"));
   state.upload.mockReset().mockResolvedValue({ storageKey: "assinaturas/original-1.pdf" });
   state.whatsapp.mockReset().mockResolvedValue({ sent: true });

@@ -53,7 +53,7 @@ beforeAll(async () => {
   state.database = drizzle(isolated.pool);
   await q(`
     CREATE TABLE assinatura_solicitacoes (
-      id serial PRIMARY KEY, paciente_id int, template_id int, tipo_doc text NOT NULL DEFAULT 'TERMO', titulo text,
+      id serial PRIMARY KEY, paciente_id int, empresa_id int, template_id int, tipo_doc text NOT NULL DEFAULT 'TERMO', titulo text,
       escopo text, provedor_codigo text NOT NULL DEFAULT 'zapsign', provedor_envelope_id text,
       status text NOT NULL DEFAULT 'RASCUNHO', dados_hidratacao jsonb NOT NULL DEFAULT '{}',
       hash_original text, hash_assinado text, signatarios_snapshot jsonb NOT NULL DEFAULT '[]',

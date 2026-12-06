@@ -101,19 +101,27 @@ assinaturaWebhookRouter.post("/webhooks/assinatura/:provedor", async (req, res):
 // ---------------------------------------------------------------------------
 const assinaturasRouter: IRouter = Router();
 
-assinaturasRouter.post("/assinaturas/enviar", requireCollaborator, async (req, res): Promise<void> => {
+/** Cliente existe e pertence a clinica da sessao (404 uniforme caso contrario). */
+async function clienteDaClinica(clienteId: number, empresaId: number): Promise<boolean> {
+  const [c] = await db.select({ id: clientsTable.id }).from(clientsTable)
+    .where(and(eq(clientsTable.id, clienteId), eq(clientsTable.empresaId, empresaId))).limit(1);
+  return Boolean(c);
+}
+
+assinaturasRouter.post("/assinaturas/enviar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const body = (req.body || {}) as EnviarAssinaturaInput;
     if (!body.pacienteId || typeof body.pacienteId !== "number") {
       res.status(400).json({ error: "pacienteId_obrigatorio" });
       return;
     }
-    const resultado = await enviarAssinatura(body);
+    const resultado = await enviarAssinatura({ ...body, empresaId: req.messageEmpresaId });
     res.status(200).json(resultado);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const code =
       msg.startsWith("paciente_nao_encontrado") ? 404 :
+      msg.startsWith("paciente_sem_empresa") ? 409 :
       msg.startsWith("template_nao_encontrado") ? 404 :
       msg.startsWith("paciente_sem_canal") ? 400 :
       msg.startsWith("conteudo_ausente") ? 400 : 500;
@@ -123,14 +131,14 @@ assinaturasRouter.post("/assinaturas/enviar", requireCollaborator, async (req, r
 });
 
 // Atalho de conveniência para TCLE (Termo de Consentimento Livre e Esclarecido).
-assinaturasRouter.post("/assinaturas/tcle/enviar", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/tcle/enviar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const body = (req.body || {}) as EnviarAssinaturaInput;
     if (!body.pacienteId || typeof body.pacienteId !== "number") {
       res.status(400).json({ error: "pacienteId_obrigatorio" });
       return;
     }
-    const resultado = await enviarAssinatura({ ...body, tipoDoc: "TCLE" });
+    const resultado = await enviarAssinatura({ ...body, tipoDoc: "TCLE", empresaId: req.messageEmpresaId });
     res.status(200).json(resultado);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -144,11 +152,11 @@ assinaturasRouter.post("/assinaturas/tcle/enviar", requireCollaborator, async (r
   }
 });
 
-assinaturasRouter.get("/assinaturas/timeline", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.get("/assinaturas/timeline", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const pid = Number(req.query.pacienteId);
     const pacienteId = Number.isInteger(pid) && pid > 0 ? pid : undefined;
-    const itens = await listarTimeline({ pacienteId });
+    const itens = await listarTimeline({ pacienteId, empresaId: req.messageEmpresaId! });
     res.status(200).json({ itens });
   } catch (err) {
     req.log.error({ err: String(err) }, "[assinatura] erro na timeline");
@@ -157,13 +165,14 @@ assinaturasRouter.get("/assinaturas/timeline", requireCollaborator, async (req, 
 });
 
 // --- Onda 4: CONSENTIMENTO (selo + trava aditiva) -------------------------
-assinaturasRouter.get("/assinaturas/consentimento", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.get("/assinaturas/consentimento", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const pid = Number(req.query.pacienteId);
     if (!Number.isInteger(pid) || pid <= 0) {
       res.status(400).json({ error: "pacienteId_obrigatorio" });
       return;
     }
+    if (!(await clienteDaClinica(pid, req.messageEmpresaId!))) { res.status(404).json({ error: "paciente_nao_encontrado" }); return; }
     const escopo = typeof req.query.escopo === "string" ? req.query.escopo : undefined;
     const status = await consentimentoAtivo(pid, escopo);
     res.status(200).json(status);
@@ -173,13 +182,14 @@ assinaturasRouter.get("/assinaturas/consentimento", requireCollaborator, async (
   }
 });
 
-assinaturasRouter.post("/assinaturas/consentimento/assert", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/consentimento/assert", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const pid = Number(req.body?.pacienteId ?? req.query.pacienteId);
     if (!Number.isInteger(pid) || pid <= 0) {
       res.status(400).json({ error: "pacienteId_obrigatorio" });
       return;
     }
+    if (!(await clienteDaClinica(pid, req.messageEmpresaId!))) { res.status(404).json({ error: "paciente_nao_encontrado" }); return; }
     const escopo = typeof req.body?.escopo === "string" ? req.body.escopo : undefined;
     await assertConsentimento(pid, escopo);
     res.status(200).json({ ok: true });
@@ -332,13 +342,14 @@ assinaturasRouter.post("/assinaturas/processar-notificacoes", requireCollaborato
 // Lista os registros de assinatura_solicitacoes com escopo RAS_FAP_ENTREGA*
 // para um dado paciente — visibilidade do CEO no Cockpit.
 // ---------------------------------------------------------------------------
-assinaturasRouter.get("/assinaturas/solicitacoes-entrega", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.get("/assinaturas/solicitacoes-entrega", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const pid = Number(req.query.pacienteId);
     if (!Number.isInteger(pid) || pid <= 0) {
       res.status(400).json({ error: "pacienteId_obrigatorio" });
       return;
     }
+    if (!(await clienteDaClinica(pid, req.messageEmpresaId!))) { res.status(404).json({ error: "paciente_nao_encontrado" }); return; }
     const rows = await db
       .select({
         id: assinaturaSolicitacoesTable.id,
@@ -368,7 +379,7 @@ assinaturasRouter.get("/assinaturas/solicitacoes-entrega", requireCollaborator, 
 // Reconstrói o envio a partir dos dados persistidos (dadosHidratacao,
 // signatariosSnapshot) para não perder placeholders e signatários originais.
 // Restrito a escopo RAS_FAP_ENTREGA* para evitar reenvio acidental de outros documentos.
-assinaturasRouter.post("/assinaturas/:id/reenviar", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.post("/assinaturas/:id/reenviar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -383,6 +394,7 @@ assinaturasRouter.post("/assinaturas/:id/reenviar", requireCollaborator, async (
       .where(
         and(
           eq(assinaturaSolicitacoesTable.id, id),
+          eq(assinaturaSolicitacoesTable.empresaId, req.messageEmpresaId!),
           like(assinaturaSolicitacoesTable.escopo, "RAS_FAP_ENTREGA%"),
         ),
       )
@@ -430,6 +442,7 @@ assinaturasRouter.post("/assinaturas/:id/reenviar", requireCollaborator, async (
     );
 
     const resultado = await enviarAssinatura({
+      empresaId: req.messageEmpresaId,
       pacienteId: sol.pacienteId,
       templateCodigo,
       tipoDoc: sol.tipoDoc,
@@ -451,14 +464,14 @@ assinaturasRouter.post("/assinaturas/:id/reenviar", requireCollaborator, async (
   }
 });
 
-assinaturasRouter.get("/assinaturas/:id/pdf-assinado", requireCollaborator, async (req, res): Promise<void> => {
+assinaturasRouter.get("/assinaturas/:id/pdf-assinado", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       res.status(400).json({ error: "id_invalido" });
       return;
     }
-    const pdf = await obterPdfAssinado(id);
+    const pdf = await obterPdfAssinado(id, req.messageEmpresaId!);
     if (!pdf) {
       res.status(404).json({ error: "pdf_assinado_indisponivel" });
       return;

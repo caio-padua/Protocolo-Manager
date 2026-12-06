@@ -19,6 +19,8 @@ import {
 export const assinaturaTemplatesTable = pgTable("assinatura_templates", {
   id: serial("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
+  // NULL = modelo da plataforma (visivel a todas); preenchido = exclusivo da clinica.
+  empresaId: integer("empresa_id"),
   titulo: text("titulo").notNull(),
   // RAS | TCLE | TERMO | OUTRO — roteia pasta no Drive e nomeia o PDF.
   tipoDoc: text("tipo_doc").notNull().default("TERMO"),
@@ -39,6 +41,8 @@ export const assinaturaSolicitacoesTable = pgTable("assinatura_solicitacoes", {
   id: serial("id").primaryKey(),
   // FK lógica para clients.id (paciente). Nullable para documentos institucionais.
   pacienteId: integer("paciente_id"),
+  // Clinica dona da solicitacao (= clients.empresa_id). Nunca vem do corpo da requisicao.
+  empresaId: integer("empresa_id"),
   templateId: integer("template_id"),
   tipoDoc: text("tipo_doc").notNull().default("TERMO"),
   titulo: text("titulo"),
