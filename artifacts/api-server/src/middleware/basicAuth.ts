@@ -138,7 +138,11 @@ function buildMiddleware() {
     res: Response,
     next: NextFunction
   ): void {
-    if (isPublicPath(req.path)) {
+    // Somente leitura do PDF por token próprio. Não liberar o prefixo
+    // /exam-requests: emissão, gestão e revogação continuam autenticadas.
+    const examDownload = (req.method === "GET" || req.method === "HEAD")
+      && /^\/api\/exam-requests\/(?:file\/[^/]+|arquivo)\/?$/i.test(req.path);
+    if (examDownload || isPublicPath(req.path)) {
       next();
       return;
     }

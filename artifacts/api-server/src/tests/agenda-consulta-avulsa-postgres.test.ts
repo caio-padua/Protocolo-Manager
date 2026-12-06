@@ -302,6 +302,30 @@ describe("Google na consulta avulsa", () => {
 });
 
 describe("Rota explícita POST /agenda/book-avulsa", () => {
+  it("isola empresas sintéticas 5 e 14, recusa empresa adulterada e preserva recusas sem gravação", async () => {
+    await query(`
+      INSERT INTO clients(id,name,empresa_id) VALUES (141,'Cliente sintético empresa 14',14);
+      INSERT INTO agenda_resources(id,name,kind,modality,slot_minutes,professional_id,active,empresa_id)
+        VALUES (114,'Agenda sintética empresa 14','medico','online',20,177,true,14);
+      INSERT INTO agenda_windows(resource_id,weekday,start_time,end_time,repeat_weeks,active)
+        VALUES (114,3,'09:00','11:00',1,true)
+    `);
+    const base = { date: WED1, time: "09:00" };
+    const corpoAdulterado = await post("/api/agenda/book-avulsa", { ...base, resourceId: MEDICO, clientId: 21, empresaId: 14 }, 5);
+    expect(corpoAdulterado.status).toBe(400);
+    const clienteErrado = await post("/api/agenda/book-avulsa", { ...base, resourceId: MEDICO, clientId: 141 }, 5);
+    const agendaErrada = await post("/api/agenda/book-avulsa", { ...base, resourceId: MEDICO, clientId: 21 }, 14);
+    expect(clienteErrado.status).toBe(404);
+    expect(agendaErrada.status).toBe(404);
+    expect(await totalSessoes()).toBe(0);
+    const propria5 = await post("/api/agenda/book-avulsa", { ...base, resourceId: MEDICO, clientId: 21 }, 5);
+    const propria14 = await post("/api/agenda/book-avulsa", { ...base, resourceId: 114, clientId: 141 }, 14);
+    expect(propria5.status, JSON.stringify(propria5.body)).toBe(201);
+    expect(propria14.status, JSON.stringify(propria14.body)).toBe(201);
+    expect(await rows("SELECT client_id, empresa_id FROM sessions ORDER BY empresa_id"))
+      .toEqual([{ client_id: 21, empresa_id: 5 }, { client_id: 141, empresa_id: 14 }]);
+  });
+
   it("exige acesso profissional (a guarda real cobre a nova rota)", async () => {
     const anon = await request(app).post("/api/agenda/book-avulsa").set("x-test-anon", "1")
       .send({ resourceId: MEDICO, clientId: 21, date: WED1, time: "09:00" });

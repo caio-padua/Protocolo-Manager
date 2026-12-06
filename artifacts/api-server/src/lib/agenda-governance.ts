@@ -25,25 +25,28 @@ export async function mayManageAgendaEmpresa(req: Request) {
 }
 
 export async function agendaWriteGuard(req: Request, res: Response, next: NextFunction) {
-  const protectedPath = /^\/agenda\/(resources|exceptions|settings)(\/|$)/.test(req.path);
-  const booking = /^\/agenda\/(book|book-avulsa|limpar-simulacao)(\/|$)/.test(req.path);
+  // Express aceita maiúsculas e barra final por padrão. A autorização precisa
+  // reconhecer as mesmas variantes que chegam aos manipuladores protegidos.
+  const path = req.path.toLowerCase().replace(/\/+$/, "");
+  const protectedPath = /^\/agenda\/(resources|exceptions|settings)(\/|$)/.test(path);
+  const booking = /^\/agenda\/(book|book-avulsa|limpar-simulacao)(\/|$)/.test(path);
   if (["GET","HEAD","OPTIONS"].includes(req.method) || (!protectedPath && !booking)) { next(); return; }
   if (!req.tenantContext?.authenticated) { res.status(401).json({error:"Entre com seu acesso profissional."}); return; }
   if (booking) {
-    if (req.path.includes("limpar-simulacao") && !req.tenantContext.isPlatformOwner) {
+    if (path.includes("limpar-simulacao") && !req.tenantContext.isPlatformOwner) {
       res.status(403).json({error:"Limpeza restrita ao proprietário."});return;
     }
     next(); return;
   }
-  if (req.path === "/agenda/settings" || (req.path === "/agenda/exceptions" && !req.body?.resourceId)) {
+  if (path === "/agenda/settings" || (path === "/agenda/exceptions" && !req.body?.resourceId)) {
     if (!req.tenantContext.isPlatformOwner) {
       res.status(403).json({error:"Esta regra é global; somente o proprietário pode alterá-la."}); return;
     }
     next(); return;
   }
   let locationId = req.body?.locationId;
-  const resourceMatch = req.path.match(/^\/agenda\/resources\/(\d+)/);
-  const exceptionMatch = req.path.match(/^\/agenda\/exceptions\/(\d+)/);
+  const resourceMatch = path.match(/^\/agenda\/resources\/(\d+)/);
+  const exceptionMatch = path.match(/^\/agenda\/exceptions\/(\d+)/);
   let resourceId = resourceMatch ? Number(resourceMatch[1]) : Number(req.body?.resourceId);
   if (exceptionMatch) {
     const result = await db.execute(sql`SELECT resource_id FROM agenda_exceptions WHERE id=${Number(exceptionMatch[1])}`);
@@ -55,7 +58,7 @@ export async function agendaWriteGuard(req: Request, res: Response, next: NextFu
   }
   // Agenda nova não tem registro de local: a autorização vem da clínica da sessão (empresa_id gravado na agenda).
   let semLocal = false;
-  const criandoRecurso = req.method === "POST" && req.path === "/agenda/resources";
+  const criandoRecurso = req.method === "POST" && path === "/agenda/resources";
   if (resourceId) {
     const result = await db.execute(sql`SELECT location_id, empresa_id FROM agenda_resources WHERE id=${resourceId}`);
     if (result.rows[0]?.location_id != null) locationId = Number(result.rows[0].location_id);

@@ -17,12 +17,15 @@ const mock = vi.hoisted(() => ({
   rows: [] as any[][], execute: vi.fn(), upload: vi.fn(), email: vi.fn(), insert: vi.fn(),
   transaction: vi.fn(), sendPaxter: vi.fn(), update: vi.fn(), motor: vi.fn(), useMotorMock: false, reminder: vi.fn(),
   demoSave: vi.fn(), demoList: vi.fn(), demoRead: vi.fn(),
-  realDb: null as any, syntheticResolver: null as any, clinicalAccess: null as any,
+  realDb: null as any, isolatedPool: null as any, syntheticResolver: null as any, clinicalAccess: null as any,
   realRecipePdf: null as any, realReceituarioPdf: null as any,
   recipePdfCallCount: 0, failOnRecipePdfCall: null as number | null, useHomologationNotice: false,
 }));
 vi.mock("@workspace/db", async () => ({
   ...await import("../../../../lib/db/src/schema"),
+  // O download também consulta revogação/política pelo pool. Sempre usar o
+  // PostgreSQL descartável; nunca deixar esta dependência chegar ao banco real.
+  pool: { query: (...args: any[]) => mock.isolatedPool.query(...args) },
   db: {
     select: (...args: any[]) => mock.realDb
       ? mock.realDb.select(...args)
@@ -194,6 +197,8 @@ beforeAll(async () => {
   cert.sign(key, forge.md.sha256.create());
   pfx = pack();
   postgres = await isolatedPostgres();
+  mock.isolatedPool = postgres.pool;
+  await postgres.pool.query("CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)");
   await postgres.execute(sql`CREATE TABLE exam_request_pdfs (
     id SERIAL PRIMARY KEY,
     token TEXT NOT NULL UNIQUE,
@@ -389,6 +394,8 @@ it("emite e recupera pedidos sinteticos assinados para dois clientes em PostgreS
         // Exercise the same read route a patient receives, using only the
         // synthetic row just written to the disposable PostgreSQL instance.
         mock.rows = [[{
+          id: stored.id,
+          clientId: stored.client_id,
           token: stored.token,
           pdfData: stored.pdf_data,
           fileName: stored.file_name,

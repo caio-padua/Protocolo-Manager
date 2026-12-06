@@ -15,7 +15,7 @@ vi.mock("../lib/pre-cadastro", async (orig) => ({ ...(await orig<typeof import("
 const pg = iniciarPgDescartavel();
 process.env.DATABASE_URL = pg.url;
 process.env.SESSION_SECRET = "x".repeat(32);
-let app: express.Express; let pool: any;
+let app: express.Express; let publicApp: express.Express; let pool: any;
 let patientTok: (id: number) => string; let novo: (p: any) => string;
 const LEG1 = "a1".repeat(24), LEG2 = "b2".repeat(24), LEG_SEM_DATA = "c3".repeat(24);
 const PDF = Buffer.from("%PDF-1.4 sintetico").toString("base64");
@@ -36,10 +36,52 @@ beforeAll(async () => {
   app.use("/api", (await import("../routes/exam-requests")).default);
   app.use("/api", (await import("../routes/exam-links-gestao")).default);
   app.use("/api", (await import("../routes/area-paciente")).default);
+  // Mesmo perímetro e ordem de autorização de app.ts, sem seus efeitos de
+  // inicialização, com credenciais exclusivamente sintéticas.
+  vi.stubEnv("ADMIN_USERNAME", "operador-sintetico");
+  vi.stubEnv("ADMIN_PASSWORD", "senha-sintetica");
+  const { basicAuthMiddleware } = await import("../middleware/basicAuth");
+  vi.unstubAllEnvs();
+  publicApp = express().use(express.json());
+  publicApp.use((req: any, _r, n) => { req.log = { error() {}, warn() {}, info() {} }; n(); });
+  publicApp.use(basicAuthMiddleware);
+  publicApp.use((await import("../middleware/tenantContext")).tenantContextMiddleware);
+  publicApp.use("/api", (await import("../middleware/papeisEmpresa")).papeisEmpresaMiddleware);
+  publicApp.use("/api", (await import("../routes/exam-requests")).default);
 }, 90_000);
 afterAll(async () => { try { await pool?.end(); } catch { /* */ } pg.parar(); });
 const H = (id: number) => ({ Authorization: `Bearer ${patientTok(id)}` });
 const abrir = (t: string) => request(app).get(`/api/exam-requests/file/${t}`);
+
+describe("download com perímetro ativo e validação real do token", () => {
+  it("abre só o PDF autorizado, por URL e cabeçalho, sem senha administrativa", async () => {
+    const t = novo({ pdfId: 1, clientId: 1 });
+    const r = await request(publicApp).get(`/api/exam-requests/file/${t}`);
+    expect(r.status).toBe(200);
+    expect(r.headers["cache-control"]).toContain("no-store");
+    expect((await request(publicApp).get("/api/exam-requests/arquivo").set("X-Link-Token", t)).status).toBe(200);
+    expect((await request(publicApp).head(`/api/exam-requests/file/${t}`)).status).toBe(200);
+  });
+
+  it("continua recusando ausência, adulteração, vencimento e cliente divergente", async () => {
+    expect((await request(publicApp).get("/api/exam-requests/arquivo")).status).toBe(400);
+    expect((await request(publicApp).get("/api/exam-requests/file/invalido")).status).toBe(400);
+    const outro = novo({ pdfId: 1, clientId: 2 });
+    expect((await request(publicApp).get(`/api/exam-requests/file/${outro}`)).status).toBe(400);
+    const vencido = novo({ pdfId: 1, clientId: 1, agora: Date.now() - 31 * 86_400_000 });
+    expect((await request(publicApp).get(`/api/exam-requests/file/${vencido}`)).status).toBe(410);
+  });
+
+  it("não libera emissão, listagem, revogação nem caminhos semelhantes", async () => {
+    for (const path of ["/api/exam-requests/emit", "/api/exam-requests/1/revogar"]) {
+      expect((await request(publicApp).post(path).send({})).status).toBe(401);
+    }
+    for (const path of ["/api/exam-requests", "/api/exam-requests/file", "/api/exam-requests/arquivo/gestao"]) {
+      expect((await request(publicApp).get(path)).status).toBe(401);
+    }
+    expect((await request(publicApp).post(`/api/exam-requests/file/${LEG1}`)).status).toBe(401);
+  });
+});
 
 describe("política desligada (padrão): nada vence", () => {
   it("legado com data, sem data e link novo abrem", async () => {

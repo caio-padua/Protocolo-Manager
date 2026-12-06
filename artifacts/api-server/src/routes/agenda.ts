@@ -32,7 +32,9 @@ import {
 
 const router: IRouter = Router();
 router.use("/agenda", moduleGuard("agenda"));
-router.use("/agenda", agendaWriteGuard);
+// A guarda compara /agenda/...; uma montagem em "/agenda" retiraria esse
+// prefixo de req.path e faria as operações protegidas passarem sem verificação.
+router.use(agendaWriteGuard);
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

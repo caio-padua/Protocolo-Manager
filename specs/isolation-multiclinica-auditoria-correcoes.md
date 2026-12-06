@@ -110,6 +110,48 @@ As faixas e saldos de receituários controlados estavam expostos entre profissio
 - O ambiente de desenvolvimento informou que `APP_ENCRYPTION_KEY` está ausente e usa fallback derivado de `SESSION_SECRET`, explicitamente impróprio para produção. O segredo do callback Trello também não está configurado; o callback permanece fechado e indisponível até configuração segura.
 - A auditoria ainda não completou o inventário de todas as rotas, tabelas e integrações; esta evidência não certifica o sistema inteiro nem libera as fases de desempenho e peso de imagens.
 
+## Retomada executiva — 06/12/2026 — Fase 1
+
+- Base local conferida: `d57ca3534759809deb7fe281b965441eba53c6f9`, descendente dos três commits ZapSign citados pelo responsável.
+- Executar somente isolamento nesta unidade; demais fases permanecem dependentes do relatório e aceite da fase bloqueante.
+- Falha alta comprovada: `agendaWriteGuard` foi montado em `/agenda`, mas compara `req.path` com `/agenda/...`; Express remove o prefixo no middleware montado e a guarda não reconhece as operações.
+- Impacto: a guarda de autorização local de agenda é contornada; a existência de portões externos não dispensa corrigir e testar a proteção do próprio roteador.
+- Correção mínima: registrar a guarda sem remover o prefixo que ela verifica, preservando seus critérios e os contratos existentes.
+- Provas obrigatórias: recusa sem autenticação, recusa de alteração global por administrador local, recusa de recurso/local/cliente da outra empresa, funcionamento legítimo e nenhuma gravação na recusa.
+- Usar empresas 5 e 14 exclusivamente sintéticas em PostgreSQL descartável, sem copiar cadastros reais.
+- Acrescentar prova da montagem do middleware no roteador; testar a função isolada não detectou esta falha.
+- Não homologar a Fase 1 inteira enquanto o inventário e a conferência de todas as rotas e serviços não estiverem completos.
+- As vinte e seis solicitações existentes, os históricos e todas as migrações devem permanecer intocados.
+- Revisão independente confirmou o reparo de montagem e apontou duas falhas altas adicionais, anteriores ao reparo: variantes de maiúsculas/barra final da agenda contornavam comparações; o perímetro bloqueava downloads públicos de exames antes de validar seu token.
+- Correções complementares: normalizar somente o caminho usado pela guarda da agenda; liberar no perímetro apenas GET/HEAD dos dois formatos exatos de download, mantendo validação criptográfica, vínculo cliente/documento, vencimento e revogação no manipulador real.
+- Não liberar o prefixo inteiro de exames nem alterar as políticas de token, autenticação, emissão, revogação ou retenção.
+- Nova prova usa perímetro ativo com senha sintética, contexto de empresa e autorização por papel na ordem real, sem importar a inicialização de serviços de `app.ts`.
+
+### Evidência executada nesta retomada
+
+| Verificação | Resultado real | Limite |
+|---|---|---|
+| Rodada inicial selecionada | 243 aprovados e 2 falhados, em 22 arquivos | Não representa a suíte inteira |
+| Rodada ampliada da agenda | 218 aprovados e 19 falhados, em 27 arquivos | Categoria: 14 falhas; diagnóstico de vínculo: 4; ciclo Google: 1; origem ainda não comparada com a base |
+| Rodada final dos reparos | 147 aprovados, zero falhas, em 9 arquivos | Banco descartável; serviços externos simulados; não somar às rodadas sobrepostas |
+| Consulta avulsa sintética | Empresas 5 e 14 criam somente suas sessões; cliente/agenda cruzados e empresa adulterada recusados | Contexto de sessão injetado no teste; não certifica login global |
+| Download de exame sintético | Token correto abre; ausente, inválido, vencido ou de cliente divergente recusa; escrita permanece no perímetro | Não comprova jornada real do cliente |
+| Bibliotecas TypeScript | Compilação de referências aprovada | Separada da verificação do servidor |
+| Tipagem do servidor | Dois erros em `area-paciente-medicacoes.ts`, linhas 205 e 229 | Campo `orientacao` opcional não atende contrato; ainda bloqueia verificação geral |
+| Compilação e reinício do servidor de desenvolvimento | Compilou e iniciou após o conjunto de reparos | Não houve publicação |
+| Saúde de desenvolvimento | HTTP 200, banco conectado, ZapSign conectada | Estado de saúde não confirma as solicitações individualmente |
+| Saúde de produção | HTTP 200, estado parcial, banco conectado, ZapSign não configurada | Revisão implantada não identificada pelo serviço de saúde |
+| Logs de produção | `APP_ENCRYPTION_KEY` ausente impede decifrar credenciais de ZapSign, Telegram e segredo do webhook Asaas | Não alterar chave nem cifrados sem recuperação validada; nenhuma correção em produção autorizada |
+| Conferência visual sem sessão | Estrutura do painel carrega; chamadas protegidas recusam com 401 | Área autenticada e jornada clínica não verificadas |
+
+Revisão independente: aprovou o reparo inicial de montagem e a dependência de banco do teste de assinatura, reprovando a homologação integral da fase.
+As duas falhas adicionais apontadas foram corrigidas e cobertas pela rodada final; não houve uma segunda revisão independente desse complemento.
+
+**Estado de aceite: FASE 1 PARCIAL E BLOQUEADA.**
+Os 198 arquivos de rotas foram contados, não individualmente certificados.
+Não há percentual fundamentado de conclusão do produto ou da fase.
+As fases seguintes não foram executadas como entregas de homologação nesta unidade.
+
 ## Fora do escopo e linhas vermelhas
 
 - Construir telas de governança, novo centro de comando, licenciamento, cobrança ou tarifa.
