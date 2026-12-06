@@ -94,7 +94,7 @@
 - [Workspace travando = peso do repo](workspace-lento-peso-repo.md) — medir antes de culpar codigo: anexos versionados, size-pack do git e servidores simultaneos; nunca apagar sem ordem escrita.
 - [Área do cliente](area-cliente.md) — telas e orientações usam “App do Cliente”; produto “PaxMed Members”; preservar identificadores internos.
 - [Nível do cliente: Prata/Ouro/Platinum/Diamond](classificacao-plano-cliente.md) — substitui Bronze/Platina/Noir; módulo único nivel-cliente.ts; codegen quebra o barrel api-zod; sem progressão.
-- [Radix Select onValueChange("") no mount](radix-select-onvaluechange-vazio.md) — Select controlado perde o valor do reset; guardar contra "" no onValueChange.
+- [Radix Select: valor vazio e montagem](radix-select-onvaluechange-vazio.md) — proteger reset contra emissão vazia; referência relacionada explica o valor inicial controlado.
 - [Architect pode acusar código pré-existente](architect-falsopositivo-diff.md) — code_review com includeGitDiff confunde linhas antigas do arquivo com mudanças da onda; conferir o diff real antes de
 - [Lembrete por período do IHE (portar ao Manager)](ihe-mensageria-periodo.md) — motor cronobiológico: 1 msg POR JANELA (não por fórmula), 9 períodos canônicos, tolerância 5min, madrugada vazia.
 - [Cockpit — identidade, modos e arquitetura](cockpit-identidade-modos.md) — seleção única, nomes e vínculos às regras de painéis e agendamento.
@@ -117,7 +117,6 @@
 - ["Tipo de dieta" reaproveita protocolo existente](tipo-dieta-reutiliza-protocolo.md) — antes de criar tabela nova p/ conceito de negócio, checar se uma tabela existente já É esse conceito com outro
 - [unidadeCompraEquivalenteG — dual propósito](unidade-compra-equivalente-g.md) — 1 campo cobre conversão de embalagem E rendimento de cocção, na mesma base que kcal100g já usa; robô de preços deve pr
 - [tsc --build ignora .ts editado sem rebuild da lib](tsc-build-dist-projeto-referencias.md) — project references resolvem contra dist/ compilado; rodar `typecheck:libs` após mudar lib/db/src/schema a
-- [Select controlado nasce com "", nunca undefined](radix-select-value-undefined-controlled.md) — `value={id?String(id):undefined}` dispara warning uncontrolled→controlled; usar "" como sentinela desd
 - [Apify — contrato REST assíncrono (run/poll/dataset)](apify-async-run-contract.md) — nunca usar run-sync (bloqueia até 300s); runs/actor-runs embrulham em {data}, dataset/items não.
 - [Extração genérica de preço em JSON de schema incerto](extracao-preco-json-generica.md) — regex recursiva de moeda BR em qualquer profundidade do JSON; sem match = null explícito, nunca inventa resu
 - [Unicidade em substance_applications](substance-applications-unicidade.md) — chave única é o trio com session_number; consolidação semanal repete substância na mesma sessão quando intervalDays<7.

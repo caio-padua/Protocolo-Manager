@@ -29,3 +29,7 @@ band-aids (key remount, setValue extra — ambos NÃO resolvem, pois o "" vem de
 de reset/defaultValue assíncrono. Não confiar em `key` remount nem em `setValue`
 extra; a guarda no onValueChange é o conserto. Tentativas que NÃO funcionam:
 `key={...}` para remontar, `form.setValue` após o reset.
+
+Relacionado: [valor inicial controlado](radix-select-value-undefined-controlled.md).
+Essa é outra armadilha: manter `value` como string desde a primeira renderização
+evita a transição de não controlado para controlado.
