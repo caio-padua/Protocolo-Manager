@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { BODY_SYSTEM_LABELS, barColorForScore, CATEGORY_METERS, CATEGORY_METER_ORDER } from "./shared";
 import { VariantesSubstanciaConsulta } from "./VariantesSubstanciaConsulta";
+import { LimitesEstoqueSubstancia } from "./LimitesEstoqueSubstancia";
 import { ValoresPorFornecedor } from "./ValoresPorFornecedor";
 import { GerenciarCategorias, Quadrado, useCategorias } from "../matriz-fornecedores/Categorias";
 
@@ -624,6 +625,7 @@ export function SubstanceEditForm({
                     </SelectContent>
                   </Select>
                 </Field>
+                <LimitesEstoqueSubstancia substanceId={substance.id} />
                 <div className="col-span-2 sm:col-span-3">
                   <p className="mb-2 text-xs font-semibold">O médico participa da aplicação?</p>
                   <div role="group" aria-label="Participação do médico" className="flex flex-wrap gap-2">
