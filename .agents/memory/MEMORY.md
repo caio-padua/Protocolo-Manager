@@ -1,3 +1,4 @@
+- [Visão B2G](b2g-visao-governo.md) — piloto municipal antes de laboratório e licitação; separar sistema e fornecedor; cuidado eleitoral.
 - [Compras e cotação](compras-cotacao-pedidos.md) — reposição pelo mínimo existente, tipo de fornecedor humano, pedido com aprovação; nada é enviado ao fornecedor.
 - [Homologação real: aprovação por supervisor](homologacao-real-aprovacao-supervisor.md) — OK só com presença declarada; avanço por canal só após aprovação; Kaizen na reprovação.
 - [Instagram comentário→DM](instagram-funil-comentario-dm.md) — private reply único em 7 dias, janela 24h, lead de paciente separado do B2B, segredos no cofre.
