@@ -28,7 +28,7 @@ export default function CentralCuradoria() {
   const [previa, setPrevia] = useState("");
   const [painel, setPainel] = useState<Painel | null>(null);
   const [metricas, setMetricas] = useState<{ porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] } | null>(null);
-  const [nomes, setNomes] = useState({ whatsapp: "Dayana Ludman", telegram: "Carlucia Santos" });
+  const [nomes, setNomes] = useState({ whatsapp: "", telegram: "" });
   const [ocupado, setOcupado] = useState(false);
   const [totais, setTotais] = useState<Record<string, number | null> | null>(null);
   const [porOrigem, setPorOrigem] = useState<Record<string, { perguntas: number; aliases: number }>>({});
@@ -48,7 +48,13 @@ export default function CentralCuradoria() {
       setHab(await apiJson("/central-atendimento/segmentos"));
       setPlanos((await apiJson<{ itens: typeof planos }>("/central-atendimento/planos")).itens);
     } catch (e) { toast({ title: "Falha ao carregar a Central", description: (e as Error).message, variant: "destructive" }); }
-    try { setPainel(await apiJson<Painel>("/central-atendimento/homologacao")); setSemPermissao(false); }
+    try {
+      const p = await apiJson<Painel>("/central-atendimento/homologacao");
+      setPainel(p); setSemPermissao(false);
+      // Nome vem do cadastro do cliente já vinculado como participante (nunca um sobrenome digitado de memória).
+      const doCadastro = (canal: string) => p.participantes.find((x) => x.canal === canal)?.name;
+      setNomes((n) => ({ whatsapp: doCadastro("whatsapp") ?? n.whatsapp, telegram: doCadastro("telegram") ?? n.telegram }));
+    }
     catch { setSemPermissao(true); }
     try { const k = await apiJson<{ kaizen: Kaizen[]; supervisorPresente: { ate: string } | null }>("/central-atendimento/homologacao/kaizen"); setKaizen(k.kaizen); setPresente(k.supervisorPresente); } catch { /* sem permissão: já tratado acima */ }
   }, [toast]);
