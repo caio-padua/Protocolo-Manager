@@ -20,6 +20,7 @@ const Substances = lazy(() => import("@/pages/substances"));
 const Procedimentos = lazy(() => import("@/pages/procedimentos"));
 const Fornecedores = lazy(() => import("@/pages/fornecedores"));
 const MatrizFornecedores = lazy(() => import("@/pages/matriz-fornecedores"));
+const Compras = lazy(() => import("@/pages/compras"));
 const Protocols = lazy(() => import("@/pages/protocols"));
 const ProtocolDetail = lazy(() => import("@/pages/protocols/detail"));
 const NewProtocol = lazy(() => import("@/pages/protocols/new"));
@@ -269,6 +270,7 @@ function Router() {
             <Route path="/procedimentos"><CollaboratorGate><Procedimentos /></CollaboratorGate></Route>
             <Route path="/fornecedores"><CollaboratorGate><Fornecedores /></CollaboratorGate></Route>
             <Route path="/matriz-fornecedores"><CollaboratorGate><MatrizFornecedores /></CollaboratorGate></Route>
+            <Route path="/compras"><CollaboratorGate><Compras /></CollaboratorGate></Route>
 
             <Route path="/prescricao" component={() => {
               const id = new URLSearchParams(window.location.search).get("clientId");

@@ -1,3 +1,4 @@
+- [Compras e cotação](compras-cotacao-pedidos.md) — reposição pelo mínimo existente, tipo de fornecedor humano, pedido com aprovação; nada é enviado ao fornecedor.
 - [Homologação real: aprovação por supervisor](homologacao-real-aprovacao-supervisor.md) — OK só com presença declarada; avanço por canal só após aprovação; Kaizen na reprovação.
 - [Instagram comentário→DM](instagram-funil-comentario-dm.md) — private reply único em 7 dias, janela 24h, lead de paciente separado do B2B, segredos no cofre.
 - [Central de Atendimento determinística](central-atendimento-deterministica.md) — resposta aprovada verbatim, variáveis da clínica, IA desligada por padrão, log por canal.

@@ -23,6 +23,7 @@ import {
   Calendar,
   FileText,
   Box,
+  ShoppingCart,
   CreditCard,
   Stethoscope,
   Menu,
@@ -221,6 +222,7 @@ const navigation: NavEntry[] = [
       { name: "RASP", href: "/ras", icon: FileText },
       { name: "Catálogos", href: "/catalogos", icon: Library },
       { name: "Estoque", href: "/stock", icon: Box },
+      { name: "Compras", href: "/compras", icon: ShoppingCart },
     ],
   },
   {
