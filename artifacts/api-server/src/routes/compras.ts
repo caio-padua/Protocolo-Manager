@@ -2,7 +2,8 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { db, pool } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import { acesso } from "./fornecedores";
-import { saldosPorSubstancia } from "../lib/estoque-reserva";
+import { saldosComLimites, gravarLimites } from "../lib/compras-limites";
+import { alternativasDoPedido, moverItens } from "../lib/compras-mover";
 import {
   aprovarPedido, cancelarPedido, definirTipoFornecedor, editarRascunho, ErroCompra, exportarPedido, gerarRascunhos,
   lerPedido, listarFornecedoresCompra, listarPedidos, listarReposicao, receberPedido,
@@ -17,6 +18,9 @@ async function estrutura(_req: Request, res: Response, next: NextFunction): Prom
   if (!rows[0] || Object.values(rows[0]).some((v) => !v)) {
     res.status(503).json({ error: "Compras ainda não está instalado neste ambiente." }); return;
   }
+  const colunas = await pool.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema=current_schema()
+    AND ((table_name='substances' AND column_name IN ('estoque_minimo','estoque_maximo')) OR (table_name='pedidos_compra' AND column_name='frete_centavos'))`);
+  if (colunas.rows[0].n !== 3) { res.status(503).json({ error: "Limites de estoque e frete ainda não estão instalados neste ambiente." }); return; }
   next();
 }
 
@@ -34,8 +38,27 @@ const empresa = (req: Request) => req.tenantContext.empresaId as number;
 const autor = (req: Request) => req.tenantContext.professionalId as number;
 
 router.get("/compras/reposicao", ...guarda, async (req, res) => {
-  const saldos = await saldosPorSubstancia(db, empresa(req));
+  const saldos = await saldosComLimites(pool, empresa(req));
   res.json({ itens: await listarReposicao(pool, empresa(req), saldos), fornecedores: await listarFornecedoresCompra(pool, empresa(req)) });
+});
+
+router.get("/compras/limites", ...guarda, async (req, res) => {
+  res.json({ itens: await saldosComLimites(pool, empresa(req)) });
+});
+
+router.put("/compras/limites/:id", ...guarda, async (req, res) => {
+  const id = idDe(req, res); if (id === null) return;
+  try { res.json(await gravarLimites(pool, id, req.body ?? {})); } catch (e) { tratar(res, e); }
+});
+
+router.get("/compras/pedidos/:id/alternativas", ...guarda, async (req, res) => {
+  const id = idDe(req, res); if (id === null) return;
+  try { res.json(await alternativasDoPedido(pool, empresa(req), id)); } catch (e) { tratar(res, e); }
+});
+
+router.post("/compras/pedidos/:id/mover", ...guarda, async (req, res) => {
+  const id = idDe(req, res); if (id === null) return;
+  try { res.json(await moverItens(pool, empresa(req), autor(req), id, req.body ?? {})); } catch (e) { tratar(res, e); }
 });
 
 router.put("/compras/fornecedores/:id/tipo", ...guarda, async (req, res) => {
@@ -49,7 +72,7 @@ router.post("/compras/pedidos/gerar-rascunhos", ...guarda, async (req, res) => {
     res.status(400).json({ error: "Lista de substâncias inválida." }); return;
   }
   try {
-    const saldos = await saldosPorSubstancia(db, empresa(req));
+    const saldos = await saldosComLimites(pool, empresa(req));
     res.status(201).json(await gerarRascunhos(pool, empresa(req), autor(req), saldos, ids));
   } catch (e) { tratar(res, e); }
 });

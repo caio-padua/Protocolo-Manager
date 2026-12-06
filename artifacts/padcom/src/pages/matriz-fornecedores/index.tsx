@@ -15,6 +15,7 @@ import { Modal, PedidoPorLaboratorio, ReservasDeEstoque } from "./Modais";
 import { NovoBlend, type BlendInicial } from "./NovoBlend";
 import { NovaApresentacao } from "./NovaApresentacao";
 import { PrecificacaoDock } from "./PrecificacaoDock";
+import { ReposicaoDock } from "./ReposicaoDock";
 import { BarraSubstancia } from "./BarraSubstancia";
 import { GerenciarCategorias, useCategorias } from "./Categorias";
 import "./matriz.css";
@@ -830,6 +831,8 @@ export default function MatrizFornecedores() {
         parametros={rascunho.p} categorias={rascunho.c} todos={todos} atual={atual} sujo={sujo} salvando={salvar.isPending || aplicar.isPending}
         onParametros={(p) => setRascunho({ ...rascunho, p })} onCategorias={(cs) => setRascunho({ ...rascunho, c: cs })}
         onSalvar={() => salvar.mutate()} onAplicar={(cat) => aplicar.mutate(cat)} avisar={avisar} />
+
+      <ReposicaoDock avisar={avisar} aoMudar={() => void recarregar()} />
 
       {modal === "ped" && <Modal titulo="Pedido por laboratório" onFechar={() => setModal(null)}><PedidoPorLaboratorio fornecedores={labsVisiveis} cor={corDe} linhas={filtrados} avisar={avisar} /></Modal>}
       {modal === "cat" && <GerenciarCategorias lista={cats.lista} onFechar={() => setModal(null)} />}

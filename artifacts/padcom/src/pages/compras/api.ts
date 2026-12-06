@@ -7,13 +7,13 @@ export type Oferta = {
   caixasNecessarias: number; menorNoTipo: boolean; menorGeral: boolean;
 };
 export type ItemReposicao = {
-  substanciaId: number; nome: string; fisico: number; dinamico: number; estatico: number; minimo: number;
+  substanciaId: number; nome: string; fisico: number; dinamico: number; estatico: number; minimo: number; maximo: number;
   necessidade: number; ofertas: Oferta[]; semOferta: boolean; emPedidoAberto: boolean;
 };
 export type FornecedorCompra = { id: number; nome: string; ativo: boolean; tipo: Tipo | null };
 export type ResumoPedido = {
   id: number; fornecedorId: number; fornecedor: string; status: "rascunho" | "aprovado" | "exportado" | "recebido" | "cancelado";
-  observacao: string | null; totalCentavos: number; versao: number; criadoEm: string; itens: number;
+  observacao: string | null; totalCentavos: number; freteCentavos: number; versao: number; criadoEm: string; itens: number;
 };
 export type ItemPedido = { id: number; descricao: string; caixas: number; quantidadeEmbalagem: number; caixaCentavos: number; precoEm: string | null };
 export type Pedido = ResumoPedido & { itensLista: ItemPedido[]; eventos: { id: number; tipo: string; criadoEm: string }[] };

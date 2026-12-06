@@ -1,3 +1,4 @@
+- [Reposição: mínimo/máximo por substância](reposicao-minmax-por-substancia.md) — Real<mínimo dispara compra até o máximo; frete digitado; transferência simulada com rollback.
 - [Visão B2G](b2g-visao-governo.md) — piloto municipal antes de laboratório e licitação; separar sistema e fornecedor; cuidado eleitoral.
 - [Compras e cotação](compras-cotacao-pedidos.md) — reposição pelo mínimo existente, tipo de fornecedor humano, pedido com aprovação; nada é enviado ao fornecedor.
 - [Homologação real: aprovação por supervisor](homologacao-real-aprovacao-supervisor.md) — OK só com presença declarada; avanço por canal só após aprovação; Kaizen na reprovação.

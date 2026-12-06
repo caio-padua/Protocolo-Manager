@@ -49,19 +49,26 @@ beforeAll(async () => {
       quantidade_consumida integer DEFAULT 0, quantidade_liberada integer DEFAULT 0, status text DEFAULT 'ativa');
     CREATE TABLE estoque_movimentos(id serial PRIMARY KEY, empresa_id integer, substance_id integer, tipo text, stock_item_id integer);
   `);
-  for (const f of ["20261111-fornecedores-cadastrados", "20261111-substance-variantes", "20261206-pedidos-compra"]) {
+  for (const f of ["20261111-fornecedores-cadastrados", "20261111-substance-variantes", "20261206-pedidos-compra", "20261206-estoque-limites-frete"]) {
     await q(readFileSync(new URL(`../../../../lib/db/migrations/${f}.sql`, import.meta.url), "utf8"));
   }
   await q(readFileSync(new URL("../../../../lib/db/migrations/20261206-pedidos-compra.sql", import.meta.url), "utf8")); // idempotente
+  await q(readFileSync(new URL("../../../../lib/db/migrations/20261206-estoque-limites-frete.sql", import.meta.url), "utf8")); // idempotente
+  await q(`UPDATE substances SET estoque_minimo=v.mn, estoque_maximo=v.mx FROM (VALUES (301,10,10),(302,5,5),(303,3,3),(304,4,4),(305,9,9)) AS v(id,mn,mx) WHERE substances.id=v.id`);
   const f = async (e: number, nome: string, ativo = true) => (await q(`INSERT INTO fornecedores_cadastrados(empresa_id,nome,cnpj,ativo) VALUES($1,$2,'00.000.000/0001-00',$3) RETURNING id`, [e, nome, ativo])).rows[0].id;
   fornA = await f(1, "Farmácia A", true); fornB = await f(1, "Laboratório B"); fornC = await f(1, "Fornecedor C inativo", false); fornOutra = await f(2, "Fornecedor da clínica dois");
   const v = async (e: number, s: number) => (await q(`INSERT INTO substance_variantes(empresa_id,substance_id,dose_total,forma,volume_ml,vias_fonte) VALUES($1,$2,'10 mg','ampola',2,'IM') RETURNING id`, [e, s])).rows[0].id;
   varX = await v(1, 301); const varW = await v(1, 304); varOutra = await v(2, 305);
+  await q(`INSERT INTO substances(id,name,disponivel) VALUES (306,'Substância Mover 1',true),(307,'Substância Mover 2',true),(308,'Substância Padrão',true)`);
+  await q(`INSERT INTO stock_items(empresa_id,substance_id,quantity,minimum_stock) VALUES (1,306,100,5),(1,307,100,5),(1,308,100,5)`);
+  const v6 = await v(1, 306), v7 = await v(1, 307);
+  await oferta(1, v6, fornA, 500, 5000, 10); await oferta(1, v6, fornB, 400, 4000, 10); await oferta(1, v6, fornC, 100, 1000, 10);
+  await oferta(1, v7, fornA, 100, 1000, 10); await oferta(1, v7, fornB, 150, 1500, 10);
   await oferta(1, varX, fornA, 500, 5000, 10); await oferta(1, varX, fornB, 400, 4000, 10); await oferta(1, varX, fornC, 100, 1000, 10);
   await oferta(1, varW, fornB, 300, 3000, 10);
   await oferta(2, varOutra, fornOutra, 50, 500, 10);
   await q(`INSERT INTO stock_items(empresa_id,substance_id,quantity,minimum_stock) VALUES
-    (1,301,2,10),(1,302,20,5),(1,303,0,3),(1,304,0,4),(2,305,0,9)`);
+    (1,301,2,10),(1,302,20,5),(1,303,0,3),(1,304,0,4),(1,305,100,0),(2,305,0,9)`);
 }, 90_000);
 afterAll(async () => { if (banco) await banco.stop(); }, 60_000);
 
@@ -73,6 +80,14 @@ describe("necessidade de reposição", () => {
     expect(necessidadeUnidades(0, 0)).toBe(0);
     expect(necessidadeUnidades(1.5, 4)).toBe(3);
     expect(necessidadeUnidades(Number.NaN, 4)).toBe(0);
+  });
+  it("pede até o máximo quando o livre fica abaixo do mínimo", () => {
+    expect(necessidadeUnidades(2, 20, 60)).toBe(58);
+    expect(necessidadeUnidades(19, 20, 60)).toBe(41);
+    expect(necessidadeUnidades(20, 20, 60)).toBe(0);
+    expect(necessidadeUnidades(0, 20, 60)).toBe(60);
+    expect(necessidadeUnidades(-5, 20, 60)).toBe(65);
+    expect(necessidadeUnidades(9, 10, 5)).toBe(1); // máximo incoerente cai no mínimo
   });
 });
 
@@ -99,7 +114,7 @@ describe("Compras: reposição e cotação", () => {
     expect(r.body.itens.find((i: any) => i.substanciaId === 303).semOferta).toBe(true);
     expect(r.body.fornecedores.map((f: any) => f.nome)).not.toContain("Fornecedor da clínica dois");
     const outra = await request(app).get("/compras/reposicao").set("Authorization", A()).set("x-empresa-id", "2");
-    expect(outra.body.itens.map((i: any) => i.substanciaId)).toEqual([305]);
+    expect(outra.body.itens.filter((i: any) => !i.semOferta).map((i: any) => i.substanciaId)).toEqual([305]);
   });
   it("classifica fornecedor por tipo e destaca a menor em cada tipo", async () => {
     expect((await request(app).put(`/compras/fornecedores/${fornA}/tipo`).set("Authorization", A()).send({ tipo: "x" })).status).toBe(400);
@@ -207,5 +222,119 @@ describe("Compras: pedido em rascunho, aprovação e exportação", () => {
     expect(c.status).toBe(200);
     expect(c.body.status).toBe("cancelado");
     expect((await request(app).get("/compras/pedidos").set("Authorization", A()).set("x-empresa-id", "2")).body).toEqual([]);
+  });
+});
+
+describe("Compras: limites, transferência entre fornecedores e frete", () => {
+  let pB = 0, pA = 0;
+  const get = async (id: number) => (await request(app).get(`/compras/pedidos/${id}`).set("Authorization", A())).body;
+  const mover = (id: number, body: object) => request(app).post(`/compras/pedidos/${id}/mover`).set("Authorization", A()).send(body);
+
+  it("grava mínimo e máximo por substância e recusa valores incoerentes", async () => {
+    await q(`UPDATE stock_items SET quantity=0 WHERE empresa_id=1 AND substance_id IN (306,307)`);
+    const put = (id: number, b: object) => request(app).put(`/compras/limites/${id}`).set("Authorization", A()).send(b);
+    expect((await put(306, { minimo: 30, maximo: 10 })).status).toBe(400);
+    expect((await put(306, { minimo: -1, maximo: 10 })).status).toBe(400);
+    expect((await put(306, { minimo: "x", maximo: 10 })).status).toBe(400);
+    expect((await put(306, { minimo: 1.5, maximo: 10 })).status).toBe(400);
+    expect((await put(999999, { minimo: 1, maximo: 2 })).status).toBe(404);
+    expect((await request(app).put("/compras/limites/306").send({ minimo: 1, maximo: 2 })).status).toBe(401);
+    const ok = await put(306, { minimo: 10, maximo: 30 });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ substanciaId: 306, minimo: 10, maximo: 30 });
+    expect((await put(307, { minimo: 10, maximo: 30 })).status).toBe(200);
+    const lista = await request(app).get("/compras/limites").set("Authorization", A());
+    expect(lista.body.itens.find((i: any) => i.substanciaId === 306)).toMatchObject({ minimo: 10, maximo: 30, fisico: 0, dinamico: 0, estatico: 0 });
+    expect(lista.body.itens.find((i: any) => i.substanciaId === 308)).toMatchObject({ minimo: 20, maximo: 60 }); // padrão
+  });
+
+  it("gera pedidos até o máximo, cada item no fornecedor mais barato, e aceita o frete digitado", async () => {
+    const g = await request(app).post("/compras/pedidos/gerar-rascunhos").set("Authorization", A()).send({ substanciaIds: [306, 307] });
+    expect(g.status).toBe(201);
+    expect(g.body.pedidos).toHaveLength(2);
+    const todos = (await request(app).get("/compras/pedidos?status=rascunho").set("Authorization", A())).body;
+    pB = todos.find((x: any) => x.fornecedor === "Laboratório B").id; pA = todos.find((x: any) => x.fornecedor === "Farmácia A").id;
+    const b = await get(pB), a = await get(pA);
+    expect(b.itensLista).toHaveLength(1); expect(b.itensLista[0]).toMatchObject({ substanciaId: 306, caixas: 3, necessidade: 30 });
+    expect(a.itensLista[0]).toMatchObject({ substanciaId: 307, caixas: 3 });
+    expect(b.totalCentavos).toBe(12000); expect(b.freteCentavos).toBe(0);
+    expect((await request(app).put(`/compras/pedidos/${pB}`).set("Authorization", A()).send({ versao: b.versao, freteCentavos: -5 })).status).toBe(400);
+    expect((await request(app).put(`/compras/pedidos/${pB}`).set("Authorization", A()).send({ versao: b.versao, freteCentavos: 12.5 })).status).toBe(400);
+    expect((await request(app).put(`/compras/pedidos/${pB}`).set("Authorization", A()).send({ versao: b.versao, freteCentavos: 2000 })).body.freteCentavos).toBe(2000);
+    expect((await request(app).put(`/compras/pedidos/${pA}`).set("Authorization", A()).send({ versao: a.versao, freteCentavos: 1000 })).body.freteCentavos).toBe(1000);
+  });
+
+  it("lista os fornecedores alternativos de cada item, sem o atual e sem inativos", async () => {
+    const b = await get(pB);
+    const r = await request(app).get(`/compras/pedidos/${pB}/alternativas`).set("Authorization", A());
+    expect(r.status).toBe(200);
+    const alt = r.body.porItem[b.itensLista[0].id];
+    expect(alt.map((x: any) => x.fornecedor)).toEqual(["Farmácia A"]);
+    expect(alt[0]).toMatchObject({ caixaCentavos: 5000, unitarioCentavos: 500 });
+    expect(r.body.destinos).toEqual([expect.objectContaining({ fornecedor: "Farmácia A", cobre: 1, de: 1, rascunhoId: pA, freteAtualCentavos: 1000 })]);
+    expect((await request(app).get(`/compras/pedidos/${pB}/alternativas`).set("Authorization", A()).set("x-empresa-id", "2")).status).toBe(404);
+  });
+
+  it("simula uma transferência parcial sem gravar nada e mostra o prejuízo", async () => {
+    const b = await get(pB), a = await get(pA);
+    const sim = await mover(pB, { versao: b.versao, destinoFornecedorId: fornA, itens: [{ id: b.itensLista[0].id, caixas: 1 }], simular: true });
+    expect(sim.status).toBe(200);
+    expect(sim.body).toMatchObject({ simulado: true, movidos: 1, antesCentavos: 18000, depoisCentavos: 19000, diferencaCentavos: 1000, veredito: "prejuizo" });
+    const b2 = await get(pB), a2 = await get(pA);
+    expect(b2.versao).toBe(b.versao); expect(a2.versao).toBe(a.versao);
+    expect(b2.itensLista[0].caixas).toBe(3); expect(a2.itensLista).toHaveLength(1);
+  });
+
+  it("executa a transferência parcial com o preço do destino e registra o histórico", async () => {
+    const b = await get(pB);
+    const r = await mover(pB, { versao: b.versao, destinoFornecedorId: fornA, itens: [{ id: b.itensLista[0].id, caixas: 1 }] });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ simulado: false, diferencaCentavos: 1000, veredito: "prejuizo" });
+    const b2 = await get(pB), a2 = await get(pA);
+    expect(b2.itensLista[0].caixas).toBe(2); expect(b2.totalCentavos).toBe(8000);
+    expect(a2.itensLista).toHaveLength(2);
+    expect(a2.itensLista.find((i: any) => i.substanciaId === 306)).toMatchObject({ caixas: 1, caixaCentavos: 5000 });
+    expect(a2.totalCentavos).toBe(3000 + 5000);
+    expect(b2.eventos.map((e: any) => e.tipo)).toContain("movido_saida");
+    expect(a2.eventos.map((e: any) => e.tipo)).toContain("movido_entrada");
+    expect((await mover(pB, { versao: b.versao, destinoFornecedorId: fornA, itens: "todos" })).status).toBe(409); // versão velha
+  });
+
+  it("mover todos junta no item existente, cancela o pedido vazio com motivo e nunca apaga", async () => {
+    const b = await get(pB);
+    const r = await mover(pB, { versao: b.versao, destinoFornecedorId: fornA, itens: "todos" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ diferencaCentavos: 0, veredito: "igual", origem: { cancelado: true, freteCentavos: 0 } }); // +2.000 de itens, -2.000 de frete eliminado
+    const b2 = await get(pB), a2 = await get(pA);
+    expect(b2.status).toBe("cancelado"); expect(b2.itensLista).toHaveLength(0);
+    expect(b2.eventos.find((e: any) => e.tipo === "cancelado").detalhe.motivo).toMatch(/esvaziado/);
+    expect(a2.itensLista.find((i: any) => i.substanciaId === 306).caixas).toBe(3);
+    expect(a2.totalCentavos).toBe(3000 + 15000);
+    expect((await q(`SELECT count(*)::int n FROM pedidos_compra WHERE id=$1`, [pB])).rows[0].n).toBe(1);
+    expect((await mover(pB, { versao: b2.versao, destinoFornecedorId: fornA, itens: "todos" })).status).toBe(409); // cancelado
+  });
+
+  it("recusa destino inválido, inativo, de outra clínica ou sem preço, e item de outro pedido", async () => {
+    const a = await get(pA);
+    const ids = a.itensLista.map((i: any) => i.id);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornA, itens: "todos" })).status).toBe(400);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornC, itens: "todos" })).status).toBe(409);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornOutra, itens: "todos" })).status).toBe(404);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornB, itens: [{ id: ids[0], caixas: 99 }] })).status).toBe(409);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornB, itens: [{ id: 999999 }] })).status).toBe(404);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornB, itens: [] })).status).toBe(400);
+    expect((await mover(pA, { versao: a.versao, destinoFornecedorId: fornB, itens: [{ id: ids[0] }, { id: ids[0] }] })).status).toBe(400);
+    expect((await request(app).post(`/compras/pedidos/${pA}/mover`).send({})).status).toBe(401);
+    expect((await get(pA)).versao).toBe(a.versao);
+  });
+
+  it("itens sem preço no destino ficam onde estão e são informados", async () => {
+    // 307 só tem oferta em A e em B; remove a de B para simular o destino sem preço
+    await q(`DELETE FROM substance_ofertas WHERE variante_id=(SELECT id FROM substance_variantes WHERE substance_id=307) AND fornecedor_id=$1`, [fornB]);
+    const a = await get(pA);
+    const r = await mover(pA, { versao: a.versao, destinoFornecedorId: fornB, itens: "todos", simular: true });
+    expect(r.status).toBe(200);
+    expect(r.body.movidos).toBe(1);
+    expect(r.body.naoMovidos).toEqual([expect.objectContaining({ motivo: "sem_oferta_no_destino" })]);
   });
 });

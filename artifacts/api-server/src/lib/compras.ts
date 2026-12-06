@@ -1,21 +1,27 @@
 import type { pool as Pool } from "@workspace/db";
 import { brtDateTime, brtDisplayDate } from "./brt";
 
-type Db = typeof Pool;
-type Q = Pick<Db, "query">;
+export type Db = typeof Pool;
+export type Q = Pick<Db, "query">;
 
 export class ErroCompra extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
 export type TipoCompra = "manipulacao" | "injetavel" | "sem_tipo";
-export type Saldo = { substanciaId: number; nome: string; fisico: number; dinamico: number; estatico: number; minimo: number };
+/** Nomes internos preservados: dinamico = comprometido (reservas dos protocolos fechados), estatico = livre (Estoque Real), fisico = Estoque Vendável. */
+export type Saldo = { substanciaId: number; nome: string; fisico: number; dinamico: number; estatico: number; minimo: number; maximo: number };
 
-/** Quanto falta para o livre (estático) chegar ao mínimo. Mínimo ausente ou negativo vale zero; livre negativo sempre pede reposição. */
-export function necessidadeUnidades(estatico: number, minimo: number): number {
+/**
+ * O pedido nasce quando o livre (estático) fica abaixo do mínimo e pede o necessário para chegar ao máximo.
+ * Máximo ausente ou menor que o mínimo usa o próprio mínimo como alvo; livre negativo sempre pede reposição.
+ */
+export function necessidadeUnidades(estatico: number, minimo: number, maximo?: number): number {
   if (!Number.isFinite(estatico) || !Number.isFinite(minimo)) return 0;
-  const alvo = Math.max(minimo, 0);
-  return estatico < alvo ? Math.ceil(alvo - estatico) : 0;
+  const gatilho = Math.max(minimo, 0);
+  if (!(estatico < gatilho)) return 0;
+  const alvo = Number.isFinite(maximo) ? Math.max(maximo as number, gatilho) : gatilho;
+  return Math.ceil(alvo - estatico);
 }
 
 export type OfertaCotacao = {
@@ -54,7 +60,7 @@ export function montarOfertas(linhas: LinhaOferta[], necessidade: number): Ofert
   return ofertas;
 }
 
-async function lerOfertas(db: Q, empresaId: number, substanciaIds: number[]): Promise<Map<number, LinhaOferta[]>> {
+export async function lerOfertas(db: Q, empresaId: number, substanciaIds: number[]): Promise<Map<number, LinhaOferta[]>> {
   const mapa = new Map<number, LinhaOferta[]>();
   if (!substanciaIds.length) return mapa;
   const r = await db.query(
@@ -80,7 +86,7 @@ async function substanciasEmPedidoAberto(db: Q, empresaId: number): Promise<Set<
 
 /** Itens com livre abaixo do mínimo (ou negativo), cada um com a cotação das ofertas cadastradas. Somente leitura. */
 export async function listarReposicao(db: Q, empresaId: number, saldos: Saldo[]): Promise<ItemReposicao[]> {
-  const precisam = saldos.map((s) => ({ s, n: necessidadeUnidades(s.estatico, s.minimo) })).filter((x) => x.n > 0);
+  const precisam = saldos.map((s) => ({ s, n: necessidadeUnidades(s.estatico, s.minimo, s.maximo) })).filter((x) => x.n > 0);
   const [linhas, abertos] = await Promise.all([lerOfertas(db, empresaId, precisam.map((x) => x.s.substanciaId)), substanciasEmPedidoAberto(db, empresaId)]);
   return precisam.map(({ s, n }) => {
     const ofertas = montarOfertas(linhas.get(s.substanciaId) ?? [], n);
@@ -106,12 +112,12 @@ export async function listarFornecedoresCompra(db: Q, empresaId: number) {
       WHERE f.empresa_id=$1 ORDER BY lower(f.nome), f.id`, [empresaId])).rows;
 }
 
-async function evento(db: Q, empresaId: number, pedidoId: number, tipo: string, profissionalId: number, detalhe: unknown) {
+export async function evento(db: Q, empresaId: number, pedidoId: number, tipo: string, profissionalId: number, detalhe: unknown) {
   await db.query(`INSERT INTO pedido_compra_eventos(empresa_id,pedido_id,tipo,profissional_id,detalhe) VALUES($1,$2,$3,$4,$5::jsonb)`,
     [empresaId, pedidoId, tipo, profissionalId, JSON.stringify(detalhe ?? {})]);
 }
 
-async function recalcular(db: Q, empresaId: number, pedidoId: number) {
+export async function recalcular(db: Q, empresaId: number, pedidoId: number) {
   await db.query(
     `UPDATE pedidos_compra SET total_centavos=COALESCE((SELECT SUM(caixas::bigint*custo_embalagem_centavos) FROM pedido_compra_itens
         WHERE empresa_id=$1 AND pedido_id=$2),0), versao=versao+1, atualizado_em=now() WHERE empresa_id=$1 AND id=$2`, [empresaId, pedidoId]);
@@ -162,7 +168,7 @@ export async function gerarRascunhos(db: Db, empresaId: number, profissionalId: 
   } catch (e) { await tx.query("ROLLBACK"); throw e; } finally { tx.release(); }
 }
 
-const colunasPedido = `p.id, p.fornecedor_id AS "fornecedorId", f.nome AS fornecedor, p.status, p.observacao, p.total_centavos::float8 AS "totalCentavos",
+const colunasPedido = `p.id, p.fornecedor_id AS "fornecedorId", f.nome AS fornecedor, p.status, p.observacao, p.total_centavos::float8 AS "totalCentavos", p.frete_centavos::float8 AS "freteCentavos",
   p.versao, p.criado_em AS "criadoEm", p.aprovado_em AS "aprovadoEm", p.exportado_em AS "exportadoEm", p.recebido_em AS "recebidoEm", p.cancelado_em AS "canceladoEm",
   (SELECT count(*)::int FROM pedido_compra_itens i WHERE i.empresa_id=p.empresa_id AND i.pedido_id=p.id) AS itens`;
 
@@ -189,7 +195,7 @@ export async function lerPedido(db: Q, empresaId: number, id: number) {
   return { ...p, itensLista: itens, eventos };
 }
 
-async function travar(tx: Q, empresaId: number, id: number, versao: unknown) {
+export async function travar(tx: Q, empresaId: number, id: number, versao: unknown) {
   const p = (await tx.query(`SELECT id, status, versao FROM pedidos_compra WHERE empresa_id=$1 AND id=$2 FOR UPDATE`, [empresaId, id])).rows[0];
   if (!p) throw new ErroCompra("Pedido não encontrado nesta clínica.", 404);
   if (!Number.isSafeInteger(versao) || (versao as number) < 1) throw new ErroCompra("Informe a versão do pedido.", 400);
@@ -197,13 +203,21 @@ async function travar(tx: Q, empresaId: number, id: number, versao: unknown) {
   return p as { id: number; status: string; versao: number };
 }
 
-async function transacao<T>(db: Db, fn: (tx: Q) => Promise<T>): Promise<T> {
+export async function transacao<T>(db: Db, fn: (tx: Q) => Promise<T>): Promise<T> {
   const tx = await db.connect();
   try { await tx.query("BEGIN"); const r = await fn(tx); await tx.query("COMMIT"); return r; }
   catch (e) { await tx.query("ROLLBACK"); throw e; } finally { tx.release(); }
 }
 
-export async function editarRascunho(db: Db, empresaId: number, profissionalId: number, id: number, corpo: { versao?: unknown; observacao?: unknown; itens?: unknown }) {
+/** Frete digitado pela pessoa, em centavos inteiros (0 a 100.000.000). Nunca inventado pelo sistema. */
+export function freteValido(v: unknown): number {
+  const n = Number(v);
+  if (typeof v === "boolean" || v === null || v === "" || !Number.isSafeInteger(n) || n < 0 || n > 100_000_000) throw new ErroCompra("Frete inválido: informe um valor em reais entre zero e um milhão.", 400);
+  return n;
+}
+
+export async function editarRascunho(db: Db, empresaId: number, profissionalId: number, id: number, corpo: { versao?: unknown; observacao?: unknown; itens?: unknown; freteCentavos?: unknown }) {
+  const frete = corpo.freteCentavos === undefined ? undefined : freteValido(corpo.freteCentavos);
   const obs = corpo.observacao === undefined ? undefined : corpo.observacao === null ? null : typeof corpo.observacao === "string" && corpo.observacao.length <= 1000 ? corpo.observacao.trim() || null : false;
   if (obs === false) throw new ErroCompra("Observação inválida.", 400);
   const itens = corpo.itens === undefined ? [] : corpo.itens;
@@ -221,8 +235,9 @@ export async function editarRascunho(db: Db, empresaId: number, profissionalId: 
       if (!r.rowCount) throw new ErroCompra("Item não pertence a este pedido.", 404);
     }
     if (obs !== undefined) await tx.query(`UPDATE pedidos_compra SET observacao=$3 WHERE empresa_id=$1 AND id=$2`, [empresaId, id, obs]);
+    if (frete !== undefined) await tx.query(`UPDATE pedidos_compra SET frete_centavos=$3 WHERE empresa_id=$1 AND id=$2`, [empresaId, id, frete]);
     await recalcular(tx, empresaId, id);
-    await evento(tx, empresaId, id, "editado", profissionalId, { itens: alt, observacao: obs !== undefined });
+    await evento(tx, empresaId, id, "editado", profissionalId, { itens: alt, observacao: obs !== undefined, freteCentavos: frete });
   });
   return lerPedido(db, empresaId, id);
 }
@@ -259,7 +274,9 @@ export function textoDoPedido(p: Awaited<ReturnType<typeof lerPedido>>, agora = 
     `${i.caixas} cx c/ ${i.quantidadeEmbalagem} un.  ${i.descricao}  ${brl(i.caixaCentavos)} cada  =  ${brl(i.caixas * i.caixaCentavos)}`);
   return [
     `PEDIDO DE COMPRA Nº ${p.id}`, `Fornecedor: ${p.fornecedor}${p.cnpj ? `  CNPJ: ${p.cnpj}` : ""}`,
-    `Data: ${brtDisplayDate(agora)}`, "", ...linhas, "", `Total: ${brl(Number(p.totalCentavos))}`,
+    `Data: ${brtDisplayDate(agora)}`, "", ...linhas, "", `Itens: ${brl(Number(p.totalCentavos))}`,
+    ...(Number(p.freteCentavos) > 0 ? [`Frete: ${brl(Number(p.freteCentavos))}`] : []),
+    `Total: ${brl(Number(p.totalCentavos) + Number(p.freteCentavos ?? 0))}`,
     ...(p.observacao ? ["", `Observação: ${p.observacao}`] : []),
     "", `Aprovado em ${p.aprovadoEm ? brtDateTime(new Date(p.aprovadoEm)) : "-"}. Preços conforme a última lista cadastrada; confirme com o fornecedor antes de pagar.`,
   ].join("\n");
