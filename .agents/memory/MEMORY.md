@@ -46,7 +46,7 @@
 - [Orcamentos "Console Clinico" + relevo 3D](orcamentos-console-clinico.md) — dose exibida (catalogo) != dose salva (r.dose) e proposital; classes 3D UNLAYERED vencem utilitarios Tailwind/shadcn.
 - Painel de Domínios — padrões visuais — LED sempre à esquerda do card selecionado; bevel-3d badge flutuante para subtítulos de seção; painel comercial = KPIs+modelo+tabela de preços.
 - [LoginScreen: classes de tema (login-card-topbar/body/btn-3d-gold)](login-screen-classes-tema.md) — painel de login usa 3 classes próprias no index.css; sharp=true no PaxterSymbolGlass elimina curva
-- [Webhook assinatura: idempotencia + invalido](webhook-assinatura-idempotencia.md) — eventId determinístico (nunca new Date()); assinatura inválida NÃO marca processado=true; só expor provedor cabead
+- **Webhooks de assinatura** — [idempotência](webhook-assinatura-idempotencia.md) · [órfãos e vínculo](assinatura-webhook-orfao-e-cobranca-bolao-titular.md) — invalidade não marca processado; órfão fica pendente até casar com envelope.
 - **Concierge** — [pagamento](concierge-pagamento-gate-servidor.md) · [trava CPF](concierge-penalidade.md) · [peso](concierge-penalidade-arquitetura.md) · [fila](concierge-janela-natural.md).
 - [Cockpit DTO burro + mensageria](onda-e-cockpit-mensageria.md) — cockpit re-deriva doenças com gatilhoBate (não toca motor); agendarLembretes apaga todo status=agendado do cliente (escopar por orige
 - [Inicialização do preview e da API](api-preview-startup-race.md) — serviços independentes podem deixar o login sem API no primeiro instante; aguardar saúde antes de enviar credenciais, sem repetir o
@@ -167,7 +167,6 @@
 - [Conciliação Asaas por leitura + extrato real](asaas-conciliacao-leitura-extrato.md) — webhook interrompido; job só lê; líquido real vem do extrato (taxa de mensageria fora do netValue); legado só p
 - [Club VIP x Minha Categoria](club-vip-minha-categoria-separacao.md) — categoria comercial NUNCA no Club VIP; Conexão Milionária = convite de bolões que só navega para Meus Bolões.
 - [Grupo VIP e Conexão Milionária](grupo-vip-conexao-milionaria.md) — independente da categoria; convite só registro; efetivado só com comprovante; cobrança Asaas só leitura; CAIXA pendente.
-- [Webhook órfão ZapSign + vínculo cobrança×bolão por titular](assinatura-webhook-orfao-e-cobranca-bolao-titular.md) — órfão fica pendente (200); cobrança só vincula a bolão se o titular for o mesmo c
 - [Meus Jogos individuais](meus-jogos-individuais.md) — separado dos bolões; sem aposta/pagamento real automático; Caixa só com canal oficial autorizado; calendário por concurso e margem de quatro hor
 - [Código de Renomeação de Exames](codigo-renomeacao-exames.md) — regra única aprovada: `LABOR`, siglas históricas, cintilografia por extenso e preservação contra homônimos.
 - [Conversa unificada WWP+TG](comunicacao-unificada-wwp-tg.md) — conversa única, backup e categorias versionadas; trilhas financeiras separadas.

@@ -37,7 +37,12 @@ async function embedPaxterQr(pdfDoc: PDFDocument): Promise<QrImage> {
 // Fonte do certificado: cache configuravel (cofre/object storage) com fallback
 // ao arquivo local. NUNCA quebra no carregamento do modulo — so falha (com
 // mensagem clara) na hora de assinar, se nada estiver configurado.
-import { getCertBufferSync, getCertPasswordsSync, isDoctorCertificateActive } from "./cert-source.js";
+import {
+  getCertBufferSync,
+  getCertPasswordsSync,
+  isDoctorCertificateActive,
+  warnIfGlobalCertificateFallback,
+} from "./cert-source.js";
 
 interface SubstanceInfo {
   substanceName: string;
@@ -130,6 +135,7 @@ async function embedPadesSignature(
   pdfDoc: PDFDocument,
   opts: { name: string; reason: string; location?: string; contactInfo?: string },
 ): Promise<Uint8Array> {
+  warnIfGlobalCertificateFallback();
   pdflibAddPlaceholder({
     pdfDoc,
     reason: opts.reason,

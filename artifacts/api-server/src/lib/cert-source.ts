@@ -42,6 +42,18 @@ export function isDoctorCertificateActive(): boolean {
   return doctorCertificate.getStore() !== undefined;
 }
 
+/**
+ * Registra quando uma assinatura usa o certificado global legado.
+ * Não interrompe o fluxo: a conferência do titular continua sendo humana.
+ */
+export function warnIfGlobalCertificateFallback(): void {
+  if (isDoctorCertificateActive()) return;
+  logger.warn(
+    { certificateSource: "global_fallback" },
+    "Assinatura PAdES usando certificado global legado; confira se o titular corresponde ao profissional e à clínica antes de distribuir o documento.",
+  );
+}
+
 let cachedBuffer: Buffer | null = null;
 let cachedVaultPassword: string | null = null;
 
