@@ -20,7 +20,7 @@
 - [Regra de Ouro — Nunca Destruir](regra-de-ouro-preservar.md) — preservar dados, arquivos e menus; desativar funções sem retirá-las do menu.
 - [Lei do Numeral — "O Mostrador"](lei-do-numeral-mostrador.md) — numero é expressão (símbolo+inteiro+centavos+unidade) e nasce de components/numeral/Numeral.tsx; a gaveta unicode-range NUNCA conserta
 - [Lei das 4 fontes do Paxter](fonte-unica-eb-garamond.md) — EB Garamond principal (max 800), Inter operacional, Lora PERMANENTE na anamnese, Cardo secundaria so em PDF; Cormorant aposentado 13/08/202
-- [SaaS multiclínica](saas-multitenant-onda-abc.md) — PAXTER é marca futura; vínculos empresariais atuais são simulações e a autoridade global pertence ao profissional.
+- **SaaS multiclínica** — [fundação](saas-multitenant-onda-abc.md) · [comercialização](comercializacao-multiempresa.md) · [assinaturas](assinatura-multiclinica-isolamento.md) — serviço central, documento atribuído à clínica; exceção Pádua em definição.
 - [Restrição SQL do vínculo empresarial](empresa-check-relacionamento.md) — a restrição de valores pode existir no PostgreSQL sem estar declarada no esquema Drizzle; alinhar restrição, padrão e valida
 - [CEO Command Center + Pirâmide](ceo-command-center.md) — SSE /api/ceo/stream push 30s; moduleGuard fábrica fail-open; stockTable=stockItemsTable (nome real); scheduledDate é TEXT "YYYY-MM-DD" (eq, n
 - [api-zod barrel TS2308](api-zod-barrel-ts2308.md) — index.ts exporta SÓ generated/api; reexportar generated/types colide const zod x type homônimo; export type * não resolve.
@@ -123,7 +123,6 @@
 - [Entrada em operação clínica](entrada-operacao-clinica.md) — primeiro uso real em paralelo ao sistema anterior; receitas e exames são prioridades, sem pressupor migração.
 - **Rascunhos clínicos** — [revalidação transitória](rascunho-revalidacao-transitoria.md) · [recuperação e emissão incerta](rascunhos-clinicos-recuperacao.md).
 - [Envio clínico com resultado incerto](envio-clinico-resultado-incerto.md) — reservas não expiram nem autorizam repetição automática; resposta perdida exige conferência, não nova chave.
-- [Comercialização multiempresa](comercializacao-multiempresa.md) — finalidade comercial exige isolamento real; correção local não certifica o sistema inteiro para várias clínicas.
 - [Fixtures de autenticação do colaborador](colaborador-auth-test-fixtures.md) — testes protegidos precisam simular sessão ativa completa e cada validação de autenticação executada na rota.
 - [Pedido médico do cliente](pedido-medico-cliente.md) — cliente pede e paga; destino = médico habitual com certificado vigente, senão responsável técnico; sem preço = 503; reembolso é humano.
 - [Receituário V2 pagina em vez de recusar](receituario-pdf-paginacao.md) — limite de 1 página causava 500 genérico na emissão; usar ensureSpace/newPage; erro real só no log.
@@ -197,4 +196,3 @@
 - [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
 - [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
-- [Assinatura multiclínica](assinatura-multiclinica-isolamento.md) — empresa_id por cliente, 404 uniforme, marca da clínica; pendentes: token/A1/webhook por empresa.
