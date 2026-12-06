@@ -34,9 +34,9 @@ export function LimitesEstoqueSubstancia({ substanceId }: { substanceId: number 
       <p className="mb-2 text-xs font-semibold">Estoque mínimo e máximo desta substância</p>
       {q.isError && <p className="text-xs text-red-700" role="alert">{(q.error as Error).message}</p>}
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-32"><Label className="text-xs">Mínimo (dispara o pedido)</Label>
+        <div className="w-48"><Label className="text-xs">Mínimo (dispara o pedido)</Label>
           <Input inputMode="numeric" value={min} aria-label="Estoque mínimo" disabled={!atual} onChange={(e) => setMin(e.target.value.replace(/\D/g, "").slice(0, 5))} /></div>
-        <div className="w-32"><Label className="text-xs">Máximo (alvo do pedido)</Label>
+        <div className="w-48"><Label className="text-xs">Máximo (alvo do pedido)</Label>
           <Input inputMode="numeric" value={max} aria-label="Estoque máximo" disabled={!atual} onChange={(e) => setMax(e.target.value.replace(/\D/g, "").slice(0, 5))} /></div>
         <button type="button" className="btn-3d px-4 py-2 text-xs font-semibold" disabled={!mudou || gravando} onClick={salvar}>{gravando ? "Gravando…" : "Gravar limites"}</button>
       </div>
