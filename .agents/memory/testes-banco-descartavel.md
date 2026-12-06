@@ -3,6 +3,9 @@ name: Testes de banco descartável
 description: Isolamento de testes que verificam alterações e conflitos no PostgreSQL.
 ---
 
+Para isolamento de mensagens e conectores, consultar também
+[Testes de importação dinâmica](testes-import-dinamico-isolamento.md).
+
 Testes de escrita e migração usam uma instância PostgreSQL descartável, não a
 conexão configurada da aplicação, mesmo que usem tabelas temporárias.
 

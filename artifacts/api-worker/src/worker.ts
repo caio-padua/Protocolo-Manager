@@ -67,6 +67,54 @@ export function resumoErroSeguro(err: unknown): string {
     .slice(0, 160);
 }
 
+export async function runDeviceVerificationPurge(logger: pino.Logger): Promise<void> {
+  let slackReporter: Promise<{
+    postSlackAlertChecked: (channelId: string, text: string) => Promise<void>;
+  }> | undefined;
+  async function reportFailure(table: string, err: unknown): Promise<void> {
+    const error = resumoErroSeguro(err instanceof Error ? err : new Error(String(err)));
+    logger.error({ table, err: error }, "Worker: falha na limpeza de verificações OTP");
+    try {
+      const channelId = process.env.PADAXOR_SLACK_CHANNEL_ID?.trim();
+      if (!channelId) throw new Error("PADAXOR_SLACK_CHANNEL_ID não configurado");
+      const { postSlackAlertChecked } = await (slackReporter ??= import(
+        "../../api-server/src/lib/slack-reporter.js" as string
+      ));
+      const escapedError = error.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      await postSlackAlertChecked(channelId, [
+        "*Falha na limpeza de verificações OTP (códigos de uso único)*",
+        `Tabela: ${table}`,
+        `Erro: ${escapedError}`,
+      ].join("\n"));
+    } catch (slackErr) {
+      logger.error(
+        { table, err: resumoErroSeguro(slackErr) },
+        "Worker: falha ao alertar CEO no Slack sobre limpeza de verificações OTP"
+      );
+    }
+  }
+
+  let purges;
+  try {
+    purges = await import("../../api-server/src/lib/device-throttle.js" as string);
+  } catch (err) {
+    await reportFailure("device_contact_verifications e device_verified_sessions", err);
+    return;
+  }
+
+  await Promise.all(([
+    ["device_contact_verifications", purges.purgeExpiredVerificationCodes],
+    ["device_verified_sessions", purges.purgeExpiredVerifiedSessions],
+  ] as const).map(async ([table, purge]) => {
+    try {
+      const removed = await purge();
+      logger.debug({ table, removed }, "Worker: limpeza de verificações OTP concluída");
+    } catch (err) {
+      await reportFailure(table, err);
+    }
+  }));
+}
+
 export function iniciarJobLimpezaDeviceOfferLimits(logger: pino.Logger, scheduler: CronScheduler): void {
   scheduler.schedule(
     "0 3 * * *",
@@ -582,33 +630,12 @@ export function startWorkerJobs(
   // Apaga linhas com expires_at < NOW() das duas tabelas de verificação OTP.
   // device_contact_verifications expira em 10 min; device_verified_sessions em 90 dias.
   // Roda no boot (captura acúmulo antes desta versão) e diariamente às 03:15 BRT.
-  async function runDeviceVerificationPurge() {
-    try {
-      const { purgeExpiredVerificationCodes, purgeExpiredVerifiedSessions } = await import(
-        "../../api-server/src/lib/device-throttle.js" as string
-      );
-      const [codes, sessions] = await Promise.all([
-        purgeExpiredVerificationCodes(),
-        purgeExpiredVerifiedSessions(),
-      ]);
-      if (codes > 0 || sessions > 0) {
-        logger.info({ codes, sessions }, "Worker: limpeza de verificações OTP concluída");
-      }
-    } catch (err) {
-      logger.error(
-        { err: err instanceof Error ? err.message : String(err) },
-        "Worker: falha na limpeza de verificações OTP"
-      );
-    }
-  }
-
-  void runDeviceVerificationPurge();
+  void runDeviceVerificationPurge(logger);
 
   scheduler.schedule(
     "15 3 * * *",
     async () => {
-      logger.info("Worker: limpeza diária 03:15 BRT — device_contact_verifications e device_verified_sessions");
-      await runDeviceVerificationPurge();
+      await runDeviceVerificationPurge(logger);
     },
     { timezone: "America/Sao_Paulo" }
   );

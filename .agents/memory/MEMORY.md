@@ -193,7 +193,6 @@
 - [Aliases e retroalimentação das orientações](orientacoes-aliases-retroalimentacao.md) — apelidos, simulação, lacunas; casamento por palavras limita inéditas.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
 - [Central: catálogo, ações, homologação](central-homologacao-real.md) — envio só com aceite do provedor; NFS-e só via notas_fiscais; menu em camadas.
-- [Senha provisória e bloqueio](senha-provisoria-bloqueio.md) — sobrenome+1234@ / 6 dígitos do CPF; troca obrigatória; 5 erros=15 min; produção ainda sem aplicar.
 - [Gmail quinto canal](gmail-quinto-canal.md) — remetente≠identidade; resposta genérica sem confirmação; envio automático desligado.
 - [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — botão fixo; teste real em teste-telegram-dayana-carlucia.md.
 - [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.

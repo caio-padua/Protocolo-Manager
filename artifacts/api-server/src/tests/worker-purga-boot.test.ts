@@ -49,13 +49,18 @@ function deferred<T>() {
 }
 
 async function boot() {
-  const logger = { info: vi.fn(), error: vi.fn() };
+  const logger = { info: vi.fn(), error: vi.fn(), debug: vi.fn() };
   const { startWorkerJobs } = await import("../../../api-worker/src/worker");
   // Invoca a função inteira, não uma cópia nem apenas o helper de purga.
   startWorkerJobs(logger as never);
   expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("Worker iniciado."));
   expect(mocks.schedule).toHaveBeenCalledWith(
     "30 3 1 * *",
+    expect.any(Function),
+    { timezone: "America/Sao_Paulo" },
+  );
+  expect(mocks.schedule).toHaveBeenCalledWith(
+    "15 3 * * *",
     expect.any(Function),
     { timezone: "America/Sao_Paulo" },
   );
