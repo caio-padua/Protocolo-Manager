@@ -1315,10 +1315,10 @@ router.post("/scheduling/verify-device", async (req, res): Promise<void> => {
   try {
     const result = await verifyDeviceCode(rawCpf, rawCode, challengeId);
     if (!result.ok) {
-      res.status(400).json({ message: result.message });
+      res.status(422).json({ message: result.message });
       return;
     }
-    res.json({ verified: true });
+    res.json({ ok: true, verified: true });
   } catch (err: unknown) {
     req.log.error({ err: String(err) }, "Erro ao verificar código de dispositivo");
     res.status(500).json({ message: "Falha ao verificar. Tente novamente." });

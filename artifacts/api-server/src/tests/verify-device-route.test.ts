@@ -8,8 +8,8 @@
  * Cenários cobertos:
  *  A1. Código vazio              → 400 "Código não informado."
  *  A2. CPF curto/inválido        → 400 "CPF inválido."
- *  A3. verifyDeviceCode ok:false → 400 com mensagem da lib
- *  A4. verifyDeviceCode ok:true  → 200 { verified: true }
+ *  A3. verifyDeviceCode ok:false → 422 com mensagem da lib
+ *  A4. verifyDeviceCode ok:true  → 200 { ok: true, verified: true }
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -149,7 +149,7 @@ describe("Reenvio de OTP — persistência canônica", () => {
     await request(app)
       .post("/scheduling/verify-device")
       .send({ cpf: VALID_CPF, code, challengeId: sent.body.challengeId })
-      .expect(200, { verified: true });
+      .expect(200, { ok: true, verified: true });
     expect(mockVerifyDeviceCode).toHaveBeenCalledWith(VALID_CPF, code, 77);
   });
 
@@ -190,7 +190,7 @@ describe("POST /scheduling/verify-device — rota", () => {
     expect(res.body.message).toMatch(/cpf inválido/i);
   });
 
-  it("A3 — lib retorna ok:false → 400 com mensagem da lib", async () => {
+  it("A3 — lib retorna ok:false → 422 com mensagem da lib", async () => {
     mockVerifyDeviceCode.mockResolvedValue({
       ok: false,
       message: "Código inválido. Verifique e tente novamente.",
@@ -198,17 +198,17 @@ describe("POST /scheduling/verify-device — rota", () => {
     const res = await request(buildApp())
       .post("/scheduling/verify-device")
       .send({ code: "000000", cpf: VALID_CPF, challengeId: 42 })
-      .expect(400);
+      .expect(422);
     expect(res.body.message).toMatch(/código inválido/i);
   });
 
-  it("A4 — lib retorna ok:true → 200 { verified: true }", async () => {
+  it("A4 — lib retorna ok:true → 200 { ok: true, verified: true }", async () => {
     mockVerifyDeviceCode.mockResolvedValue({ ok: true });
     const res = await request(buildApp())
       .post("/scheduling/verify-device")
       .send({ code: VALID_CODE, cpf: VALID_CPF, challengeId: 42 })
       .expect(200);
-    expect(res.body.verified).toBe(true);
+    expect(res.body).toEqual({ ok: true, verified: true });
   });
 
   it("A5 — sem challengeId → 400 Identificador de desafio ausente", async () => {

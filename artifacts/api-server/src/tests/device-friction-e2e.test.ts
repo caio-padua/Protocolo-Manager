@@ -309,13 +309,13 @@ describe("Fluxo fim-a-fim: fricção de dispositivo → OTP → verificação", 
   });
 
   // ── E4: código errado → verify-device rejeita ────────────────────────────────
-  it("E4 — verify-device rejeita código incorreto com 400", async () => {
+  it("E4 — verify-device rejeita código incorreto com 422", async () => {
     mockVerifyDeviceCode.mockResolvedValue({
       ok: false,
       message: "Código inválido. Verifique e tente novamente.",
     });
 
-    const res = await doVerify(buildApp(), "000000", CHALLENGE_ID).expect(400);
+    const res = await doVerify(buildApp(), "000000", CHALLENGE_ID).expect(422);
 
     expect(res.body.message).toMatch(/código inválido/i);
     expect(res.body.verified).toBeUndefined();
