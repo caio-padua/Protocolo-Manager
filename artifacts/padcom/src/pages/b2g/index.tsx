@@ -1,59 +1,110 @@
-type Estado = "existe" | "nao_existe";
-const ETAPAS = [
-  ["1", "Produto sólido em clínicas privadas", "Em curso"],
-  ["2", "Piloto municipal com programa criado por lei e orçamento", "Não iniciada"],
-  ["3", "Laboratório injetável (licença sanitária e Anvisa)", "Não iniciada"],
-  ["4", "Licitação aberta com especificação neutra", "Não iniciada"],
-] as const;
-const CAPACIDADES: [string, Estado][] = [
-  ["Várias clínicas isoladas", "existe"],
-  ["Estoque com reserva e mínimo", "existe"],
-  ["Compras com aprovação e histórico", "existe"],
-  ["Prontuário e prescrição", "existe"],
-  ["Perfil de gestor público somente leitura", "nao_existe"],
-  ["Relatório de estoque e consumo por unidade", "nao_existe"],
-  ["Relatório de produção sem identificar cliente", "nao_existe"],
-  ["Dado anonimizado para gestão", "nao_existe"],
-  ["Contrato de operador e termo de uso público", "nao_existe"],
-  ["Indicadores de resultado clínico", "nao_existe"],
-];
+import { useEffect, useState } from "react";
+import { BOAS_PRATICAS, CAPACIDADES, CENARIOS, ETAPAS, PERGUNTAS, RISCOS } from "./dados";
+
+const CHAVE = "b2g_respostas_advogado_v1";
+type Resp = { feita: boolean; texto: string };
+const Titulo = ({ children }: { children: string }) => (
+  <div className="bevel-3d inline-block px-3 py-1 text-xs font-bold uppercase tracking-widest">{children}</div>
+);
+
+function lerRespostas(): Record<number, Resp> {
+  try { return JSON.parse(localStorage.getItem(CHAVE) ?? "{}"); } catch { return {}; }
+}
 
 export default function B2G() {
+  const [resp, setResp] = useState<Record<number, Resp>>({});
+  useEffect(() => setResp(lerRespostas()), []);
+  const gravar = (n: number, v: Resp) => {
+    const novo = { ...resp, [n]: v };
+    setResp(novo);
+    try { localStorage.setItem(CHAVE, JSON.stringify(novo)); } catch { /* sem armazenamento: segue na tela */ }
+  };
+  const feitas = PERGUNTAS.filter((p) => resp[p.n]?.feita).length;
+
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 p-3 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-3 sm:p-6">
       <header className="panel-3d space-y-2 p-4">
         <h1 className="text-xl font-bold uppercase tracking-widest">B2G: venda para governo</h1>
-        <p className="concave-3d inline-block px-3 py-1 text-xs font-bold uppercase tracking-wider" role="status">Tela parcial: apenas planejamento</p>
-        <p className="text-sm">Esta tela só mostra o plano. Ainda não há dados de governo, gestor público nem relatórios. Texto completo em <code>docs/estrategia/B2G-PILOTO-MUNICIPAL.md</code>.</p>
+        <p className="concave-3d px-3 py-2 text-sm font-semibold" role="note">
+          LEMBRETE DO DR. CAIO: esta é uma frente de monetização grande. Ela está em planejamento e depende de advogado. Volte aqui antes de qualquer conversa com político ou prefeitura.
+        </p>
+        <p className="text-sm">Pré-análise elaborada pelo agente de programação. <b>Não é parecer jurídico.</b> Perguntas respondidas pelo advogado: <b>{feitas} de {PERGUNTAS.length}</b>.</p>
       </header>
 
       <section className="panel-3d-sub space-y-2 p-4" aria-label="Etapas">
-        <div className="bevel-3d inline-block px-3 py-1 text-xs font-bold uppercase tracking-widest">Etapas recomendadas</div>
-        {ETAPAS.map(([n, t, s]) => (
-          <div key={n} className="concave-3d flex items-center justify-between gap-3 px-3 py-2 text-sm">
-            <span className="min-w-0"><b>{n}.</b> {t}</span>
-            <span className="w-28 shrink-0 text-center text-xs font-bold uppercase">{s}</span>
+        <Titulo>Etapas recomendadas</Titulo>
+        {ETAPAS.map((e) => (
+          <div key={e.n} className="concave-3d flex items-start justify-between gap-3 px-3 py-2 text-sm">
+            <span className="min-w-0"><b>{e.n}. {e.t}</b><br /><span className="text-xs">{e.p}</span></span>
+            <span className="w-28 shrink-0 text-center text-xs font-bold uppercase">{e.s}</span>
           </div>
         ))}
       </section>
 
-      <section className="panel-3d-sub space-y-2 p-4" aria-label="Capacidades">
-        <div className="bevel-3d inline-block px-3 py-1 text-xs font-bold uppercase tracking-widest">O que já existe e o que falta</div>
-        {CAPACIDADES.map(([t, e]) => (
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Leis e riscos">
+        <Titulo>Leis e riscos, do mais grave ao menos grave</Titulo>
+        <p className="text-xs">Confiança: ALTA = norma conhecida e tema estabelecido. MÉDIA = norma real, aplicação ao caso é interpretação. VERIFICAR = o advogado precisa confirmar texto vigente.</p>
+        {RISCOS.map((r) => (
+          <article key={r.n} className="concave-3d space-y-1 px-3 py-2 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <b>{r.n}. {r.tema}</b>
+              <span className="w-24 shrink-0 text-center text-xs font-bold uppercase">{r.conf}</span>
+            </div>
+            <div><b>Norma:</b> {r.norma}</div>
+            <div><b>Pergunta:</b> {r.pergunta}</div>
+          </article>
+        ))}
+      </section>
+
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Jurisprudência">
+        <Titulo>Jurisprudência (decisões de tribunais)</Titulo>
+        <p className="concave-3d px-3 py-2 text-sm" role="note">
+          Nenhuma decisão foi pesquisada ainda. Eu não vou citar número de processo de memória, porque isso pode ser inventado. A pesquisa de jurisprudência fica para o advogado ou para uma tarefa própria, com fonte oficial dos tribunais (STF, STJ, TSE e Tribunal de Contas da União).
+        </p>
+        <div className="text-sm"><b>Temas a pesquisar:</b> conduta vedada em ano eleitoral (art. 73 da Lei 9.504/1997); direcionamento e conflito de interesse em licitação; improbidade por vantagem não financeira; contratação de serviço de saúde por município.</div>
+      </section>
+
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Cenários">
+        <Titulo>Cenários e leitura preliminar de risco</Titulo>
+        {CENARIOS.map(([l, t, r, o]) => (
+          <div key={l} className="concave-3d flex items-start justify-between gap-3 px-3 py-2 text-sm">
+            <span className="min-w-0"><b>{l}. {t}</b><br /><span className="text-xs">{o}</span></span>
+            <span className="w-28 shrink-0 text-center text-xs font-bold uppercase">{r}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Perguntas ao advogado">
+        <Titulo>Perguntas para levar ao advogado</Titulo>
+        <p className="text-xs">Marque como respondida e anote a resposta. O que você escreve fica salvo só neste navegador.</p>
+        {PERGUNTAS.map((p) => {
+          const r = resp[p.n] ?? { feita: false, texto: "" };
+          return (
+            <div key={p.n} className="concave-3d space-y-2 px-3 py-2 text-sm">
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={r.feita} onChange={(e) => gravar(p.n, { ...r, feita: e.target.checked })} />
+                <span><b>{p.n}. {p.q}</b> <span className="text-xs">({p.esp})</span></span>
+              </label>
+              <textarea className="field-engraved w-full p-2 text-sm" rows={2} maxLength={2000} aria-label={`Resposta do advogado à pergunta ${p.n}`}
+                placeholder="Resposta do advogado" value={r.texto} onChange={(e) => gravar(p.n, { ...r, texto: e.target.value })} />
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Boas práticas">
+        <Titulo>Boas práticas propostas (o advogado valida)</Titulo>
+        <ol className="list-decimal space-y-1 pl-5 text-sm">{BOAS_PRATICAS.map((b) => <li key={b}>{b}</li>)}</ol>
+      </section>
+
+      <section className="panel-3d-sub space-y-2 p-4" aria-label="Capacidades do sistema">
+        <Titulo>O que o PaxMed já tem e o que falta</Titulo>
+        {CAPACIDADES.map(([t, ok]) => (
           <div key={t} className="concave-3d flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="min-w-0">{t}</span>
-            <span className="w-28 shrink-0 text-center text-xs font-bold uppercase">{e === "existe" ? "Existe" : "Não existe"}</span>
+            <span className="w-28 shrink-0 text-center text-xs font-bold uppercase">{ok ? "Existe" : "Não existe"}</span>
           </div>
         ))}
-      </section>
-
-      <section className="panel-3d-sub space-y-2 p-4" aria-label="Cuidados">
-        <div className="bevel-3d inline-block px-3 py-1 text-xs font-bold uppercase tracking-widest">Antes de agir, consultar advogado</div>
-        <ul className="list-disc space-y-1 pl-5 text-sm">
-          <li>Lei eleitoral: em ano de eleição, serviço gratuito só em programa já previsto em lei e orçamento.</li>
-          <li>Conflito de interesse: separar quem vende o sistema de quem fornece o insumo.</li>
-          <li>Dados de saúde: LGPD (Lei Geral de Proteção de Dados) e contrato de operador.</li>
-        </ul>
       </section>
     </div>
   );
