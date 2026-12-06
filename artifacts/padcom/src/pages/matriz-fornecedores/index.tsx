@@ -19,6 +19,7 @@ import { ReposicaoDock } from "./ReposicaoDock";
 import { BarraSubstancia } from "./BarraSubstancia";
 import { GerenciarCategorias, useCategorias } from "./Categorias";
 import "./matriz.css";
+import { MatrizInsumos } from "./MatrizInsumos";
 
 const CORES = ["#2d73b5", "#8a4fb0", "#c4572f", "#2f7d6b", "#c9962b", "#6d7a8f"];
 
@@ -52,7 +53,7 @@ const numeroDaCelula = (c: Calc, col: Col): Num | null => {
 };
 const fmtNum = (n: Num) => (n.tipo === "money" ? brl(Math.round(n.v)) : n.tipo === "pct" ? pctTxt(n.v) : qtdTxt(n.v));
 
-export default function MatrizFornecedores() {
+function MatrizSubstancias() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["matriz-fornecedores-completa"], queryFn: carregar });
   const dados = q.data;
@@ -841,5 +842,22 @@ export default function MatrizFornecedores() {
       {modal === "res" && <Modal titulo="Reservas de estoque" onFechar={() => setModal(null)}><ReservasDeEstoque avisar={avisar} aoMudar={() => void recarregar()} /></Modal>}
       {toast && <div className="mx-bevel mx-toast" role="status">{toast}</div>}
     </div>
+  );
+}
+
+/** Interruptor Substâncias | Insumos: a mesma tela cota os dois catálogos. */
+export default function MatrizFornecedores() {
+  const [modo, setModo] = useState<"substancias" | "insumos">(() => { try { return localStorage.getItem("matriz-modo") === "insumos" ? "insumos" : "substancias"; } catch { return "substancias"; } });
+  const trocar = (m: "substancias" | "insumos") => { setModo(m); try { localStorage.setItem("matriz-modo", m); } catch { /* sem armazenamento */ } };
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 px-2 pt-2 sm:px-4" role="tablist" aria-label="Catálogo da matriz" data-testid="interruptor-matriz">
+        {(["substancias", "insumos"] as const).map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={modo === m} onClick={() => trocar(m)} data-testid={`modo-matriz-${m}`}
+            className={`min-h-10 min-w-[160px] px-4 text-xs font-black uppercase tracking-widest ${modo === m ? "btn-3d" : "btn-3d-soft"}`}>{m === "substancias" ? "Substâncias" : "Insumos"}</button>
+        ))}
+      </div>
+      {modo === "substancias" ? <MatrizSubstancias /> : <MatrizInsumos />}
+    </>
   );
 }

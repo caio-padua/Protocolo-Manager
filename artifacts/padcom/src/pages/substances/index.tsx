@@ -17,6 +17,7 @@ import {
 } from "./shared";
 import { SubstanceEditForm } from "./SubstanceEditForm";
 import { FornecedoresPainel } from "./FornecedoresPainel";
+import { InsumosPainel } from "./InsumosPainel";
 import { SubstanciaNova } from "./SubstanciaNova";
 import { ValoresPorFornecedor } from "./ValoresPorFornecedor";
 
@@ -125,6 +126,8 @@ export default function Substances() {
       </div>
 
       <FornecedoresPainel />
+
+      <InsumosPainel />
 
       {criando && (
         <SubstanciaNova

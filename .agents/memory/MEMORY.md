@@ -197,3 +197,4 @@
 - [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — botão fixo; teste real em teste-telegram-dayana-carlucia.md.
 - [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
+- [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
