@@ -116,6 +116,7 @@ function isGroup(e: NavEntry): e is NavGroup {
 
 const navigation: NavEntry[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "B2G: Governo (lembrete)", href: "/b2g", icon: Landmark },
   {
     name: "Agenda & Recepção",
     icon: Calendar,
@@ -223,7 +224,6 @@ const navigation: NavEntry[] = [
       { name: "Catálogos", href: "/catalogos", icon: Library },
       { name: "Estoque", href: "/stock", icon: Box },
       { name: "Compras", href: "/compras", icon: ShoppingCart },
-      { name: "B2G: Governo (lembrete)", href: "/b2g", icon: Landmark },
     ],
   },
   {
