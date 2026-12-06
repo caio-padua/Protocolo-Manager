@@ -9,6 +9,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { hostMailZoho } from "./zoho-regiao";
 import { aplicarRegistrosDns, dominioEscopo, garantirDnsMigracao, regiaoZohoEfetiva, type RegistroDns, type RegiaoZoho } from "./dns-migracao";
 
 export type RespZ<T> = { ok: true; valor: T } | { ok: false; tipo: "token" | "permissao" | "limite" | "recusado" | "indisponivel"; detalhe: string };
@@ -38,7 +39,7 @@ const erro = (status: number, corpo: unknown): { ok: false; tipo: "token" | "per
 async function zoho(metodo: string, caminho: string, corpo?: unknown): Promise<RespZ<{ status: number; j: any }>> {
   const c = await cred(); if (!c) return { ok: false, tipo: "token", detalhe: "sem_credenciais" };
   try {
-    const r = await fetch(`https://mail.zoho.com/api/organization/${encodeURIComponent(c.org)}${caminho}`, { method: metodo, headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: AbortSignal.timeout(20000) });
+    const r = await fetch(`https://${await hostMailZoho()}/api/organization/${encodeURIComponent(c.org)}${caminho}`, { method: metodo, headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: AbortSignal.timeout(20000) });
     return { ok: true, valor: { status: r.status, j: await r.json().catch(() => ({})) } };
   } catch { return { ok: false, tipo: "indisponivel", detalhe: "zoho_sem_resposta" }; }
 }

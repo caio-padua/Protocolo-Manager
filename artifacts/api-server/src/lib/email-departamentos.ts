@@ -11,6 +11,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
 
+import { hostMailZoho } from "./zoho-regiao";
 export type ModoEndereco = "caixa" | "alias";
 export type EstadoEndereco = "pendente_dominio" | "pendente_provisionamento" | "criado" | "duplicado_existente" | "erro" | "recusado";
 export interface DepartamentoPadrao { codigo: string; rotulo: string; modo: ModoEndereco; categoria: string; prioridadeHumana: boolean; slaHoras: number; permiteDocumentos: string[] }
@@ -84,7 +85,7 @@ export const portaZohoReal: PortaZoho = {
   async criarCaixa(p) {
     const c = await credZoho(); if (!c) return { ok: false, tipo: "token", detalhe: "sem_credenciais" };
     try {
-      const r = await fetch(`https://mail.zoho.com/api/organization/${c.orgId}/accounts`, { method: "POST", headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" },
+      const r = await fetch(`https://${await hostMailZoho()}/api/organization/${c.orgId}/accounts`, { method: "POST", headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ primaryEmailAddress: p.endereco, displayName: p.nomeExibicao, password: p.senha, accountName: p.endereco }), signal: AbortSignal.timeout(15000) });
       const j = await r.json().catch(() => ({})) as { data?: { accountId?: string; zuid?: string } };
       return r.ok ? { ok: true, ref: String(j.data?.accountId ?? j.data?.zuid ?? "") || null } : classificar(r.status, j);
@@ -93,7 +94,7 @@ export const portaZohoReal: PortaZoho = {
   async criarAlias(p) {
     const c = await credZoho(); if (!c) return { ok: false, tipo: "token", detalhe: "sem_credenciais" };
     try {
-      const r = await fetch(`https://mail.zoho.com/api/organization/${c.orgId}/accounts/${encodeURIComponent(p.contaBase)}`, { method: "PUT", headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" },
+      const r = await fetch(`https://${await hostMailZoho()}/api/organization/${c.orgId}/accounts/${encodeURIComponent(p.contaBase)}`, { method: "PUT", headers: { Authorization: `Zoho-oauthtoken ${c.token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "addEmailAlias", emailAlias: [p.endereco] }), signal: AbortSignal.timeout(15000) });
       const j = await r.json().catch(() => ({}));
       return r.ok ? { ok: true, ref: p.contaBase } : classificar(r.status, j);
@@ -102,7 +103,7 @@ export const portaZohoReal: PortaZoho = {
   async buscarConta(endereco) {
     const c = await credZoho(); if (!c) return "indisponivel";
     try {
-      const r = await fetch(`https://mail.zoho.com/api/organization/${c.orgId}/accounts?limit=200`, { headers: { Authorization: `Zoho-oauthtoken ${c.token}` }, signal: AbortSignal.timeout(15000) });
+      const r = await fetch(`https://${await hostMailZoho()}/api/organization/${c.orgId}/accounts?limit=200`, { headers: { Authorization: `Zoho-oauthtoken ${c.token}` }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) return "indisponivel";
       const j = await r.json() as { data?: Array<{ accountId?: string; primaryEmailAddress?: string; emailAddress?: Array<{ mailId?: string }> }> };
       const a = (j.data ?? []).find((x) => x.primaryEmailAddress?.toLowerCase() === endereco.toLowerCase() || x.emailAddress?.some((m) => m.mailId?.toLowerCase() === endereco.toLowerCase()));

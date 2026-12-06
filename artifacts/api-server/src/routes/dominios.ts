@@ -3,7 +3,8 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
-import { painelPreMigracao, criarZonaCloudflare, aplicarRegistrosDns } from "../lib/dns-migracao.js";
+import { painelPreMigracao, criarZonaCloudflare, aplicarRegistrosDns, dominioEscopo } from "../lib/dns-migracao.js";
+import { validarDestinatarioTeste } from "../lib/validar-destinatario.js";
 import { aplicarEVerificarZoho } from "../lib/zoho-dominio.js";
 import { atribuirEnderecosPendentes } from "../lib/email-departamentos.js";
 
@@ -428,6 +429,13 @@ router.post("/dominios/:id/cloudflare/registros", async (req, res): Promise<void
   const subs = Array.isArray(req.body?.substituir) ? (req.body.substituir as unknown[]).filter((x): x is "mx" | "spf" => x === "mx" || x === "spf") : [];
   const r = await aplicarRegistrosDns({ dominioId: Number(req.params.id), espelhar: req.body?.espelhar !== false, substituir: subs, por: req.collaborator?.professionalId ?? null });
   res.status(r.estado === "fora_do_escopo" ? 422 : 200).json(r);
+});
+// Painel de teste: SÓ valida o destinatário e explica o motivo; esta rota nunca envia mensagem.
+router.post("/dominios/:id/email-teste/validar", async (req, res): Promise<void> => {
+  const esc = await dominioEscopo(Number(req.params.id));
+  if (!esc.ok) { res.status(422).json({ ok: false, codigo: "fora_do_escopo", motivo: esc.motivo }); return; }
+  const r = await validarDestinatarioTeste(String(req.body?.destinatario ?? ""), esc.empresaId);
+  res.status(r.ok ? 200 : 422).json({ ...r, enviado: false });
 });
 router.post("/dominios/:id/zoho/preparar", async (req, res): Promise<void> => {
   const r = await aplicarEVerificarZoho({ dominioId: Number(req.params.id), por: req.collaborator?.professionalId ?? null });

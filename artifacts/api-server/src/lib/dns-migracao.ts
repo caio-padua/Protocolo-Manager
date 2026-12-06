@@ -11,6 +11,7 @@
 import { sql } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
 import { DOMINIOS_TECNOLOGICOS } from "./email-departamentos";
+import { descobrirRegiaoZoho } from "./zoho-regiao";
 
 export type TipoDns = "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "CAA";
 export interface RegistroDns { tipo: TipoDns; nome: string; conteudo: string; prioridade?: number; grupo?: "mx" | "spf" }
@@ -176,6 +177,21 @@ export const portaCloudflareReal: PortaCloudflare = {
   },
 };
 
+/** Leitura de verificação do token (sem imprimir o token): diz o que falta, em linguagem concreta. */
+export async function diagnosticarTokenCloudflare(dominio: string): Promise<{ token: EstadoToken; contaInformada: boolean; leituraDeZonas: "ok" | "sem_permissao" | "token_recusado" | "indisponivel" | "nao_testada"; zonaExiste: boolean | null; orientacao: string }> {
+  const c = await credCloudflare();
+  if (!c) return { token: "ausente", contaInformada: false, leituraDeZonas: "nao_testada", zonaExiste: null, orientacao: "Cofre sem token do Cloudflare. Cole o token no cofre do sistema (Domínios > Credenciais dos registradores > Cloudflare), nunca no chat." };
+  const token = await portaCloudflareReal.token();
+  if (token !== "valido") return { token, contaInformada: Boolean(c.accountId), leituraDeZonas: token === "indisponivel" ? "indisponivel" : "token_recusado", zonaExiste: null, orientacao: token === "invalido" ? "O Cloudflare recusou o token guardado (inválido, expirado ou revogado). Crie outro e substitua no cofre." : "O Cloudflare não respondeu; tente novamente." };
+  const x = await cf(c, "GET", `/zones?name=${encodeURIComponent(dominio)}`);
+  if (!x) return { token, contaInformada: Boolean(c.accountId), leituraDeZonas: "indisponivel", zonaExiste: null, orientacao: "O Cloudflare não respondeu à leitura de zonas." };
+  if (x.status === 403) return { token, contaInformada: Boolean(c.accountId), leituraDeZonas: "sem_permissao", zonaExiste: null, orientacao: "Token válido, mas sem a permissão Zone > Zone > Read. Acrescente essa permissão." };
+  if (!x.j.success) return { token, contaInformada: Boolean(c.accountId), leituraDeZonas: "token_recusado", zonaExiste: null, orientacao: "Leitura de zonas recusada." };
+  const existe = ((x.j.result as unknown[]) ?? []).length > 0;
+  return { token, contaInformada: Boolean(c.accountId), leituraDeZonas: "ok", zonaExiste: existe,
+    orientacao: !c.accountId ? "Token aceito. Informe também o account_id no cofre para o sistema não depender de descoberta automática da conta." : existe ? "Token aceito e a zona já existe. Troque este token por outro restrito apenas à zona (permissões Zone Read e DNS Edit)." : "Token aceito. Falta criar a zona (botão Criar zona no Cloudflare)." };
+}
+
 // ───────────── leitura pública (somente leitura) ─────────────
 export const leitorPublicoReal: LeitorPublico = {
   async dns(nome, tipo) {
@@ -227,21 +243,15 @@ const REGIOES: Record<string, { mx: [string, string, string]; spf: string }> = {
   in: { mx: ["mx.zoho.in", "mx2.zoho.in", "mx3.zoho.in"], spf: "zoho.in" },
   "com.au": { mx: ["mx.zoho.com.au", "mx2.zoho.com.au", "mx3.zoho.com.au"], spf: "zoho.com.au" },
   jp: { mx: ["mx.zoho.jp", "mx2.zoho.jp", "mx3.zoho.jp"], spf: "zoho.jp" },
-  sa: { mx: ["mx.zohocloud.ca", "mx2.zohocloud.ca", "mx3.zohocloud.ca"], spf: "zohocloud.ca" },
+  sa: { mx: ["mx.zoho.sa", "mx2.zoho.sa", "mx3.zoho.sa"], spf: "zoho.sa" },
   ca: { mx: ["mx.zohocloud.ca", "mx2.zohocloud.ca", "mx3.zohocloud.ca"], spf: "zohocloud.ca" },
 };
 export interface RegiaoZoho { codigo: string; confirmada: boolean }
-/** Região só é "confirmada" quando o Zoho responde 200 para a organização no endereço dessa região. */
+/** Região só é "confirmada" quando o Zoho responde 200 para a organização no endereço de ALGUMA região (todas são sondadas). */
 export async function regiaoZohoEfetiva(sonda?: () => Promise<boolean>): Promise<RegiaoZoho> {
-  const confirmada = sonda ? await sonda() : await (async () => {
-    try {
-      const r = (await db.execute(sql`SELECT dados->>'zoho_org_id' AS o, dados->>'zoho_admin_token' AS t FROM registrador_credenciais WHERE registrador='zoho'`)).rows[0] as { o?: string; t?: string } | undefined;
-      if (!r?.o || !r?.t) return false;
-      const x = await fetch(`https://mail.zoho.com/api/organization/${encodeURIComponent(r.o)}`, { headers: { Authorization: `Zoho-oauthtoken ${r.t}` }, signal: AbortSignal.timeout(15000) });
-      return x.status === 200;
-    } catch { return false; }
-  })();
-  return { codigo: "com", confirmada };
+  if (sonda) return { codigo: "com", confirmada: await sonda() };
+  const d = await descobrirRegiaoZoho();
+  return { codigo: d.regiao ?? "com", confirmada: d.regiao !== null };
 }
 
 export function planejarRegistrosZoho(dominio: string, regiao: RegiaoZoho): RegistroDns[] {
@@ -339,6 +349,12 @@ export async function aplicarRegistrosDns(p: { dominioId: number; porta?: PortaC
 }
 
 // ───────────── Painel de pré-migração ─────────────
+const PAPEIS = [
+  { sistema: "Registro.br", papel: "Titularidade do domínio (continua sendo o registro oficial)" },
+  { sistema: "Cloudflare", papel: "Somente DNS: a lista de endereços do domínio. Não guarda caixas de e-mail." },
+  { sistema: "Zoho Mail", papel: "As caixas de e-mail e aliases" },
+  { sistema: "CAM (Central de Atendimento)", papel: "Atendimento: lê os e-mails recebidos, classifica por departamento e responde pela identidade do departamento" },
+];
 export async function painelPreMigracao(dominioId: number, deps: { porta?: PortaCloudflare; leitor?: LeitorPublico; regiao?: RegiaoZoho } = {}) {
   await garantirDnsMigracao();
   const porta = deps.porta ?? portaCloudflareReal; const leitor = deps.leitor ?? leitorPublicoReal;
@@ -355,7 +371,8 @@ export async function painelPreMigracao(dominioId: number, deps: { porta?: Porta
     if (z.ok) { zona = z.valor; if (zona) { const l = await porta.listarRegistros(zona.id); if (l.ok) registrosNaZona = l.valor; else erroZona = l.detalhe; } } else erroZona = z.detalhe;
   }
   const zdb = zonaDb.rows[0] as { zone_id: string; status: string; name_servers: string[] } | undefined;
-  const regiao = deps.regiao ?? await regiaoZohoEfetiva();
+  const diagZoho = deps.regiao ? null : await descobrirRegiaoZoho();
+  const regiao: RegiaoZoho = deps.regiao ?? { codigo: diagZoho!.regiao ?? "com", confirmada: diagZoho!.regiao !== null };
   const credZoho = ((await db.execute(sql`SELECT (dados ? 'zoho_org_id') AND (dados ? 'zoho_admin_token') AS ok FROM registrador_credenciais WHERE registrador='zoho'`)).rows[0] as { ok?: boolean } | undefined)?.ok === true;
   const planejados = planejarRegistrosZoho(esc.dominio, regiao).map((r) => {
     const conflito = atual.registros.filter((a) => a.nome === r.nome && a.grupo === r.grupo && !mesmo(a, r));
@@ -391,7 +408,19 @@ export async function painelPreMigracao(dominioId: number, deps: { porta?: Porta
     { ordem: 10, etapa: "Caixas atendimento/financeiro/ouvidoria e aliases documentos/agendamento/administrativo criados", dono: "sistema", estado: nCaixas >= 6 ? "concluida" : d.zoho_verificado ? "pendente" : "bloqueada", bloqueadaPor: d.zoho_verificado ? undefined : "dominio_nao_verificado_no_zoho" },
     { ordem: 11, etapa: "Teste real de entrada e saída de e-mail", dono: "titular", estado: "pendente" },
   ];
-  return { ok: true as const, etapas, servidoresDeNomesDoCloudflare: nsCf, trocaDeServidoresLiberada: !dsAtivo && nsCf.length > 0 && !delegado, dominio: esc.dominio, dominioId, empresaId: esc.empresaId,
+  const evid: Record<number, string> = {
+    1: `Estado do token no cofre: ${token}`, 2: zona || zdb ? `Zona ${(zona?.status ?? zdb?.status)}` : "Nenhuma zona criada", 3: `${registrosNaZona?.length ?? 0} registros na zona`,
+    4: rdap ? `RDAP do Registro.br: DS ${dsAtivo ? "ATIVO" : "ausente"}` : "RDAP do Registro.br não consultado", 5: `Servidores no Registro.br: ${nsAtuais.join(", ") || "não consultado"}`,
+    6: `Região Zoho ${regiao.confirmada ? regiao.codigo + " confirmada" : "não confirmada"}; credencial ${credZoho ? "presente" : "ausente"}`, 7: zz?.tem_codigo ? "Código emitido pelo Zoho" : "Zoho ainda não emitiu código",
+    8: `dominios.zoho_verificado=${d.zoho_verificado}`, 9: `MX ${zz?.mx_ok ?? "?"} / SPF ${zz?.spf_ok ?? "?"} / DKIM ${zz?.dkim_ok ?? "?"} (respostas do Zoho)`,
+    10: `${nCaixas} de 6 endereços criados (provado por resposta do Zoho)`, 11: "Nenhum teste real registrado",
+  };
+  const etapasComEvidencia = etapas.map((e) => ({ ...e, evidencia: evid[e.ordem] ?? "" }));
+  const diagCf = deps.porta ? null : await diagnosticarTokenCloudflare(esc.dominio);
+  const preparados = deptos.filter((x) => (x as { endereco: string | null }).endereco).length;
+  return { ok: true as const, etapas: etapasComEvidencia, papeis: PAPEIS, diagnosticoCloudflare: diagCf, diagnosticoZoho: diagZoho,
+    vinculo: { empresaId: esc.empresaId, dominioVinculadoAEmpresa: true, departamentosEsperados: 6, departamentosComEnderecoPreparado: preparados, departamentosCriadosNoZoho: nCaixas },
+    servidoresDeNomesDoCloudflare: nsCf, trocaDeServidoresLiberada: !dsAtivo && nsCf.length > 0 && !delegado, dominio: esc.dominio, dominioId, empresaId: esc.empresaId,
     registro: { registrador: d.registrador, expiraEm: rdap?.expiracao ?? d.expira_em, status: rdap?.status ?? null, permanece: "O domínio continua registrado no Registro.br; só o provedor de DNS muda" },
     dnsAtual: { registros: atual.registros, falhasDeConsulta: atual.falhas, nameserversNoRegistro: rdap?.nameservers ?? null, provedorAtual: d.dns_provider },
     dnssec: { ativo: rdap?.dnssecAtivo ?? null, ds: rdap?.ds ?? [], aviso: rdap?.dnssecAtivo ? "DS ativo: remover no Registro.br antes de trocar os servidores de nomes, senão o domínio falha na validação" : null },
