@@ -150,3 +150,50 @@ describe("webhook de assinatura — estados verificáveis", () => {
     expect((await status(sol)).status).toBe("ENVIADO");
   });
 });
+
+describe("webhook de assinatura — conclusão só com confirmação no provedor autenticado", () => {
+  const consultas: string[] = [];
+  const respostaDoProvedor = (corpo: Record<string, unknown> | null, http = 200) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      consultas.push(String(url));
+      if (String(url).includes("signed.pdf")) return new Response(Buffer.from("%PDF-sintetico"), { status: 200 });
+      return new Response(JSON.stringify(corpo ?? {}), { status: http });
+    }));
+  };
+  beforeEach(() => { consultas.length = 0; process.env["ZAPSIGN_API_TOKEN"] = "token-sintetico"; });
+  afterAll(() => { delete process.env["ZAPSIGN_API_TOKEN"]; vi.unstubAllGlobals(); });
+
+  it("aceita o segredo também em Authorization: Bearer (formato real de header da ZapSign)", async () => {
+    respostaDoProvedor({ status: "signed", signed_file: "https://x/signed.pdf", signers: [] });
+    const sol = await criarSolicitacao("DOC-BEARER");
+    const r = await enviar({ token: "DOC-BEARER", event_type: "doc_signed", last_update_at: "t1" }, { authorization: `Bearer ${SEGREDO}` });
+    expect(r.unauthorized).toBeUndefined();
+    expect((await status(sol)).status).toBe("CONCLUIDO");
+  });
+
+  it("evento 'assinado' mas o provedor diz pendente: NÃO conclui e registra o motivo", async () => {
+    respostaDoProvedor({ status: "pending", signers: [] });
+    const sol = await criarSolicitacao("DOC-FALSO");
+    const r = await enviar({ token: "DOC-FALSO", event_type: "doc_signed", last_update_at: "t1" });
+    expect(r.naoConfirmado).toBe(true);
+    expect((await status(sol)).status).toBe("ENVIADO");
+    expect((await evento(r.eventoId)).erro_processamento).toMatch(/provedor_nao_confirma_assinatura/);
+  });
+
+  it("provedor recusa a consulta (token inválido): resposta transitória, solicitação intacta", async () => {
+    respostaDoProvedor({}, 401);
+    const sol = await criarSolicitacao("DOC-SEM-ACESSO");
+    const r = await enviar({ token: "DOC-SEM-ACESSO", event_type: "doc_signed", last_update_at: "t1" });
+    expect(r.transient).toBe(true);
+    expect((await status(sol)).status).toBe("ENVIADO");
+  });
+
+  it("a confirmação é uma LEITURA (GET), nunca cria nem reenvia documento", async () => {
+    respostaDoProvedor({ status: "signed", signed_file: "https://x/signed.pdf", signers: [] });
+    await criarSolicitacao("DOC-LEITURA");
+    await enviar({ token: "DOC-LEITURA", event_type: "doc_signed", last_update_at: "t1" });
+    const chamadas = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    expect(chamadas.length).toBeGreaterThan(0);
+    for (const c of chamadas) expect((c[1] as RequestInit | undefined)?.method ?? "GET").toBe("GET");
+  });
+});

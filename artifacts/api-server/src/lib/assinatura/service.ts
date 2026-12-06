@@ -43,11 +43,12 @@ import type {
 let _tokenCarregado = false;
 export async function ensureZapsignTokenLoaded(): Promise<void> {
   if (_tokenCarregado) return;
-  _tokenCarregado = true;
-  if (process.env["ZAPSIGN_API_TOKEN"] || process.env["ZAPSIGN_TOKEN"]) return;
+  if (process.env["ZAPSIGN_API_TOKEN"] || process.env["ZAPSIGN_TOKEN"]) { _tokenCarregado = true; return; }
   try {
     const tok = await getSecret("zapsign.token");
-    if (tok && tok.trim()) process.env["ZAPSIGN_API_TOKEN"] = tok.trim();
+    // So marca como carregado quando o cofre realmente entregou o token:
+    // falha ou cofre vazio sera tentado de novo na proxima chamada.
+    if (tok && tok.trim()) { process.env["ZAPSIGN_API_TOKEN"] = tok.trim(); _tokenCarregado = true; }
   } catch (e) {
     logger.warn({ err: (e as Error).message }, "[assinatura] falha ao ler token do cofre");
   }
@@ -420,7 +421,10 @@ export interface WebhookResultado {
   unauthorized?: boolean;
   /** Evento relevante cujo envelope não pertence a nenhuma solicitação nossa. */
   semSolicitacao?: boolean;
+  /** Evento de assinatura recebido, mas o provedor autenticado nao confirma o documento como assinado. */
+  naoConfirmado?: boolean;
 }
+type StatusDocumentoConfirmado = string;
 
 export async function receberWebhook(
   provedor: ProvedorCodigo,
@@ -552,6 +556,32 @@ export async function receberWebhook(
       const sol = await acharSolicitacaoPorEnvelope(evento.envelopeId);
       if (!sol) envelopeSemSolicitacao = true;
       if (sol) {
+        // O evento so AVISA. A conclusao exige confirmacao no provedor autenticado:
+        // o segredo do webhook prova a origem da chamada, nao o estado do documento.
+        if (adapter.isConfigured()) {
+          let confirmado: StatusDocumentoConfirmado;
+          try {
+            confirmado = (await adapter.getDocumentStatus(evento.envelopeId)).status;
+          } catch (confErr) {
+            await db.update(assinaturaWebhookEventosTable)
+              .set({ erroProcessamento: "confirmacao_provedor_falhou: " + (confErr as Error).message })
+              .where(eq(assinaturaWebhookEventosTable.id, eventoId));
+            return { ok: false, eventoId, duplicado: false, transient: true };
+          }
+          if (confirmado !== "CONCLUIDO") {
+            await db.update(assinaturaWebhookEventosTable)
+              .set({ solicitacaoId: sol.id, erroProcessamento: `provedor_nao_confirma_assinatura (estado: ${confirmado})` })
+              .where(eq(assinaturaWebhookEventosTable.id, eventoId));
+            logger.warn({ solicitacaoId: sol.id, confirmado }, "[assinatura] evento de assinatura nao confirmado no provedor; solicitacao mantida");
+            return { ok: true, eventoId, duplicado: false, naoConfirmado: true };
+          }
+        } else if (process.env["NODE_ENV"] === "production") {
+          // Producao fail-closed: sem token nao ha como confirmar.
+          await db.update(assinaturaWebhookEventosTable)
+            .set({ erroProcessamento: "token_ausente_nao_confirma_assinatura" })
+            .where(eq(assinaturaWebhookEventosTable.id, eventoId));
+          return { ok: false, eventoId, duplicado: false, transient: true };
+        }
         const pdf = await adapter.downloadSignedArtifact(evento.envelopeId);
         const hashAssinado = createHash("sha256").update(pdf).digest("hex");
 

@@ -3,6 +3,7 @@ import { Router, type IRouter } from "express";
 import clinicalDemonstrationsRouter from "./clinical-demonstrations";
 import healthRouter from "./health";
 import assinaturasFallbackRouter from "./assinaturas-fallback";
+import zapsignDiagnosticoRouter from "./zapsign-diagnostico";
 import clientsRouter from "./clients";
 import avaliacoesCorporaisRouter from "./avaliacoes-corporais";
 import antropometriaFigurasRouter from "./antropometria-figuras";
@@ -266,6 +267,7 @@ router.use(collaboratorGuard);
 
 router.use(healthRouter);
 router.use(assinaturasFallbackRouter);
+router.use(zapsignDiagnosticoRouter);
 router.use(evolutionRouter);
 router.use(evolutionAccountsRouter);
 router.use(evolutionAccountsLegacyRouter);

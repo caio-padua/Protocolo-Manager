@@ -258,6 +258,42 @@ function authModeToZapsign(mode: AuthMode): string {
   }
 }
 
+export type EstadoToken = "ausente" | "valido" | "invalido" | "acesso_negado" | "indisponivel";
+export interface ResultadoVerificacaoToken { estado: EstadoToken; http: number | null; detalhe: string }
+export interface ResultadoConsultaDocumento {
+  http: number | null; status: string | null; erro?: string;
+  assinantes?: number; assinantesAssinados?: number; temArquivoAssinado?: boolean;
+}
+export interface AmbienteZapsign {
+  endereco: string; tipo: "producao" | "sandbox" | "personalizado";
+  servidorDeProducao: boolean; escritaBloqueada: boolean; alerta: string | null;
+}
+
+/** Puro: classifica o endereco da ZapSign e decide se escrita/convites devem ser bloqueados. */
+export function classificarAmbienteZapsign(baseUrl: string, servidorDeProducao: boolean): AmbienteZapsign {
+  let host = "";
+  try { host = new URL(baseUrl).host.toLowerCase(); } catch { host = baseUrl; }
+  const tipo = host === "api.zapsign.com.br" ? "producao" : host === "sandbox.api.zapsign.com.br" ? "sandbox" : "personalizado";
+  const escritaBloqueada = tipo === "producao" && !servidorDeProducao;
+  const alerta = escritaBloqueada
+    ? "Este servidor nao e de producao, mas o endereco da ZapSign aponta para PRODUCAO. Escritas e convites estao bloqueados; leituras seguem liberadas."
+    : tipo === "sandbox" && servidorDeProducao
+      ? "Servidor de producao usando o SANDBOX da ZapSign: documentos nao terao validade."
+      : null;
+  return { endereco: host, tipo, servidorDeProducao, escritaBloqueada, alerta };
+}
+
+/** Mapa puro: estado da ZapSign -> o que a nossa solicitacao deveria estar. */
+export function interpretarEstadoZapsign(statusZapsign: string | null): "CONCLUIDO" | "REJEITADO" | "EXPIRADO" | "ENVIADO" | "DESCONHECIDO" {
+  switch (statusZapsign) {
+    case "signed": return "CONCLUIDO";
+    case "refused": return "REJEITADO";
+    case "expired": return "EXPIRADO";
+    case "pending": return "ENVIADO";
+    default: return "DESCONHECIDO";
+  }
+}
+
 export class ZapsignAdapter extends BaseMockableAdapter {
   readonly codigo: ProvedorCodigo = "zapsign";
 
@@ -284,10 +320,71 @@ export class ZapsignAdapter extends BaseMockableAdapter {
    * Em producao, usa api.zapsign.com.br. Override possivel via ZAPSIGN_BASE_URL.
    */
   private get baseUrl() {
-    if (process.env["ZAPSIGN_BASE_URL"]) return process.env["ZAPSIGN_BASE_URL"];
+    if (process.env["ZAPSIGN_BASE_URL"]) return process.env["ZAPSIGN_BASE_URL"].replace(/\/+$/, "");
     return process.env["NODE_ENV"] === "production"
       ? "https://api.zapsign.com.br"
       : "https://sandbox.api.zapsign.com.br";
+  }
+
+  /** Diagnostico do endpoint (sem segredo): qual ambiente da ZapSign esta sendo usado. */
+  get ambiente(): AmbienteZapsign {
+    return classificarAmbienteZapsign(this.baseUrl, process.env["NODE_ENV"] === "production");
+  }
+
+  /**
+   * Trava de ESCRITA: um servidor que nao e de producao nunca cria envelope,
+   * nem pede reentrega, na ZapSign de producao (enviaria convites reais).
+   * Leituras continuam permitidas.
+   */
+  private exigirEscritaSegura(): void {
+    const a = this.ambiente;
+    if (a.escritaBloqueada) {
+      throw new Error(
+        "ZapSign: escrita bloqueada. Este servidor nao e de producao e o endereco da ZapSign aponta para PRODUCAO " +
+          "(convites reais seriam enviados). Remova ZAPSIGN_BASE_URL do desenvolvimento ou use o sandbox.",
+      );
+    }
+  }
+
+  /** Leitura autenticada simples (lista 1 documento) para provar que o token funciona. Nunca cria nada. */
+  async verificarToken(): Promise<ResultadoVerificacaoToken> {
+    const tok = this.token;
+    if (!tok) return { estado: "ausente", http: null, detalhe: "Nenhum token da ZapSign no cofre nem no ambiente." };
+    try {
+      const r = await fetch(`${this.baseUrl}/api/v1/docs/?page=1`, {
+        headers: { Authorization: `Bearer ${tok}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (r.ok) return { estado: "valido", http: r.status, detalhe: "A ZapSign aceitou o token (consulta somente leitura)." };
+      if (r.status === 401) return { estado: "invalido", http: r.status, detalhe: "A ZapSign nao reconhece o token (401)." };
+      if (r.status === 403) return { estado: "acesso_negado", http: r.status, detalhe: "Token recusado neste ambiente ou plano sem acesso a API (403)." };
+      return { estado: "indisponivel", http: r.status, detalhe: `Resposta inesperada da ZapSign (HTTP ${r.status}).` };
+    } catch (e) {
+      return { estado: "indisponivel", http: null, detalhe: `Sem resposta da ZapSign: ${(e as Error).message}` };
+    }
+  }
+
+  /** Consulta somente leitura de um documento. Nunca altera nada na ZapSign. */
+  async consultarDocumentoLeitura(envelopeId: string): Promise<ResultadoConsultaDocumento> {
+    const tok = this.token;
+    if (!tok) return { http: null, status: null, erro: "token_ausente" };
+    try {
+      const r = await fetch(`${this.baseUrl}/api/v1/docs/${encodeURIComponent(envelopeId)}/`, {
+        headers: { Authorization: `Bearer ${tok}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!r.ok) return { http: r.status, status: null, erro: `http_${r.status}` };
+      const d = (await r.json()) as { status?: string; signers?: Array<{ status?: string }>; signed_file?: string | null };
+      return {
+        http: r.status,
+        status: d.status ?? null,
+        assinantes: (d.signers ?? []).length,
+        assinantesAssinados: (d.signers ?? []).filter((x) => x.status === "signed").length,
+        temArquivoAssinado: Boolean(d.signed_file),
+      };
+    } catch (e) {
+      return { http: null, status: null, erro: `rede: ${(e as Error).message}` };
+    }
   }
 
   /** Nome corporativo apresentado no envelope ZapSign. */
@@ -338,6 +435,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
   }
 
   protected async createReal(payload: PayloadEnvelope): Promise<ResultadoEnvio> {
+    this.exigirEscritaSegura();
     // PDF base64: prioridade pra payload.pdfBase64 (PDF cru); fallback gera
     // PDF minimo a partir do conteudoHtml (ZapSign nao aceita HTML direto).
     const base64_pdf = payload.pdfBase64 || Buffer.from(payload.conteudoHtml).toString("base64");
@@ -392,6 +490,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
     const r = await fetch(`${this.baseUrl}/api/v1/docs/${envelopeId}/`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
+    if (!r.ok) throw new Error(`ZapSign: consulta do documento falhou (HTTP ${r.status})`);
     const data = (await r.json()) as {
       status?: string;
       signed_file?: string;
@@ -413,6 +512,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
     const r = await fetch(`${this.baseUrl}/api/v1/docs/${envelopeId}/`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
+    if (!r.ok) throw new Error(`ZapSign: consulta do documento falhou (HTTP ${r.status})`);
     const data = (await r.json()) as { signed_file?: string };
     if (!data.signed_file) throw new Error("ZapSign: PDF assinado indisponivel");
     const r2 = await fetch(data.signed_file);
@@ -426,6 +526,7 @@ export class ZapsignAdapter extends BaseMockableAdapter {
    */
   protected async reentregarWebhookReal(envelopeId: string): Promise<ResultadoReentregaWebhook> {
     try {
+      this.exigirEscritaSegura();
       const r = await fetch(`${this.baseUrl}/api/v1/docs/${envelopeId}/resend-webhooks/`, {
         method: "POST",
         headers: {
@@ -453,16 +554,38 @@ export class ZapsignAdapter extends BaseMockableAdapter {
   }
 
   /**
-   * ZapSign nao tem HMAC nativo no webhook — autenticacao via header customizado
-   * configurado no painel ZapSign: "x-paxter-secret: <ZAPSIGN_WEBHOOK_SECRET>".
-   * Comparacao timingSafeEqual literal (sem hash do body).
+   * ZapSign NAO assina o corpo (sem HMAC). O recurso real e: ao cadastrar o webhook
+   * (painel ou POST /api/v1/user/company/webhook/) da para definir HEADERS
+   * personalizados que a ZapSign devolve a cada chamada. O segredo vai num desses
+   * headers: `x-paxter-secret: <segredo>` ou `Authorization: Bearer <segredo>`.
+   * Este segredo e DO RECEPTOR e nunca pode ser o token da API da ZapSign.
    */
   signatureHeaderName(): string { return "x-paxter-secret"; }
 
+  /** Valor apresentado pela ZapSign: header proprio ou Authorization Bearer. */
+  extrairSegredoApresentado(headers: Record<string, string | string[] | undefined>): string | undefined {
+    const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+    const proprio = um(headers["x-paxter-secret"]);
+    if (proprio) return proprio;
+    const auth = um(headers["authorization"]);
+    const m = auth?.match(/^Bearer\s+(.+)$/i);
+    return m?.[1]?.trim();
+  }
+
+  async handleWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<EventoWebhook> {
+    const base = await super.handleWebhook(rawBody, headers);
+    if (base.signatureValid) return base;
+    // Segundo formato de header (Authorization: Bearer) — mesmo segredo, mesma comparacao.
+    const apresentado = this.extrairSegredoApresentado(headers);
+    if (apresentado && this.webhookSecret && this.validateWebhookSignature(rawBody, apresentado, this.webhookSecret)) {
+      return { ...base, signatureValid: true };
+    }
+    return base;
+  }
+
   /**
-   * Compara o header `x-paxter-secret` contra ZAPSIGN_WEBHOOK_SECRET (atual)
-   * E ZAPSIGN_WEBHOOK_SECRET_NEXT (proximo) — qualquer match valida.
-   * Suporte a dois segredos simultaneos destrava rotacao sem downtime.
+   * Compara o segredo apresentado contra ZAPSIGN_WEBHOOK_SECRET (atual) E
+   * ZAPSIGN_WEBHOOK_SECRET_NEXT (proximo) — qualquer match valida (rotacao sem downtime).
    */
   protected validateWebhookSignature(_rawBody: Buffer, sigStr: string, _secret: string): boolean {
     const candidates = [

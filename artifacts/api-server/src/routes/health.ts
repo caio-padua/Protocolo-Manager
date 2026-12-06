@@ -14,6 +14,7 @@ import { isDriveConnected } from "../lib/google-drive";
 import { isGmailConnected } from "../lib/google-gmail";
 import { verifyClinicAccount } from "../lib/google-calendar";
 import { getSecret } from "../lib/secure-settings";
+import { verificarTokenZapsign } from "../lib/assinatura/zapsign-diagnostico";
 
 const router: IRouter = Router();
 
@@ -85,11 +86,14 @@ async function checkAsaas(): Promise<StatusVal> {
 
 async function checkZapSign(): Promise<StatusVal> {
   try {
-    const token = await getSecret("zapsign.apiToken");
+    // Chave canonica do cofre: zapsign.token (a mesma usada pelo adaptador e pela tela).
+    const token = await getSecret("zapsign.token");
     if (!token) return "nao_configurado";
-    return "conectado";
+    // Prova por leitura (sem criar nem enviar envelope) que a ZapSign aceita o token.
+    const v = await verificarTokenZapsign();
+    return v.estado === "valido" ? "conectado" : "erro";
   } catch {
-    return "nao_configurado";
+    return "erro";
   }
 }
 

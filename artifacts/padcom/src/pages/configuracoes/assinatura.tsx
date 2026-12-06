@@ -1,6 +1,7 @@
 import { PenTool } from "lucide-react";
 import { ConsoleShell, ExplainRow } from "@/pages/comunicacao/_shared";
 import { IntegrationVaultCard } from "@/components/integrations/IntegrationVault";
+import { ZapsignDiagnosticoPainel } from "./ZapsignDiagnosticoPainel";
 
 // Assinatura Eletronica (ZapSign) — Padrao 18 via motor unico. O token de acesso
 // fica cifrado no cofre; a tela so mostra a mascara e revela sob o olho.
@@ -28,6 +29,7 @@ export default function ConfigAssinatura() {
             </>
           }
         />
+        <ZapsignDiagnosticoPainel />
       </section>
     </ConsoleShell>
   );
