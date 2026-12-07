@@ -242,6 +242,83 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
     }
   );
 
+  for (const viewport of [
+    { name: "desktop", width: 1280, height: 900 },
+    { name: "celular", width: 390, height: 844 },
+  ]) {
+    for (const outcome of ["sucesso", "504", "rede"] as const) {
+      test(`fim da geração (${viewport.name}, ${outcome}): remove aviso e spinner`, async ({ page, context }) => {
+        await page.setViewportSize(viewport);
+        // A resposta só é liberada após provar o estado pendente. Isso evita
+        // depender de um delay fixo que pode terminar antes das asserções.
+        let releaseResponse!: () => void;
+        const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve; });
+        await page.route("**/api/dieta/emitir-pdf", async (route) => {
+          await responseGate;
+          if (outcome === "rede") {
+            await route.abort("failed");
+          } else if (outcome === "504") {
+            await route.fulfill({
+              status: 504,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "Tempo limite ao gerar o plano nutricional." }),
+            });
+          } else {
+            await route.fulfill({
+              status: 200,
+              contentType: "application/pdf",
+              headers: { "X-Dieta-Plan-Id": "77" },
+              body: MINIMAL_PDF_BYTES,
+            });
+          }
+        });
+
+        await page.goto("/dieta");
+        await expect(page.getByText("Órgão Dieta")).toBeVisible();
+        await page.getByLabel("Peso (kg)").fill("75");
+        await page.getByLabel("Altura (cm)").fill("175");
+        await page.getByLabel("Idade", { exact: true }).fill("35");
+        await page.locator("button", { hasText: /Selecionar cliente/i }).click();
+        await page.getByText("Ana Silva").first().click();
+
+        const banner = page.getByText("Gerando plano nutricional com IA — pode levar até 2 minutos.", { exact: true });
+        const idleButton = page.getByRole("button", { name: "Gerar e Emitir Plano", exact: true });
+        const pendingButton = page.getByRole("button", { name: "Gerando plano…", exact: true });
+        await expect(banner).toHaveCount(0);
+        await expect(idleButton.locator("svg.animate-spin")).toHaveCount(0);
+        await expect(idleButton).toBeEnabled();
+
+        const popupPromise = context.waitForEvent("page");
+        await idleButton.click();
+        const popup = await popupPromise;
+        try {
+          expect(popup.url()).toBe("about:blank");
+          await expect(banner).toBeVisible();
+          await expect(pendingButton).toBeDisabled();
+          await expect(pendingButton.locator("svg.animate-spin")).toBeVisible();
+        } finally {
+          releaseResponse();
+        }
+
+        if (outcome === "sucesso") {
+          await popup.waitForURL(/^blob:/);
+          await expect(page.getByText("PDF gerado!", { exact: true })).toBeVisible();
+        } else {
+          await expect(page.getByText("Não foi possível emitir", { exact: true })).toBeVisible();
+          if (outcome === "504") {
+            await expect(page.getByText("Tempo limite ao gerar o plano nutricional.", { exact: true })).toBeVisible();
+          }
+          await expect.poll(() => popup.isClosed()).toBe(true);
+        }
+        await expect(banner).toHaveCount(0);
+        await expect(pendingButton).toHaveCount(0);
+        await expect(idleButton).toBeEnabled();
+        await expect(idleButton.locator("svg.animate-spin")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /Confirmar envio/i })).toHaveCount(0);
+      });
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Task #244 — popup bloqueado: o painel deve mostrar nome correto + kcal
   // ---------------------------------------------------------------------------
