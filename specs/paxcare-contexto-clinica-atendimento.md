@@ -17,6 +17,10 @@ Se não houver identificação inequívoca, perguntar à pessoa antes de consult
 8. Aplicar o comportamento aos canais de e-mail, WhatsApp e Telegram, com aprovação humana antes de envio no teste autorizado.
 9. Distinguir aceitação pelo provedor de comprovação de entrega.
 10. Preservar a mensagem original, o histórico e os endereços de departamento; restituir a configuração temporária ao final da jornada autorizada.
+11. Exibir as clínicas cadastradas em linhas separadas, cada uma com número, símbolo e Cadastro Nacional da Pessoa Jurídica, sem inventar dados ausentes.
+12. Aceitar número da lista apresentada, nome ou apelido cadastrado, inclusive a forma «clínica» seguida do nome; colisões exigem nova pergunta.
+13. Cadastrar a pergunta e suas variações na Central de Atendimento de Mensagens; as alternativas devem vir dos dados de cada cliente, nunca de uma lista fixa.
+14. O funil deve ser determinístico e funcionar sem inteligência artificial.
 
 ## Dependências e riscos encontrados
 
