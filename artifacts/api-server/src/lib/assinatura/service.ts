@@ -28,6 +28,7 @@ import { sendTelegram } from "../telegram";
 import { sendGmailMessage } from "../google-gmail";
 import { uploadFileToDrive } from "../google-drive";
 import { getAdapter } from "./adapters";
+import { lerMedicoSignatario } from "./medico-signatario";
 import { htmlParaPdfBase64 } from "./htmlParaPdf";
 import { uploadPdfAssinado, readPdfAssinado } from "./objectStorage";
 import type {
@@ -216,9 +217,7 @@ export async function enviarAssinatura(
     },
   ];
   if (exigeMedico) {
-    const medNome = process.env["MEDICO_NOME"];
-    const medCpf = process.env["MEDICO_CPF"];
-    const medEmail = process.env["MEDICO_EMAIL"];
+    const { nome: medNome, cpf: medCpf, email: medEmail } = await lerMedicoSignatario();
     if (medNome && medCpf) {
       signatarios.push({
         papel: "MEDICO",
@@ -228,7 +227,7 @@ export async function enviarAssinatura(
         ordem: 2,
       });
     } else {
-      logger.warn("[assinatura] incluirMedico pedido mas MEDICO_NOME/MEDICO_CPF ausentes — seguindo só com paciente");
+      logger.warn("[assinatura] médico sem nome/CPF no cofre — seguindo só com paciente; consulte a saúde dos cadernos");
     }
   }
   for (const extra of input.signatariosExtras || []) {

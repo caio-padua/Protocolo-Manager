@@ -9,11 +9,35 @@ export interface AssinaturasFallbackConfirmacao {
   confirmar: boolean;
 }
 
+export type MedicoSignatarioSaudeEstado =
+  (typeof MedicoSignatarioSaudeEstado)[keyof typeof MedicoSignatarioSaudeEstado];
+
+export const MedicoSignatarioSaudeEstado = {
+  configurado: "configurado",
+  incompleto: "incompleto",
+  indisponivel: "indisponivel",
+} as const;
+
+export type MedicoSignatarioSaudeCamposAusentesItem =
+  (typeof MedicoSignatarioSaudeCamposAusentesItem)[keyof typeof MedicoSignatarioSaudeCamposAusentesItem];
+
+export const MedicoSignatarioSaudeCamposAusentesItem = {
+  Nome: "Nome",
+  CPF: "CPF",
+  "E-mail": "E-mail",
+} as const;
+
+export interface MedicoSignatarioSaude {
+  estado: MedicoSignatarioSaudeEstado;
+  camposAusentes: MedicoSignatarioSaudeCamposAusentesItem[];
+}
+
 export interface AssinaturasFallbackSaude {
   /** @minimum 0 */
   aguardandoReenvioReal: number;
   /** @minimum 0 */
   bloqueados: number;
+  medicoSignatario?: MedicoSignatarioSaude;
 }
 
 export type AssinaturasFallbackResultado = AssinaturasFallbackSaude & {

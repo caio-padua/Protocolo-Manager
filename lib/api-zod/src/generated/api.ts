@@ -21,6 +21,12 @@ export const GetAssinaturasFallbackSaudeResponse = zod.object({
   bloqueados: zod
     .number()
     .min(getAssinaturasFallbackSaudeResponseBloqueadosMin),
+  medicoSignatario: zod
+    .object({
+      estado: zod.enum(["configurado", "incompleto", "indisponivel"]),
+      camposAusentes: zod.array(zod.enum(["Nome", "CPF", "E-mail"])),
+    })
+    .optional(),
 });
 
 /**
@@ -42,6 +48,12 @@ export const ReenviarAssinaturasFallbackResponse = zod
     bloqueados: zod
       .number()
       .min(reenviarAssinaturasFallbackResponseOneBloqueadosMin),
+    medicoSignatario: zod
+      .object({
+        estado: zod.enum(["configurado", "incompleto", "indisponivel"]),
+        camposAusentes: zod.array(zod.enum(["Nome", "CPF", "E-mail"])),
+      })
+      .optional(),
   })
   .and(
     zod.object({

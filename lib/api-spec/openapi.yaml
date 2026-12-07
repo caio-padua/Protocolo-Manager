@@ -4415,6 +4415,20 @@ components:
       properties:
         aguardandoReenvioReal: { type: integer, minimum: 0 }
         bloqueados: { type: integer, minimum: 0 }
+        medicoSignatario:
+          $ref: "#/components/schemas/MedicoSignatarioSaude"
+    MedicoSignatarioSaude:
+      type: object
+      required: [estado, camposAusentes]
+      properties:
+        estado:
+          type: string
+          enum: [configurado, incompleto, indisponivel]
+        camposAusentes:
+          type: array
+          items:
+            type: string
+            enum: [Nome, CPF, E-mail]
     AssinaturasFallbackResultado:
       allOf:
         - $ref: "#/components/schemas/AssinaturasFallbackSaude"

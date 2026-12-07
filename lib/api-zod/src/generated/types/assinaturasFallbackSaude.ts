@@ -5,10 +5,12 @@
  * PADCOM — Sistema de Gestão de Protocolos Injetáveis
  * OpenAPI spec version: 0.1.0
  */
+import type { MedicoSignatarioSaude } from "./medicoSignatarioSaude";
 
 export interface AssinaturasFallbackSaude {
   /** @minimum 0 */
   aguardandoReenvioReal: number;
   /** @minimum 0 */
   bloqueados: number;
+  medicoSignatario?: MedicoSignatarioSaude;
 }

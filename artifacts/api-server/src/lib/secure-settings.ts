@@ -59,6 +59,9 @@ const ENV_FALLBACK: Record<string, string> = {
   "asaas.webhookToken": "ASAAS_WEBHOOK_TOKEN",
   "certificate.password": "CERT_PASSWORD",
   "zapsign.token": "ZAPSIGN_TOKEN",
+  "zapsign.medicoNome": "MEDICO_NOME",
+  "zapsign.medicoCpf": "MEDICO_CPF",
+  "zapsign.medicoEmail": "MEDICO_EMAIL",
   "stripe.secretKey": "STRIPE_SECRET_KEY",
   "twilio.accountSid": "TWILIO_ACCOUNT_SID",
   "twilio.authToken": "TWILIO_AUTH_TOKEN",
@@ -183,6 +186,8 @@ export async function hydrateEnvFromVault(
   const alvos = keys ?? Object.keys(ENV_FALLBACK);
   const hidratadas: string[] = [];
   for (const key of alvos) {
+    // Identidade pessoal é resolvida por operação; não reter no ambiente.
+    if (key.startsWith("zapsign.medico")) continue;
     const envName = ENV_FALLBACK[key];
     if (!envName) continue;
     try {

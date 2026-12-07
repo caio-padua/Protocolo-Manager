@@ -58,6 +58,15 @@ export function AssinaturasFallbackSaude() {
   return (
     <section className="panel-3d-sub rounded-[6px] p-4 space-y-3" aria-label="Saúde dos cadernos ZapSign">
       <h3 className="font-bold text-sm">ZapSign — saúde dos cadernos</h3>
+      <div className="concave-3d rounded-[6px] p-3 text-sm" role={saude?.medicoSignatario?.estado === "incompleto" || saude?.medicoSignatario?.estado === "indisponivel" ? "alert" : "status"}>
+        <p className="font-bold">Médico signatário</p>
+        {!saude?.medicoSignatario ? <p>Configuração não verificada.</p>
+          : saude.medicoSignatario.estado === "indisponivel" ? <p className="text-destructive dark:text-amber-300">Não foi possível verificar o médico no cofre. A coassinatura não está confirmada.</p>
+          : saude.medicoSignatario.estado === "incompleto" ? <>
+            <p className="text-destructive dark:text-amber-300">Configuração incompleta: {saude.medicoSignatario.camposAusentes.join(", ")}.</p>
+            <p>Preencha os dados do médico na integração ZapSign. Sem nome e CPF, os novos cadernos seguem apenas com o cliente; sem e-mail, o médico fica sem esse canal de contato.</p>
+          </> : <p>Dados configurados para incluir o médico como segundo signatário nos novos cadernos que exigem coassinatura.</p>}
+      </div>
       <div className="concave-3d rounded-[6px] p-3">
         <p>Aguardando reenvio real: <Numeral>{saude?.aguardandoReenvioReal ?? "Não verificado"}</Numeral></p>
         <p className="text-sm text-muted-foreground">Exigem conferência: <Numeral>{saude?.bloqueados ?? "Não verificado"}</Numeral></p>
