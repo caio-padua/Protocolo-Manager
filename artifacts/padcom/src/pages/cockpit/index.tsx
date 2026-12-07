@@ -3,6 +3,7 @@ import { collabAuthHeaders } from "@/lib/collab-auth";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
 import {
@@ -196,6 +197,8 @@ export default function Cockpit() {
       return r.json();
     },
   });
+  const temCanalEntrega = dto?.cliente.id === clienteId &&
+    Boolean(dto.cliente.telefone?.trim() || dto.cliente.email?.trim());
 
   const emitir = useMutation<EmitirResp>({
     mutationFn: async () => {
@@ -648,17 +651,30 @@ export default function Cockpit() {
                         {c.status}
                       </span>
                       {reenviavel && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 gap-1 px-2 text-xs"
-                          style={{ color: GOLD_FORTE }}
-                          disabled={reenviar.isPending}
-                          onClick={() => reenviar.mutate(c.id)}
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          Reenviar
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span
+                              className="inline-flex"
+                              tabIndex={!temCanalEntrega ? 0 : undefined}
+                              aria-label={!temCanalEntrega ? "Paciente sem canal de entrega" : undefined}
+                            >
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-xs"
+                                style={{ color: GOLD_FORTE }}
+                                disabled={!temCanalEntrega || reenviar.isPending}
+                                onClick={() => reenviar.mutate(c.id)}
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                Reenviar
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          {!temCanalEntrega && (
+                            <TooltipContent>Paciente sem canal de entrega</TooltipContent>
+                          )}
+                        </Tooltip>
                       )}
                     </div>
                   </li>

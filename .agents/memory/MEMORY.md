@@ -123,7 +123,6 @@
 - **Rascunhos clínicos** — [revalidação transitória](rascunho-revalidacao-transitoria.md) · [recuperação e emissão incerta](rascunhos-clinicos-recuperacao.md).
 - [Envio clínico com resultado incerto](envio-clinico-resultado-incerto.md) — reservas não expiram nem autorizam repetição automática; resposta perdida exige conferência, não nova chave.
 - [Fixtures de autenticação do colaborador](colaborador-auth-test-fixtures.md) — testes protegidos precisam simular sessão ativa completa e cada validação de autenticação executada na rota.
-- [Comercialização multiempresa](comercializacao-multiempresa.md) — finalidade comercial exige isolamento real; correção local não certifica o sistema inteiro para várias clínicas.
 - [Pedido médico do cliente](pedido-medico-cliente.md) — cliente pede e paga; destino = médico habitual com certificado vigente, senão responsável técnico; sem preço = 503; reembolso é humano.
 - [Receituário V2 pagina em vez de recusar](receituario-pdf-paginacao.md) — limite de 1 página causava 500 genérico na emissão; usar ensureSpace/newPage; erro real só no log.
 - [Modelo clínico PAXMED padrão](modelo-clinico-paxmed-padrao.md) — decisão: cabeçalho azul e rodapé PAXMED sem ativação; faixa do certificado na parte inferior.
