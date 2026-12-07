@@ -33,6 +33,36 @@ matriz de fornecedores, por um interruptor "Substâncias | Insumos".
 - Evidência: sete testes de navegador aprovados com dados e transporte sintéticos; inclui visibilidade de Editar em 548 pixels após rolagem horizontal, abertura do formulário, título, três painéis e busca preservada após recolher.
 - Conferência de tipos aprovada; imagens sintéticas de monitor e celular conferidas. Captura da rota real confirmou título e painel de substâncias; a sessão anônima não permite validar gravação real de insumos.
 
+## Padrão visual único de cadastro — pedido do titular em 06/12/2026
+- Substâncias e insumos passam a compartilhar os mesmos componentes de cartão de registro, cabeçalho de edição, seção e rodapé de ações.
+- Insumos deixam a tabela horizontal como lista principal: os dados existentes permanecem visíveis em cartões, com nome, categoria, resumo em cinco posições e ações à direita, como nas substâncias.
+- Seções da edição têm um único acabamento navy/ouro, sem anéis de cores diferentes, ampliação ao foco ou mistura de painéis arredondados.
+- Mesmas alturas de campos, espaçamentos e grade adaptável; no celular o nome e os dados podem quebrar sem ocultar os botões.
+- Não adicionar campos clínicos fictícios a insumos; não remover campos, ações ou consultas das substâncias.
+- Manter criação, edição, cancelamento, erros, rascunhos, recálculo, versão e invalidação das consultas.
+- Riscos: perda de campo ao reorganizar (verificar todos os controles); regressão no envio (testes do corpo enviado); extrapolação horizontal (capturas e testes em 390 e 804 pixels); informações históricas confundidas com editáveis (preservar avisos).
+- Limites: nenhuma mudança em banco, autenticação, contratos, custos, estoque ou emissão clínica.
+
+### Evidências da padronização
+- Dez testes de navegador aprovados em 42,8 segundos, com transporte interceptado exclusivamente pelo teste e dados sintéticos rotulados.
+- Incluem edição completa dos insumos, dois sentidos do cálculo comercial, cancelamento, troca de registro, concorrência, oferta incompleta, Matriz no celular e painéis recolhíveis.
+- Novo teste de paridade compara acabamento de todas as dez seções das substâncias com as seções dos insumos, altura dos campos e componente de cartão compartilhado.
+- Gravação sintética da substância preservou dose, via, duração, preço e estoque no corpo enviado; composição manteve o contrato separado existente.
+- Ambos os editores conferidos em 548 e 390 pixels, sem extrapolação horizontal; novos cadastros e cancelamento também verificados.
+- Verificação de tipos do frontend e geração da versão compilada aprovadas; compilação em 34,14 segundos, com avisos de mapas de fonte preexistentes.
+- Rota real `/substances` capturada; sessão anônima recebeu recusa de autenticação nas consultas protegidas, sem contorno da proteção.
+- Limite explícito: gravação autenticada no banco real não executada; estes testes de gravação provam a interação e o conteúdo das requisições, não persistência real.
+
+## Correção após rejeição visual do titular — 06/12/2026
+- A entrega anterior não recebeu aceite: componentes compartilhados não comprovaram aderência ao desenho dos últimos cadastros.
+- Fonte de desenvolvimento conferida por leitura: vitamina K1 tem dose padrão “10 MG / 1 ML”, mas concentração, volume e apresentação separados estão nulos; não inferir estes dados silenciosamente nem alterar dose clínica.
+- Reutilizar PlacaTitulo e TrilhoAbas existentes; mesma ordem Identificação → Apresentação → Informações → Fornecedores nos dois editores.
+- Uma área por vez; seções e rascunhos continuam montados, com rodapé de salvar estável.
+- Substâncias: fonte de apresentação consultada por rota autenticada com seleção explícita quando houver várias; preenchimento do cadastro somente por ação humana e salvamento posterior, sem tocar dose padrão, posologia ou protocolos.
+- Ofertas: uma tabela por apresentação, sem cartão dentro de cartão e sem repetir os mesmos fornecedores em dois blocos de edição.
+- Preservar autenticação, cancelamento de consulta, troca de sessão, erros explícitos e rótulo de fonte histórica.
+- Testar a alternância de abas, retenção de rascunho, seleção de fonte, ausência de alterações automáticas e dados da vitamina K1 reproduzidos sinteticamente.
+
 ## Regras
 1. Sem tela nova: o cadastro é um painel horizontal (Minimizar/Maximizar) na tela de Substâncias; a cotação é um interruptor na tela da Matriz de fornecedores.
 2. Marca (fabricante do produto) e fornecedor (quem vende) são conceitos distintos. Marcas ficam em `insumo_marcas` (até 4 por insumo); fornecedores são os de `fornecedores_cadastrados`.
@@ -49,3 +79,17 @@ matriz de fornecedores, por um interruptor "Substâncias | Insumos".
 | Preço fictício lido como real | Marca "DADO DE TESTE" na tela e coluna `sintetico` | Captura de tela |
 | Semente duplica | Chave única por nome | Rodar duas vezes e contar |
 | Colunas vazias na matriz de substâncias | Filtro por fonte INSUMOS-TESTE sem oferta | Contagem de colunas antes/depois |
+
+## Evidência da correção visual — 06/12/2026
+
+- Interface: quatro abas iguais na ordem prevista, BarraGrupo nas duas listas, filtros compartilhados, PlacaTitulo nas seções; rodapé com posição estável ao trocar abas.
+- Edição permanece aberta e preserva o rascunho ao clicar novamente em Editar.
+- Consulta de apresentações e ofertas preserva a autenticação existente; erro de acesso não é apresentado como catálogo vazio.
+- Adoção da fonte é explícita, não grava sozinha, não muda dose padrão, posologia ou protocolos e não deduz quantidade por embalagem.
+- O campo legado em miligramas recebe apenas dose simples em miligramas compatível; não converte unidades nem transforma combinação de ativos em um valor numérico.
+- Comando `pnpm exec playwright test e2e/insumos-edicao.spec.ts --workers=1 --max-failures=1`: treze testes aprovados com respostas interceptadas e dados exclusivamente sintéticos.
+- Comando `pnpm --filter @workspace/padcom exec vitest run src/lib/protocol-substance-selection.test.ts src/pages/procedimentos/sugestao-produto.test.ts`: dezenove testes aprovados.
+- Verificação de tipos da interface e compilação da interface aprovadas; nenhuma verificação do servidor inteiro foi inferida desses resultados.
+- Capturas conferidas de ambas as listas, edição em painel estreito e celular, seleção de fonte e tabela de ofertas; arquivos locais em `test-results/`.
+- Captura da rota real `/substances` abriu a estrutura nova; a consulta de fornecedores retornou ausência de sessão na captura anônima.
+- Limites: não foi executada gravação real de catálogo, migração de campos vazios ou homologação autenticada na sessão do titular; revisão independente não executada nesta rodada; não houve publicação.

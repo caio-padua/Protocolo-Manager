@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Coins } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import { CatalogoSecao } from "./CatalogoLayout";
 import { Valor, Numeral } from "@/components/numeral/Numeral";
 
 export type Celula = { fornecedorId: number; custoUnitarioCentavos: number; custoEmbalagemCentavos: number; quantidadeEmbalagem: number };
@@ -33,11 +34,9 @@ export function ValoresPorFornecedor({ substanceId }: { substanceId: number }) {
   const linhas = (q.data?.linhas ?? []).filter((l) => l.substanciaId === substanceId);
 
   return (
-    <section className="panel-3d-sub p-4" data-testid={`valores-fornecedor-${substanceId}`} aria-label="Valores por fornecedor">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="bevel-3d inline-flex items-center gap-2 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-primary">
-          <Coins className="h-4 w-4" aria-hidden="true" /> Valores por fornecedor
-        </div>
+    <CatalogoSecao icon={Coins} titulo="Valores por fornecedor" descricao="Consulta de preços; a edição das ofertas permanece na Matriz de fornecedores.">
+      <div data-testid={`valores-fornecedor-${substanceId}`} aria-label="Valores por fornecedor">
+      <div className="mb-3 flex justify-end">
         <Link href="/matriz-fornecedores" className="text-[10px] font-black uppercase tracking-widest text-primary underline">
           Abrir a Matriz
         </Link>
@@ -92,6 +91,7 @@ export function ValoresPorFornecedor({ substanceId }: { substanceId: number }) {
           })}
         </div>
       )}
-    </section>
+      </div>
+    </CatalogoSecao>
   );
 }

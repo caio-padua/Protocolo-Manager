@@ -17,8 +17,8 @@ import { collabAuthHeaders } from "@/lib/collab-auth";
 import { BODY_SYSTEM_LABELS, barColorForScore, CATEGORY_METERS, CATEGORY_METER_ORDER } from "./shared";
 import { VariantesSubstanciaConsulta } from "./VariantesSubstanciaConsulta";
 import { LimitesEstoqueSubstancia } from "./LimitesEstoqueSubstancia";
-import { ValoresPorFornecedor } from "./ValoresPorFornecedor";
 import { GerenciarCategorias, Quadrado, useCategorias } from "../matriz-fornecedores/Categorias";
+import { CatalogoAbas, CatalogoEditorCabecalho, CatalogoRodape, CatalogoSecao, type GrupoCatalogo } from "./CatalogoLayout";
 
 const NULLABLE_TEXT = "";
 
@@ -78,10 +78,9 @@ function SectionCard({
   icon: Icon,
   title,
   subtitle,
-  active,
   onActivate,
-  accent,
   children,
+  grupo = "informacoes",
 }: {
   icon: typeof Star;
   title: string;
@@ -90,35 +89,9 @@ function SectionCard({
   onActivate: () => void;
   accent?: { bg: string; text: string; band: string; ring: string };
   children: React.ReactNode;
+  grupo?: GrupoCatalogo;
 }) {
-  const a = accent ?? {
-    bg: "bg-primary/10",
-    text: "text-primary",
-    band: "bg-primary/5",
-    ring: "ring-primary/60 border-primary/40 shadow-primary/10",
-  };
-  return (
-    <section
-      onMouseDown={onActivate}
-      onFocusCapture={onActivate}
-      className={`rounded-xl border bg-card overflow-hidden transition-all duration-300 ${
-        active
-          ? `ring-2 ${a.ring} shadow-lg scale-[1.005]`
-          : "border-border hover:border-primary/20 hover:shadow-sm"
-      }`}
-    >
-      <header className={`flex items-start gap-3 px-4 py-3 border-b ${active ? a.band : "bg-muted/40"}`}>
-        <div className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${a.bg}`}>
-          <Icon className={`h-5 w-5 ${a.text}`} />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold uppercase tracking-wider leading-tight">{title}</h3>
-          <p className="text-xs text-muted-foreground leading-snug mt-0.5">{subtitle}</p>
-        </div>
-      </header>
-      <div className="p-4">{children}</div>
-    </section>
-  );
+  return <CatalogoSecao icon={Icon} titulo={title} descricao={subtitle} onActivate={onActivate} grupo={grupo}>{children}</CatalogoSecao>;
 }
 
 function EditableStars({ value, onChange }: { value: number; onChange: (n: number) => void }) {
@@ -552,34 +525,22 @@ export function SubstanceEditForm({
   const go = (id: string) => () => setActiveSection(id);
 
   return (
-    <div className="border-t pt-5 px-6 pb-6 animate-in fade-in slide-in-from-top-2 duration-300">
-      <div className="flex items-center gap-3 mb-4">
-        <div
-          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-          style={{ backgroundColor: form.color ?? substance.color ?? "#16284a" }}
-        >
-          <Beaker className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-base font-bold leading-tight truncate">
-            {form.name || substance.name || "Editar substância"}
-          </h3>
-          <p className="text-xs text-muted-foreground leading-snug">
-            Tudo que você ajustar aqui entra no informativo do cliente e no RASP.
-          </p>
-        </div>
-      </div>
+    <div className="catalogo-editor" data-testid="form-substancia">
+      <CatalogoEditorCabecalho icon={Beaker} titulo="Editar substância"
+        descricao={form.name || substance.name || "Cadastro da substância"} />
 
+      <CatalogoAbas>
       <div className="space-y-4">
             {/* 1 — IDENTIFICACAO */}
             <SectionCard
               icon={Beaker}
               title="Identificação"
+              grupo="identificacao"
               subtitle="Nome, cor, categoria e como a substância é aplicada."
               active={is("ident")}
               onActivate={go("ident")}
             >
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 catalogo-grade">
                 <Field label="Nome">
                   <Input value={form.name ?? ""} onChange={(e) => setField("name", e.target.value)} />
                 </Field>
@@ -649,31 +610,44 @@ export function SubstanceEditForm({
               </div>
             </SectionCard>
 
+            <VariantesSubstanciaConsulta substanceId={substance.id} modo="apresentacao" onAplicar={(v) => {
+              const volume = v.volumeMl === null ? NaN : Number(v.volumeMl);
+              setForm((anterior) => ({
+                ...anterior,
+                ...(/^\s*\d+(?:[.,]\d+)?\s*mg\s*$/i.test(v.doseTotal) ? { concentrationMg: v.doseTotal } : {}),
+                ...(v.forma.trim() ? { presentationUnit: v.forma } : {}),
+                ...(Number.isFinite(volume) && volume > 0 ? { volumeAmpola: `${v.volumeMl} mL`, ampouleVolumeMl: volume } : {}),
+              }));
+            }} />
+
             {/* 2 — POSOLOGIA & LOGISTICA */}
             <SectionCard
               icon={Syringe}
               title="Posologia & Logística"
+              grupo="apresentacao"
               subtitle="Dose, intervalo entre sessões, duração e tempo até o resultado."
               active={is("posologia")}
               onActivate={go("posologia")}
               accent={{ bg: "bg-sky-500/10", text: "text-sky-600", band: "bg-sky-500/5", ring: "ring-sky-400/60 border-sky-300/50 shadow-sky-500/10" }}
             >
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <Field label="Concentração legada (mg)">
+              <div className="catalogo-grade grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <Field label="Dose da apresentação (registro anterior)">
                   <Input
-                    placeholder="ex.: 500mg"
+                    aria-label="Dose da apresentação"
+                    placeholder="Não informada no cadastro"
                     value={form.concentrationMg ?? ""}
                     onChange={(e) => setField("concentrationMg", e.target.value)}
                   />
                 </Field>
                 <Field label="Volume legado da ampola">
                   <Input
-                    placeholder="ex.: 10mL"
+                    aria-label="Volume registrado"
+                    placeholder="Não informado no cadastro"
                     value={form.volumeAmpola ?? ""}
                     onChange={(e) => setField("volumeAmpola", e.target.value)}
                   />
                 </Field>
-                <div className="col-span-2 sm:col-span-3 rounded-lg border border-amber-300/50 bg-amber-50/50 dark:bg-amber-950/20 p-3">
+                <div className="col-span-2 sm:col-span-3 concave-3d p-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider">É um blend?</p>
@@ -744,6 +718,7 @@ export function SubstanceEditForm({
             <SectionCard
               icon={Droplet}
               title="Composição do Blend"
+              grupo="apresentacao"
                subtitle="Cada ativo deve ter sua própria linha, dose e unidade. O texto antigo fica preservado abaixo."
               active={is("composicao")}
               onActivate={go("composicao")}
@@ -761,7 +736,6 @@ export function SubstanceEditForm({
                     placeholder="Preservada para conferência; prefira as linhas estruturadas."
                   />
                 </Field>
-                <ValoresPorFornecedor substanceId={substance.id} />
               </div>
             </SectionCard>
 
@@ -860,16 +834,17 @@ export function SubstanceEditForm({
             </SectionCard>
           </div>
 
-      <VariantesSubstanciaConsulta key={substance.id} substanceId={substance.id} />
+      <VariantesSubstanciaConsulta key={substance.id} substanceId={substance.id} modo="ofertas" />
+      </CatalogoAbas>
       {saveError && <p role="alert" className="mt-4 text-sm font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
-      <div className="mt-5 flex flex-row justify-end gap-2 border-t pt-4">
-        <Button variant="outline" onClick={onClose} disabled={update.isPending || isSaving}>
+      <CatalogoRodape>
+        <Button className="btn-3d-soft" variant="outline" onClick={onClose} disabled={update.isPending || isSaving}>
           Cancelar
         </Button>
-        <Button onClick={onSave} disabled={update.isPending || isSaving}>
+        <Button className="btn-3d" onClick={onSave} disabled={update.isPending || isSaving}>
           {update.isPending || isSaving ? "Salvando..." : "Salvar alterações"}
         </Button>
-      </div>
+      </CatalogoRodape>
     </div>
   );
 }

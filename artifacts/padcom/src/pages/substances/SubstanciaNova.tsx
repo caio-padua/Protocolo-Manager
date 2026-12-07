@@ -4,6 +4,7 @@ import { useCreateSubstance, getListSubstancesQueryKey } from "@workspace/api-cl
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CatalogoEditorCabecalho, CatalogoRodape, CatalogoSecao } from "./CatalogoLayout";
 
 const PROCEDIMENTOS = [
   { v: "iv", t: "Endovenosa (EV)" }, { v: "im", t: "Intramuscular (IM)" },
@@ -39,16 +40,10 @@ export function SubstanciaNova({ categorias, onClose, onCriada }: {
   };
 
   return (
-    <section className="panel-3d p-4 sm:p-5" aria-label="Nova substância" data-testid="form-nova-substancia">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="bevel-3d inline-flex items-center gap-2 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-primary">
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nova substância
-        </div>
-        <Button type="button" variant="outline" size="icon" className="btn-3d-soft h-9 w-9" aria-label="Fechar" onClick={onClose} disabled={criar.isPending}>
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <section className="catalogo-editor" aria-label="Nova substância" data-testid="form-nova-substancia">
+      <CatalogoEditorCabecalho icon={Plus} titulo="Nova substância" descricao="Cadastro inicial; os dados clínicos complementares continuam disponíveis em Editar." />
+      <CatalogoSecao icon={Plus} titulo="Identificação" descricao="Nome, categoria, cor e via de aplicação.">
+      <div className="catalogo-grade grid gap-3 sm:grid-cols-2">
         <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nome *
           <Input className="field-engraved mt-1 min-h-11" value={name} onChange={(e) => setName(e.target.value)} data-testid="input-nova-substancia-nome" />
         </label>
@@ -65,13 +60,14 @@ export function SubstanciaNova({ categorias, onClose, onCriada }: {
           <input type="color" className="mt-1 block h-11 w-full cursor-pointer border border-input bg-transparent" value={color} onChange={(e) => setColor(e.target.value)} />
         </label>
       </div>
+      </CatalogoSecao>
       {erro && <p className="mt-3 text-sm text-amber-700" role="alert">{erro}</p>}
-      <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <CatalogoRodape>
         <Button type="button" variant="outline" className="btn-3d-soft min-h-11" onClick={onClose} disabled={criar.isPending}>Cancelar</Button>
         <Button type="button" className="btn-3d min-h-11" onClick={salvar} disabled={criar.isPending} data-testid="button-salvar-nova-substancia">
           {criar.isPending ? "Salvando…" : "Cadastrar"}
         </Button>
-      </div>
+      </CatalogoRodape>
     </section>
   );
 }

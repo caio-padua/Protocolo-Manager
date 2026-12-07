@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useListSubstances, getListSubstancesQueryKey } from "@workspace/api-client-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
-import { CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +19,8 @@ import { FornecedoresPainel } from "./FornecedoresPainel";
 import { InsumosPainel } from "./InsumosPainel";
 import { SubstanciaNova } from "./SubstanciaNova";
 import { ValoresPorFornecedor } from "./ValoresPorFornecedor";
+import { CatalogoCategorias, CatalogoRegistro } from "./CatalogoLayout";
+import { BarraGrupo } from "@/components/ui/barra-grupo";
 
 function BenefitItem({ icon: Icon, label, value, color }: {
   icon: typeof Heart;
@@ -43,8 +44,9 @@ export default function Substances() {
   const { data: substances, isLoading } = useListSubstances();
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [filtroCategoria, setFiltroCategoria] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const cardRefs = useRef<Record<number, HTMLElement | null>>({});
   const qc = useQueryClient();
   const [criando, setCriando] = useState(false);
   const [mostrarInativas, setMostrarInativas] = useState(false);
@@ -87,13 +89,10 @@ export default function Substances() {
   // Ao abrir, rola a tela ate o card em edicao.
   const openEdit = (substance: any) => {
     setExpanded(null);
-    const willOpen = editingId !== substance.id;
-    setEditingId(willOpen ? substance.id : null);
-    if (willOpen) {
+    setEditingId(substance.id);
       requestAnimationFrame(() =>
-        cardRefs.current[substance.id]?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        (cardRefs.current[substance.id]?.querySelector('[data-testid="form-substancia"]') ?? cardRefs.current[substance.id])?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
-    }
   };
   const toggleDetails = (substance: any) => {
     setEditingId(null);
@@ -102,8 +101,10 @@ export default function Substances() {
 
   const q = query.trim().toLowerCase();
   const inativas = (substances ?? []).filter((s: any) => s.disponivel === false).length;
+  const categoriasLista = [...new Set((substances ?? []).map((s) => s.categoryType || s.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const filtered = (substances ?? []).filter((s: any) => {
     if (!mostrarInativas && s.disponivel === false) return false;
+    if (filtroCategoria !== null && (s.categoryType || s.category) !== filtroCategoria) return false;
     if (!q) return true;
     return [s.name, s.category, s.categoryType, s.composicao]
       .filter(Boolean)
@@ -127,19 +128,18 @@ export default function Substances() {
 
       <section className="panel-3d overflow-hidden" aria-label="Substâncias" data-testid="painel-substancias">
         <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
-          <div className="bevel-3d inline-flex min-w-0 items-center gap-2 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary">
-            <Beaker className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Substâncias <span className="font-bold normal-case tracking-normal text-muted-foreground">· {substances?.length ?? 0} itens{inativas ? ` · ${inativas} desativadas` : ""}</span></span>
-          </div>
-          <button type="button" className="btn-3d-soft inline-flex min-h-10 min-w-[132px] shrink-0 items-center justify-center gap-2 px-3 text-xs font-black uppercase tracking-widest"
-            aria-expanded={painelAberto} aria-controls="conteudo-painel-substancias" onClick={alternarPainel} data-testid="button-toggle-painel-substancias">
-            {painelAberto ? <><ChevronUp className="h-4 w-4" /> Minimizar</> : <><ChevronDown className="h-4 w-4" /> Maximizar</>}
-          </button>
+          <BarraGrupo titulo="Substâncias" aberto={painelAberto} onAlternar={alternarPainel} testIdControle="button-toggle-painel-substancias" />
         </div>
         <div id="conteudo-painel-substancias" hidden={!painelAberto} className="border-t p-3 sm:p-4 space-y-4">
+          <div className="catalogo-ferramentas">
           <Button type="button" className="btn-3d min-h-11 gap-2" onClick={() => setCriando(true)} disabled={criando} data-testid="button-nova-substancia">
             <Plus className="h-4 w-4" aria-hidden="true" /> Nova substância
           </Button>
+          <div className="relative min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Buscar por nome, categoria ou composição..." value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9 field-engraved min-h-11" />
+          </div>
+          </div>
       {criando && (
         <SubstanciaNova
           categorias={Array.from(new Set((substances ?? []).map((x: any) => x.category).filter(Boolean))) as string[]}
@@ -155,19 +155,11 @@ export default function Substances() {
         </div>
       )}
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nome, categoria ou composição..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-9 field-engraved"
-        />
-      </div>
       <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground cursor-pointer w-fit">
         <input type="checkbox" checked={mostrarInativas} onChange={(e) => setMostrarInativas(e.target.checked)} className="h-4 w-4 accent-[#16284a]" data-testid="checkbox-mostrar-desativadas" />
         Mostrar desativadas
       </label>
+      <CatalogoCategorias categorias={categoriasLista} selecionada={filtroCategoria} onEscolher={setFiltroCategoria} rotulo="Categorias de substâncias" />
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -199,33 +191,14 @@ export default function Substances() {
              const hasBlend = Boolean(substance.isBlend) || structuredComponents.length > 0;
 
             return (
-              <div
+              <CatalogoRegistro
                 key={substance.id}
-                ref={(el) => { cardRefs.current[substance.id] = el; }}
-                className={`panel-3d overflow-hidden transition-all duration-300 scroll-mt-4`}
-                style={{
-                  borderLeftWidth: "5px",
-                  borderLeftColor: substance.color,
-                }}
-              >
-                <div className="flex items-start">
-                  <div
-                    className="cursor-pointer flex-1 min-w-0 neon-hover"
-                    onClick={() => toggleDetails(substance)}
-                  >
-                    <CardHeader className="pb-2">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-start">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-3 mb-1">
-                            <div
-                              className="bevel-3d w-10 h-10 flex items-center justify-center text-white flex-shrink-0"
-                              style={{ backgroundColor: substance.color }}
-                            >
-                              <CatIcon className="h-5 w-5" />
-                            </div>
-                            <div>
-                              <p className="text-xl font-black uppercase tracking-tight text-foreground">{substance.name}</p>
-                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                registroRef={(el) => { cardRefs.current[substance.id] = el; }}
+                testId={`registro-substancia-${substance.id}`}
+                nome={substance.name}
+                icon={CatIcon}
+                onDetalhes={() => toggleDetails(substance)}
+                etiquetas={<>
                                 <span className={`concave-3d px-2 py-0.5 text-[9px] font-black uppercase tracking-widest ${catStyle.text}`}>
                                   {substance.categoryType || substance.category}
                                 </span>
@@ -249,11 +222,8 @@ export default function Substances() {
                                     {substance.ampouleVolumeMl ? ` · ${substance.ampouleVolumeMl} mL` : ""}
                                   </span>
                                 )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                </>}
+                destaque={<>
                           {substance.starRating != null && (
                             <div className="flex items-center gap-0.5">
                               {Array.from({ length: 5 }).map((_, i) => (
@@ -268,57 +238,16 @@ export default function Substances() {
                               ))}
                             </div>
                           )}
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                          </Button>
-                        </div>
-                      </div>
-                    </CardHeader>
-
-                    <CardContent className="pt-0 pb-3">
-                      {substance.description && (
-                        <p className={`text-sm text-muted-foreground ${isOpen ? "" : "line-clamp-2"}`}>
-                          {substance.description}
-                        </p>
-                      )}
-
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-3 concave-3d p-3">
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-1">Valor Ampola</span>
-                          <span className="screen-3d px-2 py-0.5 text-sm font-black text-primary tabular-nums">
-                            {substance.pricePerUnit > 0
-                              ? `R$ ${Number(substance.pricePerUnit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
-                              : "—"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-1">Dose Padrão</span>
-                          <span className="font-black text-sm">{substance.defaultDose || "—"}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-1">Intervalo</span>
-                          <span className="font-black text-sm">{substance.intervalDays ? `${substance.intervalDays} dias` : "—"}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-1 flex items-center gap-0.5"><Clock className="h-3 w-3" />Duração</span>
-                          <span className="font-black text-sm">{substance.durationMinutes == null ? "—" : new Intl.NumberFormat("pt-BR").format(substance.durationMinutes)} min</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-1">Estoque</span>
-                          <div className="flex items-center gap-1 font-black text-sm">
-                            {substance.stockQuantity <= 10 && (
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                            )}
-                            <span className={substance.stockQuantity <= 10 ? "text-amber-600" : ""}>
-                              {substance.stockQuantity} {substance.stockUnit || "un."}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </div>
-
-                  <div className="p-3 flex flex-col gap-2">
+                </>}
+                descricao={substance.description}
+                indicadores={[
+                  { rotulo: "Valor ampola", valor: substance.pricePerUnit > 0 ? `R$ ${Number(substance.pricePerUnit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—" },
+                  { rotulo: "Dose padrão", valor: substance.defaultDose || "—" },
+                  { rotulo: "Intervalo", valor: substance.intervalDays ? `${substance.intervalDays} dias` : "—" },
+                  { rotulo: "Duração", valor: substance.durationMinutes == null ? "—" : `${new Intl.NumberFormat("pt-BR").format(substance.durationMinutes)} min` },
+                  { rotulo: "Estoque", valor: <span className={substance.stockQuantity <= 10 ? "text-amber-600" : ""}>{substance.stockQuantity <= 10 && <AlertTriangle className="inline h-3.5 w-3.5 mr-1" />}{substance.stockQuantity} {substance.stockUnit || "un."}</span> },
+                ]}
+                acoes={<>
                     <Button
                       className="btn-3d-soft"
                       size="sm"
@@ -327,11 +256,7 @@ export default function Substances() {
                       aria-controls={`subs-edit-${substance.id}`}
                       onClick={() => openEdit(substance)}
                     >
-                      {isEditing ? (
-                        <><ChevronUp className="h-3.5 w-3.5 mr-1.5" /> Fechar</>
-                      ) : (
-                        <><Pencil className="h-3.5 w-3.5 mr-1.5" /> Editar</>
-                      )}
+                      Editar
                     </Button>
                     <Button
                       className="btn-3d-soft"
@@ -342,10 +267,10 @@ export default function Substances() {
                       disabled={salvandoAtivo}
                       data-testid={`button-ativar-substancia-${substance.id}`}
                     >
-                      <Power className="h-3.5 w-3.5 mr-1.5" /> {substance.disponivel === false ? "Reativar" : "Desativar"}
+                      {substance.disponivel === false ? "Reativar" : "Desativar"}
                     </Button>
-                  </div>
-                </div>
+                </>}
+              >
 
                 {confirmandoId === substance.id && (
                   <div className="concave-3d mx-3 mb-3 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between" role="alert" data-testid={`confirmar-substancia-${substance.id}`}>
@@ -458,7 +383,7 @@ export default function Substances() {
                     </div>
                   </div>
                 )}
-              </div>
+              </CatalogoRegistro>
             );
           })}
         </div>
