@@ -60,7 +60,7 @@ export function DocumentEditor({ value, onChange }: EditorProps) {
 
   // Sincroniza quando o conteúdo muda por fora (ex.: seleção de template).
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (value !== editor.getHTML()) {
       editor.commands.setContent(value || "", { emitUpdate: false });
     }

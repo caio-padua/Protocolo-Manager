@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tituloProprio } from "@/lib/utils";
 import { useGetESignatureSettings } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ import { DocumentEditor } from "./Editor";
 import {
   listarClientes,
   listarTimeline,
+   listarSolicitacoesEntrega,
+   reenviarCaderno,
   listarTemplates,
   salvarTemplate,
   enviarParaAssinatura,
@@ -62,7 +65,7 @@ function statusVisual(status: string): { label: string; cls: string; icon: typeo
   const s = status.toUpperCase();
   if (s === "ASSINADO" || s === "CONCLUIDO")
     return { label: "ASSINADO", cls: "bg-emerald-500/15 text-emerald-700 border-emerald-500/40", icon: CheckCircle2 };
-  if (s === "RECUSADO" || s === "CANCELADO" || s === "EXPIRADO")
+  if (s === "REJEITADO" || s === "RECUSADO" || s === "CANCELADO" || s === "EXPIRADO")
     return { label: s, cls: "bg-red-500/15 text-red-700 border-red-500/40", icon: ShieldAlert };
   return { label: s || "ENVIADO", cls: "bg-amber-500/15 text-amber-700 border-amber-500/40", icon: Clock };
 }
@@ -89,20 +92,64 @@ export default function Cartorio() {
   const modoTeste = !settings.data?.tokenStatus?.isSet;
 
   // ---- Timeline ----
-  const [timeline, setTimeline] = useState<TimelineItem[]>([]);
-  const [timelineErro, setTimelineErro] = useState<string | null>(null);
-  const [carregandoTimeline, setCarregandoTimeline] = useState(true);
+  const [paciente, setPaciente] = useState<ClienteLite | null>(null);
+  const [filtroEntrega, setFiltroEntrega] = useState(false);
+  const queryClient = useQueryClient();
+  const reenvioPendente = useRef(false);
+  const [reenviandoId, setReenviandoId] = useState<number | null>(null);
+  const timelineQuery = useQuery<TimelineItem[], ApiError>({
+    queryKey: ["cartorio-timeline", paciente?.id ?? null, filtroEntrega],
+    queryFn: async () => {
+      if (filtroEntrega && paciente) {
+        const cadernos = await listarSolicitacoesEntrega(paciente.id);
+        return cadernos.map((c) => ({
+          ...c, pacienteId: paciente.id, pacienteNome: paciente.name, tipoDoc: "RAS",
+          provedorCodigo: null, envelopeId: null, concluidoEm: null,
+        }));
+      }
+      const itens = await listarTimeline(paciente?.id);
+      return filtroEntrega ? itens.filter((it) => it.escopo?.startsWith("RAS_FAP_ENTREGA")) : itens;
+    },
+    retry: false,
+  });
+  const timeline = timelineQuery.data ?? [];
+  const timelineErro = timelineQuery.error
+    ? timelineQuery.error.status === 401 ? "login" : "erro"
+    : null;
+  const carregandoTimeline = timelineQuery.isFetching;
 
   async function recarregarTimeline() {
-    setCarregandoTimeline(true);
-    setTimelineErro(null);
+    await queryClient.invalidateQueries({ queryKey: ["cartorio-timeline"] });
+  }
+
+  async function onReenviar(it: TimelineItem) {
+    if (reenvioPendente.current) return;
+    reenvioPendente.current = true;
+    setReenviandoId(it.id);
     try {
-      setTimeline(await listarTimeline());
+      const r = await reenviarCaderno(it.id);
+      toast({
+        title: r.mock ? "Reenvio em MODO TESTE (simulado)" : "Caderno reenviado para assinatura",
+        description: it.titulo || "Entrega de Protocolo",
+      });
+      await Promise.all([
+        recarregarTimeline(),
+        queryClient.invalidateQueries({ queryKey: ["cockpit-cadernos-entrega", it.pacienteId] }),
+        queryClient.invalidateQueries({ queryKey: ["cockpit-cartorio", it.pacienteId] }),
+      ]);
     } catch (e) {
       const err = e as ApiError;
-      setTimelineErro(err.status === 401 ? "login" : "erro");
+      toast({
+        title: "Não foi possível reenviar o caderno",
+        description: err.status === 401 ? "Entre como colaborador para reenviar."
+          : err.status === 409 ? "O status mudou. Recarregue a lista antes de continuar."
+          : err.code?.startsWith("paciente_sem_canal") ? "Cliente sem telefone nem e-mail cadastrado."
+          : "Confira o histórico antes de tentar novamente. O envio pode não ter sido confirmado.",
+        variant: "destructive",
+      });
     } finally {
-      setCarregandoTimeline(false);
+      reenvioPendente.current = false;
+      setReenviandoId(null);
     }
   }
 
@@ -117,7 +164,6 @@ export default function Cartorio() {
   }
 
   useEffect(() => {
-    void recarregarTimeline();
     void recarregarTemplates();
     void recarregarClausulas();
   }, []);
@@ -125,7 +171,6 @@ export default function Cartorio() {
   // ---- Seletor de paciente ----
   const [busca, setBusca] = useState("");
   const [clientes, setClientes] = useState<ClienteLite[]>([]);
-  const [paciente, setPaciente] = useState<ClienteLite | null>(null);
   const [buscando, setBuscando] = useState(false);
 
   useEffect(() => {
@@ -408,12 +453,29 @@ export default function Cartorio() {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-11 w-11"
               title="Recarregar"
+              aria-label="Recarregar documentos"
               onClick={() => void recarregarTimeline()}
             >
               <RefreshCw className="w-4 h-4" />
             </Button>
+          </div>
+
+          <div className="mb-3 space-y-2">
+            <p className="concave-3d px-3 py-2 text-sm" data-testid="cartorio-cliente-filtro">
+              {paciente ? `Documentos de ${paciente.name}` : "Documentos de todos os clientes"}
+            </p>
+            <div className="grid grid-cols-2 gap-3" aria-label="Filtro de documentos">
+              <Button type="button" variant="ghost" className={`${filtroEntrega ? "btn-3d-soft" : "concave-3d"} min-h-11 h-auto whitespace-normal text-foreground`}
+                aria-pressed={!filtroEntrega} onClick={() => setFiltroEntrega(false)}>
+                Todos os documentos
+              </Button>
+              <Button type="button" variant="ghost" className={`${filtroEntrega ? "concave-3d" : "btn-3d-soft"} min-h-11 h-auto whitespace-normal text-foreground`}
+                aria-pressed={filtroEntrega} onClick={() => setFiltroEntrega(true)}>
+                Entregas de Protocolo
+              </Button>
+            </div>
           </div>
 
           {carregandoTimeline ? (
@@ -430,7 +492,7 @@ export default function Cartorio() {
             <div className="concave-3d p-4 text-sm text-red-600">Falha ao carregar a linha do tempo.</div>
           ) : timeline.length === 0 ? (
             <div className="concave-3d p-4 text-sm text-muted-foreground">
-              Nenhum documento enviado ainda.
+              {filtroEntrega ? "Nenhum caderno de entrega encontrado." : "Nenhum documento enviado ainda."}
             </div>
           ) : (
             <ul className="space-y-2 overflow-y-auto pr-1" style={{ maxHeight: "calc(100vh - 280px)" }}>
@@ -459,6 +521,18 @@ export default function Cartorio() {
                     <div className="mt-0.5 flex items-center justify-between text-[12px] text-muted-foreground">
                       <span className="truncate">{it.pacienteNome || `Paciente #${it.pacienteId}`}</span>
                       <span>{fmtData(it.enviadoEm || it.criadoEm)}</span>
+                    </div>
+                    <div className="mt-2 flex min-h-11 items-center justify-between gap-2">
+                      <span className={`bevel-3d px-2 py-1 text-[11px] font-semibold ${it.escopo?.startsWith("RAS_FAP_ENTREGA") ? "" : "invisible"}`}>
+                        Entrega de Protocolo
+                      </span>
+                      <Button type="button" className={`btn-3d-soft min-h-11 shrink-0 ${
+                        it.escopo?.startsWith("RAS_FAP_ENTREGA") && ["REJEITADO", "EXPIRADO"].includes(it.status.toUpperCase()) ? "" : "invisible"
+                      }`} disabled={reenviandoId !== null} aria-busy={reenviandoId === it.id}
+                        onClick={() => void onReenviar(it)}>
+                        <RefreshCw className={`mr-1 h-3 w-3 ${reenviandoId === it.id ? "animate-spin" : ""}`} />
+                        Reenviar
+                      </Button>
                     </div>
                   </li>
                 );
