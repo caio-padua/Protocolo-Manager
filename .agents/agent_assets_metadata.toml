@@ -2090,3 +2090,17 @@ mtime_ms = 1796616488369
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/a834b1f0-f463-4088-8a5b-45b23f78263c/3dbd23d2-d7f3-469a-a014-d1a78c0c418f"
 storage_version_token = "1796616488820209"
 content_type = "text/html"
+
+[[outputs]]
+id = "CcuC9mnsI7ybgvMxFAW6m"
+uri = "file://generated-artifacts/organograma-kit-insumos.pdf"
+type = "pdf"
+title = "Organograma: kit de insumos e preço de teste"
+description = "Uma página, tons pastel, com o fluxo, os kits por via e as 6 decisões."
+logical_id = "3bc4422e-a2c3-4be3-9476-abc2ce16dcae"
+content_hash = "sha256:b87a562b922e499d22993d819abe643ba72af3fa279c840aa51510abc00cdf69"
+size = 85475
+mtime_ms = 1796625790655
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/3bc4422e-a2c3-4be3-9476-abc2ce16dcae/db7744df-e1b6-4fb3-b097-b08206377fbc"
+storage_version_token = "1796625801135873"
+content_type = "application/pdf"
