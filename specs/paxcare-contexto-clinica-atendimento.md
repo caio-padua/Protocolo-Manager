@@ -21,6 +21,11 @@ Se não houver identificação inequívoca, perguntar à pessoa antes de consult
 12. Aceitar número da lista apresentada, nome ou apelido cadastrado, inclusive a forma «clínica» seguida do nome; colisões exigem nova pergunta.
 13. Cadastrar a pergunta e suas variações na Central de Atendimento de Mensagens; as alternativas devem vir dos dados de cada cliente, nunca de uma lista fixa.
 14. O funil deve ser determinístico e funcionar sem inteligência artificial.
+15. Após a escolha da clínica, perguntar se as próximas perguntas daquela conversa se referem a ela e aguardar confirmação.
+16. O contexto confirmado expira após trinta minutos de inatividade desde a última mensagem da pessoa ou resposta efetivamente enviada pelo sistema; cada uma reinicia a contagem.
+17. Expirado o contexto, a próxima pergunta exige nova escolha e confirmação. O prazo não começa no primeiro contato do dia.
+18. Se o cliente indicar outra clínica, pedir confirmação da mudança antes de usá-la.
+19. Não iniciar a contagem de uma resposta apenas preparada, recusada ou com resultado incerto como se ela tivesse sido entregue.
 
 ## Dependências e riscos encontrados
 

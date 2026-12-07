@@ -33,6 +33,18 @@ export function montarPerguntaClinica(opcoes: OpcaoClinicaAtendimento[]): string
   return ["De qual clínica você está falando?", ...linhas, "Responda com o número ou o nome da clínica."].join("\n\n");
 }
 
+export function clinicasMencionadas(texto: string, opcoes: OpcaoClinicaAtendimento[]): number[] {
+  const textoSeparado = ` ${normalizar(texto)} `;
+  const encontrados = new Set<number>();
+  for (const clinica of opcoes) {
+    for (const alias of [clinica.nome, ...clinica.aliases]) {
+      const termo = normalizar(alias);
+      if (termo.length >= 3 && textoSeparado.includes(` ${termo} `)) encontrados.add(clinica.empresaId);
+    }
+  }
+  return [...encontrados];
+}
+
 /**
  * Um número só é interpretado quando há uma lista previamente entregue à mesma conversa.
  * Usar exatamente a ordem salva na lista, nunca uma consulta nova que pode mudar.
@@ -49,15 +61,8 @@ export function escolherClinica(
     const opcao = Number.isSafeInteger(n) && n > 0 ? opcoes[n - 1] : undefined;
     return opcao ? { tipo: "escolhida", empresaId: opcao.empresaId } : { tipo: "perguntar" };
   }
-  const textoSeparado = ` ${normalizado} `;
-  const encontrados = new Set<number>();
-  for (const clinica of opcoes) {
-    for (const alias of [clinica.nome, ...clinica.aliases]) {
-      const termo = normalizar(alias);
-      if (termo.length >= 3 && textoSeparado.includes(` ${termo} `)) encontrados.add(clinica.empresaId);
-    }
-  }
-  return encontrados.size === 1
-    ? { tipo: "escolhida", empresaId: [...encontrados][0] }
+  const encontrados = clinicasMencionadas(texto, opcoes);
+  return encontrados.length === 1
+    ? { tipo: "escolhida", empresaId: encontrados[0] }
     : { tipo: "perguntar" };
 }

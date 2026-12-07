@@ -20,4 +20,4 @@ O atendimento PaxCare é um canal único voltado diretamente à pessoa, para tod
 
 Para evitar perguntas repetidas, o Dr. Caio solicitou manter o contexto da clínica por até trinta minutos de inatividade, contados da última mensagem da pessoa ou resposta do sistema, e confirmá-lo no início da conversa.
 **Why:** uma sequência de pedidos da mesma clínica não deve desgastar a pessoa com a mesma pergunta.
-**How to apply:** cada mensagem ou resposta reinicia a contagem; vencido o prazo, voltar a perguntar a clínica. O organograma é proposta sujeita à validação; o comportamento ainda não foi implementado.
+**How to apply:** cada mensagem ou resposta reinicia a contagem; vencido o prazo, voltar a perguntar a clínica. O organograma foi aprovado; o comportamento ainda não foi implementado.
