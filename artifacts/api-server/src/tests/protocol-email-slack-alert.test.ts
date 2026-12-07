@@ -8,10 +8,10 @@
  *
  *   1. sendProtocolEmail retorna { success: false, error: "..." }
  *      → postSlackAlert deve ser chamado com o nome do cliente, o número
- *        do protocolo e a mensagem de erro.
+ *        do protocolo, o e-mail de destino e a mensagem de erro.
  *
  *   2. sendProtocolEmail lança uma exceção (bloco catch)
- *      → postSlackAlert também deve ser chamado com os dados do erro.
+ *      → postSlackAlert também deve ser chamado com o e-mail e os dados do erro.
  *
  * Estratégia: Express de teste + mocks Vitest para todas as dependências
  * externas (Drive, Gmail, PDF, banco). requireCollaborator é mockado para
@@ -63,6 +63,7 @@ vi.mock("@workspace/db", () => {
     protocolEmissoesTable:       makeT("protocol_emissoes"),
     locationProfessionalsTable:  makeT("location_professionals"),
     locationsTable:              makeT("locations"),
+    empresasTable:               makeT("empresas"),
     pool:                        { query: vi.fn().mockResolvedValue({ rows: [] }) },
   };
 });
@@ -97,6 +98,11 @@ vi.mock("../lib/slack-reporter", () => ({
 
 vi.mock("../lib/ras-fap-alert", () => ({
   notifySlackRasFapFailure: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../lib/clinical-document-archive", () => ({
+  archiveClinicalDocument: vi.fn().mockResolvedValue(1),
+  finalizeArchivedClinicalDocument: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/google-gmail", () => ({
@@ -168,7 +174,7 @@ const FAKE_PROTOCOL = {
   id:               PROTOCOL_ID,
   clientId:         3,
   empresaId:        5,
-  professionalId:   null,
+  professionalId:   1,
   title:            "IV Longevidade Premium",
   status:           "active",
   startDate:        "2026-09-01",
@@ -218,6 +224,7 @@ class DbChain {
       case "clients":                return new DbChain([FAKE_CLIENT]);
       case "professionals":          return new DbChain([FAKE_PROFESSIONAL]);
       case "locations":              return new DbChain([FAKE_LOCATION]);
+      case "empresas":               return new DbChain([{ id: 5, nome: "Instituto Pádua" }]);
       case "location_professionals": return new DbChain([{ id: 1 }]);
       case "protocol_items":         return new DbChain([]);
       case "substances":             return new DbChain([]);
@@ -323,6 +330,16 @@ describe("emit-document: e-mail com success=false dispara alerta no Slack", () =
     expect(textArg).toContain(String(PROTOCOL_ID));
   });
 
+  it("a mensagem contém o e-mail de destino quando o envio retorna falha", async () => {
+    await request(buildApp())
+      .post(`/api/protocols/${PROTOCOL_ID}/emit-document`)
+      .send({});
+    await drain();
+
+    const [, textArg] = mockPostSlackAlert.mock.calls[0];
+    expect(textArg).toContain(`E-mail destino: ${CLIENT_EMAIL}`);
+  });
+
   it("a mensagem contém o motivo da falha retornado pelo sendProtocolEmail", async () => {
     await request(buildApp())
       .post(`/api/protocols/${PROTOCOL_ID}/emit-document`)
@@ -416,6 +433,16 @@ describe("emit-document: exceção no bloco de e-mail dispara alerta no Slack", 
 
     const [, textArg] = mockPostSlackAlert.mock.calls[0];
     expect(textArg).toContain(String(PROTOCOL_ID));
+  });
+
+  it("a mensagem contém o e-mail de destino quando o envio lança exceção", async () => {
+    await request(buildApp())
+      .post(`/api/protocols/${PROTOCOL_ID}/emit-document`)
+      .send({});
+    await drain();
+
+    const [, textArg] = mockPostSlackAlert.mock.calls[0];
+    expect(textArg).toContain(`E-mail destino: ${CLIENT_EMAIL}`);
   });
 
   it("a mensagem contém a descrição da exceção lançada", async () => {

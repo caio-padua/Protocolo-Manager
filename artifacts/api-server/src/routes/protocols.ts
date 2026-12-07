@@ -1220,7 +1220,7 @@ router.post("/protocols/:id/emit-document", requireCollaborator, async (req, res
         if (slackChannel) {
           postSlackAlert(
             slackChannel,
-            `🚨 *Falha ao enviar e-mail do protocolo* para *${client.name}* (Protocolo #${protocol.id}).\nErro: ${mailErr.message}`,
+            `🚨 *Falha ao enviar e-mail do protocolo* para *${client.name}* (Protocolo #${protocol.id}).\nE-mail destino: ${client.email}\nErro: ${mailErr.message}`,
           ).catch(() => {});
         }
         if (rasFapBuffer) {
