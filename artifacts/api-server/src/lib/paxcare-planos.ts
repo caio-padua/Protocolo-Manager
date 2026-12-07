@@ -109,38 +109,85 @@ export function periodoRef(periodo: Periodo, data = brtISODate()): string {
   return periodo === "anual" ? data.slice(0, 4) : data.slice(0, 7);
 }
 
-/** Divide o consumo entre franquia e excedente. Excedente sem preco cadastrado NAO pode ser consumido (nunca inventa valor). */
-export function calcularConsumo(p: Pick<Plano, "franquia_qtd" | "preco_excedente_centavos" | "desconto_excedente_pct">, jaUsado: number, qtd: number):
-  { ok: true; dentro: number; excedente: number; valorCentavos: number | null } | { ok: false; motivo: "SEM_EXCEDENTE_PRECIFICADO" } {
+// Faixa técnica dos campos INTEGER já existentes; não é um teto comercial.
+const MAX_INTEIRO_BANCO = 2_147_483_647;
+type CamposCalculo = Pick<Plano, "franquia_qtd" | "preco_excedente_centavos" | "desconto_excedente_pct">
+  & Partial<Pick<Plano, "preco_centavos">>;
+type MotivoCalculo = "DADOS_INVALIDOS" | "VALOR_FORA_LIMITE" | "SEM_EXCEDENTE_PRECIFICADO";
+const inteiroBanco = (v: unknown, minimo = 0): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= minimo && v <= MAX_INTEIRO_BANCO;
+const dinheiroOpcional = (v: unknown): boolean => v === null || inteiroBanco(v);
+
+/** NUMERIC(5,2) retorna texto pelo PostgreSQL; não coagir vazio, booleano ou notação arbitrária. */
+function descontoCentesimos(v: unknown): number | null {
+  if (v === null) return 0;
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  const t = String(v);
+  if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(t)) return null;
+  const [inteiro, fracao = ""] = t.split(".");
+  const n = Number(inteiro) * 100 + Number(fracao.padEnd(2, "0"));
+  return n <= 10_000 ? n : null;
+}
+
+function valoresPersistiveis(r: { dentro: number; excedente: number; valorCentavos: number | null }, qtd?: number): boolean {
+  const soma = r.dentro + r.excedente;
+  return inteiroBanco(r.dentro) && inteiroBanco(r.excedente) && inteiroBanco(soma, 1)
+    && (qtd === undefined || soma === qtd) && dinheiroOpcional(r.valorCentavos)
+    && (r.excedente > 0 ? r.valorCentavos !== null : r.valorCentavos === null || r.valorCentavos === 0);
+}
+
+/** Divide consumo válido; nenhum atalho de isenção ignora a validação da entrada. */
+export function calcularConsumo(p: CamposCalculo, jaUsado: number, qtd: number):
+  { ok: true; dentro: number; excedente: number; valorCentavos: number | null } | { ok: false; motivo: MotivoCalculo } {
+  if (!inteiroBanco(qtd, 1) || !Number.isSafeInteger(jaUsado) || jaUsado < 0
+    || !Number.isSafeInteger(jaUsado + qtd) || !p || typeof p !== "object" || Array.isArray(p)
+    || !(p.franquia_qtd === null || inteiroBanco(p.franquia_qtd))
+    || !dinheiroOpcional(p.preco_excedente_centavos)
+    || ("preco_centavos" in p && !dinheiroOpcional(p.preco_centavos)))
+    return { ok: false, motivo: "DADOS_INVALIDOS" };
+  const desconto = descontoCentesimos(p.desconto_excedente_pct);
+  if (desconto === null) return { ok: false, motivo: "DADOS_INVALIDOS" };
   if (p.franquia_qtd === null) return { ok: true, dentro: qtd, excedente: 0, valorCentavos: null }; // sem franquia: plano nao mede
   const restante = Math.max(0, p.franquia_qtd - jaUsado);
   const dentro = Math.min(qtd, restante);
   const excedente = qtd - dentro;
   if (excedente === 0) return { ok: true, dentro, excedente: 0, valorCentavos: null };
   if (p.preco_excedente_centavos === null) return { ok: false, motivo: "SEM_EXCEDENTE_PRECIFICADO" };
-  const desc = Number(p.desconto_excedente_pct ?? 0);
-  const valor = Math.round(excedente * p.preco_excedente_centavos * (1 - desc / 100));
+  const numerador = BigInt(excedente) * BigInt(p.preco_excedente_centavos) * BigInt(10_000 - desconto);
+  const arredondado = (numerador + 5_000n) / 10_000n;
+  if (arredondado > BigInt(MAX_INTEIRO_BANCO)) return { ok: false, motivo: "VALOR_FORA_LIMITE" };
+  const valor = Number(arredondado);
   return { ok: true, dentro, excedente, valorCentavos: valor };
 }
 
 export type ResultadoConsumo =
   | { ok: true; repetido: boolean; dentro: number; excedente: number; valorCentavos: number | null }
-  | { ok: false; motivo: "SEM_ASSINATURA" | "SEM_EXCEDENTE_PRECIFICADO" };
+  | { ok: false; motivo: "SEM_ASSINATURA" | MotivoCalculo };
 
 /** Registra consumo do paciente: idempotente por chave, serializado por assinatura (franquia nunca estoura em concorrencia). */
 export async function registrarConsumo(clientId: number, qtd: number, chaveIdem: string): Promise<ResultadoConsumo> {
+  if (!inteiroBanco(clientId, 1) || !inteiroBanco(qtd, 1) || typeof chaveIdem !== "string" || !chaveIdem.trim())
+    return { ok: false, motivo: "DADOS_INVALIDOS" };
   return db.transaction(async (tx) => {
     const a = (await tx.execute(sql`SELECT id, plano_snapshot FROM paxcare_assinaturas WHERE client_id=${clientId} AND status='ativa'`)).rows[0] as { id: number; plano_snapshot: Plano } | undefined;
     if (!a) return { ok: false, motivo: "SEM_ASSINATURA" } as const;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"paxcare-consumo:" + a.id}))`);
-    const rep = (await tx.execute(sql`SELECT dentro_franquia, excedente, valor_excedente_centavos FROM paxcare_consumo WHERE assinatura_id=${a.id} AND chave_idem=${chaveIdem}`)).rows[0] as
-      { dentro_franquia: number; excedente: number; valor_excedente_centavos: number | null } | undefined;
-    if (rep) return { ok: true, repetido: true, dentro: rep.dentro_franquia, excedente: rep.excedente, valorCentavos: rep.valor_excedente_centavos } as const;
+    const rep = (await tx.execute(sql`SELECT qtd, dentro_franquia, excedente, valor_excedente_centavos FROM paxcare_consumo WHERE assinatura_id=${a.id} AND chave_idem=${chaveIdem}`)).rows[0] as
+      { qtd: number; dentro_franquia: number; excedente: number; valor_excedente_centavos: number | null } | undefined;
+    if (rep) {
+      const salvo = { dentro: rep.dentro_franquia, excedente: rep.excedente, valorCentavos: rep.valor_excedente_centavos };
+      if (!inteiroBanco(rep.qtd, 1) || !valoresPersistiveis(salvo, rep.qtd)) return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
+      return { ok: true, repetido: true, ...salvo } as const;
+    }
     const plano = a.plano_snapshot;
+    if (!plano || typeof plano !== "object" || Array.isArray(plano)
+      || !["mensal", "anual", null].includes(plano.franquia_periodo))
+      return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
     const ref = periodoRef(plano.franquia_periodo ?? "mensal");
-    const usado = (await tx.execute(sql`SELECT COALESCE(SUM(qtd),0)::int AS n FROM paxcare_consumo WHERE assinatura_id=${a.id} AND periodo_ref=${ref}`)).rows[0] as { n: number };
-    const c = calcularConsumo(plano, usado.n, qtd);
+    const usado = (await tx.execute(sql`SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=${a.id} AND periodo_ref=${ref}`)).rows[0] as { n: string };
+    const c = calcularConsumo(plano, Number(usado.n), qtd);
     if (!c.ok) return c;
+    if (!valoresPersistiveis(c, qtd)) return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
     await tx.execute(sql`INSERT INTO paxcare_consumo (assinatura_id, periodo_ref, qtd, chave_idem, dentro_franquia, excedente, valor_excedente_centavos)
       VALUES (${a.id}, ${ref}, ${qtd}, ${chaveIdem}, ${c.dentro}, ${c.excedente}, ${c.valorCentavos})`);
     return { ok: true, repetido: false, dentro: c.dentro, excedente: c.excedente, valorCentavos: c.valorCentavos } as const;

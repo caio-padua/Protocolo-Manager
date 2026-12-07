@@ -15,7 +15,7 @@
 - [Identidade: PaxMed=sistema, clínica=nome próprio](identidade-paxmed-sistema-clinica.md) — Paxter extinto; assistente usa empresas.nome; histórico em rebrand-padaxor.md.
 - [Multi-IA pipeline + reprocessar — padrão de colunas ALTER TABLE](multi-ia-pipeline-reprocessar.md) — colunas reprocessamento_count/reprocessado_at/llm_pipeline adicionadas via ALTER TABLE (fora do
 - [BRT centralizado — fonte única de data/hora](brt-centralizado.md) — lib/brt.ts é a ÚNICA fonte de data BRT; nunca usar new Date() nu para arquivo/exibição; GET /api/brt prova o fuso ao vivo (públic
-- ProcedênciaDocumentosBloco — Kaizen-001 — cinco canais; zona 1 sem LED; colunas canônico/extraído e leitura original; watcher a cada cinco minutos e no início.
+- [Auditoria de material potencialmente exposto](auditoria-material-exposto.md) — investigar por metadados; não ampliar vazamento nem sanear histórico, privacidade ou credenciais sem autorização.
 - [Exames: catálogo, triagem e identidade](exames-indice-memoria.md) — faixas, extração e confirmação humana.
 - [Regra de Ouro — Nunca Destruir](regra-de-ouro-preservar.md) — preservar dados, arquivos e menus; desativar funções sem retirá-las do menu.
 - [Lei do Numeral — "O Mostrador"](lei-do-numeral-mostrador.md) — numero é expressão (símbolo+inteiro+centavos+unidade) e nasce de components/numeral/Numeral.tsx; a gaveta unicode-range NUNCA conserta
