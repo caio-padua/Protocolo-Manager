@@ -88,6 +88,14 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
             email: "ana.silva@example.invalid",
             photoUrl: null,
           },
+          {
+            id: 43,
+            name: "Bruno Costa",
+            cpf: "987.654.321-00",
+            phone: "(11) 99876-5432",
+            email: "bruno.costa@example.invalid",
+            photoUrl: null,
+          },
         ]),
       })
     );
@@ -246,6 +254,77 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
     { name: "desktop", width: 1280, height: 900 },
     { name: "celular", width: 390, height: 844 },
   ]) {
+    for (const popupBlocked of [false, true]) {
+      test(`troca de cliente descarta envio pendente (${viewport.name}, ${popupBlocked ? "popup bloqueado" : "nova aba"})`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        if (popupBlocked) {
+          await page.addInitScript(() => {
+            window.open = () => null;
+          });
+        }
+
+        // Contador independente do mock: qualquer tentativa de envio é indevida.
+        const emailRequests: string[] = [];
+        page.on("request", (request) => {
+          if (new URL(request.url()).pathname === "/api/dieta/enviar-pdf-email") {
+            emailRequests.push(request.url());
+          }
+        });
+
+        await page.goto("/dieta");
+        await expect(page.getByText("Órgão Dieta")).toBeVisible();
+        await page.getByLabel("Peso (kg)").fill("75");
+        await page.getByLabel("Altura (cm)").fill("175");
+        await page.getByLabel("Idade", { exact: true }).fill("35");
+        await page
+          .locator('label:has(input[type="checkbox"])')
+          .filter({ hasText: /Enviar por e-mail/i })
+          .locator('input[type="checkbox"]')
+          .check();
+        await page.locator("button", { hasText: /Selecionar cliente/i }).click();
+        await page.getByText("Ana Silva", { exact: true }).click();
+
+        const gerarBtn = page.getByRole("button", { name: /Gerar PDF para Revisão/i });
+        await expect(gerarBtn).toBeEnabled();
+        const previewPromise = popupBlocked
+          ? page.waitForEvent("download")
+          : page.waitForEvent("popup");
+        await gerarBtn.click();
+        const preview = await previewPromise;
+        if ("waitForURL" in preview) await preview.waitForURL(/^blob:/);
+
+        const heading = page.getByText("Revisar e confirmar envio", { exact: true });
+        const confirmarBtn = page.getByRole("button", { name: /Confirmar envio/i });
+        await expect(heading).toBeVisible();
+        await expect(confirmarBtn).toBeVisible();
+        await expect(page.getByText("Enviar para Ana Silva?", { exact: true })).toBeVisible();
+        await expect(gerarBtn).toBeDisabled();
+
+        // Troca pelo seletor real, não por manipulação de estado do componente.
+        const clientSelector = page.locator('button[aria-haspopup="dialog"]', { hasText: "Ana Silva" });
+        await clientSelector.click();
+        await page.getByText("Bruno Costa", { exact: true }).click();
+        const nextClientSelector = page.locator('button[aria-haspopup="dialog"]', { hasText: "Bruno Costa" });
+        await expect(nextClientSelector).toBeVisible();
+        await expect(heading).toHaveCount(0);
+        await expect(confirmarBtn).toHaveCount(0);
+        await expect(page.getByText("Enviar para Ana Silva?", { exact: true })).toHaveCount(0);
+        await expect(page.getByText("ana.silva@example.invalid", { exact: true })).toHaveCount(0);
+        // Reabilitação comprova que pendingEmail foi limpo, não só ocultado.
+        await expect(gerarBtn).toBeEnabled();
+
+        // Voltar ao cliente original não pode ressuscitar a confirmação descartada.
+        await nextClientSelector.click();
+        await page.getByText("Ana Silva", { exact: true }).click();
+        await expect(clientSelector).toBeVisible();
+        await expect(heading).toHaveCount(0);
+        await expect(confirmarBtn).toHaveCount(0);
+        await expect(gerarBtn).toBeEnabled();
+        expect(emailRequests).toEqual([]);
+        expect(emailConfirmationBody).toBeUndefined();
+      });
+    }
+
     for (const outcome of ["sucesso", "504", "rede"] as const) {
       test(`fim da geração (${viewport.name}, ${outcome}): remove aviso e spinner`, async ({ page, context }) => {
         await page.setViewportSize(viewport);
