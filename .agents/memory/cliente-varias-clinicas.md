@@ -13,3 +13,7 @@ Decisão do Dr. Caio: quando a própria cliente seleciona uma clínica onde é a
 O atendimento deve reconhecer que a pessoa pode frequentar duas ou mais clínicas e identificar, ou perguntar quando necessário, a qual clínica se refere o pedido.
 **Why:** o Dr. Caio quer que o sistema considere todas as clínicas atendentes, sem presumir o contexto de uma solicitação ambígua.
 **How to apply:** preservar a regra de entrega pela clínica emissora e pedir esclarecimento quando o contexto não determinar a clínica; capacidade ainda não comprovada nos canais.
+
+O atendimento PaxCare é um canal único voltado diretamente à pessoa, para todas as suas clínicas.
+**Why:** decisão expressa do Dr. Caio: PaxCare é voltado ao consumidor, não um atendimento separado para cada clínica.
+**How to apply:** resolver o contexto da clínica em cada pedido e preservar as permissões e a origem do documento; não presumir que o canal único já esteja implementado.
