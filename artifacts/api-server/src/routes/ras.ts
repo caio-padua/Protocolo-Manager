@@ -9,6 +9,7 @@ import { resolveEmpresaId } from "../middleware/tenantContext";
 import { db, rasTable, sessionsTable, substanceApplicationsTable, substancesTable, professionalsTable, clientsTable, protocolsTable, protocolItemsTable, assinaturaSolicitacoesTable, assinaturaTemplatesTable, emailLogTable, locationProfessionalsTable } from "@workspace/db";
 import { enviarAssinatura } from "../lib/assinatura/service";
 import { resolverCodigosCadernos } from "../lib/cadernos-resolver";
+import { nomesCadernosCorrespondem, normalizarNomeCaderno } from "../lib/cadernos-nomes";
 import {
   ListRASQueryParams,
   CreateRASBody,
@@ -1532,20 +1533,23 @@ router.post("/ras-fap/entregar-protocolo", requireCollaborator, requireRasTenant
           ? await db
               .select({ name: substancesTable.name, categoryType: substancesTable.categoryType, procedureType: substancesTable.procedureType, viaUso: substancesTable.viaUso })
               .from(substancesTable)
-              .where(inArray(substancesTable.name, nomesSubstancias))
+              .where(nomesCadernosCorrespondem(substancesTable.name, nomesSubstancias))
           : [];
-        const categoryTypeByNome = new Map(substanciasDb.map((s) => [s.name, s.categoryType]));
         // Cadastro como fallback: a tela nem sempre envia procedureType/via no corpo.
-        const cadastroPorNome = new Map(substanciasDb.map((s) => [s.name, s]));
+        const cadastroPorNome = new Map(substanciasDb.map((s) => [normalizarNomeCaderno(s.name), s]));
+        const semCadastro = nomesSubstancias.filter((nome) => !cadastroPorNome.has(normalizarNomeCaderno(nome)));
+        if (semCadastro.length > 0) {
+          req.log.warn({ substancias: semCadastro }, "Cadernos: substancias sem correspondencia no catalogo; fallback cadastral indisponivel");
+        }
 
         // ── Seleção canônica via função compartilhada ─────────────────────
         const resolucaoCadernos = resolverCodigosCadernos(
           substancias.map((s) => ({
             nome: s.nome,
-            procedureType: s.procedureType || cadastroPorNome.get(s.nome)?.procedureType || null,
+            procedureType: s.procedureType || cadastroPorNome.get(normalizarNomeCaderno(s.nome))?.procedureType || null,
             via: s.via,
-            viaCadastro: cadastroPorNome.get(s.nome)?.viaUso ?? null,
-            categoryType: categoryTypeByNome.get(s.nome) ?? null,
+            viaCadastro: cadastroPorNome.get(normalizarNomeCaderno(s.nome))?.viaUso ?? null,
+            categoryType: cadastroPorNome.get(normalizarNomeCaderno(s.nome))?.categoryType ?? null,
           })),
         );
         const codigosRequeridos = resolucaoCadernos.codigos;

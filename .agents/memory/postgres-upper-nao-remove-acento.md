@@ -13,6 +13,8 @@ lados) e a gêmea usava `upper()` no SQL — divergência = bug só em nomes
 acentuados, invisível em teste com nome sem acento.
 
 **How to apply:** para match de texto acentuado, normalize em JS dos dois lados
-(carregar linhas e comparar `norm(a) === norm(b)`) OU use extensão unaccent no
-SQL. Nunca misturar `upper()` cru com valor já sem acento. Ao alterar UMA rota
+(carregar linhas e comparar `norm(a) === norm(b)`) OU normalize também o SQL.
+Em PostgreSQL UTF-8, NFD nativo + remoção de marcas combinantes dispensa instalar
+unaccent; manter a mesma faixa de marcas no JavaScript e no SQL.
+Nunca misturar `upper()` cru com valor já sem acento. Ao alterar UMA rota
 que casa por nome, procurar a gêmea e alinhar a normalização.

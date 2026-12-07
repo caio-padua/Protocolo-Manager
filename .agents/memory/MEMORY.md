@@ -56,7 +56,7 @@
 - [Painel de status honesto (erro != desligado)](comunicacao-status-honesto.md) — console de status real distingue 3 estados (pending/erro/on); status=null por fetch falho NÃO pode virar "não configur
 - **Envios** — [e-mail](email-paxter-v2-terno-tabela.md) · [assets](email-marca-assets-rota-publica.md) · [janela WhatsApp](twilio-whatsapp-janela-24h.md) · [limite](whatsapp-limite-1600-paxmed.md).
 - [Movimentacao de dinheiro: travas antes do provedor](transferencia-travas-whitelist.md) — ordem confirm→whitelist→min→max ANTES do Asaas; confirm no backend (não só UI); auditoria com destino mascar
-- [ZapSign token amarra ambiente (sandbox×prod)](zapsign-ambiente-sandbox-prod.md) — token de produção dá 403 no sandbox; prod publicada funciona auto; override ZAPSIGN_BASE_URL.
+- [ZapSign: ambiente e desenvolvimento](zapsign-ambiente-sandbox-prod.md) · [sandbox isolado](zapsign-dev-sandbox-isolamento.md) — token vinculado ao ambiente.
 - [Cofre de integracoes — contrato de chaves](cofre-integracoes-contrato-chaves.md) — motor declarativo /api/integrations; `key` do campo é contrato com libs (getSecret) — só ADICIONAR, nunca renomear
 - [Tela autossuficiente p/ credenciais](config-tela-autossuficiente.md) — toda chave/token tem campo na própria tela; GET só metadado mascarado; rota que vaza máscara exige requireCollaborator + Beare
 - [Marcacao de consulta: pele por tema](marcacao-pele-por-tema.md) — travado 01/07/2026: CLARO=Editorial (marcacao-fusao), ESCURO=Carteira concierge (marcacao-concierge); detalhe em specs/marcacao-con
@@ -198,4 +198,3 @@
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
 - [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
 - [Autorização e montagem de rotas](middleware-montagem-e-autorizacao.md) — testar a composição real do roteador; uma guarda isolada pode passar e não proteger o caminho montado.
-- [ZapSign dev isolado no sandbox](zapsign-dev-sandbox-isolamento.md) — token da organização; SIMULADO; sync via receberWebhook local.

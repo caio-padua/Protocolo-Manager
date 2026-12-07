@@ -1,3 +1,5 @@
+import { normalizarNomeCaderno } from "./cadernos-nomes";
+
 /**
  * Lógica canônica de seleção de cadernos jurídicos.
  * Fonte única de verdade usada por:
@@ -41,8 +43,7 @@ export interface ResolucaoCadernos {
   revisao: RevisaoCaderno[];
 }
 
-const _n = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const _n = normalizarNomeCaderno;
 
 /**
  * Dado um array de substâncias, retorna o conjunto canônico de códigos de
