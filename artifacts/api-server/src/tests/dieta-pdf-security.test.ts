@@ -488,6 +488,57 @@ describe("emissão e envio protegido do Plano Nutricional", () => {
     expect(mock.send).not.toHaveBeenCalled();
   });
 
+  it("recusa reenvio sem nenhum destino antes de ler PDF, gravar ou enviar", async () => {
+    mock.results = validResults();
+    mock.results[2] = [{ ...client, email: null }];
+    mock.getPlan.mockResolvedValue(plan({ emailDestino: null }));
+
+    const response = await request(app)
+      .post("/dieta/planos-emitidos/901/reenviar")
+      .set("Authorization", `Bearer ${token()}`)
+      .send({ clientId: 71 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error).toBe(
+      "Nenhum e-mail de destino disponível. Informe um endereço no campo de reenvio.",
+    );
+    expect(mock.read).not.toHaveBeenCalled();
+    expect(mock.db.update).not.toHaveBeenCalled();
+    expect(mock.send).not.toHaveBeenCalled();
+  });
+
+  it("envia plano sem destino anterior para o endereço informado e registra sucesso", async () => {
+    mock.results = validResults();
+    mock.results[2] = [{ ...client, email: null }];
+    mock.getPlan.mockResolvedValue(plan({ emailDestino: null }));
+    mock.updateResults = [[{ id: 901 }], [{ id: 901 }]];
+
+    const response = await request(app)
+      .post("/dieta/planos-emitidos/901/reenviar")
+      .set("Authorization", `Bearer ${token()}`)
+      .send({ clientId: 71, email: "destino@example.invalid" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ok: true, emailDestino: "destino@example.invalid",
+      email: { success: true, messageId: "synthetic-message" },
+    });
+    expect(mock.read).toHaveBeenCalledWith("private/dieta-planos/901.pdf");
+    expect(mock.send).toHaveBeenCalledTimes(1);
+    expect(mock.send).toHaveBeenCalledWith(expect.objectContaining({
+      to: "destino@example.invalid",
+      attachments: [expect.objectContaining({ content: pdfBytes })],
+    }));
+    expect(mock.updateValues).toEqual([
+      { emailStatus: "sending", emailDestino: "destino@example.invalid", emailEnviadoPor: 41 },
+      {
+        emailEnviado: true, emailStatus: "sent",
+        emailDestino: "destino@example.invalid", emailEnviadoPor: 41,
+        emailEnviadoEm: expect.any(Date),
+      },
+    ]);
+  });
+
   it("reenvia para o endereço confirmado sem alterar o e-mail do cliente", async () => {
     mock.results = validResults();
     mock.getPlan.mockResolvedValue(plan({ emailEnviado: true, emailStatus: "sent" }));
