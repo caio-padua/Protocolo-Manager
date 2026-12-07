@@ -10,6 +10,7 @@ import { db, dietaPlanosEmitidosTable } from "@workspace/db";
 import { sql, desc, eq, and, lt, isNotNull } from "drizzle-orm";
 import { ObjectStorageService } from "./objectStorage";
 import { brtDateTime } from "./brt";
+import { DIETA_PDF_RETENTION_MS } from "./dieta-pdf-retention";
 
 const storage = new ObjectStorageService();
 
@@ -88,8 +89,6 @@ export async function readDietaPdf(storageKey: string): Promise<Buffer> {
 
 // ─── Limpeza de PDFs expirados ────────────────────────────────────────────────
 
-const RETENTION_DAYS = 180;
-
 /**
  * Remove do Object Storage todos os PDFs de planos com mais de 180 dias e
  * zera pdf_storage_key no banco (preservando o restante do registro histórico).
@@ -98,7 +97,7 @@ const RETENTION_DAYS = 180;
 export async function purgeOldDietaPdfs(): Promise<number> {
   await ensureDietaPlanosTable();
 
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const cutoff = new Date(Date.now() - DIETA_PDF_RETENTION_MS);
 
   // Busca todos os registros com PDF armazenado mais antigos que o cutoff
   const stale = await db

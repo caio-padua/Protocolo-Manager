@@ -15,6 +15,10 @@ const mock = vi.hoisted(() => ({
   getPlan: vi.fn(),
   send: vi.fn(),
   db: {
+    // Configuração sintética do CEO; mantém a trava real de emissão em execução.
+    execute: vi.fn(async () => ({ rows: [{
+      foto_path: null, medico_ativo: true, medico_professional_id: null,
+    }] })),
     select: () => ({ from: () => ({ where: () => ({
       limit: async () => mock.results.shift() ?? [],
     }) }) }),
@@ -96,6 +100,7 @@ const plan = (overrides: Record<string, unknown> = {}) => ({
   emailEnviado: false,
   emailStatus: "not_sent",
   pdfStorageKey: "private/dieta-planos/901.pdf",
+  emitidoEm: new Date(),
   ...overrides,
 });
 
@@ -407,6 +412,54 @@ describe("emissão e envio protegido do Plano Nutricional", () => {
     expect(response.headers["content-type"]).toContain("application/pdf");
     expect(mock.getPlan).toHaveBeenCalledWith(901, 21, 31);
     expect(mock.read).toHaveBeenCalledWith("private/dieta-planos/901.pdf");
+  });
+
+  it("distingue PDF expirado, recente indisponível e antigo ainda armazenado no histórico", async () => {
+    const old = new Date(Date.now() - 181 * 24 * 60 * 60 * 1000);
+    mock.results = validResults();
+    mock.list.mockResolvedValue([
+      plan({ id: 901, pdfStorageKey: null, emitidoEm: old }),
+      plan({ id: 902, pdfStorageKey: null }),
+      plan({ id: 903, emitidoEm: old }),
+      plan({ id: 904 }),
+    ]);
+    const response = await request(app)
+      .get("/dieta/planos-emitidos?clienteId=71")
+      .set("Authorization", `Bearer ${token()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ id, temPdf, pdfExpirado }: any) =>
+      ({ id, temPdf, pdfExpirado }))).toEqual([
+      { id: 901, temPdf: false, pdfExpirado: true },
+      { id: 902, temPdf: false, pdfExpirado: false },
+      { id: 903, temPdf: true, pdfExpirado: false },
+      { id: 904, temPdf: true, pdfExpirado: false },
+    ]);
+    expect(JSON.stringify(response.body)).not.toContain("pdfStorageKey");
+  });
+
+  it("recusa download e reenvio do PDF expirado sem ler arquivo nem enviar e-mail", async () => {
+    mock.getPlan.mockResolvedValue(plan({
+      pdfStorageKey: null,
+      emitidoEm: new Date(Date.now() - 181 * 24 * 60 * 60 * 1000),
+    }));
+    mock.results = validResults();
+    const download = await request(app)
+      .get("/dieta/planos-emitidos/901/pdf?clienteId=71")
+      .set("Authorization", `Bearer ${token()}`);
+    expect(download.status).toBe(404);
+    expect(download.body.error).toBe("PDF não disponível para este plano");
+
+    mock.results = validResults();
+    const resend = await request(app)
+      .post("/dieta/planos-emitidos/901/reenviar")
+      .set("Authorization", `Bearer ${token()}`)
+      .send({ clientId: 71 });
+    expect(resend.status).toBe(422);
+    expect(resend.body.error).toBe("PDF não disponível para reenvio");
+    expect(mock.read).not.toHaveBeenCalled();
+    expect(mock.send).not.toHaveBeenCalled();
+    expect(mock.db.update).not.toHaveBeenCalled();
   });
 
   it("não baixa o PDF quando a unidade registrada não corresponde", async () => {

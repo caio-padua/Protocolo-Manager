@@ -34,6 +34,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { gerarDietaPdf } from "../lib/dieta-pdf";
 import { calcularTdee } from "../lib/dieta-calc";
+import { isDietaPdfExpired } from "../lib/dieta-pdf-retention";
 import { sendGmailMessage } from "../lib/google-gmail";
 import { renderPaxterEmail } from "../lib/messaging/render-email";
 import { baseUrlFromEnv } from "../lib/messaging/base-url";
@@ -542,6 +543,7 @@ router.get("/dieta/planos-emitidos", requireCollaborator, async (req, res): Prom
         emailEnviadoPor: r.emailEnviadoPor,
         emailEnviadoEm: r.emailEnviadoEm,
         temPdf: !!r.pdfStorageKey,
+        pdfExpirado: isDietaPdfExpired(r),
         pdfBytes: r.pdfBytes,
         emitidoEm: r.emitidoEm,
       })),
