@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   db, assinaturaSolicitacoesTable as solicitacoes, assinaturaTemplatesTable as templates,
   assinaturaSignatariosTable as signatarios, assinaturaNotificacoesTable as notificacoes,
@@ -13,7 +13,8 @@ import { logger } from "../logger";
 import type { ResultadoEnvio, Signatario } from "./types";
 
 const elegivel = and(
-  eq(solicitacoes.status, "ENVIADO"),
+  // ENVIADO = registros históricos (antes da correção); SIMULADO = registros novos.
+  inArray(solicitacoes.status, ["ENVIADO", "SIMULADO"]),
   eq(solicitacoes.provedorCodigo, "zapsign"),
   sql`${solicitacoes.metadata} @> '{"fallback":true}'::jsonb`,
 );
@@ -97,7 +98,7 @@ export async function reenviarFallbacks() {
         // Serializa também a finalização: dois executores podem recuperar o
         // mesmo recibo, mas somente um grava signatários e notificações.
         const [atualizado] = await tx.update(solicitacoes).set({
-          provedorEnvelopeId: resultado.envelopeId, enviadoEm: new Date(),
+          provedorEnvelopeId: resultado.envelopeId, enviadoEm: new Date(), status: "ENVIADO",
           metadata: sql`(${solicitacoes.metadata} - 'reenvioRecibo') || '{"mock":false,"fallback":false,"reenvioEstado":"CONCLUIDO"}'::jsonb`,
         }).where(and(eq(solicitacoes.id, sol.id), elegivel)).returning({ id: solicitacoes.id });
         if (!atualizado) return false;

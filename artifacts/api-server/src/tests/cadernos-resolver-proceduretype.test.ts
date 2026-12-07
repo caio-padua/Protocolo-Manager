@@ -41,12 +41,11 @@ describe("resolverCodigosCadernos — CIMP (implante)", () => {
     expect(codigos.has("CIMP")).toBe(true);
   });
 
-  it("NÃO inclui CIMP quando procedureType está ausente E via é 'SC' simples", () => {
-    // Prova que o fallback de banco é necessário para vias que não mencionam 'implant'/'pellet'.
+  it("inclui CIMP para 'Testosterona Pellet' via SC sem procedureType (nome identifica o implante)", () => {
     const { codigos } = resolverCodigosCadernos([
       { nome: "Testosterona Pellet", procedureType: null, via: "SC" },
     ]);
-    expect(codigos.has("CIMP")).toBe(false);
+    expect(codigos.has("CIMP")).toBe(true);
   });
 
   it("inclui CIMP para mistura onde só uma substância é implante", () => {
@@ -107,5 +106,46 @@ describe("resolverCodigosCadernos — base obrigatória", () => {
     expect(codigos.has("TCLE")).toBe(true);
     expect(codigos.has("CLGPD")).toBe(true);
     expect(codigos.has("RAS-JUR")).toBe(true);
+  });
+});
+
+describe("resolverCodigosCadernos — vias abreviadas e revisão humana", () => {
+  it("IV abreviada sem tipo seleciona CEND", () => {
+    const r = resolverCodigosCadernos([{ nome: "Vitamina C", via: "IV" }]);
+    expect(r.codigos.has("CEND")).toBe(true);
+    expect(r.revisao).toEqual([]);
+  });
+  it("EV e viaCadastro do cadastro também valem", () => {
+    expect(resolverCodigosCadernos([{ nome: "X", via: "EV" }]).codigos.has("CEND")).toBe(true);
+    expect(resolverCodigosCadernos([{ nome: "X", viaCadastro: "IM" }]).codigos.has("CIMU")).toBe(true);
+  });
+  it("SC abreviada ativa hasSC e CFOR", () => {
+    const r = resolverCodigosCadernos([{ nome: "Fórmula", via: "SC" }]);
+    expect(r.hasSC).toBe(true);
+    expect(r.codigos.has("CFOR")).toBe(true);
+  });
+  it("sigla só vale como palavra inteira", () => {
+    const r = resolverCodigosCadernos([{ nome: "Y", via: "Misc" }]);
+    expect(r.hasSC).toBe(false);
+    expect(r.revisao[0]?.motivo).toBe("via_nao_identificada");
+  });
+  it("sem nenhuma via: não presume consentimento e pede revisão", () => {
+    const r = resolverCodigosCadernos([{ nome: "Coenzima Q10" }]);
+    expect(r.codigos.has("CEND")).toBe(false);
+    expect(r.codigos.has("CIMU")).toBe(false);
+    expect(r.revisao).toHaveLength(1);
+  });
+  it("tipo e via em conflito pedem revisão", () => {
+    const r = resolverCodigosCadernos([{ nome: "Z", procedureType: "iv", via: "IM" }]);
+    expect(r.revisao[0]?.motivo).toBe("via_divergente");
+  });
+  it("implante com via SC não é conflito", () => {
+    const r = resolverCodigosCadernos([{ nome: "Pellet", procedureType: "implant", via: "SC" }]);
+    expect(r.revisao).toEqual([]);
+  });
+  it("acentos e Tirzepatida sem tipo mantêm CINC/CSUB", () => {
+    const r = resolverCodigosCadernos([{ nome: "TIRZEPATÍDA", via: "Subcutânea" }]);
+    expect(r.codigos.has("CINC")).toBe(true);
+    expect(r.codigos.has("CSUB")).toBe(true);
   });
 });

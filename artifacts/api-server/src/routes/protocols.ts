@@ -547,6 +547,10 @@ router.get("/protocols/:id/document-pdf", requireCollaborator, async (req, res):
       intervalDays: item.intervalDays,
       startDate: item.startDate,
       procedureType: sub?.procedureType ?? "iv",
+      // Valores reais do cadastro (sem o "iv" presumido acima): usados para
+      // selecionar cadernos sem presumir consentimento de via.
+      procedureTypeCadastro: sub?.procedureType ?? null,
+      viaUso: sub?.viaUso ?? null,
       categoryType: sub?.categoryType ?? null,
       unitPrice: item.unitPrice || sub?.pricePerUnit || 0,
       description: detalheCatalogoSeguroParaProtocolo(sub?.description),
@@ -776,6 +780,8 @@ router.post("/protocols/:id/emit-document", requireCollaborator, async (req, res
       intervalDays: item.intervalDays,
       startDate: item.startDate,
       procedureType: sub?.procedureType ?? "iv",
+      procedureTypeCadastro: sub?.procedureType ?? null,
+      viaUso: sub?.viaUso ?? null,
       categoryType: sub?.categoryType ?? null,
       unitPrice: item.unitPrice || sub?.pricePerUnit || 0,
       description: detalheCatalogoSeguroParaProtocolo(sub?.description),
@@ -1057,13 +1063,19 @@ router.post("/protocols/:id/emit-document", requireCollaborator, async (req, res
           } else try {
             const escopoEntrega = `RAS_FAP_ENTREGA:${protocolId}`;
 
-            const { codigos: codigosRequeridos } = resolverCodigosCadernos(
+            const resolucaoCadernos = resolverCodigosCadernos(
               substances.map(s => ({
                 nome: s.name,
-                procedureType: s.procedureType,
+                procedureType: s.procedureTypeCadastro,
+                via: s.viaUso,
+                viaCadastro: s.viaUso,
                 categoryType: s.categoryType,
               })),
             );
+            const codigosRequeridos = resolucaoCadernos.codigos;
+            if (resolucaoCadernos.revisao.length > 0) {
+              console.warn(`[emit] Cadernos: via nao identificada/divergente em ${resolucaoCadernos.revisao.map(r => `${r.nome}:${r.motivo}`).join(", ")}; nenhum consentimento presumido, revisao humana necessaria`);
+            }
 
             const jaEnviados = await db
               .select({ codigo: assinaturaTemplatesTable.codigo })

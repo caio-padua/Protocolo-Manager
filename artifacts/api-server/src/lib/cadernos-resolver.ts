@@ -17,6 +17,14 @@ export interface SubstanciaParaResolver {
   via?: string | null;
   /** Categoria: "formula" | "manipulado" | etc. */
   categoryType?: string | null;
+  /** Via de uso do cadastro da substância (ex.: "SC", "IV", "Intramuscular"). */
+  viaCadastro?: string | null;
+}
+
+/** Substância cuja via não pôde ser determinada com segurança: exige revisão humana. */
+export interface RevisaoCaderno {
+  nome: string;
+  motivo: "via_nao_identificada" | "via_divergente";
 }
 
 export interface ResolucaoCadernos {
@@ -29,6 +37,8 @@ export interface ResolucaoCadernos {
   isPeptide: boolean;
   isLipo: boolean;
   isFormula: boolean;
+  /** Dados ambíguos: nenhum consentimento é presumido; um humano confere. */
+  revisao: RevisaoCaderno[];
 }
 
 const _n = (s: string) =>
@@ -42,12 +52,44 @@ export function resolverCodigosCadernos(
   substancias: SubstanciaParaResolver[],
 ): ResolucaoCadernos {
   const allNames = substancias.map((s) => _n(s.nome)).join(" ");
-  const allTypes = substancias.map((s) => (_n(s.procedureType ?? "")));
 
-  const hasIV      = allTypes.includes("iv")      || substancias.some((s) => _n(s.via ?? "").includes("endovenosa"));
-  const hasIM      = allTypes.includes("im")      || substancias.some((s) => _n(s.via ?? "").includes("intramuscular"));
-  const hasImplant = allTypes.includes("implant") || substancias.some((s) => _n(s.via ?? "").includes("implant") || _n(s.via ?? "").includes("pellet"));
-  const hasSC      = allTypes.includes("sc")      || substancias.some((s) => _n(s.via ?? "").includes("subcutanea"));
+  // Via explícita (tipo cadastrado, via enviada ou via do cadastro). Siglas só
+  // valem como palavra inteira ("iv", "im", "sc"), nunca como pedaço de outra.
+  const vias = substancias.map((s) => {
+    const tipo = _n(s.procedureType ?? "").trim();
+    const textos = [s.via, s.viaCadastro].map((v) => _n(v ?? ""));
+    const palavras = textos.flatMap((t) => t.split(/[^a-z0-9]+/).filter(Boolean));
+    const junto = textos.join(" ");
+    const nome = _n(s.nome);
+    const tIv = palavras.some((w) => w === "iv" || w === "ev") || /endovenos|intravenos/.test(junto);
+    const tIm = palavras.includes("im") || /intramuscular/.test(junto);
+    const tSc = palavras.some((w) => w === "sc" || w === "sq") || /subcutane/.test(junto);
+    // "pellet"/"implante" no próprio nome identifica a forma implantável.
+    const tImplant = /implant|pellet/.test(junto) || /\b(pellets?|implantes?)\b/.test(nome);
+    const iv = tipo === "iv" || tIv;
+    const im = tipo === "im" || tIm;
+    const sc = tipo === "sc" || tSc;
+    const implant = tipo === "implant" || tImplant;
+    const textual = [tIv && "iv", tIm && "im", tSc && "sc", tImplant && "implant"].filter(Boolean) as string[];
+    return { nome: s.nome, tipo, iv, im, sc, implant, textual };
+  });
+
+  const hasIV      = vias.some((v) => v.iv);
+  const hasIM      = vias.some((v) => v.im);
+  const hasImplant = vias.some((v) => v.implant);
+  const hasSC      = vias.some((v) => v.sc);
+
+  // Revisão humana: sem nenhuma via identificável, ou tipo cadastrado em
+  // conflito com a via textual. Nada disso gera consentimento por suposição.
+  const revisao: RevisaoCaderno[] = [];
+  for (const v of vias) {
+    if (!(v.iv || v.im || v.sc || v.implant)) { revisao.push({ nome: v.nome, motivo: "via_nao_identificada" }); continue; }
+    if (!["iv", "im", "sc", "implant"].includes(v.tipo) || v.textual.length === 0) continue;
+    // Implante é aplicado por via subcutânea: tipo e texto podem coexistir.
+    const compativel = v.textual.includes(v.tipo) ||
+      (v.tipo === "implant" && v.textual.includes("sc")) || (v.tipo === "sc" && v.textual.includes("implant"));
+    if (!compativel) revisao.push({ nome: v.nome, motivo: "via_divergente" });
+  }
 
   const isGLP1    = /semaglutida|tirzepatida|liraglutida|glp.?1|incretina|ozempic|wegovy|mounjaro/.test(allNames);
   const isPeptide = /bpc.?157|tb.?500|ipamorelin|cjc.?1295|sermorelin|peptid|ghk|fragment|ghrp|mk.?677|ibutamoren/.test(allNames);
@@ -77,5 +119,5 @@ export function resolverCodigosCadernos(
   if (isLipo)                        codigos.add("CLIP");
   if (isGLP1 || isPeptide || isLipo) codigos.add("CSUB");
 
-  return { codigos, hasIV, hasIM, hasImplant, hasSC, isGLP1, isPeptide, isLipo, isFormula };
+  return { codigos, hasIV, hasIM, hasImplant, hasSC, isGLP1, isPeptide, isLipo, isFormula, revisao };
 }

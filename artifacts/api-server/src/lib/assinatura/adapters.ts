@@ -260,6 +260,12 @@ function authModeToZapsign(mode: AuthMode): string {
 
 export type EstadoToken = "ausente" | "valido" | "invalido" | "acesso_negado" | "indisponivel";
 export interface ResultadoVerificacaoToken { estado: EstadoToken; http: number | null; detalhe: string }
+
+export interface ResultadoVerificacaoToken { estado: EstadoToken; http: number | null; detalhe: string }
+
+export interface ResultadoVerificacaoToken { estado: EstadoToken; http: number | null; detalhe: string }
+
+export interface ResultadoVerificacaoToken { estado: EstadoToken; http: number | null; detalhe: string }
 export interface ResultadoConsultaDocumento {
   http: number | null; status: string | null; erro?: string;
   assinantes?: number; assinantesAssinados?: number; temArquivoAssinado?: boolean;
@@ -303,6 +309,8 @@ export class ZapsignAdapter extends BaseMockableAdapter {
    * "zapsign.token") antes de chamar o adapter, então aqui basta ler env.
    */
   protected get token() {
+    // Isolamento: fora de producao SO o token de sandbox vale; token de producao nunca e usado.
+    if (process.env["NODE_ENV"] !== "production") return process.env["ZAPSIGN_SANDBOX_TOKEN"];
     return process.env["ZAPSIGN_API_TOKEN"] || process.env["ZAPSIGN_TOKEN"];
   }
   /**
@@ -320,10 +328,9 @@ export class ZapsignAdapter extends BaseMockableAdapter {
    * Em producao, usa api.zapsign.com.br. Override possivel via ZAPSIGN_BASE_URL.
    */
   private get baseUrl() {
-    if (process.env["ZAPSIGN_BASE_URL"]) return process.env["ZAPSIGN_BASE_URL"].replace(/\/+$/, "");
-    return process.env["NODE_ENV"] === "production"
-      ? "https://api.zapsign.com.br"
-      : "https://sandbox.api.zapsign.com.br";
+    // Fora de producao o endereco e sempre o sandbox (override de producao e ignorado).
+    if (process.env["NODE_ENV"] !== "production") return "https://sandbox.api.zapsign.com.br";
+    return process.env["ZAPSIGN_BASE_URL"] || "https://api.zapsign.com.br";
   }
 
   /** Diagnostico do endpoint (sem segredo): qual ambiente da ZapSign esta sendo usado. */

@@ -1530,21 +1530,28 @@ router.post("/ras-fap/entregar-protocolo", requireCollaborator, requireRasTenant
         const nomesSubstancias = substancias.map((s) => s.nome);
         const substanciasDb = nomesSubstancias.length > 0
           ? await db
-              .select({ name: substancesTable.name, categoryType: substancesTable.categoryType })
+              .select({ name: substancesTable.name, categoryType: substancesTable.categoryType, procedureType: substancesTable.procedureType, viaUso: substancesTable.viaUso })
               .from(substancesTable)
               .where(inArray(substancesTable.name, nomesSubstancias))
           : [];
         const categoryTypeByNome = new Map(substanciasDb.map((s) => [s.name, s.categoryType]));
+        // Cadastro como fallback: a tela nem sempre envia procedureType/via no corpo.
+        const cadastroPorNome = new Map(substanciasDb.map((s) => [s.name, s]));
 
         // ── Seleção canônica via função compartilhada ─────────────────────
-        const { codigos: codigosRequeridos } = resolverCodigosCadernos(
+        const resolucaoCadernos = resolverCodigosCadernos(
           substancias.map((s) => ({
             nome: s.nome,
-            procedureType: s.procedureType,
+            procedureType: s.procedureType || cadastroPorNome.get(s.nome)?.procedureType || null,
             via: s.via,
+            viaCadastro: cadastroPorNome.get(s.nome)?.viaUso ?? null,
             categoryType: categoryTypeByNome.get(s.nome) ?? null,
           })),
         );
+        const codigosRequeridos = resolucaoCadernos.codigos;
+        if (resolucaoCadernos.revisao.length > 0) {
+          req.log.warn({ revisao: resolucaoCadernos.revisao }, "Cadernos: via nao identificada ou divergente; nenhum consentimento presumido, revisao humana necessaria");
+        }
 
         // ── Quais códigos já foram despachados com sucesso? ───────────────
         // Usa zapsignExternalId (formato "ras-fap-{clientId}-{codigo}") como

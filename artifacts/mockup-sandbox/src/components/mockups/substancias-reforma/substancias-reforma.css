@@ -1,0 +1,203 @@
+.sr-page {
+  --sr-navy: #172b4d;
+  --sr-navy-soft: #334965;
+  --sr-gold: #ad8541;
+  --sr-gold-bright: #c6a260;
+  --sr-ink: #29384c;
+  --sr-muted: #78818a;
+  --sr-line: rgba(39, 55, 74, .14);
+  max-width: 1190px;
+  margin: 0 auto;
+  padding: 30px 38px 28px;
+  color: var(--sr-ink);
+  font-family: Inter, sans-serif;
+}
+.sr-page * { box-sizing: border-box; }
+.sr-topline { display:flex; align-items:center; justify-content:space-between; padding-bottom:18px; border-bottom:1px solid rgba(173,133,65,.32); }
+.sr-brand-mark { display:flex; align-items:center; gap:8px; color:var(--sr-navy); font-size:12px; font-weight:900; letter-spacing:.18em; }
+.sr-brand-mark i { margin-left:8px; padding-left:13px; border-left:1px solid rgba(23,43,77,.22); color:#8b887e; font-size:8px; font-style:normal; font-weight:700; letter-spacing:.16em; }
+.sr-brand-dot { width:10px; height:10px; background:linear-gradient(135deg,#d2b171,#8d6830); border:1px solid #f6e6bf; box-shadow:0 2px 4px #25344b4d; transform:rotate(45deg); }
+.sr-top-status { display:flex; align-items:center; gap:9px; font-size:8px; font-weight:800; letter-spacing:.13em; color:#777d7c; }
+.sr-top-status .paxter-led { width:7px; height:7px; }
+.sr-top-divider { width:1px; height:12px; background:#c8c0b0; margin:0 3px; }
+.sr-page-heading { display:flex; justify-content:space-between; align-items:flex-end; padding:26px 0 23px; }
+.sr-eyebrow,.sr-section-eyebrow { display:flex; align-items:center; gap:9px; color:#91713d; font-size:8px; font-weight:900; letter-spacing:.18em; }
+.sr-eyebrow-rule { display:block; width:27px; height:1px; background:#bb9654; }
+.sr-page-heading h1 { margin:7px 0 2px; color:var(--sr-navy); font:700 36px/1.02 "EB Garamond", Georgia, serif; letter-spacing:-.025em; }
+.sr-page-heading h1 em { color:#8f7954; font-style:italic; font-weight:500; }
+.sr-page-heading p { margin:8px 0 0; color:#747b7e; font-size:11px; letter-spacing:.015em; }
+.sr-heading-index { min-width:105px; padding:5px 0 4px 17px; border-left:1px solid rgba(173,133,65,.48); color:#8d877a; }
+.sr-heading-index span { display:block; font-size:8px; font-weight:800; letter-spacing:.17em; }
+.sr-heading-index strong { display:block; margin-top:4px; color:var(--sr-navy); font:700 25px/1 "EB Garamond",serif; }
+.sr-heading-index small { color:#a19a8a; font-size:12px; font-weight:500; }
+.sr-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 17px; }
+.sr-tab { display:flex; align-items:center; justify-content:center; gap:10px; min-width:0; height:43px; border:1px solid rgba(173,133,65,.42); border-radius:5px; color:#586373; font:800 10px/1 Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; transition:transform .16s ease, color .16s ease; }
+.sr-tab:hover { transform:translateY(-1px); }
+.sr-tab.is-active { background:linear-gradient(180deg,#304565,#172b4d 60%,#10213c); border-color:#b89655; color:#fffaf0; box-shadow:inset 0 2px 0 #ffffff2b,0 4px 8px #12233b3d; }
+.sr-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:20px; padding:0 6px; border:1px solid rgba(173,133,65,.3); border-radius:3px; background:#f1eadc; color:#75633e; font:700 11px "EB Garamond",serif; }
+.sr-tab.is-active .sr-tab-count { border-color:#d2b57773; background:#ffffff17; color:#ecd8ab; }
+.sr-toolbar { display:grid; grid-template-columns:200px minmax(250px,1fr) 220px; align-items:center; gap:13px; padding:12px; }
+.sr-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:0 14px; border-radius:4px; font:800 9px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
+.sr-new-button { width:100%; min-height:42px; }
+.sr-search { display:flex; align-items:center; height:42px; min-width:0; padding:0 12px; gap:9px; border-radius:4px; color:#8d8b84; }
+.sr-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--sr-navy); font:500 11px Inter,sans-serif; }
+.sr-search input::placeholder { color:#96968e; }
+.sr-search button { display:flex; border:0; background:transparent; color:#8b8a82; cursor:pointer; }
+.sr-inactive { height:42px; display:flex; align-items:center; justify-content:flex-start; gap:9px; padding:0 10px; border:0; color:#66707a; font-size:8px; font-weight:800; letter-spacing:.07em; white-space:nowrap; cursor:pointer; }
+.sr-inactive input { position:absolute; width:1px; height:1px; opacity:0; }
+.sr-checkbox-face { display:flex; align-items:center; justify-content:center; width:15px; height:15px; border:1px solid #a58b57; border-radius:2px; color:#fff; }
+.sr-inactive input:checked + .sr-checkbox-face { background:#263d5c; }
+.sr-inactive input:focus-visible + .sr-checkbox-face { outline:2px solid #ba9855; outline-offset:2px; }
+.sr-inactive b { margin-left:auto; color:#a18b5b; font:700 12px "EB Garamond",serif; }
+.sr-notice { display:flex; align-items:center; gap:10px; min-height:39px; margin-top:12px; padding:8px 12px; color:#41533f; font-size:10px; }
+.sr-notice button { margin-left:auto; border:0; background:none; color:#7e6940; font-size:8px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; }
+.sr-list-heading { display:flex; align-items:flex-end; justify-content:space-between; margin:22px 2px 12px; }
+.sr-list-heading h2 { margin:4px 0 0; color:var(--sr-navy); font:700 20px/1 "EB Garamond",Georgia,serif; }
+.sr-list-heading h2 span { display:inline-flex; align-items:center; justify-content:center; width:25px; height:19px; margin-left:5px; border:1px solid #c4ad7e; border-radius:2px; background:#f2ecdf; color:#806639; font:700 11px "EB Garamond",serif; vertical-align:2px; }
+.sr-sort-note { display:flex; align-items:center; gap:6px; color:#8b8b82; font-size:8px; font-weight:800; letter-spacing:.12em; }
+.sr-card-list { display:flex; flex-direction:column; gap:14px; padding-left:34px; }
+.sr-card { position:relative; overflow:visible; min-width:0; }
+.sr-status-strip { position:absolute; z-index:1; top:0; bottom:0; left:0; width:4px; border-radius:5px 0 0 5px; }
+.sr-card-content { min-width:0; padding:0 15px 11px 18px; }
+.sr-zone-guides { position:absolute; top:0; bottom:0; left:-43px; display:flex; flex-direction:column; justify-content:space-between; padding:10px 0 13px; }
+.sr-zone-guides span { display:flex; align-items:center; gap:5px; min-height:18px; white-space:nowrap; }
+.sr-zone-guides b { display:flex; align-items:center; justify-content:center; width:17px; height:17px; border:1px solid #b39051; border-radius:50%; background:#f2ead8; color:#785d2b; font:700 10px "EB Garamond",serif; box-shadow:0 2px 4px #28354b24; }
+.sr-zone-guides i { color:#99855e; font:800 6px Inter,sans-serif; letter-spacing:.11em; font-style:normal; }
+.sr-zone-one { position:relative; display:flex; align-items:center; height:43px; gap:9px; border-bottom:1px solid rgba(43,59,77,.1); }
+.sr-category-icon { display:flex; flex:none; align-items:center; justify-content:center; width:26px; height:26px; border-radius:4px; }
+.sr-category-label { max-width:170px; overflow:hidden; color:#5f6975; font-size:9px; font-weight:900; letter-spacing:.1em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
+.sr-route-chip { display:inline-flex; align-items:center; gap:5px; min-height:23px; padding:0 8px; color:#566474; font-size:8px; font-weight:800; letter-spacing:.035em; white-space:nowrap; }
+.sr-rating { display:flex; align-items:center; gap:2px; margin-left:5px; color:#d4c8ad; }
+.sr-rating .is-filled { color:#ae8745; }
+.sr-menu-trigger { display:flex; flex:none; align-items:center; justify-content:center; width:29px; height:27px; margin-left:auto; border:0; border-radius:3px; color:#677180; cursor:pointer; }
+.sr-menu { position:absolute; z-index:4; top:37px; right:0; width:155px; padding:5px; }
+.sr-menu button { display:flex; align-items:center; width:100%; gap:8px; padding:9px 8px; border:0; border-radius:3px; background:transparent; color:#475669; text-align:left; font:700 9px Inter,sans-serif; cursor:pointer; }
+.sr-menu button:hover { background:#efe9dc; }
+.sr-zone-two { padding:9px 0 10px; }
+.sr-zone-two h3 { overflow:hidden; margin:0 0 7px; color:#1c304e; font:700 21px/1.08 "EB Garamond",Georgia,serif; letter-spacing:-.01em; text-overflow:ellipsis; white-space:nowrap; }
+.sr-badge-row { display:grid; grid-template-columns:154px 77px 112px; gap:7px; min-height:23px; }
+.sr-identity-badge { display:flex; align-items:center; justify-content:center; gap:5px; overflow:hidden; min-width:0; height:23px; padding:0 7px; color:#566578; font-size:8px; font-weight:900; letter-spacing:.08em; text-overflow:ellipsis; white-space:nowrap; }
+.sr-identity-badge.is-tagged { color:#806235; background:linear-gradient(150deg,#ede2c9,#f6f0e3); }
+.sr-identity-badge.is-disabled { color:#875b53; border-color:#c7a49a; background:linear-gradient(150deg,#efe2dc,#f8f1ec); }
+.sr-identity-badge.is-empty { color:transparent; border-color:transparent; box-shadow:none; background:transparent; }
+.sr-meta-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; padding:0 0 11px; }
+.sr-meta-cell { display:flex; flex-direction:column; justify-content:center; min-width:0; min-height:46px; padding:7px 9px 6px; border:1px solid rgba(169,144,93,.24); border-radius:3px; background:linear-gradient(180deg,#f6f1e7,#eee8db); box-shadow:inset 0 2px 4px #1c2e4514,inset 0 -1px 0 #fff9; }
+.sr-meta-label { overflow:hidden; margin-bottom:4px; color:#81847f; font-size:7px; font-weight:900; letter-spacing:.12em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
+.sr-meta-value { display:flex; align-items:center; gap:4px; overflow:hidden; color:#243852; font:700 14px/1 "EB Garamond",Georgia,serif; letter-spacing:.01em; text-overflow:ellipsis; white-space:nowrap; }
+.sr-meta-value.is-low { color:#9a7031; }
+.sr-suppliers { overflow:hidden; padding:8px 9px 7px; border-radius:4px; }
+.sr-supplier-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; color:#74766f; font-size:7px; font-weight:900; letter-spacing:.13em; }
+.sr-supplier-title span:last-child { color:#a08a5d; }
+.sr-supplier-head,.sr-supplier-row { display:grid; grid-template-columns:minmax(145px,1.05fr) minmax(160px,1.55fr) minmax(104px,.85fr) 60px; align-items:center; column-gap:8px; }
+.sr-supplier-head { min-height:19px; padding:0 7px; color:#8a887f; font-size:6px; font-weight:900; letter-spacing:.12em; }
+.sr-supplier-row { min-height:25px; margin-top:3px; padding:0 7px; border:1px solid rgba(170,149,105,.2); border-radius:2px; background:linear-gradient(180deg,#fffefa,#f8f4e9); box-shadow:inset 0 1px 0 #fff; }
+.sr-supplier-row > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sr-supplier-name { display:flex; align-items:center; gap:6px; color:#37495f; font-size:8px; font-weight:800; }
+.sr-supplier-led { width:5px; height:5px; flex:none; border:1px solid #a17c3e; border-radius:50%; background:#c19a53; }
+.sr-supplier-brand { color:#85857e; font-size:8px; }
+.sr-supplier-price { color:#253953; font:700 13px/1 "EB Garamond",Georgia,serif; }
+.sr-price-marker { justify-self:end; display:inline-flex; align-items:center; justify-content:center; min-width:45px; height:16px; padding:0 4px; border:1px solid transparent; border-radius:2px; color:#9a9b94; font-size:6px; font-weight:900; letter-spacing:.08em; }
+.sr-price-marker.is-lowest { border-color:#bec9b8; background:#e5ebdf; color:#57724f; }
+.sr-price-marker.is-highest { border-color:#d8c5ae; background:#f1e8db; color:#8b6842; }
+.sr-supplier-empty { padding:8px; color:#85847e; font-size:9px; text-align:center; }
+.sr-zone-five { display:flex; align-items:center; justify-content:space-between; min-height:44px; padding-top:8px; }
+.sr-card-state { display:flex; align-items:center; gap:7px; color:#777f7d; font-size:7px; font-weight:900; letter-spacing:.13em; }
+.sr-card-state .paxter-led { width:7px; height:7px; }
+.sr-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+.sr-action { display:flex; align-items:center; justify-content:center; gap:6px; min-width:97px; height:30px; padding:0 9px; border:0; border-radius:3px; color:#556274; font:800 7px Inter,sans-serif; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; }
+.sr-action .is-open { transform:rotate(180deg); }
+.sr-detail-note { margin:0 0 8px; padding:9px 11px; }
+.sr-detail-note span { color:#8c784d; font-size:7px; font-weight:900; letter-spacing:.15em; }
+.sr-detail-note p { margin:4px 0 0; color:#48596c; font-size:9px; line-height:1.45; }
+.sr-card.is-inactive { border-color:#c5b6a1; }
+.sr-card.is-inactive .sr-zone-two h3 { color:#6b6e6d; }
+.sr-empty,.sr-other-tab { display:flex; flex-direction:column; align-items:center; padding:45px 20px; text-align:center; }
+.sr-empty-icon,.sr-other-icon { display:flex; align-items:center; justify-content:center; width:47px; height:47px; margin-bottom:14px; color:#9a7b45; }
+.sr-empty h2,.sr-other-tab h2 { margin:8px 0 4px; color:var(--sr-navy); font:700 27px "EB Garamond",Georgia,serif; }
+.sr-empty p,.sr-other-tab p { max-width:360px; margin:0 0 17px; color:#7a7f7c; font-size:10px; line-height:1.6; }
+.sr-page-footer { display:flex; justify-content:space-between; margin-top:18px; padding-top:9px; border-top:1px solid rgba(173,133,65,.26); color:#929087; font-size:7px; font-weight:800; letter-spacing:.13em; }
+.sr-page-footer b { padding:0 5px; color:#ba9655; }
+.sr-other-tab { min-height:350px; }
+.sr-other-summary { display:flex; align-items:center; justify-content:space-between; gap:35px; width:min(330px,100%); margin:5px 0 17px; padding:12px 15px; color:#7c7c73; font-size:8px; font-weight:900; letter-spacing:.12em; }
+.sr-other-summary strong { color:#253a58; font:700 23px "EB Garamond",serif; }
+.sr-modal-backdrop { position:fixed; z-index:30; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(20,35,55,.42); }
+.sr-modal { width:min(510px,100%); padding:20px; }
+.sr-modal-head { display:flex; align-items:flex-start; justify-content:space-between; padding-bottom:13px; border-bottom:1px solid rgba(173,133,65,.3); }
+.sr-kicker { color:#9a7b45; font-size:8px; font-weight:900; letter-spacing:.16em; }
+.sr-modal-head h2 { margin:4px 0 0; color:#203653; font:700 27px "EB Garamond",serif; }
+.sr-icon-button { display:flex; align-items:center; justify-content:center; width:30px; height:30px; border:0; border-radius:3px; color:#596677; cursor:pointer; }
+.sr-modal-fields { display:flex; flex-direction:column; gap:13px; padding:16px 0 14px; }
+.sr-modal-fields label { display:flex; flex-direction:column; gap:6px; color:#74766f; font-size:8px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+.sr-modal-fields input { height:39px; padding:0 10px; border:1px solid rgba(173,133,65,.4); border-radius:3px; color:#253953; font:500 11px Inter,sans-serif; outline-color:#a98950; text-transform:none; letter-spacing:normal; }
+.sr-modal-fields input::placeholder { color:#a8a399; }
+.sr-form-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.sr-modal-hint { display:flex; align-items:center; gap:7px; margin:0; color:#89877e; font-size:9px; }
+.sr-modal-actions { display:flex; justify-content:flex-end; gap:9px; padding-top:13px; border-top:1px solid rgba(173,133,65,.25); }
+
+@media (max-width: 800px) {
+  .sr-page { padding:22px 22px 24px; }
+  .sr-card-list { padding-left:0; }
+  .sr-zone-guides { display:none; }
+}
+@media (max-width: 620px) {
+  .sr-page { padding:17px 13px 20px; }
+  .sr-topline { align-items:flex-start; gap:12px; }
+  .sr-brand-mark { flex-wrap:wrap; max-width:200px; }
+  .sr-brand-mark i { margin-left:17px; }
+  .sr-top-status { flex-wrap:wrap; justify-content:flex-end; max-width:135px; font-size:6px; }
+  .sr-page-heading { align-items:flex-start; padding:22px 0 17px; }
+  .sr-page-heading h1 { max-width:360px; font-size:29px; line-height:1.02; }
+  .sr-page-heading h1 em { display:block; margin-top:2px; }
+  .sr-page-heading p { max-width:270px; font-size:10px; line-height:1.5; }
+  .sr-heading-index { min-width:64px; margin-top:16px; padding-left:9px; }
+  .sr-heading-index strong { font-size:21px; }
+  .sr-tabs { gap:7px; margin-bottom:12px; }
+  .sr-tab { height:44px; gap:5px; padding:0 4px; font-size:7px; letter-spacing:.04em; }
+  .sr-tab svg { width:13px; height:13px; }
+  .sr-tab-count { min-width:21px; height:17px; padding:0 3px; font-size:9px; }
+  .sr-toolbar { grid-template-columns:1fr; gap:9px; padding:10px; }
+  .sr-new-button,.sr-search,.sr-inactive { height:39px; min-height:39px; }
+  .sr-inactive { justify-content:flex-start; }
+  .sr-list-heading { align-items:flex-start; gap:10px; margin-top:19px; }
+  .sr-list-heading h2 { font-size:18px; }
+  .sr-sort-note { max-width:110px; font-size:6px; line-height:1.5; text-align:right; }
+  .sr-card-list { gap:12px; }
+  .sr-card-content { padding:0 10px 9px 13px; }
+  .sr-zone-one { gap:6px; height:40px; }
+  .sr-category-label { max-width:100px; font-size:7px; }
+  .sr-route-chip { overflow:hidden; max-width:115px; padding:0 5px; font-size:7px; text-overflow:ellipsis; }
+  .sr-rating { gap:0; margin-left:auto; }
+  .sr-rating svg { width:11px; height:11px; }
+  .sr-menu-trigger { width:25px; }
+  .sr-zone-two { padding:8px 0; }
+  .sr-zone-two h3 { font-size:19px; }
+  .sr-badge-row { grid-template-columns:minmax(105px,1fr) 62px 91px; gap:5px; }
+  .sr-identity-badge { padding:0 4px; font-size:6px; letter-spacing:.04em; }
+  .sr-meta-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding-bottom:9px; }
+  .sr-meta-cell { min-height:43px; padding:6px 7px; }
+  .sr-meta-cell:last-child { grid-column:span 2; }
+  .sr-meta-value { font-size:13px; }
+  .sr-suppliers { padding:7px 6px; }
+  .sr-supplier-title { font-size:6px; }
+  .sr-supplier-head,.sr-supplier-row { grid-template-columns:minmax(85px,1.1fr) minmax(70px,1fr) minmax(72px,.8fr) 43px; column-gap:4px; }
+  .sr-supplier-head { padding:0 4px; font-size:5px; letter-spacing:.06em; }
+  .sr-supplier-row { min-height:27px; padding:0 4px; }
+  .sr-supplier-name,.sr-supplier-brand { font-size:6px; }
+  .sr-supplier-name { gap:3px; }
+  .sr-supplier-price { font-size:11px; }
+  .sr-price-marker { min-width:39px; font-size:5px; }
+  .sr-zone-five { align-items:flex-start; flex-direction:column; gap:7px; }
+  .sr-actions { width:100%; gap:6px; }
+  .sr-action { flex:1; min-width:0; height:29px; padding:0 4px; gap:4px; font-size:6px; letter-spacing:.04em; }
+  .sr-action svg { width:11px; height:11px; }
+  .sr-page-footer { gap:10px; font-size:6px; }
+  .sr-form-pair { grid-template-columns:1fr; }
+}
+@media (max-width: 360px) {
+  .sr-page { padding-right:9px; padding-left:9px; }
+  .sr-category-label { max-width:80px; }
+  .sr-route-chip { max-width:92px; }
+  .sr-badge-row { grid-template-columns:minmax(95px,1fr) 55px 83px; }
+  .sr-supplier-head,.sr-supplier-row { grid-template-columns:minmax(75px,1fr) minmax(60px,.85fr) minmax(67px,.8fr) 40px; }
+  .sr-supplier-head { font-size:4px; }
+}

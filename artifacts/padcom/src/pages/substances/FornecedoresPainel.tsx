@@ -12,10 +12,11 @@ const ABAS = [
 const CHAVE = "substancias-painel-fornecedores-aberto";
 
 /** Painel horizontal recolhível: reaproveita o cadastro de fornecedores (mesmas rotas de /fornecedores). */
-export function FornecedoresPainel() {
-  const [aberto, setAberto] = useState(() => {
+export function FornecedoresPainel({ embutido = false }: { embutido?: boolean } = {}) {
+  const [abertoSalvo, setAberto] = useState(() => {
     try { return localStorage.getItem(CHAVE) !== "0"; } catch { return true; }
   });
+  const aberto = embutido || abertoSalvo;
   const [aba, setAba] = useState<(typeof ABAS)[number]["id"]>("cadastros");
   const alternar = () => {
     const prox = !aberto;
@@ -24,6 +25,7 @@ export function FornecedoresPainel() {
   };
   return (
     <section className="panel-3d overflow-hidden" data-testid="painel-fornecedores" aria-label="Fornecedores">
+      {!embutido && (
       <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
         <div className="bevel-3d inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary">
           <Building2 className="h-4 w-4" aria-hidden="true" /> Fornecedores
@@ -39,12 +41,13 @@ export function FornecedoresPainel() {
           {aberto ? <><ChevronUp className="h-4 w-4" /> Minimizar</> : <><ChevronDown className="h-4 w-4" /> Maximizar</>}
         </button>
       </div>
+      )}
       {aberto && (
-        <div id="painel-fornecedores-corpo" className="border-t p-3 sm:p-4">
-          <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Seções de fornecedores">
+        <div id="painel-fornecedores-corpo" className={`${embutido ? "" : "border-t "}p-3 sm:p-4`}>
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3" role="tablist" aria-label="Seções de fornecedores">
             {ABAS.map((a) => (
               <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
-                className={`min-h-10 min-w-[200px] px-4 text-xs font-black uppercase tracking-widest ${aba === a.id ? "btn-3d" : "btn-3d-soft"}`} data-testid={`aba-${a.id}`}>{a.rotulo}</button>
+                className={`min-h-10 w-full px-4 text-center text-xs font-black uppercase tracking-widest ${aba === a.id ? "btn-3d" : "btn-3d-soft"}`} data-testid={`aba-${a.id}`}>{a.rotulo}</button>
             ))}
           </div>
           {aba === "cadastros" && <Fornecedores embutido />}

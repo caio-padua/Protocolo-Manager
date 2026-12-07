@@ -44,6 +44,8 @@ import type {
 let _tokenCarregado = false;
 export async function ensureZapsignTokenLoaded(): Promise<void> {
   if (_tokenCarregado) return;
+  // Fora de producao nao le o token de producao do cofre (isolamento do sandbox).
+  if (process.env["NODE_ENV"] !== "production") { _tokenCarregado = true; return; }
   if (process.env["ZAPSIGN_API_TOKEN"] || process.env["ZAPSIGN_TOKEN"]) { _tokenCarregado = true; return; }
   try {
     const tok = await getSecret("zapsign.token");
@@ -337,7 +339,8 @@ export async function enviarAssinatura(
     .update(assinaturaSolicitacoesTable)
     .set({
       provedorEnvelopeId: resultado.envelopeId,
-      status: "ENVIADO",
+      // Simulação (recusa 402 ou provedor sem credencial) NUNCA é "ENVIADO".
+      status: mock ? "SIMULADO" : "ENVIADO",
       metadata: { ...metadataExtra, mock, fallback, ...(originalPdfKey ? { originalPdfKey } : {}) },
       enviadoEm: new Date(),
     })
@@ -360,7 +363,7 @@ export async function enviarAssinatura(
       email: s.email ?? null,
       telefone: s.telefone ?? null,
       ordem: s.ordem,
-      status: "ENVIADO",
+      status: mock ? "SIMULADO" : "ENVIADO",
       linkAssinatura: link ?? null,
     });
   }
@@ -419,7 +422,7 @@ export async function enviarAssinatura(
   return {
     solicitacaoId,
     envelopeId: resultado.envelopeId,
-    status: "ENVIADO",
+    status: mock ? ("SIMULADO" as const) : ("ENVIADO" as const),
     mock,
     links: resultado.linksAssinatura,
     linkPaciente,

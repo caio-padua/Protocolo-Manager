@@ -48,6 +48,7 @@ beforeAll(async () => {
   process.env["ZAPSIGN_WEBHOOK_SECRET"] = SEGREDO;
   delete process.env["ZAPSIGN_API_TOKEN"];
   delete process.env["ZAPSIGN_TOKEN"];
+  delete process.env["ZAPSIGN_SANDBOX_TOKEN"];
   delete process.env["CEO_WHATSAPP"];
   isolated = await startIsolatedPostgres();
   state.database = drizzle(isolated.pool);
@@ -160,8 +161,8 @@ describe("webhook de assinatura — conclusão só com confirmação no provedor
       return new Response(JSON.stringify(corpo ?? {}), { status: http });
     }));
   };
-  beforeEach(() => { consultas.length = 0; process.env["ZAPSIGN_API_TOKEN"] = "token-sintetico"; });
-  afterAll(() => { delete process.env["ZAPSIGN_API_TOKEN"]; vi.unstubAllGlobals(); });
+  beforeEach(() => { consultas.length = 0; process.env["ZAPSIGN_API_TOKEN"] = "token-sintetico"; process.env["ZAPSIGN_SANDBOX_TOKEN"] = "token-sintetico"; });
+  afterAll(() => { delete process.env["ZAPSIGN_API_TOKEN"]; delete process.env["ZAPSIGN_SANDBOX_TOKEN"]; vi.unstubAllGlobals(); });
 
   it("aceita o segredo também em Authorization: Bearer (formato real de header da ZapSign)", async () => {
     respostaDoProvedor({ status: "signed", signed_file: "https://x/signed.pdf", signers: [] });

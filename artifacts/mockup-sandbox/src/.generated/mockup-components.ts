@@ -130,6 +130,7 @@ export const modules: ModuleMap = {
   "./components/mockups/receituario-especial/VarB.tsx": () => import("../components/mockups/receituario-especial/VarB.tsx"),
   "./components/mockups/receituario-especial/VarC.tsx": () => import("../components/mockups/receituario-especial/VarC.tsx"),
   "./components/mockups/receituario-especial/VarD.tsx": () => import("../components/mockups/receituario-especial/VarD.tsx"),
+  "./components/mockups/substancias-reforma/SubstanciasReforma.tsx": () => import("../components/mockups/substancias-reforma/SubstanciasReforma.tsx"),
   "./components/mockups/topo-menu/M10FitaCantoDireito.tsx": () => import("../components/mockups/topo-menu/M10FitaCantoDireito.tsx"),
   "./components/mockups/topo-menu/M11FitaEItemDoMenu.tsx": () => import("../components/mockups/topo-menu/M11FitaEItemDoMenu.tsx"),
   "./components/mockups/topo-menu/M12AbaFichario.tsx": () => import("../components/mockups/topo-menu/M12AbaFichario.tsx"),

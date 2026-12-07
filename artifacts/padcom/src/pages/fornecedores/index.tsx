@@ -634,24 +634,24 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
                       <span className={`paxter-led ${item.ativo ? "paxter-led-green" : "paxter-led-off"}`} aria-hidden="true" />{item.ativo ? "Ativo" : "Inativo"}
                     </span>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-                    <div className="concave-3d min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">CNPJ</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.cnpj || "—"}</p></div>
-                    <div className="concave-3d min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Contato</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.telefone || item.email || "—"}</p></div>
-                    <div className="concave-3d min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Endereço</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.endereco || "—"}</p></div>
-                    <div className="concave-3d min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Classificação</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{rotuloTipo(item.fabricante, "Fabricante")} · {rotuloTipo(item.fornecedor, "Fornecedor")}</p></div>
-                    <div className="concave-3d col-span-2 min-w-0 p-3 lg:col-span-1"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Origem / fonte</p><p className="mt-1 break-words text-sm font-semibold text-foreground" data-testid={`text-fornecedor-fonte-${item.id}`}>{item.fonte || "Não informada"}</p></div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+                    <div className="concave-3d min-h-[72px] min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">CNPJ</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.cnpj || "—"}</p></div>
+                    <div className="concave-3d min-h-[72px] min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Contato</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.telefone || item.email || "—"}</p></div>
+                    <div className="concave-3d min-h-[72px] min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Endereço</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{item.endereco || "—"}</p></div>
+                    <div className="concave-3d min-h-[72px] min-w-0 p-3"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Classificação</p><p className="mt-1 break-words text-sm font-semibold text-foreground">{rotuloTipo(item.fabricante, "Fabricante")} · {rotuloTipo(item.fornecedor, "Fornecedor")}</p></div>
+                    <div className="concave-3d col-span-2 min-h-[72px] min-w-0 p-3 lg:col-span-1"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Origem / fonte</p><p className="mt-1 break-words text-sm font-semibold text-foreground" data-testid={`text-fornecedor-fonte-${item.id}`}>{item.fonte || "Não informada"}</p></div>
                   </div>
-                  <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 gap-2" onClick={() => iniciarEdicao(item)} disabled={formularioAberto || salvando} data-testid={`button-edit-fornecedor-${item.id}`}>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:ml-auto sm:max-w-[680px] sm:grid-cols-4">
+                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 w-full justify-center gap-2" onClick={() => iniciarEdicao(item)} disabled={formularioAberto || salvando} data-testid={`button-edit-fornecedor-${item.id}`}>
                       <FileText className="h-4 w-4" aria-hidden="true" /> Editar
                     </Button>
-                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 gap-2" onClick={() => setCatalogoId(catalogoId === item.id ? null : item.id)} aria-expanded={catalogoId === item.id} data-testid={`button-catalogos-${item.id}`}>
+                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 w-full justify-center gap-2" onClick={() => setCatalogoId(catalogoId === item.id ? null : item.id)} aria-expanded={catalogoId === item.id} data-testid={`button-catalogos-${item.id}`}>
                       <FileText className="h-4 w-4" aria-hidden="true" /> Catálogos
                     </Button>
-                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 gap-2" onClick={() => setListaId(listaId === item.id ? null : item.id)} disabled={salvando || !item.ativo} aria-expanded={listaId === item.id} data-testid={`button-enviar-lista-${item.id}`}>
+                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 w-full justify-center gap-2" onClick={() => setListaId(listaId === item.id ? null : item.id)} disabled={salvando || !item.ativo} aria-expanded={listaId === item.id} data-testid={`button-enviar-lista-${item.id}`}>
                       <Upload className="h-4 w-4" aria-hidden="true" /> Enviar lista
                     </Button>
-                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 gap-2" onClick={() => setConfirmandoId(confirmandoId === item.id ? null : item.id)} disabled={salvando} aria-expanded={confirmandoId === item.id} data-testid={`button-toggle-fornecedor-${item.id}`}>
+                    <Button type="button" variant="outline" className="btn-3d-soft min-h-10 w-full justify-center gap-2" onClick={() => setConfirmandoId(confirmandoId === item.id ? null : item.id)} disabled={salvando} aria-expanded={confirmandoId === item.id} data-testid={`button-toggle-fornecedor-${item.id}`}>
                       {item.ativo ? <X className="h-4 w-4" aria-hidden="true" /> : <Factory className="h-4 w-4" aria-hidden="true" />}
                       {item.ativo ? "Inativar" : "Reativar"}
                     </Button>

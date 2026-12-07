@@ -16,6 +16,8 @@ export type SolicitacaoStatus =
   | "RASCUNHO"
   | "HIDRATADO"
   | "ENVIADO"
+  /** Contingência: nenhum envelope externo existe; nunca conta como entrega. */
+  | "SIMULADO"
   | "PARCIAL"
   | "CONCLUIDO"
   | "REJEITADO"

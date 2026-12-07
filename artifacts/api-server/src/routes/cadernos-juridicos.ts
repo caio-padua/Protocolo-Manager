@@ -11,8 +11,10 @@ import { Router } from "express";
 import {
   db, assinaturaTemplatesTable, clientsTable,
   protocolsTable, protocolItemsTable, substancesTable, professionalsTable,
+  empresasTable, locationsTable,
 } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { montarHidratacao, placeholdersAusentes } from "../lib/cadernos-hidratacao";
 import { enviarAssinatura } from "../lib/assinatura/service";
 import type { CanalDistribuicao } from "../lib/assinatura/types";
 import { resolverCodigosCadernos } from "../lib/cadernos-resolver";
@@ -1054,7 +1056,7 @@ router.post("/cadernos-juridicos/emitir-lote", async (req, res): Promise<void> =
 
   // Busca os templates ativos
   const templates = await db
-    .select({ id: assinaturaTemplatesTable.id, codigo: assinaturaTemplatesTable.codigo, titulo: assinaturaTemplatesTable.titulo, tipoDoc: assinaturaTemplatesTable.tipoDoc })
+    .select({ id: assinaturaTemplatesTable.id, codigo: assinaturaTemplatesTable.codigo, titulo: assinaturaTemplatesTable.titulo, tipoDoc: assinaturaTemplatesTable.tipoDoc, corpoHtml: assinaturaTemplatesTable.corpoHtml })
     .from(assinaturaTemplatesTable)
     .where(inArray(assinaturaTemplatesTable.codigo, codigosAlvo));
 
@@ -1081,11 +1083,8 @@ router.post("/cadernos-juridicos/emitir-lote", async (req, res): Promise<void> =
     "cliente.email": cliente.email || "",
     "cliente.telefone": cliente.phone || "",
     "data.hoje": new Date().toLocaleDateString("pt-BR"),
-    "medico.nome": "Dr. Caio Henrique Fernandes Pádua",
-    "medico.crm": "XXXXX",
-    "medico.uf": "SP",
-    "clinica.nome": "Clínica Tatuapé — Padcon Conect",
-    "clinica.endereco": "São Paulo — SP",
+    // Sem médico, CRM, UF ou clínica presumidos: o que não vier em dadosHidratacao
+    // (origem real do protocolo) bloqueia o caderno que usa o campo.
     ...dadosHidratacao,
   };
 
@@ -1093,6 +1092,11 @@ router.post("/cadernos-juridicos/emitir-lote", async (req, res): Promise<void> =
 
   for (const tpl of templates) {
     try {
+      const falta = placeholdersAusentes(tpl.corpoHtml, hidratacaoBase);
+      if (falta.length) {
+        resultados.push({ codigo: tpl.codigo, titulo: tpl.titulo, status: "erro", detalhe: `campos_ausentes: ${falta.join(", ")}` });
+        continue;
+      }
       const resultado = await enviarAssinatura({
         pacienteId: clientId,
         templateCodigo: tpl.codigo,
@@ -1164,39 +1168,32 @@ router.get("/cadernos-juridicos/resolver/:protocolId", async (req, res): Promise
       .where(eq(clientsTable.id, protocol.clientId))
       .limit(1);
 
-    // Médico
-    let medicoNome = "Dr. Caio Henrique Fernandes Pádua";
-    let medicoCrm = "XXXXX";
-    const medicoUf = "SP";
-    if (protocol.professionalId) {
-      const [prof] = await db
-        .select()
-        .from(professionalsTable)
-        .where(eq(professionalsTable.id, protocol.professionalId))
-        .limit(1);
-      if (prof) {
-        medicoNome = prof.name;
-        medicoCrm = prof.crm || "XXXXX";
-      }
-    }
-
-    // Clínica pelo unit
-    const unitMap: Record<string, { nome: string; endereco: string }> = {
-      Tatuapé:   { nome: "Clínica Padcon · Tatuapé",  endereco: "Rua Tuiuti, 1000 — Tatuapé, São Paulo — SP" },
-      Mooca:     { nome: "Clínica Padcon · Mooca",     endereco: "Rua da Mooca, 2000 — Mooca, São Paulo — SP" },
-      Domiciliar:{ nome: "Nurse Care Domiciliar",       endereco: "São Paulo — SP (atendimento domiciliar)" },
-    };
-    const clinica = unitMap[protocol.unit || ""] ?? { nome: "Clínica Padcon · Tatuapé", endereco: "São Paulo — SP" };
+    // Dados reais: profissional do protocolo, empresa e unidade. Nada é presumido.
+    const [prof] = protocol.professionalId
+      ? await db.select().from(professionalsTable).where(eq(professionalsTable.id, protocol.professionalId)).limit(1)
+      : [];
+    const [empresa] = protocol.empresaId
+      ? await db.select().from(empresasTable).where(eq(empresasTable.id, protocol.empresaId)).limit(1)
+      : [];
+    const [local] = protocol.empresaId && protocol.unit
+      ? await db.select().from(locationsTable)
+          .where(and(eq(locationsTable.empresaId, protocol.empresaId), eq(locationsTable.name, protocol.unit))).limit(1)
+      : [];
 
     // Resolução canônica via função compartilhada (mesma usada em entregar-protocolo)
-    const { codigos, hasIV, hasIM, hasImplant, hasSC, isGLP1, isPeptide, isLipo, isFormula } =
+    const resolucao =
       resolverCodigosCadernos(
         items.map((i) => ({
           nome: i.substanceName || "",
           procedureType: i.procedureType,
+          via: i.viaUso,
+          viaCadastro: i.viaUso,
           categoryType: i.categoryType,
         })),
       );
+    const revisao = resolucao.revisao;
+
+    const { codigos, hasIV, hasIM, hasImplant, hasSC, isGLP1, isPeptide, isLipo, isFormula } = resolucao;
 
     // Rótulo das vias (para hidratação)
     const procedureTypes = [...new Set(items.map((i) => i.procedureType).filter(Boolean))] as string[];
@@ -1212,42 +1209,27 @@ router.get("/cadernos-juridicos/resolver/:protocolId", async (req, res): Promise
       .filter(Boolean)
       .join(", ");
 
-    // Data de início formatada
-    const startDateFmt = protocol.startDate
-      ? new Date(protocol.startDate + "T12:00:00").toLocaleDateString("pt-BR")
-      : "—";
+    const { dados: dadosHidratacao, ausentes, bloqueios } = montarHidratacao({
+      protocolo: { titulo: protocol.title, startDate: protocol.startDate, totalSessions: protocol.totalSessions, totalValue: protocol.totalValue, empresaId: protocol.empresaId ?? null },
+      cliente: client ? { name: client.name, cpf: client.cpf, email: client.email, phone: client.phone, birthDate: client.birthDate, empresaId: client.empresaId ?? null } : null,
+      profissional: prof ? { name: prof.name, crm: prof.crm, registrationNumber: prof.registrationNumber } : null,
+      empresa: empresa ?? null,
+      local: local ?? null,
+      substanciasTexto: substanciasList,
+      viasTexto: viasLabel,
+    });
 
-    // Valor total formatado
-    const valorTotal = new Intl.NumberFormat("pt-BR", {
-      style: "currency", currency: "BRL",
-    }).format(protocol.totalValue ?? 0);
-
-    const dadosHidratacao: Record<string, string> = {
-      "cliente.nome":           client?.name ?? "",
-      "cliente.cpf":            client?.cpf ?? "",
-      "cliente.dataNascimento": client?.birthDate
-        ? new Date(client.birthDate + "T12:00:00").toLocaleDateString("pt-BR")
-        : "",
-      "cliente.email":          client?.email ?? "",
-      "cliente.telefone":       client?.phone ?? "",
-      "medico.nome":            medicoNome,
-      "medico.crm":             medicoCrm,
-      "medico.uf":              medicoUf,
-      "protocolo.titulo":       protocol.title,
-      "protocolo.substancias":  substanciasList,
-      "protocolo.vias":         viasLabel,
-      "protocolo.dataInicio":   startDateFmt,
-      "protocolo.totalSessoes": String(protocol.totalSessions),
-      "protocolo.sessoes":      String(protocol.totalSessions),
-      "protocolo.valorTotal":   valorTotal,
-      "protocolo.valor":        valorTotal,
-      "clinica.nome":           clinica.nome,
-      "clinica.endereco":       clinica.endereco,
-      "clinica.email":          "contato@padconconect.com.br",
-      "data.hoje":              new Date().toLocaleDateString("pt-BR"),
-      "pagamento.metodo":       "PIX",
-      "pagamento.parcelas":     "1",
-    };
+    // Campos ausentes que os cadernos selecionados realmente usam.
+    const modelos = await db
+      .select({ codigo: assinaturaTemplatesTable.codigo, corpoHtml: assinaturaTemplatesTable.corpoHtml })
+      .from(assinaturaTemplatesTable)
+      .where(inArray(assinaturaTemplatesTable.codigo, [...codigos]));
+    const ausentesPorCaderno: Record<string, string[]> = {};
+    for (const m of modelos) {
+      const falta = placeholdersAusentes(m.corpoHtml, dadosHidratacao);
+      if (falta.length) ausentesPorCaderno[m.codigo] = falta;
+    }
+    const prontoParaEmitir = bloqueios.length === 0 && Object.keys(ausentesPorCaderno).length === 0 && revisao.length === 0;
 
     res.json({
       protocolId,
@@ -1257,6 +1239,12 @@ router.get("/cadernos-juridicos/resolver/:protocolId", async (req, res): Promise
       codigos: [...codigos],
       dadosHidratacao,
       detalhes: { vias: procedureTypes, hasIV, hasIM, hasImplant, hasSC, isGLP1, isPeptide, isLipo, isFormula },
+      // Nada é inventado: o que faltar bloqueia a emissão e fica visível aqui.
+      prontoParaEmitir,
+      bloqueios,
+      camposAusentes: ausentes,
+      camposAusentesPorCaderno: ausentesPorCaderno,
+      revisaoHumana: revisao,
     });
   } catch (err) {
     res.status(500).json({ error: "erro_resolver", detalhe: String(err) });

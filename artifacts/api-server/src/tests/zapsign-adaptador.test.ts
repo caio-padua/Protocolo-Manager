@@ -7,6 +7,7 @@ describe("ZapSign — ambiente, token e webhook (sem rede real)", () => {
   const ant = { ...process.env };
   beforeEach(() => {
     process.env["ZAPSIGN_API_TOKEN"] = "token-sintetico";
+    process.env["ZAPSIGN_SANDBOX_TOKEN"] = "token-sintetico";
     process.env["ZAPSIGN_WEBHOOK_SECRET"] = "segredo-sintetico";
     delete process.env["ZAPSIGN_BASE_URL"];
   });
@@ -19,14 +20,14 @@ describe("ZapSign — ambiente, token e webhook (sem rede real)", () => {
     expect(classificarAmbienteZapsign("https://sandbox.api.zapsign.com.br", true).alerta).toMatch(/SANDBOX/);
   });
 
-  it("criar envelope a partir de desenvolvimento apontando para produção é recusado ANTES de qualquer rede", async () => {
+  it("em desenvolvimento o endereço é sempre o sandbox: override de produção é ignorado e nunca chega à rede de produção", async () => {
     process.env["NODE_ENV"] = "development";
     process.env["ZAPSIGN_BASE_URL"] = "https://api.zapsign.com.br";
-    const f = vi.fn(); vi.stubGlobal("fetch", f);
-    await expect(new ZapsignAdapter().createDocumentEnvelope({ ...base, templateCodigo: "T", conteudoHtml: "<p/>", signatarios: [], hashOriginal: "h" } as never))
-      .rejects.toThrow(/escrita bloqueada/);
-    expect(await new ZapsignAdapter().reentregarWebhook("DOC")).toMatchObject({ ok: false });
-    expect(f).not.toHaveBeenCalled();
+    const f = vi.fn(async () => new Response("{}", { status: 200 })); vi.stubGlobal("fetch", f);
+    await new ZapsignAdapter().verificarToken();
+    expect(new ZapsignAdapter().ambiente.tipo).toBe("sandbox");
+    for (const c of f.mock.calls as unknown as unknown[][]) expect(String(c[0])).toContain("sandbox.api.zapsign.com.br");
+    expect(f).toHaveBeenCalled();
   });
 
   it.each([
@@ -39,7 +40,7 @@ describe("ZapSign — ambiente, token e webhook (sem rede real)", () => {
   });
 
   it("verificarToken sem token: ausente, sem rede", async () => {
-    delete process.env["ZAPSIGN_API_TOKEN"]; delete process.env["ZAPSIGN_TOKEN"];
+    delete process.env["ZAPSIGN_API_TOKEN"]; delete process.env["ZAPSIGN_TOKEN"]; delete process.env["ZAPSIGN_SANDBOX_TOKEN"];
     const f = vi.fn(); vi.stubGlobal("fetch", f);
     expect((await new ZapsignAdapter().verificarToken()).estado).toBe("ausente");
     expect(f).not.toHaveBeenCalled();

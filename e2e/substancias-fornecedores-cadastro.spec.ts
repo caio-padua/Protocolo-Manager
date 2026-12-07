@@ -18,14 +18,11 @@ for (const [nome, viewport] of [["desktop", { width: 1366, height: 900 }], ["cel
     await page.goto("/substances");
     await expect(page.getByRole("heading", { name: "Substâncias e Fornecedores — Cadastro" })).toBeVisible({ timeout: 40_000 });
     await expect(page.getByTestId("button-nova-substancia")).toBeVisible();
+    await page.getByTestId("aba-cadastro-fornecedores").click();
     const painel = page.getByTestId("painel-fornecedores");
     await expect(painel).toBeVisible();
     await expect(page.getByTestId("topo-fornecedores-embutido")).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: `/tmp/subst-${nome}-1.png` });
-    await page.getByTestId("button-toggle-painel-fornecedores").click();
-    await expect(page.getByTestId("topo-fornecedores-embutido")).toHaveCount(0);
-    await page.getByTestId("button-toggle-painel-fornecedores").click();
-    await expect(page.getByTestId("topo-fornecedores-embutido")).toBeVisible();
     // Prévia da lista do fornecedor (somente leitura: nada é aprovado nem gravado).
     const enviar = page.locator("[data-testid^=button-enviar-lista-]").first();
     await enviar.scrollIntoViewIfNeeded();
@@ -51,6 +48,7 @@ for (const [nome, viewport] of [["desktop", { width: 1366, height: 900 }], ["cel
     expect(await page.locator("[data-testid=tabela-comparativo] tbody tr").count()).toBe(linhasProd);
     await page.screenshot({ path: `/tmp/subst-${nome}-5.png` });
     await page.getByTestId("aba-cadastros").click();
+    await page.getByTestId("aba-cadastro-substancias").click();
     await page.getByTestId("button-nova-substancia").click();
     await expect(page.getByTestId("form-nova-substancia")).toBeVisible();
     await page.getByRole("button", { name: "Cancelar" }).first().click();

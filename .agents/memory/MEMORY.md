@@ -28,7 +28,7 @@
 - [NULL nao colide em UNIQUE (Postgres)](postgres-null-unique-idempotencia.md) — onConflictDoNothing falha em coluna nullable do indice unico; idempotencia exige guarda de existencia manual.
 - [PUT/PATCH descarta campos fora do contrato](substancias-put-contrato.md) — campo editavel deve estar no OpenAPI body; zod.object faz strip, 200 nao prova persistencia; nao marcar nullable em coluna
 - [Documentos clínicos](indice-documentos-clinicos.md) · [prévia/emissão](protocolo-document-pdf-envia-email.md) · [segunda via](segunda-via-documentos-politica.md) — assinatura e reemissão.
-- **Testes isolados** — [banco descartável](testes-banco-descartavel.md) · [servidor completo](teste-servidor-completo.md) — usar dados sintéticos em banco descartável.
+- [Testes isolados](testes-isolados-indice.md) — decisões sobre banco descartável, servidor completo e sessão autenticada sintética.
 - [Governança multiclínica autorizada](governanca-multiclinica-parada.md) — isolamento completo autorizado em 30/10/2026; executar sequencialmente; sem alterar cobranças.
 - **Acesso profissional** — [transição de login](login-transicao-email-cpf.md) · [solicitação depende de aprovação](login-solicitacao-acesso-aprovacao.md).
 - [Autorização na fronteira de envio](envio-autorizacao-fronteira.md) — testes preservam a cadeia real de autenticação; vínculo administrativo não se infere de cargo ou agenda.
@@ -124,6 +124,7 @@
 - **Rascunhos clínicos** — [revalidação transitória](rascunho-revalidacao-transitoria.md) · [recuperação e emissão incerta](rascunhos-clinicos-recuperacao.md).
 - [Envio clínico com resultado incerto](envio-clinico-resultado-incerto.md) — reservas não expiram nem autorizam repetição automática; resposta perdida exige conferência, não nova chave.
 - [Fixtures de autenticação do colaborador](colaborador-auth-test-fixtures.md) — testes protegidos precisam simular sessão ativa completa e cada validação de autenticação executada na rota.
+- [Comercialização multiempresa](comercializacao-multiempresa.md) — finalidade comercial exige isolamento real; correção local não certifica o sistema inteiro para várias clínicas.
 - [Pedido médico do cliente](pedido-medico-cliente.md) — cliente pede e paga; destino = médico habitual com certificado vigente, senão responsável técnico; sem preço = 503; reembolso é humano.
 - [Receituário V2 pagina em vez de recusar](receituario-pdf-paginacao.md) — limite de 1 página causava 500 genérico na emissão; usar ensureSpace/newPage; erro real só no log.
 - [Modelo clínico PAXMED padrão](modelo-clinico-paxmed-padrao.md) — decisão: cabeçalho azul e rodapé PAXMED sem ativação; faixa do certificado na parte inferior.
@@ -197,3 +198,4 @@
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
 - [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
 - [Autorização e montagem de rotas](middleware-montagem-e-autorizacao.md) — testar a composição real do roteador; uma guarda isolada pode passar e não proteger o caminho montado.
+- [ZapSign dev isolado no sandbox](zapsign-dev-sandbox-isolamento.md) — token da organização; SIMULADO; sync via receberWebhook local.

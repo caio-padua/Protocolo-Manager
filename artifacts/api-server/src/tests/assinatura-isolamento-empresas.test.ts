@@ -30,6 +30,8 @@ const q = (t: string, v?: unknown[]) => iso.pool.query(t, v);
 let c5 = 0, c14 = 0;
 
 beforeAll(async () => {
+  // Sem credencial: o teste exige simulacao declarada; nunca chama a rede.
+  for (const k of ["ZAPSIGN_API_TOKEN", "ZAPSIGN_TOKEN", "ZAPSIGN_SANDBOX_TOKEN"]) delete process.env[k];
   iso = await startIsolatedPostgres();
   state.database = drizzle(iso.pool);
   for (const t of [empresasTable, clientsTable, assinaturaTemplatesTable, assinaturaSolicitacoesTable, assinaturaSignatariosTable, assinaturaNotificacoesTable, assinaturaTogglesAdminTable, assinaturaWebhookEventosTable]) {
@@ -64,7 +66,7 @@ describe("assinatura multiclinica — empresa 5 x empresa 14", () => {
 
   it("modelo exclusivo de outra clinica nao e encontrado", async () => {
     await expect(enviarAssinatura({ ...base, templateCodigo: "SO14", pacienteId: c5, empresaId: 5 })).rejects.toThrow(/^template_nao_encontrado/);
-    await expect(enviarAssinatura({ ...base, templateCodigo: "SO14", pacienteId: c14, empresaId: 14 })).resolves.toMatchObject({ status: "ENVIADO" });
+    await expect(enviarAssinatura({ ...base, templateCodigo: "SO14", pacienteId: c14, empresaId: 14 })).resolves.toMatchObject({ status: "SIMULADO" });
   });
 
   it("cliente sem clinica e ambiguo: bloqueia", async () => {

@@ -62,7 +62,8 @@ describe("fallback 402 e processador real de notificações", () => {
     expect(r.links).toEqual([]);
     expect(state.upload).toHaveBeenCalledWith("original-1", Buffer.from("pdf-original"));
     const [row] = (await q("SELECT * FROM assinatura_solicitacoes")).rows;
-    expect(row.status).toBe("ENVIADO");
+    expect(row.status).toBe("SIMULADO");
+    expect((await q("SELECT status FROM assinatura_signatarios")).rows.every((x: any) => x.status === "SIMULADO")).toBe(true);
     expect(row.metadata).toEqual({ mock: true, fallback: true, originalPdfKey: "assinaturas/original-1.pdf" });
     expect((await q("SELECT * FROM assinatura_notificacoes")).rows).toHaveLength(0);
     expect((await enviarAssinatura(input)).solicitacaoId).toBe(r.solicitacaoId);
@@ -73,6 +74,20 @@ describe("fallback 402 e processador real de notificações", () => {
     await expect(enviarAssinatura({ pacienteId: 1, conteudoHtml: "<p>Original</p>" })).rejects.toThrow("403");
     expect(state.upload).not.toHaveBeenCalled();
     expect((await q("SELECT * FROM assinatura_notificacoes")).rows).toHaveLength(0);
+    // Erro não deixa registro algum: nem ENVIADO nem SIMULADO.
+    expect((await q("SELECT * FROM assinatura_solicitacoes")).rows).toHaveLength(0);
+  });
+  it("envio real aceito pelo provedor é ENVIADO, com link e sem marca de simulação", async () => {
+    state.criar.mockResolvedValue({ envelopeId: "env-real-1", linksAssinatura: [{ email: "cliente@example.invalid", url: "https://sandbox.app.zapsign.com.br/verificar/abc" }], rawProvider: null });
+    const r = await enviarAssinatura({ pacienteId: 1, conteudoHtml: "<p>Original</p>", externalId: "real-sintetico" });
+    expect(r.status).toBe("ENVIADO");
+    expect(r.mock).toBe(false);
+    const [row] = (await q("SELECT * FROM assinatura_solicitacoes")).rows;
+    expect(row.status).toBe("ENVIADO");
+    expect(row.metadata.mock).toBe(false);
+    expect(row.metadata.fallback).toBe(false);
+    expect((await q("SELECT status, link_assinatura FROM assinatura_signatarios")).rows[0]).toEqual({ status: "ENVIADO", link_assinatura: "https://sandbox.app.zapsign.com.br/verificar/abc" });
+    expect(state.upload).not.toHaveBeenCalled();
   });
   it("falha de storage após 402 libera reserva e permite repetir com o mesmo external_id", async () => {
     const input = { pacienteId: 1, conteudoHtml: "<p>Original</p>", externalId: "storage-indisponivel" };
@@ -81,7 +96,7 @@ describe("fallback 402 e processador real de notificações", () => {
     expect((await q("SELECT * FROM assinatura_solicitacoes")).rows).toHaveLength(0);
     expect((await q("SELECT * FROM assinatura_notificacoes")).rows).toHaveLength(0);
     const retry = await enviarAssinatura(input);
-    expect(retry.status).toBe("ENVIADO");
+    expect(retry.status).toBe("SIMULADO");
     expect(retry.mock).toBe(true);
     expect(state.criar).toHaveBeenCalledTimes(2);
     expect((await q("SELECT metadata FROM assinatura_solicitacoes")).rows[0].metadata.fallback).toBe(true);
