@@ -18,7 +18,8 @@ import { SubstanceEditForm } from "./SubstanceEditForm";
 import { FornecedoresPainel } from "./FornecedoresPainel";
 import { InsumosPainel } from "./InsumosPainel";
 import { SubstanciaNova } from "./SubstanciaNova";
-import { ValoresPorFornecedor } from "./ValoresPorFornecedor";
+import { ValoresPorFornecedor, useMatrizCompleta } from "./ValoresPorFornecedor";
+import { Valor } from "@/components/numeral/Numeral";
 import { CatalogoCategorias, CatalogoRegistro } from "./CatalogoLayout";
 import { BarraGrupo } from "@/components/ui/barra-grupo";
 
@@ -42,6 +43,14 @@ function BenefitItem({ icon: Icon, label, value, color }: {
 
 export default function Substances() {
   const { data: substances, isLoading } = useListSubstances();
+  const matriz = useMatrizCompleta();
+  // Menor, médio e maior custo por ampola entre todas as ofertas de fornecedores da substância (somente leitura).
+  const faixaCusto = (substanciaId: number): { menor: number; medio: number; maior: number } | null => {
+    const custos = (matriz.data?.linhas ?? []).filter((l) => l.substanciaId === substanciaId)
+      .flatMap((l) => l.celulas.map((c) => c.custoUnitarioCentavos)).filter((c) => c > 0);
+    if (!custos.length) return null;
+    return { menor: Math.min(...custos), medio: Math.round(custos.reduce((a, c) => a + c, 0) / custos.length), maior: Math.max(...custos) };
+  };
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [filtroCategoria, setFiltroCategoria] = useState<string | null>(null);
@@ -241,7 +250,10 @@ export default function Substances() {
                 </>}
                 descricao={substance.description}
                 indicadores={[
-                  { rotulo: "Valor ampola", valor: substance.pricePerUnit > 0 ? `R$ ${Number(substance.pricePerUnit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—" },
+                  ...(["menor", "medio", "maior"] as const).map((k) => {
+                    const f = faixaCusto(substance.id);
+                    return { rotulo: `Custo ${k === "medio" ? "médio" : k}`, valor: f ? <Valor valor={f[k] / 100} /> : matriz.isLoading ? "…" : "—" };
+                  }),
                   { rotulo: "Dose padrão", valor: substance.defaultDose || "—" },
                   { rotulo: "Intervalo", valor: substance.intervalDays ? `${substance.intervalDays} dias` : "—" },
                   { rotulo: "Duração", valor: substance.durationMinutes == null ? "—" : `${new Intl.NumberFormat("pt-BR").format(substance.durationMinutes)} min` },
