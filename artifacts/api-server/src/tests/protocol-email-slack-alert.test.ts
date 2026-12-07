@@ -4,7 +4,7 @@
  * Confirma que o CEO recebe o aviso no Slack quando o e-mail do protocolo
  * falha na entrega via POST /api/protocols/:id/emit-document.
  *
- * Dois caminhos de falha cobertos:
+ * Caminhos de falha cobertos:
  *
  *   1. sendProtocolEmail retorna { success: false, error: "..." }
  *      → postSlackAlert deve ser chamado com o nome do cliente, o número
@@ -12,6 +12,9 @@
  *
  *   2. sendProtocolEmail lança uma exceção (bloco catch)
  *      → postSlackAlert também deve ser chamado com o e-mail e os dados do erro.
+ *
+ *   3. sendProtocolEmail retorna falha e o INSERT de auditoria lança uma exceção
+ *      → o alerta de e-mail continua sendo disparado apesar do erro no banco.
  *
  * Estratégia: Express de teste + mocks Vitest para todas as dependências
  * externas (Drive, Gmail, PDF, banco). requireCollaborator é mockado para
@@ -161,7 +164,7 @@ vi.mock("../lib/ics", () => ({
 
 import express from "express";
 import request from "supertest";
-import { db } from "@workspace/db";
+import { db, protocolEmissoesTable } from "@workspace/db";
 import protocolsRouter from "../routes/protocols";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -348,6 +351,50 @@ describe("emit-document: e-mail com success=false dispara alerta no Slack", () =
 
     const [, textArg] = mockPostSlackAlert.mock.calls[0];
     expect(textArg).toContain("Quota exceeded");
+  });
+
+  it("mantém o alerta de e-mail quando o INSERT de auditoria também lança exceção", async () => {
+    const auditError = new Error("Audit database timeout");
+    vi.mocked(db.insert).mockImplementationOnce(() => {
+      throw auditError;
+    });
+
+    const res = await request(buildApp())
+      .post(`/api/protocols/${PROTOCOL_ID}/emit-document`)
+      .send({});
+    await drain();
+
+    expect(mockSendProtocolEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendProtocolEmail).toHaveResolvedWith({
+      success: false,
+      error: "Quota exceeded — Gmail API",
+    });
+    expect(db.insert).toHaveBeenCalledExactlyOnceWith(protocolEmissoesTable);
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({
+      ok: false,
+      auditFailed: true,
+      emailSent: false,
+      details: auditError.message,
+    });
+
+    // Conferir o alerta específico de e-mail: o alerta da auditoria sozinho
+    // não comprova que a primeira falha foi notificada.
+    expect(mockPostSlackAlert).toHaveBeenCalledWith(
+      "C0BLW5S7GQL",
+      expect.stringContaining("*E-mail do protocolo não entregue*"),
+    );
+    const emailAlert = mockPostSlackAlert.mock.calls.find(([, text]) =>
+      text.includes("*E-mail do protocolo não entregue*"),
+    )![1];
+    expect(emailAlert).toContain(CLIENT_NAME);
+    expect(emailAlert).toContain(`Protocolo #${PROTOCOL_ID}`);
+    expect(emailAlert).toContain(`E-mail destino: ${CLIENT_EMAIL}`);
+    expect(emailAlert).toContain("Quota exceeded — Gmail API");
+    expect(mockPostSlackAlert).toHaveBeenCalledWith(
+      "C0BLW5S7GQL",
+      expect.stringContaining(auditError.message),
+    );
   });
 
   it("NÃO chama postSlackAlert quando PADAXOR_SLACK_CHANNEL_ID está ausente", async () => {
