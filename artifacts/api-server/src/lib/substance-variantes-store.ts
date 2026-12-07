@@ -12,6 +12,9 @@ export async function listarVariantesSubstancia(db: Pick<typeof pool, "query">, 
       o.fonte_data_nome_arquivo AS "fonteDataNomeArquivo", f.nome AS fornecedor
     FROM substance_variantes v
     LEFT JOIN substance_ofertas o ON o.empresa_id=v.empresa_id AND o.variante_id=v.id
+      AND EXISTS (SELECT 1 FROM fornecedores_cadastrados pf
+        WHERE pf.empresa_id=o.empresa_id AND pf.id=o.fornecedor_id
+          AND COALESCE((to_jsonb(pf)->>'fornece_substancias')::boolean, true))
     LEFT JOIN fornecedores_cadastrados f ON f.empresa_id=o.empresa_id AND f.id=o.fornecedor_id
     WHERE v.empresa_id=$1 AND v.substance_id=$2 ORDER BY v.id,o.posicao`, [empresaId, substanceId]);
   const agrupadas = new Map<number, {

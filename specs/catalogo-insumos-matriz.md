@@ -1,5 +1,14 @@
 # Catálogo de insumos e cotação na matriz
 
+## Ajuste solicitado — apresentação livre e fornecedores separados
+
+- Retirar a lista suspensa da área de apresentação; campos físicos livres, sem catálogo de formas imposto pelo sistema.
+- Fontes continuam consultáveis, sem preenchimento automático ou inferência de dose.
+- Classificar fornecimento de insumos e de substâncias no cadastro existente, sem duplicar empresas.
+- Filtrar as opções e a consulta comercial pelo catálogo; o servidor recusa fornecedor que não fornece insumos ao salvar um insumo.
+- Classificação explícita prevalece; registros anteriores só recebem vínculo derivado de ofertas documentadas e da identificação da semente de insumos, nunca do nome comercial.
+- Preservar histórico e empresa da sessão; testar exclusivos, ambos, não classificados e acesso cruzado em banco isolado.
+
 ## Objetivo
 Cadastrar materiais que não são substâncias (agulhas, seringas, assepsia, EPIs, descarte etc.),
 com categoria e subcategoria, marcas e fornecedores em campos distintos, e cotá-los na mesma

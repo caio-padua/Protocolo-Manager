@@ -267,6 +267,18 @@ export const ListFornecedoresResponseItem = zod
       .nullable(),
     fabricante: zod.boolean().nullable(),
     fornecedor: zod.boolean().nullable(),
+    forneceInsumos: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de insumos; omitido preserva o cadastro anterior.",
+      ),
+    forneceSubstancias: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de substâncias e ampolas; omitido preserva o cadastro anterior.",
+      ),
     fonte: zod.string().max(listFornecedoresResponseOneFonteMax).nullable(),
     ativo: zod.boolean(),
   })
@@ -310,6 +322,18 @@ export const CreateFornecedorBody = zod.object({
   instagram: zod.string().max(createFornecedorBodyInstagramMax).nullable(),
   fabricante: zod.boolean().nullable(),
   fornecedor: zod.boolean().nullable(),
+  forneceInsumos: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Vínculo explícito com o catálogo de insumos; omitido preserva o cadastro anterior.",
+    ),
+  forneceSubstancias: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "Vínculo explícito com o catálogo de substâncias e ampolas; omitido preserva o cadastro anterior.",
+    ),
   fonte: zod.string().max(createFornecedorBodyFonteMax).nullable(),
   ativo: zod.boolean(),
 });
@@ -351,6 +375,18 @@ export const UpdateFornecedorBody = zod
     instagram: zod.string().max(updateFornecedorBodyOneInstagramMax).nullable(),
     fabricante: zod.boolean().nullable(),
     fornecedor: zod.boolean().nullable(),
+    forneceInsumos: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de insumos; omitido preserva o cadastro anterior.",
+      ),
+    forneceSubstancias: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de substâncias e ampolas; omitido preserva o cadastro anterior.",
+      ),
     fonte: zod.string().max(updateFornecedorBodyOneFonteMax).nullable(),
     ativo: zod.boolean(),
   })
@@ -402,6 +438,18 @@ export const UpdateFornecedorResponse = zod
       .nullable(),
     fabricante: zod.boolean().nullable(),
     fornecedor: zod.boolean().nullable(),
+    forneceInsumos: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de insumos; omitido preserva o cadastro anterior.",
+      ),
+    forneceSubstancias: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "Vínculo explícito com o catálogo de substâncias e ampolas; omitido preserva o cadastro anterior.",
+      ),
     fonte: zod.string().max(updateFornecedorResponseOneFonteMax).nullable(),
     ativo: zod.boolean(),
   })

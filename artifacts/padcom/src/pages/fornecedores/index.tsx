@@ -48,6 +48,8 @@ const fornecedorSchema = z.object({
   fornecedor: z.enum(["sim", "nao", "desconhecido"]),
   fonte: z.string().max(500, "Use até 500 caracteres."),
   ativo: z.boolean(),
+  forneceInsumos: z.boolean(),
+  forneceSubstancias: z.boolean(),
 });
 
 type FormValues = z.infer<typeof fornecedorSchema>;
@@ -67,6 +69,8 @@ const FORMULARIO_VAZIO: FormValues = {
   fornecedor: "desconhecido",
   fonte: "",
   ativo: true,
+  forneceInsumos: false,
+  forneceSubstancias: false,
 };
 
 function statusErro(error: unknown): number | undefined {
@@ -143,6 +147,8 @@ function formularioDe(item: Fornecedor): FormValues {
     fornecedor: item.fornecedor == null ? "desconhecido" : item.fornecedor ? "sim" : "nao",
     fonte: item.fonte ?? "",
     ativo: item.ativo,
+    forneceInsumos: item.forneceInsumos === true,
+    forneceSubstancias: item.forneceSubstancias === true,
   };
 }
 
@@ -160,6 +166,8 @@ function paraEntrada(values: FormValues): FornecedorEntrada {
     fornecedor: values.fornecedor === "desconhecido" ? null : values.fornecedor === "sim",
     fonte: values.fonte.trim() || null,
     ativo: values.ativo,
+    forneceInsumos: values.forneceInsumos,
+    forneceSubstancias: values.forneceSubstancias,
   };
 }
 
@@ -288,6 +296,7 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
   const atualizarFornecedor = ApiClient.useUpdateFornecedor();
   const fornecedores = fornecedoresQuery.data ?? [];
   const [busca, setBusca] = useState("");
+  const [catalogoFiltro, setCatalogoFiltro] = useState<"substancias" | "insumos" | "pendentes">("substancias");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("ativos");
   const [formularioAberto, setFormularioAberto] = useState(false);
   const [editando, setEditando] = useState<Fornecedor | null>(null);
@@ -305,6 +314,9 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
     return fornecedores.filter((item) => {
+      const catalogoOk = catalogoFiltro === "insumos" ? item.forneceInsumos === true
+        : catalogoFiltro === "substancias" ? item.forneceSubstancias === true
+        : !item.forneceInsumos && !item.forneceSubstancias;
       const buscaOk = !termo || [
         item.nome,
         item.razaoSocial ?? "",
@@ -315,9 +327,9 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
       const statusOk = filtroStatus === "todos"
         || (filtroStatus === "ativos" && item.ativo)
         || (filtroStatus === "inativos" && !item.ativo);
-      return buscaOk && statusOk;
+      return catalogoOk && buscaOk && statusOk;
     });
-  }, [fornecedores, busca, filtroStatus]);
+  }, [fornecedores, busca, filtroStatus, catalogoFiltro]);
 
   const iniciarNovo = () => {
     if (formularioAberto) return;
@@ -358,6 +370,9 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
         await criarFornecedor.mutateAsync({ data: payload });
       }
       await queryClient.invalidateQueries({ queryKey, exact: true });
+      await queryClient.invalidateQueries({ queryKey: ["fornecedores-lista"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogo-fornecedores"] });
+      setCatalogoFiltro(values.forneceInsumos ? "insumos" : values.forneceSubstancias ? "substancias" : "pendentes");
       setFormularioAberto(false);
       setEditando(null);
       setAviso(editando ? "Cadastro atualizado." : "Fornecedor cadastrado.");
@@ -454,6 +469,10 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
         </div>
       </header>}
 
+      <div className="flex gap-3 overflow-x-auto p-1" role="group" aria-label="Catálogo dos fornecedores">
+        {([["substancias", "Fornecedores de substâncias / ampolas"], ["insumos", "Fornecedores de insumos"], ["pendentes", "Não classificados"]] as const).map(([valor, rotulo]) =>
+          <button key={valor} type="button" aria-pressed={catalogoFiltro === valor} className={`${catalogoFiltro === valor ? "concave-3d" : "btn-3d-soft"} min-h-11 shrink-0 px-3 text-xs`} onClick={() => setCatalogoFiltro(valor)}>{rotulo}</button>)}
+      </div>
       <div className="bevel-3d flex items-start gap-3 p-4" role="note" data-testid="notice-fornecedores">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
         <div>
@@ -536,6 +555,14 @@ function FornecedoresSessao({ scopeId, embutido }: { scopeId: string; embutido: 
                   <CampoClassificacao control={formulario.control} name="fabricante" label="Fabricante" />
                   <CampoClassificacao control={formulario.control} name="fornecedor" label="Fornecedor" />
                 </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {([["forneceInsumos", "Fornece insumos"], ["forneceSubstancias", "Fornece substâncias / ampolas"]] as const).map(([name, label]) =>
+                    <FormField key={name} control={formulario.control} name={name} render={({ field }) => <FormItem className="concave-3d flex items-center gap-3 p-3">
+                      <FormControl><input type="checkbox" aria-label={label} checked={field.value} onChange={e => field.onChange(e.target.checked)} className="h-5 w-5" /></FormControl>
+                      <FormLabel>{label}</FormLabel>
+                    </FormItem>} />)}
+                </div>
+                <p className="text-xs text-muted-foreground">Marque somente o fornecimento confirmado; os dois vínculos podem coexistir. Essa escolha não altera ofertas históricas.</p>
                 <CampoTexto control={formulario.control} name="fonte" label="Origem / fonte" placeholder="Registre de onde veio esta informação" />
                 <FormField control={formulario.control} name="ativo" render={({ field }) => (
                   <FormItem className="concave-3d flex items-center gap-3 p-3">

@@ -20,8 +20,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return corpo as T;
 }
 export const useInsumos = () => useQuery({ queryKey: INSUMOS_KEY, queryFn: () => api<{ insumos: Insumo[] }>("/api/insumos").then((x) => x.insumos) });
-type Forn = { id: number; nome: string; ativo: boolean };
-const useFornecedores = () => useQuery({ queryKey: ["fornecedores-lista"], queryFn: () => api<Forn[]>("/api/fornecedores") });
+type Forn = { id: number; nome: string; ativo: boolean; forneceInsumos?: boolean | null };
+const useFornecedores = () => useQuery({ queryKey: ["fornecedores-lista"], queryFn: () => api<Forn[]>("/api/fornecedores"), select: (dados) => dados.filter(f => f.forneceInsumos === true) });
 
 const centavosDe = (t: string): number => { const n = Number(t.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 const reaisDe = (c: number) => (c / 100).toFixed(2).replace(".", ",");
@@ -122,6 +122,7 @@ function Formulario({ inicial, categorias, onFechar }: { inicial: Form; categori
                 <option value="">Fornecedor {k + 1}</option>
                 {(forn.data ?? []).filter((x) => x.ativo || x.id === o.fornecedorId).map((x) => <option key={x.id} value={x.id}>{x.nome}{x.ativo ? "" : " (inativo)"}</option>)}
               </select>
+              {!!o.fornecedorId && forn.isSuccess && !forn.data?.some(x => x.id === o.fornecedorId) && <p role="alert" className="text-xs text-amber-700">O fornecedor desta oferta não está classificado como fornecedor de insumos; revise o vínculo no cadastro, sem apagar o histórico.</p>}
               </Campo>
               <Campo rotulo={`Marca ofertada ${k + 1}`}>
               <select className={entrada} value={o.marca} onChange={(e) => set("ofertas", f.ofertas.map((x, j) => (j === k ? { ...x, marca: e.target.value } : x)))} aria-label={`Marca ofertada ${k + 1}`}>

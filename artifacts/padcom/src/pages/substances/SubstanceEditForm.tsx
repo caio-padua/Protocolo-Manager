@@ -610,15 +610,6 @@ export function SubstanceEditForm({
               </div>
             </SectionCard>
 
-            <VariantesSubstanciaConsulta substanceId={substance.id} modo="apresentacao" onAplicar={(v) => {
-              const volume = v.volumeMl === null ? NaN : Number(v.volumeMl);
-              setForm((anterior) => ({
-                ...anterior,
-                ...(/^\s*\d+(?:[.,]\d+)?\s*mg\s*$/i.test(v.doseTotal) ? { concentrationMg: v.doseTotal } : {}),
-                ...(v.forma.trim() ? { presentationUnit: v.forma } : {}),
-                ...(Number.isFinite(volume) && volume > 0 ? { volumeAmpola: `${v.volumeMl} mL`, ampouleVolumeMl: volume } : {}),
-              }));
-            }} />
 
             {/* 2 — POSOLOGIA & LOGISTICA */}
             <SectionCard
@@ -834,7 +825,7 @@ export function SubstanceEditForm({
             </SectionCard>
           </div>
 
-      <VariantesSubstanciaConsulta key={substance.id} substanceId={substance.id} modo="ofertas" />
+      <VariantesSubstanciaConsulta key={substance.id} substanceId={substance.id} />
       </CatalogoAbas>
       {saveError && <p role="alert" className="mt-4 text-sm font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
       <CatalogoRodape>

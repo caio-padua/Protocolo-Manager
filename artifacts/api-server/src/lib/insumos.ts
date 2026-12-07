@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { INSUMOS_TESTE } from "../data/insumos-teste";
+import { classificarFornecedores, garantirClassificacaoFornecedores } from "./fornecedores-catalogos";
 
 export const FONTE_FORNECEDOR_TESTE = "INSUMOS-TESTE: nome informado pelo Dr. Caio; razão social, CNPJ e contato pendentes";
 export const FONTE_OFERTA_TESTE = "DADO DE TESTE (preço fictício)";
@@ -7,6 +8,7 @@ export const FONTE_OFERTA_TESTE = "DADO DE TESTE (preço fictício)";
 let pronto: Promise<void> | null = null;
 export function garantirEsquemaInsumos(pool: Pool): Promise<void> {
   pronto ??= (async () => {
+    await garantirClassificacaoFornecedores(pool);
     await pool.query(`CREATE TABLE IF NOT EXISTS insumos (
       id serial PRIMARY KEY, empresa_id integer NOT NULL REFERENCES empresas(id),
       categoria text NOT NULL, subcategoria text NOT NULL, nome text NOT NULL, dimensao text NOT NULL, cor text NOT NULL,
@@ -83,6 +85,12 @@ export async function salvarInsumo(pool: Pool, empresaId: number, id: number | n
   const cli = await pool.connect();
   try {
     await cli.query("BEGIN");
+    const fornecedores = (await cli.query(`SELECT id,fonte,ativo,fornece_insumos AS "forneceInsumos",
+      fornece_substancias AS "forneceSubstancias" FROM fornecedores_cadastrados WHERE empresa_id=$1 FOR SHARE`, [empresaId])).rows;
+    const permitidos = new Set((await classificarFornecedores(cli, empresaId, fornecedores))
+      .filter(f => f.ativo && f.forneceInsumos).map(f => f.id));
+    if (ofertas.some(o => !permitidos.has(o.fornecedorId)))
+      throw new ErroInsumo(400, "Escolha um fornecedor ativo de insumos desta clínica; fornecedores apenas de substâncias não podem ser usados.");
     let alvo = id;
     if (id === null) {
       const r = await cli.query(`INSERT INTO insumos (empresa_id,categoria,subcategoria,nome,dimensao,cor,uso_clinico,unidade,quantidade_embalagem)
@@ -122,7 +130,7 @@ export async function alternarAtivoInsumo(pool: Pool, empresaId: number, id: num
 export async function matrizInsumos(pool: Pool, empresaId: number) {
   const insumos = await listarInsumos(pool, empresaId);
   const f = await pool.query(`SELECT DISTINCT f.id, f.nome, f.ativo FROM fornecedores_cadastrados f JOIN insumo_ofertas o ON o.empresa_id=f.empresa_id AND o.fornecedor_id=f.id
-    WHERE f.empresa_id=$1 ORDER BY f.id`, [empresaId]);
+    WHERE f.empresa_id=$1 AND COALESCE((to_jsonb(f)->>'fornece_insumos')::boolean,true) ORDER BY f.id`, [empresaId]);
   return { fornecedores: f.rows, linhas: insumos };
 }
 

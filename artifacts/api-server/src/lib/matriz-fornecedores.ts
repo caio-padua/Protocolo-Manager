@@ -44,7 +44,8 @@ export function categoriaDaLinha(via: string | null, forma: string): CategoriaVi
 export async function montarMatriz(db: Queryable, empresaId: number): Promise<{ fornecedores: ColunaFornecedor[]; linhas: LinhaMatriz[] }> {
   const forn = await db.query(
     `SELECT f.id, f.nome, f.ativo FROM fornecedores_cadastrados f WHERE f.empresa_id=$1
-       AND (f.fonte IS NULL OR f.fonte NOT LIKE 'INSUMOS-TESTE%' OR EXISTS (SELECT 1 FROM substance_ofertas o WHERE o.empresa_id=f.empresa_id AND o.fornecedor_id=f.id)) ORDER BY f.id`, [empresaId]);
+       AND COALESCE((to_jsonb(f)->>'fornece_substancias')::boolean,
+         EXISTS (SELECT 1 FROM substance_ofertas o WHERE o.empresa_id=f.empresa_id AND o.fornecedor_id=f.id)) ORDER BY f.id`, [empresaId]);
   const vars = await db.query(
     `SELECT v.id AS "varianteId", s.id AS "substanciaId", s.name AS produto, v.dose_total AS "doseTotal",
             v.forma, v.volume_ml AS "volumeMl", v.concentracao,
@@ -58,7 +59,7 @@ export async function montarMatriz(db: Queryable, empresaId: number): Promise<{ 
     `SELECT variante_id AS "varianteId", fornecedor_id AS "fornecedorId",
             custo_unitario_centavos AS "custoUnitarioCentavos", custo_embalagem_centavos AS "custoEmbalagemCentavos",
             quantidade_embalagem AS "quantidadeEmbalagem"
-       FROM substance_ofertas WHERE empresa_id=$1`, [empresaId]);
+       FROM substance_ofertas WHERE empresa_id=$1 AND fornecedor_id=ANY($2::integer[])`, [empresaId, forn.rows.map(f => f.id)]);
   const porVariante = new Map<number, CelulaMatriz[]>();
   for (const o of ofs.rows) {
     const lista = porVariante.get(o.varianteId) ?? [];

@@ -44,7 +44,12 @@ async function montar(page: Page, matriz = false, paginaCompleta = false, abrirE
     } else if (url.pathname.endsWith("/insumos")) {
       await route.fulfill({ json: { insumos: itens } });
     } else if (url.pathname.endsWith("/fornecedores")) {
-      await route.fulfill({ json: [{ id: 701, nome: "Fornecedor sintético", ativo: true }, { id: 702, nome: "Outro fornecedor sintético", ativo: true }] });
+      await route.fulfill({ json: [
+        { id: 701, nome: "Fornecedor sintético", ativo: true, forneceInsumos: true, forneceSubstancias: false },
+        { id: 702, nome: "Outro fornecedor sintético", ativo: true, forneceInsumos: true, forneceSubstancias: true },
+        { id: 703, nome: "APENAS AMPOLAS SINTÉTICO", ativo: true, forneceInsumos: false, forneceSubstancias: true },
+        { id: 704, nome: "SEM CLASSIFICAÇÃO SINTÉTICO", ativo: true, forneceInsumos: false, forneceSubstancias: false },
+      ] });
     } else if (url.pathname.endsWith("/substances")) {
       await route.fulfill({ json: comSubstancia ? [substancia] : [] });
     } else if (url.pathname.endsWith("/catalog-options")) {
@@ -143,6 +148,49 @@ test("trocar o item reinicializa a edição; cancelar não envia nada", async ({
   expect(gravacoes).toHaveLength(0);
 });
 
+test("opções do insumo excluem fornecedor exclusivo de ampolas e não classificado", async ({ page }) => {
+  await montar(page);
+  await aba(page, "fornecedores");
+  const fornecedor = page.getByLabel("Fornecedor 1", { exact: true });
+  await expect(fornecedor.locator('option[value="701"]')).toHaveCount(1);
+  await expect(fornecedor.locator('option[value="702"]')).toHaveCount(1);
+  await expect(fornecedor.locator('option[value="703"]')).toHaveCount(0);
+  await expect(fornecedor.locator('option[value="704"]')).toHaveCount(0);
+});
+
+test("cadastro separa grupos e preserva a classificação depois de salvar e reabrir", async ({ page }) => {
+  await montar(page, false, true, false, true);
+  let fornecedor = { id: 701, empresaId: 5, versao: 1, nome: "FORNECEDOR SINTÉTICO", ativo: true,
+    forneceInsumos: true, forneceSubstancias: false };
+  const gravacoes: Record<string, unknown>[] = [];
+  await page.route("**/api/fornecedores", r => r.fulfill({ json: [fornecedor] }));
+  await page.route("**/api/fornecedores/701", async r => {
+    const corpo = r.request().postDataJSON();
+    gravacoes.push(corpo);
+    fornecedor = { ...fornecedor, ...corpo, versao: fornecedor.versao + 1 };
+    await r.fulfill({ json: fornecedor });
+  });
+  await page.getByTestId("button-toggle-painel-fornecedores").click();
+  const painel = page.getByTestId("painel-fornecedores");
+  await expect(painel.getByTestId("card-fornecedor-701")).toHaveCount(0);
+  await painel.getByRole("button", { name: "Fornecedores de insumos", exact: true }).click();
+  await expect(painel.getByTestId("card-fornecedor-701")).toBeVisible();
+  await painel.getByTestId("button-edit-fornecedor-701").click();
+  await expect(painel.getByRole("checkbox", { name: "Fornece insumos", exact: true })).toBeChecked();
+  await painel.getByRole("checkbox", { name: "Fornece insumos", exact: true }).uncheck();
+  await painel.getByRole("checkbox", { name: "Fornece substâncias / ampolas", exact: true }).check();
+  await painel.locator("form").getByRole("button", { name: /Salvar/ }).click();
+  await expect(painel.locator("form")).toHaveCount(0);
+  expect(gravacoes[0]).toMatchObject({ forneceInsumos: false, forneceSubstancias: true, versao: 1 });
+  await expect(painel.getByRole("button", { name: "Fornecedores de substâncias / ampolas", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await painel.getByTestId("button-edit-fornecedor-701").click();
+  await expect(painel.getByRole("checkbox", { name: "Fornece substâncias / ampolas", exact: true })).toBeChecked();
+  await expect(painel.getByRole("checkbox", { name: "Fornece insumos", exact: true })).not.toBeChecked();
+  await page.setViewportSize({ width: 548, height: 874 });
+  await painel.getByRole("checkbox", { name: "Fornece insumos", exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/fornecedor-classificacao-sintetica.png" });
+});
+
 test("oferta incompleta bloqueia a gravação sem excluir ofertas silenciosamente", async ({ page }) => {
   const gravacoes = await montar(page);
   await aba(page, "fornecedores");
@@ -206,7 +254,7 @@ test("substância e insumo compartilham cartão, seções e controles sem altera
   await editorInsumo.getByRole("button", { name: "Cancelar", exact: true }).click();
   await substancia.getByRole("button", { name: "Editar", exact: true }).click();
   const editor = page.getByTestId("form-substancia");
-  await expect(editor.locator("[data-catalogo-secao]")).toHaveCount(10);
+  await expect(editor.locator("[data-catalogo-secao]")).toHaveCount(9);
   const nome = editor.locator("[data-catalogo-secao]").first().locator("input").first();
   await expect(nome).toHaveValue("SUBSTÂNCIA SINTÉTICA");
   expect(await nome.evaluate((i) => getComputedStyle(i).minHeight)).toBe(alturaInsumo);
@@ -248,34 +296,30 @@ test("ambos os editores cabem no celular e no painel estreito; cancelar preserva
   expect(gravacoes).toHaveLength(0);
 });
 
-test("apresentação vem da fonte escolhida; copiar exige ação e não muda a dose clínica", async ({ page }) => {
+test("apresentação é livre, sem lista suspensa ou cópia da fonte, e preserva a dose clínica", async ({ page }) => {
   const gravacoes = await montar(page, false, true, false, true, true);
   await page.getByTestId("registro-substancia-903").getByRole("button", { name: "Editar", exact: true }).click();
   const editor = page.getByTestId("form-substancia");
   await aba(page, "apresentacao");
-  await expect(editor.getByLabel("Apresentação da fonte", { exact: true })).toHaveValue("");
+  await expect(editor.locator('select:visible, [role="combobox"]:visible')).toHaveCount(0);
   await expect(editor.getByLabel("Dose da apresentação", { exact: true })).toHaveValue("");
-  await editor.getByLabel("Apresentação da fonte", { exact: true }).selectOption("9101");
-  await expect(editor.getByLabel("Dose na fonte", { exact: true })).toHaveValue("10 mg");
-  await expect(editor.getByLabel("Volume na fonte", { exact: true })).toHaveValue("1 mL");
-  await expect(editor.getByLabel("Dose da apresentação", { exact: true })).toHaveValue("");
-  expect(gravacoes).toHaveLength(0);
-  await editor.getByRole("button", { name: "Usar dados da fonte no cadastro", exact: true }).click();
-  await expect(editor.getByLabel("Dose da apresentação", { exact: true })).toHaveValue("10 mg");
-  await expect(editor.getByLabel("Volume registrado", { exact: true })).toHaveValue("1 mL");
+  await editor.getByLabel("Dose da apresentação", { exact: true }).fill("10 mg");
+  await editor.getByLabel("Volume registrado", { exact: true }).fill("1 mL");
+  const unidade = editor.locator("[data-catalogo-secao]:visible").getByText("Unidade da apresentação", { exact: true }).locator("..").locator("input");
+  await unidade.fill("bujão de teste");
   expect(gravacoes).toHaveLength(0);
   await editor.screenshot({ path: "test-results/substancia-apresentacao-fonte.png" });
   await aba(page, "fornecedores");
-  await editor.getByLabel("Apresentação das ofertas", { exact: true }).selectOption("9101");
-  await expect(editor.getByTestId("ofertas-fonte")).toHaveCount(1);
-  await expect(editor.getByTestId("ofertas-fonte")).toContainText("FORNECEDOR SINTÉTICO 1");
-  await expect(editor.getByTestId("ofertas-fonte")).not.toContainText("FORNECEDOR SINTÉTICO 2");
+  await expect(editor.locator("select:visible")).toHaveCount(0);
+  await expect(editor.getByTestId("ofertas-fonte")).toHaveCount(2);
+  await expect(editor.getByTestId("ofertas-fonte").first()).toContainText("FORNECEDOR SINTÉTICO 1");
+  await expect(editor.getByTestId("ofertas-fonte").last()).toContainText("FORNECEDOR SINTÉTICO 2");
   await expect(editor.locator('[data-testid^="valores-fornecedor"]')).toHaveCount(0);
   await editor.screenshot({ path: "test-results/substancia-ofertas-tabela.png" });
   await editor.getByRole("button", { name: "Salvar alterações", exact: true }).click();
   await expect(editor).toHaveCount(0);
   expect(gravacoes[0]).toMatchObject({ defaultDose: "DOSE SINTÉTICA", concentrationMg: "10 mg",
-    volumeAmpola: "1 mL", ampouleVolumeMl: 1, presentationUnit: "ampola", presentationQuantity: null });
+    volumeAmpola: "1 mL", ampouleVolumeMl: null, presentationUnit: "bujão de teste", presentationQuantity: null });
 });
 
 test("abas preservam rascunho e uma recusa de acesso à fonte nunca vira ausência de dados", async ({ page }) => {
@@ -293,7 +337,7 @@ test("abas preservam rascunho e uma recusa de acesso à fonte nunca vira ausênc
     expect((await editor.boundingBox())!.height).toBeCloseTo(antes, 0);
   }
   await expect(nome).toHaveValue("RASCUNHO SINTÉTICO PRESERVADO");
-  await aba(page, "apresentacao");
+  await aba(page, "fornecedores");
   await expect(editor.getByRole("alert")).toContainText("Seu acesso não permite");
   await expect(editor.getByRole("button", { name: "Usar dados da fonte no cadastro" })).toHaveCount(0);
   await editor.getByRole("button", { name: "Cancelar", exact: true }).click();

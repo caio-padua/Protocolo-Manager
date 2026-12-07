@@ -2062,3 +2062,31 @@ mtime_ms = 1796491354185
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/68414182-21af-48b9-9494-9c6e4059d285/f34cdae8-0d79-4a1d-bb9c-884f3957b6f9"
 storage_version_token = "1796491360024482"
 content_type = "text/html"
+
+[[outputs]]
+id = "MBbCe1HVO9jWhL2cw4xLd"
+uri = "file://generated-artifacts/cam-relatorio-aceite.html"
+type = "html"
+title = "Central de Atendimento — relatório de aceite bloqueado"
+description = "Correções, testes, registro do código e bloqueios por canal, sem apresentar simulação como operação real."
+logical_id = "c400502c-c6e9-42e6-82d8-be8ff69be6ed"
+content_hash = "sha256:e4d5c955895c201f5e3dd723655409110871643c22c7b130526508cb26f91ec3"
+size = 19359
+mtime_ms = 1796612050861
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/c400502c-c6e9-42e6-82d8-be8ff69be6ed/ab85bb19-9a94-412b-83e0-9296c67d8e4a"
+storage_version_token = "1796612117123470"
+content_type = "text/html"
+
+[[outputs]]
+id = "PB0biI_Oilf-4_gDGY2SL"
+uri = "file://generated-artifacts/relatorio-auditoria-seguranca-consumo-cam.html"
+type = "html"
+title = "Relatório auditável de segurança, consumo e canais"
+description = "Revisão corrigida, 250 testes, mapa de receita e bloqueios reais, sem documentos clínicos ou valores de segredos."
+logical_id = "a834b1f0-f463-4088-8a5b-45b23f78263c"
+content_hash = "sha256:ff2fb74f720eacae186fdc9da1e59c16d896e3dfa8810069d790c6c99ce682b7"
+size = 24772
+mtime_ms = 1796616488369
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/a834b1f0-f463-4088-8a5b-45b23f78263c/3dbd23d2-d7f3-469a-a014-d1a78c0c418f"
+storage_version_token = "1796616488820209"
+content_type = "text/html"

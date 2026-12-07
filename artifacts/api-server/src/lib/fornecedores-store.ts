@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pool } from "@workspace/db";
+import { classificarFornecedores, garantirClassificacaoFornecedores } from "./fornecedores-catalogos";
 
 const campoOpcional = z.string().trim().max(500).nullable();
 export const fornecedorEntrada = z.object({
@@ -15,6 +16,8 @@ export const fornecedorEntrada = z.object({
   fornecedor: z.boolean().nullable(),
   fonte: campoOpcional,
   ativo: z.boolean(),
+  forneceInsumos: z.boolean().nullable().optional(),
+  forneceSubstancias: z.boolean().nullable().optional(),
 }).strict();
 export type EntradaFornecedor = z.infer<typeof fornecedorEntrada>;
 type Pool = typeof pool;
@@ -26,12 +29,15 @@ export class ErroFornecedor extends Error {
 
 const campos = `id,empresa_id AS "empresaId",nome,razao_social AS "razaoSocial",cnpj,
   endereco,telefone,email,site,instagram,fabricante,fornecedor,fonte,ativo,versao,
-  criado_em AS "criadoEm",atualizado_em AS "atualizadoEm"`;
+  criado_em AS "criadoEm",atualizado_em AS "atualizadoEm",
+  fornece_insumos AS "forneceInsumos", fornece_substancias AS "forneceSubstancias"`;
 
 /** Chamador é responsável por validar sessão, dono e empresa. */
 export async function listarFornecedores(db: Queryable, empresaId: number) {
-  return (await db.query(`SELECT ${campos} FROM fornecedores_cadastrados
+  await garantirClassificacaoFornecedores(db);
+  const rows = (await db.query(`SELECT ${campos} FROM fornecedores_cadastrados
     WHERE empresa_id=$1 ORDER BY lower(nome),id`, [empresaId])).rows;
+  return classificarFornecedores(db, empresaId, rows);
 }
 
 export async function salvarFornecedor(db: Pool, empresaId: number, profissionalId: number,
@@ -43,6 +49,7 @@ export async function salvarFornecedor(db: Pool, empresaId: number, profissional
     throw new ErroFornecedor("Identidade ou versão inválida.", 400);
   }
   const d = parsed.data;
+  await garantirClassificacaoFornecedores(db);
   const valores = [empresaId, d.nome, d.razaoSocial || null, d.cnpj || null, d.endereco || null, d.telefone || null,
     d.email || null, d.site || null, d.instagram || null, d.fabricante, d.fornecedor, d.fonte || null, d.ativo];
   const tx = await db.connect();
@@ -62,13 +69,16 @@ export async function salvarFornecedor(db: Pool, empresaId: number, profissional
       anterior = r.rows[0];
       if (anterior.versao !== versao) throw new ErroFornecedor("O cadastro mudou; atualize antes de salvar.", 409);
     }
+    const catalogos = [d.forneceInsumos === undefined ? anterior?.forneceInsumos ?? null : d.forneceInsumos,
+      d.forneceSubstancias === undefined ? anterior?.forneceSubstancias ?? null : d.forneceSubstancias];
     const result = id === undefined
       ? await tx.query(`INSERT INTO fornecedores_cadastrados
-        (empresa_id,nome,razao_social,cnpj,endereco,telefone,email,site,instagram,fabricante,fornecedor,fonte,ativo)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${campos}`, valores)
+        (empresa_id,nome,razao_social,cnpj,endereco,telefone,email,site,instagram,fabricante,fornecedor,fonte,ativo,fornece_insumos,fornece_substancias)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING ${campos}`, [...valores, ...catalogos])
       : await tx.query(`UPDATE fornecedores_cadastrados SET nome=$2,razao_social=$3,cnpj=$4,endereco=$5,telefone=$6,
         email=$7,site=$8,instagram=$9,fabricante=$10,fornecedor=$11,fonte=$12,ativo=$13,
-        versao=versao+1,atualizado_em=NOW() WHERE empresa_id=$1 AND id=$14 RETURNING ${campos}`, [...valores, id]);
+        fornece_insumos=$14,fornece_substancias=$15,
+        versao=versao+1,atualizado_em=NOW() WHERE empresa_id=$1 AND id=$16 RETURNING ${campos}`, [...valores, ...catalogos, id]);
     const atual = result.rows[0];
     await tx.query(`INSERT INTO fornecedor_historico(empresa_id,fornecedor_id,profissional_id,antes,depois)
       VALUES($1,$2,$3,$4::jsonb,$5::jsonb)`,

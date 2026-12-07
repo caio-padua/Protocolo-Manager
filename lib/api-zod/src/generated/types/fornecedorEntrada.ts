@@ -28,6 +28,10 @@ export interface FornecedorEntrada {
   instagram: string | null;
   fabricante: boolean | null;
   fornecedor: boolean | null;
+  /** Vínculo explícito com o catálogo de insumos; omitido preserva o cadastro anterior. */
+  forneceInsumos?: boolean | null;
+  /** Vínculo explícito com o catálogo de substâncias e ampolas; omitido preserva o cadastro anterior. */
+  forneceSubstancias?: boolean | null;
   /** @maxLength 500 */
   fonte: string | null;
   ativo: boolean;
