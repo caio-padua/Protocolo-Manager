@@ -19,6 +19,7 @@ import { renderFlyerPaxmed } from "./flyer-paxmed";
 import { decidirControle } from "./atendimento-controle";
 import { rotearPorDestinatarios, type RotaDepartamento } from "./email-departamentos";
 import { getNomeAssistenteAtendimento } from "./atendimento-ia-config";
+import { garantirVinculosClinicas } from "./cliente-clinicas-vinculadas";
 
 // ───────────── Porta (provedor) ─────────────
 export interface AnexoSaida { filename: string; content: Buffer; contentType: string }
@@ -127,7 +128,11 @@ export async function identificarRemetente(empresaId: number, email: string | nu
   const linhas = r.rows as Array<{ id: number; empresa_id: number | null; location_id: number | null }>;
   if (!linhas.length) return nada("desconhecido");
   if (new Set(linhas.map((x) => x.empresa_id)).size > 1) return nada("ambiguo_multiclinica");
-  const daClinica = linhas.filter((x) => x.empresa_id === empresaId);
+  // Cliente de outra clínica só é reconhecido aqui com vínculo ativo (clínicas atendidas); a empresa protetora não muda.
+  await garantirVinculosClinicas();
+  const vinculados = linhas.length ? new Set(((await db.execute(sql`SELECT client_id FROM cliente_clinicas_vinculadas
+    WHERE empresa_id=${empresaId} AND revogado_em IS NULL AND client_id=ANY(${`{${linhas.map((x) => x.id).join(",")}}`}::int[])`)).rows as Array<{ client_id: number }>).map((x) => x.client_id)) : new Set<number>();
+  const daClinica = linhas.filter((x) => x.empresa_id === empresaId || vinculados.has(x.id));
   if (daClinica.length !== 1) return daClinica.length > 1 ? nada("ambiguo") : nada("desconhecido");
   const c = daClinica[0];
   const conf = (await db.execute(sql`SELECT consentimento_documentos FROM gmail_confirmacoes WHERE empresa_id=${empresaId} AND cliente_id=${c.id}

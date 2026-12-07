@@ -19,6 +19,7 @@ import type { ClientVisitPreferences } from "@workspace/db";
 import { logIntegracao } from "./agentes-integracoes";
 import { sql } from "drizzle-orm";
 import { cnpjValido } from "../lib/cnpj";
+import { listarVinculos, acrescentarVinculo, revogarVinculo, ErroVinculoClinica } from "../lib/cliente-clinicas-vinculadas";
 import {
   ListClientsQueryParams,
   CreateClientBody,
@@ -324,6 +325,32 @@ async function dadosEmpresaCanal(empresaId: number) {
 // Canal oficial da clinica: marca o cadastro que corresponde ao celular (WhatsApp/Telegram) da empresa.
 // Leitura: qualquer profissional da clinica. Escrita: SOMENTE o CEO (administrador da plataforma).
 // Nao altera nenhum outro campo (nome, CPF, telefone, chat do Telegram, situacao).
+// Clínicas adicionais atendidas pelo cliente. Só a clínica dona lê; só o dono da plataforma acrescenta ou revoga.
+function respostaVinculo(res: Response, err: unknown): void {
+  if (err instanceof ErroVinculoClinica) { res.status(err.codigo === "cliente_nao_encontrado" || err.codigo === "vinculo_inexistente" ? 404 : 409).json({ error: err.message, codigo: err.codigo }); return; }
+  throw err;
+}
+router.get("/clients/:id/clinicas-vinculadas", requireClientWriter, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Cliente inválido." }); return; }
+  try { res.json({ principalId: req.tenantContext.empresaId, vinculos: await listarVinculos(id, req.tenantContext.empresaId), podeAlterar: req.tenantContext.isPlatformOwner === true }); }
+  catch (err) { respostaVinculo(res, err); }
+});
+router.post("/clients/:id/clinicas-vinculadas", requireClientWriter, async (req, res): Promise<void> => {
+  const id = Number(req.params.id); const alvo = Number(req.body?.empresaId);
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(alvo) || alvo <= 0) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  if (req.tenantContext.isPlatformOwner !== true) { res.status(403).json({ error: "Somente o dono da plataforma acrescenta clínicas ao cliente." }); return; }
+  try { await acrescentarVinculo({ clienteId: id, empresaDona: req.tenantContext.empresaId, empresaVinculada: alvo, por: req.collaborator?.professionalId ?? null }); res.status(201).json({ ok: true }); }
+  catch (err) { respostaVinculo(res, err); }
+});
+router.delete("/clients/:id/clinicas-vinculadas/:empresaId", requireClientWriter, async (req, res): Promise<void> => {
+  const id = Number(req.params.id); const alvo = Number(req.params.empresaId);
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(alvo) || alvo <= 0) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  if (req.tenantContext.isPlatformOwner !== true) { res.status(403).json({ error: "Somente o dono da plataforma revoga vínculos de clínica." }); return; }
+  try { await revogarVinculo({ clienteId: id, empresaDona: req.tenantContext.empresaId, empresaVinculada: alvo, por: req.collaborator?.professionalId ?? null }); res.json({ ok: true }); }
+  catch (err) { respostaVinculo(res, err); }
+});
+
 router.get("/clients/:id/canal-clinica", requireClientWriter, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Cliente inválido." }); return; }

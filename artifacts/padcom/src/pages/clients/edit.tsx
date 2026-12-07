@@ -19,6 +19,7 @@ import { ClientPhotoCard } from "@/components/clients/photo-card";
 import { ClientRubricaCard } from "@/components/clients/rubrica-card";
 import { SexoRegistradoField } from "@/components/clients/sexo-registrado-field";
 import { ClinicaOrigemField } from "@/components/clients/clinica-origem-field";
+import { ClinicasAtendidasField } from "@/components/clients/clinicas-atendidas-field";
 import { ClientAgendaDefaults } from "@/components/clients/client-agenda-defaults";
 import { PreferredAgendasField } from "@/components/clients/preferred-agendas-field";
 import { VisitPreferencesField, emptyVisitPreferences, visitPreferencesSchema } from "@/components/clients/visit-preferences-field";
@@ -582,6 +583,7 @@ export default function EditClient() {
                     name="clinicaOrigemEmpresaId"
                     render={({ field }) => <ClinicaOrigemField value={field.value ?? ""} onChange={field.onChange} />}
                   />
+                  {id > 0 && <ClinicasAtendidasField clienteId={id} />}
                   <ClientAgendaDefaults clinicaId={form.watch("clinicaOrigemEmpresaId") ?? ""}
                     location={form.watch("locationId") ?? ""} nursing={form.watch("agendaEnfermagemPadraoId") ?? ""}
                     doctor={form.watch("agendaMedicoPadraoId") ?? ""}
