@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { identificadorProvedor } from "./cam-identificador-provedor";
 
 /** Uma saída próxima no tempo não comprova resposta à entrada que está sendo avaliada. */
 export async function buscarSaidaTelegramCorrelacionada(
@@ -18,5 +19,6 @@ export async function buscarSaidaTelegramCorrelacionada(
       AND a.etapas->'resposta'->>'estado'='aceito_telegram'
       AND COALESCE(a.etapas->'resposta'->>'providerId','')<>''
     LIMIT 1`);
-  return r.rows[0] as { id: number; texto: string; recebida_em: string; provider_id: string; estado: string } | undefined;
+  const v = r.rows[0] as { id: number; texto: string; recebida_em: string; provider_id: string; estado: string } | undefined;
+  return v && identificadorProvedor({providerId:v.provider_id}, "telegram") ? v : undefined;
 }

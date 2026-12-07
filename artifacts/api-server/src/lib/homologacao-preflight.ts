@@ -4,12 +4,12 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { consultarConexao, contatoAutorizado, homologacaoAtiva, lerConfig, chamar } from "./evolution";
+import { consultarConexao, contatoAutorizado, homologacaoAtiva, lerConfig, chamar, chaveWebhook, urlDoWebhook } from "./evolution";
 import { getTelegramBotInfo, getWebhookInfo, resolveTelegramWebhookUrl } from "./telegram";
 import { resolverDestino } from "./atendimento-homologacao";
 import { decidirControle } from "./atendimento-controle";
-import { getSetting } from "./secure-settings";
-import { decidirPreflight, type VerificacaoPreflight } from "./homologacao-preflight-decisao";
+import { getSetting, getSecret } from "./secure-settings";
+import { decidirPreflight, webhookEvolutionConfere, type VerificacaoPreflight } from "./homologacao-preflight-decisao";
 export type { VerificacaoPreflight } from "./homologacao-preflight-decisao";
 
 export async function preflightRodada1(empresaId: number): Promise<{ decisao: "GO" | "NO-GO"; verificacoes: VerificacaoPreflight[] }> {
@@ -34,10 +34,19 @@ export async function preflightRodada1(empresaId: number): Promise<{ decisao: "G
   const cfg = await seguro(() => lerConfig(empresaId));
   const wf = cfg ? await seguro(() => chamar(cfg, "GET", `/webhook/find/${encodeURIComponent(cfg.instanceName)}`)) : null;
   const j = (wf?.json ?? {}) as { enabled?: boolean; url?: string; events?: string[] };
-  const apontaAqui = typeof j.url === "string" && j.url.includes(`/api/evolution/webhook/${empresaId}/`) && (!process.env["REPLIT_DEV_DOMAIN"] || j.url.startsWith(`https://${process.env["REPLIT_DEV_DOMAIN"]}/`) || process.env["NODE_ENV"] === "production");
-  add("Webhook da Evolution", wf?.ok && j.enabled && apontaAqui && (j.events ?? []).includes("MESSAGES_UPSERT") ? "ok" : "falha",
-    wf?.ok ? `habilitado: ${Boolean(j.enabled)}; aponta para este servidor: ${apontaAqui}` : "consulta falhou", "Registrar o webhook na tela do WhatsApp.");
-  add("Supervisor presente", (await (await import("./homologacao-supervisor")).presencaAtiva(empresaId)) ? "ok" : "nao_verificado", "Sem presença declarada, a palavra OK por mensagem não aprova; use o painel.", "Na Central, tocar em Declarar supervisor presente.");
+  const baseAtiva=process.env["PUBLIC_API_BASE_URL"]?.trim()
+    || (process.env["NODE_ENV"]!=="production" && process.env["REPLIT_DEV_DOMAIN"] ? `https://${process.env["REPLIT_DEV_DOMAIN"]}` : null);
+  const segredoWebhook=await seguro(()=>getSecret(chaveWebhook(empresaId)));
+  const apontaAqui=webhookEvolutionConfere(j,baseAtiva&&segredoWebhook?urlDoWebhook(baseAtiva,empresaId,segredoWebhook):null);
+  add("Webhook da Evolution", wf?.ok && apontaAqui ? "ok" : "falha",
+    wf?.ok ? `habilitado: ${Boolean(j.enabled)}; endereço e autenticação do ambiente conferem: ${apontaAqui}` : "consulta falhou", "Conferir o webhook na tela do WhatsApp; não alterar outro ambiente.");
+  add("Estados de entrega da Evolution",wf?.ok && (j.events??[]).includes("MESSAGES_UPDATE")?"ok":"nao_verificado",
+    `Atualizações de aceite, envio, entrega, leitura e falha: ${(j.events??[]).includes("MESSAGES_UPDATE")?"habilitadas":"não comprovadas na configuração"}`,
+    "Habilitar MESSAGES_UPDATE no webhook existente antes de declarar entrega ou leitura; não reenviar mensagens.");
+  const supervisor=await (await import("./homologacao-supervisor")).presencaAtiva(empresaId);
+  add("Supervisor presente",supervisor?"ok":"nao_verificado",
+    supervisor?"Presença real declarada por supervisor autenticado, dentro da validade.":"Sem presença real declarada, nenhuma aprovação é permitida, nem por mensagem nem pelo painel.",
+    "Na Central, tocar em Declarar supervisor presente somente quando estiver realmente acompanhando.");
   for (const canal of ["whatsapp", "telegram"] as const) {
     const d = (await seguro(() => resolverDestino(empresaId, canal))) as { clienteId?: number; destino?: string | null; erro: string | null } | null;
     if (!d || d.erro !== null) add(`Destino ${canal}`, "falha", d ? String(d.erro) : "falha ao resolver", "Corrigir vínculo do participante na Central.");

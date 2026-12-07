@@ -3,6 +3,31 @@
 Data: 07/12/2026.
 Estado: CORREÇÕES EM DESENVOLVIMENTO; operação real e publicação BLOQUEADAS.
 
+## Prioridade executiva vigente — dois canais
+### Evidências desta entrega em desenvolvimento
+
+- Passaram 158 testes distintos de servidor: execução focada em nove arquivos e revalidação dos dezoito testes do supervisor após corrigir a preparação isolada dos dados.
+- Passaram cinco testes de interface no navegador, incluindo computador, celular, copiar sem enviar e bloqueio de aprovação; transporte inteiramente sintético.
+- Compilaram servidor e worker; saúde do servidor retornou 200; a verificação de tipos da interface passou.
+- A verificação global de tipos do servidor continua com dois erros anteriores em `area-paciente-medicacoes.ts`, fora do escopo desta alteração.
+- Consultas reais, sem envio de instruções: Evolution conectada, endereço completo e autenticação do webhook conferidos, eventos de entrada e estados de entrega habilitados; Telegram registrado no ambiente ativo e sem atualizações pendentes no provedor.
+- As duas primeiras instruções continuam despachadas e não foram repetidas; não há presença de supervisor nem resposta correlacionada ao texto dos casos.
+- Houve uma entrada real fora do caso no WhatsApp e resposta automática de encaminhamento pelo motor existente; aceite dessa resposta não comprova entrega de documento nem aprova o caso.
+- A fila histórica do participante Telegram possui uma ocorrência esgotada por autorização alterada; nenhuma retentativa foi executada.
+- As seis falhas históricas de saída do atendimento foram preservadas, sem reenvio; a causa raiz de cinco registros não foi estabelecida com evidência inequívoca.
+- A captura anônima da rota real permaneceu no acesso protegido; a interface autenticada com dados reais não foi homologada nesta sessão.
+- Resultado de aceite real: **BLOQUEADO nos dois canais**; não houve publicação, aprovação fictícia ou declaração de prontidão de 98%.
+
+
+1. A ordem atual do titular concentra esta execução no WhatsApp e Telegram da empresa 5, com os dois participantes já vinculados e autorizados.
+2. Preservar a primeira rodada: consultar texto, data, identificadores e evidências reais, sem novo disparo.
+3. Não alterar Zoho, correio eletrônico, domínio, PAXCARE ou assinatura nesta execução.
+4. Curadoria precisa permitir copiar a pergunta salva, acompanhar atualização sem enviar, ver estado dos provedores e aprovar somente com presença autenticada válida e evidência correlacionada.
+5. Investigar as falhas históricas sem reenviar ou alterar seu histórico; distinguir aceite, envio, entrega, leitura, falha e resultado incerto.
+6. Preservar alterações locais e a branch atual; confirmar revisões sem atualizar, substituir ou reescrever o trabalho.
+7. Impeditivos: aprovação pelo painel sem presença, resposta sem origem ou identificador, mudança de participante, vínculo ambíguo, destino divergente ou uso de resposta de outra clínica.
+8. Testar correções com dados sintéticos e banco descartável; a etapa ponta a ponta real exige participação efetiva das duas pessoas e supervisor verdadeiro.
+
 ## Objetivo
 
 Comprovar o encadeamento da entrada à entrega autorizada pelo mesmo canal, consultando os documentos originais por cliente e clínica, sem reconstruir o motor nem duplicar o acervo.

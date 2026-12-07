@@ -15,6 +15,7 @@ import { getSetting } from "./secure-settings";
 import { listarCatalogo, descreverSelecao, substanciasUtilizadas } from "./atendimento-catalogo-documental";
 import { casarOrientacao, type OrientacaoCadastrada } from "./atendimento-deterministico";
 import { normalizar } from "./atendimento-telegram";
+import { identificadorProvedor } from "./cam-identificador-provedor";
 
 interface Exec { execute(q: SQL): Promise<{ rows: unknown[] }> }
 export type Canal = "whatsapp" | "telegram";
@@ -36,7 +37,7 @@ export async function migrarHomologacao(exec: Exec): Promise<void> {
     id BIGSERIAL PRIMARY KEY, empresa_id INTEGER NOT NULL, rodada INTEGER NOT NULL, caso_id BIGINT NOT NULL REFERENCES homologacao_casos(id),
     canal TEXT NOT NULL, cliente_id INTEGER NOT NULL, destino_mascarado TEXT, texto_caso TEXT NOT NULL,
     despachado_em TIMESTAMPTZ, status_envio TEXT NOT NULL DEFAULT 'pendente', erro_envio TEXT, provider_id TEXT,
-    resposta_esperada TEXT NOT NULL DEFAULT '', saida_ref TEXT, entrada_em TIMESTAMPTZ, resposta_real TEXT, resposta_real_em TIMESTAMPTZ,
+    resposta_esperada TEXT NOT NULL DEFAULT '', entrada_ref TEXT, saida_ref TEXT, entrada_em TIMESTAMPTZ, resposta_real TEXT, resposta_real_em TIMESTAMPTZ,
     status_provedor_resposta TEXT, status_final TEXT NOT NULL DEFAULT 'aguardando_envio', motivo TEXT,
     criado_por INTEGER, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (empresa_id, canal, caso_id, rodada))`);
   const n = (await exec.execute(sql`SELECT COUNT(*)::int AS n FROM homologacao_casos`)).rows[0] as { n: number };
@@ -229,7 +230,7 @@ export async function proximaRodada(empresaId: number, usuarioId: number | null)
 export async function atualizarEvidencias(empresaId: number): Promise<void> {
   await garantirHomologacao();
   const r = await db.execute(sql`SELECT e.id,e.canal,e.cliente_id,e.despachado_em,e.texto_caso FROM homologacao_execucoes e
-    WHERE e.empresa_id=${empresaId} AND e.status_final IN ('aguardando_cliente','aguardando_motor') AND e.despachado_em IS NOT NULL`);
+    WHERE e.empresa_id=${empresaId} AND e.status_final IN ('aguardando_cliente','aguardando_motor','falha_envio_resposta','resposta_incerta','saida_ambigua') AND e.despachado_em IS NOT NULL`);
   for (const x of r.rows as Array<{ id: number; canal: Canal; cliente_id: number; despachado_em: string; texto_caso: string }>) {
     if (x.canal === "telegram") {
       const cands = (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
@@ -248,16 +249,20 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
     } else {
       const v = (await db.execute(sql`SELECT telefone FROM evolution_vinculos_cliente WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}`)).rows[0] as { telefone?: string } | undefined;
       if (!v?.telefone) continue;
-      const cands = (await db.execute(sql`SELECT id,corpo,criado_em FROM evolution_mensagens WHERE empresa_id=${empresaId} AND contato=${v.telefone}
+      const cands = (await db.execute(sql`SELECT id,corpo,criado_em FROM evolution_mensagens WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id} AND contato=${v.telefone}
         AND direcao='entrada' AND criado_em>${x.despachado_em} ORDER BY id LIMIT 30`)).rows as Array<{ id: number; corpo: string; criado_em: string }>;
       const ent = cands.find((c) => entradaCorrespondeAoCaso(x.texto_caso, c.corpo));
       if (!ent) continue;
-      const sai = (await db.execute(sql`SELECT id,corpo,status,erro,criado_em,desfecho_atendimento FROM evolution_mensagens WHERE empresa_id=${empresaId}
-        AND contato=${v.telefone} AND direcao='saida' AND mensagem_origem_id=${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { id: number; corpo: string; status: string; erro: string | null; criado_em: string; desfecho_atendimento: string | null } | undefined;
-      const ok = sai && ["aceito", "enviado", "entregue", "lido"].includes(sai.status);
-      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},entrada_ref=${`ev:${ent.id}`},saida_ref=${sai ? `ev:${sai.id}` : null},resposta_real_em=${sai?.criado_em ?? null},
-        status_provedor_resposta=${sai?.status ?? null},motivo=${sai?.erro ?? sai?.desfecho_atendimento ?? null},
-        status_final=${sai ? (ok ? "respondido" : "falha_envio_resposta") : "aguardando_motor"} WHERE id=${x.id}`);
+      const tentativas = await (await import("./homologacao-evidencia-whatsapp")).listarTentativasWhatsappCorrelacionadas(db,
+        {empresaId,clienteId:x.cliente_id,entradaId:Number(ent.id)});
+      const ambigua=tentativas.length>1;
+      const sai=tentativas.length===1?tentativas[0]:undefined;
+      const ok = sai && identificadorProvedor({providerId:sai.provider_id},"whatsapp") && ["aceito", "enviado", "entregue", "lido"].includes(sai.estado);
+      const resultado=ambigua?"saida_ambigua":!sai?"aguardando_motor":ok?"respondido":
+        ["falha","erro"].includes(sai.estado)?"falha_envio_resposta":"resposta_incerta";
+      await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.criado_em},entrada_ref=${`ev:${ent.id}`},saida_ref=${sai ? `ev:${sai.id}` : null},resposta_real_em=${sai?.recebida_em ?? null},
+        status_provedor_resposta=${sai?.estado ?? null},motivo=${ambigua?"mais_de_uma_saida_para_a_mesma_entrada":sai?.erro ?? sai?.desfecho_atendimento ?? null},
+        status_final=${resultado} WHERE id=${x.id}`);
     }
   }
 }

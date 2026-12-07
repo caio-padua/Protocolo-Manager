@@ -9,3 +9,12 @@ export interface VerificacaoPreflight {
 export function decidirPreflight(verificacoes: readonly VerificacaoPreflight[]): "GO" | "NO-GO" {
   return verificacoes.length > 0 && verificacoes.every(v => v.estado === "ok") ? "GO" : "NO-GO";
 }
+
+/** Valida a URL completa internamente, inclusive segredo, sem devolvê-la à interface. */
+export function webhookEvolutionConfere(config:{enabled?:boolean;url?:string;events?:string[]},esperado:string|null):boolean {
+  if(!esperado)return false;
+  try {
+    return new URL(esperado).protocol==="https:" && config.enabled===true && config.url===esperado
+      && Array.isArray(config.events) && config.events.includes("MESSAGES_UPSERT");
+  } catch {return false;}
+}

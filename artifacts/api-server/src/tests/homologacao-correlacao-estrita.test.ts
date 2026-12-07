@@ -4,6 +4,7 @@ vi.mock("../lib/evolution", () => ({ enviarTextoEvolution: vi.fn(), contatoAutor
 vi.mock("../lib/telegram", () => ({ sendTelegram: vi.fn() }));
 vi.mock("../lib/secure-settings", () => ({ getSetting: vi.fn() }));
 import { entradaCorrespondeAoCaso } from "../lib/atendimento-homologacao";
+import {webhookEvolutionConfere} from "../lib/homologacao-preflight-decisao";
 
 describe("homologação: correlação estrita ao caso exato", () => {
   const caso = "Preciso da segunda via da minha última fórmula";
@@ -18,5 +19,23 @@ describe("homologação: correlação estrita ao caso exato", () => {
     expect(entradaCorrespondeAoCaso(caso, "")).toBe(false);
     expect(entradaCorrespondeAoCaso(caso, null)).toBe(false);
     expect(entradaCorrespondeAoCaso("", "qualquer")).toBe(false);
+  });
+});
+
+describe("endereço completo do webhook, sem divulgar o segredo",()=>{
+  const esperado="https://clinica.exemplo.test/api/evolution/webhook/5/SEGREDO-SINTETICO";
+  it("só aceita o endereço completo e recebimento habilitado",()=>{
+    expect(webhookEvolutionConfere({enabled:true,url:esperado,events:["MESSAGES_UPSERT"]},esperado)).toBe(true);
+  });
+  it.each([
+    esperado.replace("/5/","/14/"),esperado.replace("SEGREDO-SINTETICO","OUTRO"),
+    esperado.replace("clinica.exemplo.test","outro.exemplo.test"),esperado+"/extra",
+  ])("recusa ambiente, clínica, autenticação ou caminho divergente",url=>{
+    expect(webhookEvolutionConfere({enabled:true,url,events:["MESSAGES_UPSERT"]},esperado)).toBe(false);
+  });
+  it("não aceita evento ausente, conexão desabilitada ou endereço não verificado",()=>{
+    expect(webhookEvolutionConfere({enabled:false,url:esperado,events:["MESSAGES_UPSERT"]},esperado)).toBe(false);
+    expect(webhookEvolutionConfere({enabled:true,url:esperado,events:[]},esperado)).toBe(false);
+    expect(webhookEvolutionConfere({enabled:true,url:esperado,events:["MESSAGES_UPSERT"]},null)).toBe(false);
   });
 });

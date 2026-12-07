@@ -21,5 +21,9 @@ O escopo fiscal exigido é empresa e cliente da fonte original; não inventar um
 **How to apply:** informar a delimitação fiscal explicitamente; uma futura exigência por unidade precisa de procedência real na fonte.
 
 Aceite do provedor exige identificador válido; não equivale a entrega ou leitura.
-**Why:** resposta incompleta ou perdida pode ocorrer depois do envio e repetir automaticamente pode duplicá-lo.
-**How to apply:** resultado indeterminado fica bloqueado para repetição automática; evidência de resposta deve apontar à entrada exata, nunca apenas ao mesmo horário.
+**Why:** resposta incompleta ou perdida pode ocorrer depois do envio e repetir automaticamente pode duplicá-lo; negar sucesso não autoriza esconder uma tentativa fracassada como se ainda não tivesse começado.
+**How to apply:** resultado indeterminado fica bloqueado para repetição automática; preservar tentativa e motivo mesmo sem identificador; evidência de resposta deve apontar à entrada exata, nunca apenas ao mesmo horário.
+
+Instrução de homologação aceita pelo provedor não é reenviada porque a participante ainda não respondeu.
+**Why:** o proprietário determinou preservar a rodada despachada e pedir a resposta verdadeira no aplicativo; recriar a instrução não comprova entrada e pode duplicar o contato.
+**How to apply:** mostrar pergunta salva, data e identificador existentes; copiar e atualizar não enviam mensagens; aprovação exige presença real declarada por supervisor autenticado e evidência conferida.

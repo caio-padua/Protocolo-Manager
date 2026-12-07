@@ -22,6 +22,7 @@ type Prontidao = { decisao: "GO" | "NO-GO"; verificacoes: { item: string; estado
 const ESTADO: Record<string, string> = {
   aguardando_envio: "Aguardando envio", nao_enviado: "NÃO enviado", aguardando_cliente: "Enviado ao canal; aguardando a pessoa responder",
   aguardando_motor: "Pergunta recebida; aguardando o motor", respondido: "Respondido pelo motor", falha_envio_resposta: "Resposta falhou no provedor",
+  resposta_incerta:"Resultado incerto no provedor; conferir sem reenviar",saida_ambigua:"Mais de uma saída correlacionada; exige conferência humana",
 };
 
 export default function CentralCuradoria() {
@@ -46,8 +47,8 @@ export default function CentralCuradoria() {
   const [verificando, setVerificando] = useState(false);
   const [erroProntidao, setErroProntidao] = useState<string | null>(null);
 
-  const carregar = useCallback(async () => {
-    try {
+  const carregar = useCallback(async (somenteEvidencias=false) => {
+    if(!somenteEvidencias) try {
       const a = await apiJson<{ segmento: string; camadas: Acao[]; previaWhatsapp: string }>("/central-atendimento/acoes");
       setAcoes(a.camadas); setSegmento(a.segmento); setPrevia(a.previaWhatsapp);
       const m = await apiJson<{ resumo: { porCanal: Record<string, unknown>[]; porRegra: Record<string, unknown>[] }; totais: Record<string, number | null>; porOrigem: Record<string, { perguntas: number; aliases: number }> }>("/central-atendimento/metricas");
@@ -70,6 +71,14 @@ export default function CentralCuradoria() {
     try { const k = await apiJson<{ kaizen: Kaizen[]; supervisorPresente: { ate: string } | null }>("/central-atendimento/homologacao/kaizen"); setKaizen(k.kaizen); setPresente(k.supervisorPresente); } catch { setPresente(null); }
   }, [toast]);
   useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => {
+    const timer=window.setInterval(()=>{void carregar(true);},15000);
+    return ()=>window.clearInterval(timer);
+  },[carregar]);
+  async function copiarPergunta(texto:string) {
+    try { await navigator.clipboard.writeText(texto); toast({title:"Pergunta salva copiada, sem enviar mensagem"}); }
+    catch { toast({title:"Não foi possível copiar",description:"Selecione o texto da pergunta abaixo e copie pelo seu aparelho.",variant:"destructive"}); }
+  }
 
   async function salvar(a: Acao, escopo: "clinica" | "segmento") {
     try {
@@ -136,9 +145,10 @@ export default function CentralCuradoria() {
             <button className="btn-3d-soft px-3 py-1" disabled={ocupado} onClick={descobrir}>Vincular participantes</button>
             <button className="bevel-3d px-3 py-1 font-semibold" disabled={ocupado || !presente || (painel?.participantes.length ?? 0) < 2} onClick={proxima}>Próxima rodada</button>
             <button className="btn-3d-soft px-3 py-1" onClick={() => void presenca(!!presente)}>{presente ? "Encerrar presença do supervisor" : "Declarar supervisor presente (60 minutos)"}</button>
-            <button className="btn-3d-soft px-3 py-1" onClick={() => void carregar()}><RefreshCw className="inline h-3 w-3" /> Atualizar</button>
+            <button className="btn-3d-soft px-3 py-1" onClick={() => {void carregar(true);void verificarProntidao();}}><RefreshCw className="inline h-3 w-3" /> Atualizar</button>
           </div>
-          <p className="text-xs">Supervisor: {presente ? `presente até ${new Date(presente.ate).toLocaleTimeString("pt-BR")}; a palavra OK da participante aprova a rodada pendente` : "não declarado presente; a palavra OK por mensagem NÃO aprova, use os botões abaixo"}. A próxima pergunta de cada canal só sai depois da aprovação.</p>
+          <p className="text-xs">Supervisor: {presente ? `presente até ${new Date(presente.ate).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo"})}; a palavra OK só é avaliada com prova da resposta` : "não declarado presente; nenhuma aprovação é permitida, nem por mensagem nem pelos botões"}. Declare presença somente quando estiver realmente acompanhando as participantes.</p>
+          <p className="text-xs">Atualização das evidências a cada quinze segundos, sem enviar mensagens; a próxima pergunta só sai por ação explícita após a aprovação.</p>
           <p className="text-xs">Vinculados: {painel?.participantes.map((p) => `${p.canal} = ${p.name}`).join(" | ") || "nenhum"}. Casos: {painel?.totalCasos ?? 0}.</p>
           <div className="concave-3d space-y-3 p-3" data-testid="cam-prontidao">
             <button className="btn-3d-soft px-3 py-2" disabled={verificando} onClick={() => void verificarProntidao()}>Verificar prontidão sem enviar</button>
@@ -153,12 +163,24 @@ export default function CentralCuradoria() {
           </div>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="cam-instrucoes-pendentes">
             {["whatsapp", "telegram"].map(canal => {
+              const ultima=painel?.execucoes.find(x=>x.canal===canal && x.despachado_em);
               const pendente = painel?.execucoes.find(x => x.canal === canal && x.status_final === "aguardando_cliente" && x.despachado_em);
               const nome = painel?.participantes.find(p => p.canal === canal)?.name ?? "Participante não vinculado";
               return <div key={canal} className="concave-3d space-y-2 p-3">
                 <b className="text-sm">{canal === "whatsapp" ? "WhatsApp" : "Telegram"} — {nome}</b>
                 <p className="text-xs">{pendente ? "A instrução já foi enviada; não reenviar a rodada. Peça à participante para responder, no mesmo canal, exatamente:" : "Nenhuma instrução já enviada aguarda resposta neste canal; confira as evidências abaixo."}</p>
                 <p className="field-engraved min-h-12 whitespace-pre-wrap break-words p-3 text-sm">{pendente?.texto_caso ?? "—"}</p>
+                <button className="btn-3d-soft min-h-11 px-3 py-2" disabled={!pendente} onClick={()=>pendente&&void copiarPergunta(pendente.texto_caso)}>
+                  Copiar pergunta do {canal==="whatsapp"?"WhatsApp":"Telegram"}
+                </button>
+                <p className="text-xs">Rodada enviada: {ultima?.despachado_em ? new Date(ultima.despachado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}) : "—"} (horário de Brasília). Copiar não envia nem repete a instrução.</p>
+                <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                  <div><dt className="font-semibold">Pergunta real recebida</dt><dd>{ultima?.entrada_em?"PASSOU — entrada correlacionada":"BLOQUEADO — aguardando a participante"}</dd></div>
+                  <div><dt className="font-semibold">Resposta real e identificador do provedor</dt><dd>{ultima?.providerIdResposta?`Registrado: ${ultima.providerIdResposta}`:"BLOQUEADO — sem saída comprovada"}</dd></div>
+                  <div><dt className="font-semibold">Entrega da resposta</dt><dd>{canal==="telegram"?"O Telegram não fornece confirmação de entrega ou leitura ao bot.":ultima?.status_provedor_resposta??"BLOQUEADO — sem retorno correlacionado"}</dd></div>
+                  <div><dt className="font-semibold">Decisão do supervisor</dt><dd>{ultima?AVALIACAO[ultima.avaliacao_status]??"BLOQUEADO":"BLOQUEADO — sem execução"}</dd></div>
+                </dl>
+                <p className="text-xs">Documento autorizado e aberto precisa ser conferido na conversa e no registro original; uma orientação ou aceite do provedor não comprova entrega de documento.</p>
                 <p className="text-xs">Após responder, aguardar o atendimento; se ele pedir confirmação de reenvio, confirmar apenas o próprio documento.</p>
                 <p className="text-xs">Aceite da instrução pelo provedor não comprova leitura, resposta nem entrega de documento.</p>
               </div>;
@@ -179,9 +201,9 @@ export default function CentralCuradoria() {
                   Avaliação: {AVALIACAO[x.avaliacao_status] ?? x.avaliacao_status}{x.avaliador ? ` (${x.avaliador}, ${x.avaliado_via}, ${x.avaliado_em})` : ""}{x.resposta_hash ? <><br />Hash da resposta: {x.resposta_hash.slice(0, 16)}</> : null}{x.observacao_avaliacao ? <><br />Observação: {x.observacao_avaliacao}</> : null}
                   {x.status_final === "respondido" && x.avaliacao_status === "nao_avaliada" && (<div className="space-y-1">
                     <input className="field-engraved block w-full px-1" placeholder="Observação (obrigatória para reprovar)" value={obs[x.id] ?? ""} onChange={(e) => setObs({ ...obs, [x.id]: e.target.value })} />
-                    <button className="bevel-3d px-2 py-0.5" onClick={() => void avaliar(x.id, "aprovar")}>Aprovar resposta</button>{" "}
-                    <button className="btn-3d-soft px-2 py-0.5" onClick={() => void avaliar(x.id, "reprovar")}>Reprovar com observação</button></div>)}
-                  {x.avaliacao_status === "reprovada" && <button className="btn-3d-soft px-2 py-0.5" onClick={() => void avaliar(x.id, "liberar")}>Liberar próxima pergunta mesmo assim</button>}
+                    <button className="bevel-3d px-2 py-0.5" disabled={!presente || !x.providerIdResposta || !["aceito_telegram","aceito","enviado","entregue","lido"].includes(x.status_provedor_resposta??"")} onClick={() => void avaliar(x.id, "aprovar")}>Aprovar resposta</button>{" "}
+                    <button className="btn-3d-soft px-2 py-0.5" disabled={!presente || !x.providerIdResposta} onClick={() => void avaliar(x.id, "reprovar")}>Reprovar com observação</button></div>)}
+                  {x.avaliacao_status === "reprovada" && <button className="btn-3d-soft px-2 py-0.5" disabled={!presente} onClick={() => void avaliar(x.id, "liberar")}>Liberar próxima pergunta mesmo assim</button>}
                 </td>
               </tr>))}</tbody></table></div>
           <div className="text-xs"><b>Melhorias abertas (Kaizen)</b>: {kaizen.length ? kaizen.map((k) => `#${k.id} ${k.titulo}: ${k.observacao}`).join(" | ") : "nenhuma"}. Nenhum texto clínico é alterado automaticamente.</div>

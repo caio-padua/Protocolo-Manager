@@ -84,7 +84,7 @@ it("só libera com todas as verificações positivas e nunca com lista vazia",()
   expect(decidirPreflight([{item:"SINTÉTICO",estado:"ok",detalhe:"SINTÉTICO",acaoHumana:null}])).toBe("GO");
 });
 
-const etapa = async (saidaInboxId: number, providerId: string | null = "PROVEDOR-SINTÉTICO", estado = "aceito_telegram") =>
+const etapa = async (saidaInboxId: number, providerId: string | null = "8001", estado = "aceito_telegram") =>
   banco.pool.query("UPDATE telegram_atendimento_respostas SET etapas=$1::jsonb WHERE inbox_message_id=100",
     [JSON.stringify({resposta:{saidaInboxId,providerId,estado}})]);
 
@@ -92,7 +92,7 @@ it("correlaciona a saída pela reserva original, não pela primeira mensagem no 
   await etapa(101);
   const r=await buscarSaidaTelegramCorrelacionada(drizzle(banco.pool),{empresaId:5,clienteId:100,entradaId:100});
   expect(Number(r?.id)).toBe(101);
-  expect(r?.provider_id).toBe("PROVEDOR-SINTÉTICO");
+  expect(r?.provider_id).toBe("8001");
 });
 
 it.each([103,104,105])("recusa saída %i de outra clínica, cliente ou chat",async saidaId => {
@@ -100,7 +100,7 @@ it.each([103,104,105])("recusa saída %i de outra clínica, cliente ou chat",asy
   expect(await buscarSaidaTelegramCorrelacionada(drizzle(banco.pool),{empresaId:5,clienteId:100,entradaId:100})).toBeUndefined();
 });
 
-it.each([[null,"aceito_telegram"],["PROVEDOR-SINTÉTICO","simulado"]] as const)("não apresenta %s / %s como resposta real",async (providerId,estado) => {
+it.each([[null,"aceito_telegram"],["8001","simulado"],["sem-identificador-valido","aceito_telegram"],["0","aceito_telegram"]] as const)("não apresenta %s / %s como resposta real",async (providerId,estado) => {
   await etapa(101,providerId,estado);
   expect(await buscarSaidaTelegramCorrelacionada(drizzle(banco.pool),{empresaId:5,clienteId:100,entradaId:100})).toBeUndefined();
 });
