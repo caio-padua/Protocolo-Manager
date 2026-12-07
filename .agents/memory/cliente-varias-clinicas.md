@@ -17,3 +17,7 @@ O atendimento deve reconhecer que a pessoa pode frequentar duas ou mais clínica
 O atendimento PaxCare é um canal único voltado diretamente à pessoa, para todas as suas clínicas.
 **Why:** decisão expressa do Dr. Caio: PaxCare é voltado ao consumidor, não um atendimento separado para cada clínica.
 **How to apply:** resolver o contexto da clínica em cada pedido e preservar as permissões e a origem do documento; não presumir que o canal único já esteja implementado.
+
+Para evitar perguntas repetidas, o Dr. Caio solicitou manter o contexto da clínica por até trinta minutos de inatividade, contados da última mensagem da pessoa ou resposta do sistema, e confirmá-lo no início da conversa.
+**Why:** uma sequência de pedidos da mesma clínica não deve desgastar a pessoa com a mesma pergunta.
+**How to apply:** cada mensagem ou resposta reinicia a contagem; vencido o prazo, voltar a perguntar a clínica. O organograma é proposta sujeita à validação; o comportamento ainda não foi implementado.
