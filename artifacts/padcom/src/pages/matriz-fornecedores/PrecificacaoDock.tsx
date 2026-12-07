@@ -92,7 +92,7 @@ export function PrecificacaoDock({ parametros: p, categorias, todos, atual, sujo
             <button type="button" className="evo-trave mx-trave" aria-expanded={zonas.a} onClick={() => alt("a")}><b className="mx-trave-n">1</b><span className="mx-trave-t">Custos e encargos</span><span className="mx-trave-chips"><i className="evo-chip">valem para todos os produtos</i></span><span className="evo-bevel mx-trave-b" aria-hidden><ChevronDown size={14} className="mx-chev" data-open={zonas.a ? 1 : 0} /></span></button>
             {zonas.a && <><div className="mx-flds">
               {([
-                ["fretePct", "Frete e entrada", "sobre o custo"], ["perdaPct", "Perda (quebra)", "quebra e validade"], ["impostosPct", "Impostos", "sobre a venda"],
+                ["fretePct", "Frete e entrada", "sobre o custo"], ["perdaPct", "Perda (quebra)", "sobre o custo (quebra e validade)"], ["impostosPct", "Impostos", "sobre a venda"],
                 ["cartaoPct", "Taxa de cartão", "média, sobre a venda"], ["comissaoPct", "Comissão", "sobre a venda"], ["despesasPct", "Despesas rateadas", "sobre a venda"],
               ] as [keyof Parametros, string, string][]).map(([k, nome, dica]) => (
                 <div className="mx-fld" key={k}><span>{nome}</span>
@@ -108,7 +108,7 @@ export function PrecificacaoDock({ parametros: p, categorias, todos, atual, sujo
               </div>
               <div className="mx-fld mx-fld-sum"><span>Encargos sobre a venda</span><div className="mx-sumv"><P v={encargos} peso={800} className="mx-serif" /></div><em>impostos + cartão + comissão + despesas</em></div>
             </div>
-            <p className="mx-note mx-ex">Zero significa &quot;ainda não preenchido&quot;. Confirmar as alíquotas com o contador antes de salvar.</p></>}
+            <p className="mx-note mx-ex">Frete e perda incidem sobre o CUSTO. Impostos, cartão, comissão, despesas e a margem de lucro incidem sobre a VENDA. Venda = custo com frete e perda ÷ (1 − encargos − margem). Margem máxima possível nesta configuração: cerca de <P v={Math.max(0, 95 - encargos)} /> sobre a venda. Zero significa &quot;ainda não preenchido&quot;. Confirmar as alíquotas com o contador antes de salvar.</p></>}
           </div>
 
           <div className="mx-dz mx-dz-b" data-fechada={zonas.b ? 0 : 1}>
