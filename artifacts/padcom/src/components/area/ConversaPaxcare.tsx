@@ -16,6 +16,8 @@ const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: 
  * Botões do menu em lista fixa (mesma altura); a caixa de envio fica sempre no mesmo lugar, embaixo.
  */
 export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; onAbrirDocumentos?: () => void }) {
+  const [originalOcupado, setOriginalOcupado] = useState(false);
+  const [linkOriginal, setLinkOriginal] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Mensagem[]>([]);
   const [menu, setMenu] = useState<Opcao[]>([]);
   const [estado, setEstado] = useState<"carregando" | "ok" | "erro">("carregando");
@@ -59,6 +61,33 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
     return () => clearInterval(t);
   }, [carregar, enviando]);
   useEffect(() => { fim.current?.scrollIntoView({ block: "nearest" }); }, [msgs.length]);
+
+  useEffect(() => { setLinkOriginal(null); }, [empresaId, token]);
+  async function abrirOriginal(d: DocumentoRef) {
+    if (originalOcupado || !empresaId) return;
+    const minha = seq.current;
+    setOriginalOcupado(true); setLinkOriginal(null);
+    try {
+      const r = await fetch(`${API_BASE}/api/area-paciente/conversa/documentos/${encodeURIComponent(d.documentType)}/${d.documentId}?empresaId=${empresaId}`, { headers: auth });
+      if (!r.ok) throw new Error("Original indisponível ou vínculo com a clínica alterado.");
+      if (r.headers.get("content-type")?.includes("application/json")) {
+        const j = await r.json();
+        if (minha !== seq.current) return;
+        if (j.tipo !== "link_oficial" || typeof j.url !== "string" || !/^https:\/\//.test(j.url)) throw new Error("Link oficial não comprovado.");
+        setLinkOriginal(j.url);
+      } else {
+        if (!r.headers.get("content-type")?.includes("application/pdf")) throw new Error("A resposta não contém um PDF original válido.");
+        const blob = await r.blob();
+        if (await blob.slice(0, 5).text() !== "%PDF-") throw new Error("A resposta não contém um PDF original válido.");
+        if (minha !== seq.current) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = `${d.rotulo}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } catch (e) { if (minha === seq.current) setAviso((e as Error).message); }
+    finally { setOriginalOcupado(false); }
+  }
 
   async function enviar(corpo: { texto?: string; acaoCodigo?: string }) {
     if (enviando) return;
@@ -106,12 +135,16 @@ export function ConversaPaxcare({ token, onAbrirDocumentos }: { token: string; o
         </div>
       </div>
 
+      {linkOriginal && <a className="comm-btn btn-3d-soft block p-3" href={linkOriginal} target="_blank" rel="noopener noreferrer">Abrir nota fiscal no provedor oficial</a>}
       <div className="concave-3d max-h-80 min-h-40 space-y-2 overflow-y-auto p-3" data-testid="conversa-historico" aria-live="polite">
         {msgs.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma mensagem ainda. Toque numa opção para começar.</p>}
         {msgs.map((m) => (
           <div key={m.id} className={`flex ${m.autor === "cliente" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[85%] rounded-md px-3 py-2 text-sm ${m.autor === "cliente" ? "bevel-3d" : "panel-3d-sub"}`} data-autor={m.autor}>
               <p className="whitespace-pre-wrap">{m.texto}</p>
+              {m.documentos.map(d => <button key={`${d.documentType}:${d.documentId}`} type="button"
+                className="comm-btn btn-3d-soft mt-2 block" disabled={originalOcupado}
+                onClick={() => void abrirOriginal(d)} data-testid="conversa-baixar-original">Abrir original — {d.rotulo}</button>)}
               {m.documentos.length > 0 && onAbrirDocumentos && (
                 <button type="button" onClick={onAbrirDocumentos} className="comm-btn btn-3d-soft mt-2" data-testid="conversa-abrir-documentos">Abrir meus documentos</button>
               )}

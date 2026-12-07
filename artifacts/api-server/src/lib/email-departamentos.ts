@@ -112,6 +112,25 @@ export const portaZohoReal: PortaZoho = {
   },
 };
 
+/** Transporte interno do adaptador CAM: nunca devolve credenciais nem segue um endereço externo recebido do cliente. */
+export async function requisitarZohoCam(caminho: string, init?: { method?: "GET" | "POST"; body?: string | Uint8Array; contentType?: string }): Promise<unknown> {
+  if (caminho !== "/organizacao" && !/^\/api\/accounts(?:\/|\?|$)/.test(caminho)) throw new Error("zoho_caminho_nao_permitido");
+  const c = await credZoho();
+  if (!c) throw new Error("zoho_credenciais_ausentes");
+  const { descobrirRegiaoZoho } = await import("./zoho-regiao");
+  const regiao = await descobrirRegiaoZoho();
+  if (!regiao.regiao || !regiao.hostMail) throw new Error("zoho_organizacao_ou_regiao_nao_validada");
+  const url = new URL(caminho === "/organizacao" ? `/api/organization/${encodeURIComponent(c.orgId)}` : caminho, `https://${regiao.hostMail}`);
+  if (url.hostname !== regiao.hostMail || !url.pathname.startsWith("/api/")) throw new Error("zoho_caminho_nao_permitido");
+  const r = await fetch(url, { method: init?.method ?? "GET", redirect: "error",
+    headers: { Authorization: `Zoho-oauthtoken ${c.token}`, Accept: "application/json", ...(init?.contentType ? { "Content-Type": init.contentType } : {}) },
+    body: init?.body, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`zoho_http_${r.status}`);
+  const j = await r.json() as { status?: { code?: number }; data?: unknown };
+  if (j.status?.code !== 200 || j.data == null) throw new Error("zoho_resposta_nao_confirmada");
+  return j.data;
+}
+
 async function credZoho(): Promise<{ orgId: string; token: string } | null> {
   try {
     const r = (await db.execute(sql`SELECT dados->>'zoho_org_id' AS org_id, dados->>'zoho_admin_token' AS token FROM registrador_credenciais WHERE registrador='zoho'`)).rows[0] as { org_id?: string; token?: string } | undefined;

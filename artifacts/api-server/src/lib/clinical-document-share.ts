@@ -59,30 +59,9 @@ export async function listIssuedDocumentsForClient(input: {
   empresaId: number;
   locationId: number;
 }): Promise<IssuedDocumentSummary[]> {
-  const [recipeRows, examRows, certificateRows, referralRows, archiveRows, signedRows] = await Promise.all([
-    db.execute(sql`SELECT r.id FROM recipes r
-      JOIN prescriptions p ON p.id=r.prescription_id
-      WHERE p.client_id=${input.clientId} AND p.empresa_id=${input.empresaId}
-        AND p.status='emitted' AND p.signature_status='signed'
-        AND p.emitted_at IS NOT NULL AND r.pdf_data IS NOT NULL AND r.pdf_data<>''
-      ORDER BY p.emitted_at DESC,r.id DESC LIMIT 100`),
-    db.execute(sql`SELECT id FROM exam_request_pdfs WHERE client_id=${input.clientId}
-      AND pdf_data IS NOT NULL AND pdf_data<>'' ORDER BY created_at DESC,id DESC LIMIT 100`),
-    db.execute(sql`SELECT id FROM medical_certificates WHERE client_id=${input.clientId}
-      AND status='emitted' AND emitted_at IS NOT NULL AND pdf_data IS NOT NULL AND pdf_data<>''
-      ORDER BY emitted_at DESC,id DESC LIMIT 100`),
-    db.execute(sql`SELECT id FROM referrals WHERE client_id=${input.clientId}
-      AND status='emitted' AND emitted_at IS NOT NULL AND pdf_data IS NOT NULL AND pdf_data<>''
-      ORDER BY emitted_at DESC,id DESC LIMIT 100`),
-    db.execute(sql`SELECT id,document_type FROM clinical_document_archives
-      WHERE client_id=${input.clientId} AND empresa_id=${input.empresaId}
-        AND location_id=${input.locationId} AND archive_status='emitted'
-      ORDER BY issued_at DESC,id DESC LIMIT 200`),
-    db.execute(sql`SELECT id FROM assinatura_solicitacoes
-      WHERE paciente_id=${input.clientId} AND status='CONCLUIDO'
-        AND pdf_storage_key IS NOT NULL AND hash_assinado IS NOT NULL
-      ORDER BY concluido_em DESC,id DESC LIMIT 100`),
-  ]);
+  const { consultarCandidatosDocumentais } = await import("./clinical-document-candidates");
+  const [recipeRows, examRows, certificateRows, referralRows, archiveRows, signedRows] =
+    await consultarCandidatosDocumentais(db, input);
 
   const ids: Array<{ type: ClinicalDocumentType; id: number }> = [];
   const addRows = (rows: unknown[], type: ClinicalDocumentType) => {

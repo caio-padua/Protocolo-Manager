@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { vinculoTelegramAtualUnico } from "./telegram-vinculo-atual";
+import { identificadorProvedor } from "./cam-identificador-provedor";
 import { classificarResultado, MAX_TENTATIVAS } from "./telegram-repasse-outbox";
 import type { EntradaAtendimento, PlanoAtendimento } from "./atendimento-telegram";
 
@@ -19,7 +20,7 @@ export interface DepsAtendimentoDuravel {
     chat: string,
     texto: string,
     contexto?: { entrada: EntradaAtendimento; plano: PlanoAtendimento; etapa: "alerta" | "resposta"; dono: string },
-  ): Promise<{ sent: boolean; mock: boolean; error?: string; textoHistorico?: string }>;
+  ): Promise<{ sent: boolean; mock: boolean; messageId?: number | string; providerId?: string | null; error?: string; textoHistorico?: string }>;
   /** Medição: chamado só depois que o Telegram aceitou de verdade a resposta ao cliente (nunca em simulação ou falha). */
   aposRespostaEntregue?(e: EntradaAtendimento, texto: string, plano: PlanoAtendimento): Promise<void>;
   /** Medição: chamado ao concluir o atendimento da mensagem. */
@@ -144,16 +145,26 @@ export async function tentarAtendimentoDuravel(exec: ExecutorAtendimentoDuravel,
           AND atualizado_em>=NOW()-interval '5 minutes' RETURNING inbox_message_id`);
       if (!inicio.rows.length) return;
        const enviado = await deps.enviar(destino,texto,{ entrada:e,plano,etapa,dono });
-      const resultado = classificarResultado(enviado.mock ? {kind:"simulado"} : enviado.sent ? {kind:"entregue"} :
-        {kind:"falhou",erro:enviado.error??"sem_resultado"},Number(l.tentativas));
-      const detalhe = JSON.stringify({estado:resultado.estado,erro:resultado.erro});
+       const providerId = identificadorProvedor(enviado,e.canal??"telegram");
+       const resultado = enviado.sent && !enviado.mock && !providerId
+         ? {estado:"incerto" as const,erro:"aceite_sem_identificador_do_provedor"}
+         : classificarResultado(enviado.mock ? {kind:"simulado"} : enviado.sent ? {kind:"entregue"} :
+           {kind:"falhou",erro:enviado.error??"sem_resultado"},Number(l.tentativas));
+       const detalhe = JSON.stringify({estado:resultado.estado,erro:resultado.erro,
+          providerId});
       if (etapa==="resposta" && resultado.estado==="aceito_telegram") {
         // Aceite local e cópia de saída são uma só operação atômica.
-        await exec.execute(sql`WITH aceita AS (
-          UPDATE telegram_atendimento_respostas SET etapas=etapas||jsonb_build_object(${etapa}::text,${detalhe}::jsonb),atualizado_em=NOW()
-          WHERE inbox_message_id=${id} AND dono=${dono} AND estado='processando' RETURNING inbox_message_id)
-           INSERT INTO telegram_inbox_messages (empresa_id,cliente_id,chat_id,texto,direcao,lida_em)
-           SELECT ${e.empresaId},${e.clienteId},${e.chatId},${enviado.textoHistorico ?? texto},'saida',NOW() FROM aceita`);
+         await exec.execute(sql`WITH aceita AS (
+           SELECT inbox_message_id FROM telegram_atendimento_respostas
+           WHERE inbox_message_id=${id} AND dono=${dono} AND estado='processando' FOR UPDATE),
+           saida AS (
+             INSERT INTO telegram_inbox_messages (empresa_id,cliente_id,chat_id,texto,direcao,lida_em)
+             SELECT ${e.empresaId},${e.clienteId},${e.chatId},${enviado.textoHistorico ?? texto},'saida',NOW() FROM aceita
+             RETURNING id)
+           UPDATE telegram_atendimento_respostas r SET
+             etapas=r.etapas||jsonb_build_object(${etapa}::text,${detalhe}::jsonb||jsonb_build_object('saidaInboxId',saida.id)),
+             atualizado_em=NOW() FROM saida
+           WHERE r.inbox_message_id=${id} AND r.dono=${dono} AND r.estado='processando'`);
       } else {
         await exec.execute(sql`UPDATE telegram_atendimento_respostas
           SET etapas=etapas||jsonb_build_object(${etapa}::text,${detalhe}::jsonb),atualizado_em=NOW()

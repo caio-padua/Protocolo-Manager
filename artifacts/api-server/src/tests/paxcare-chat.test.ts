@@ -38,6 +38,8 @@ beforeAll(async () => {
   await b.pool.query(`CREATE TABLE empresas (id INT, nome TEXT, endereco TEXT, bairro TEXT, cidade TEXT, estado TEXT, cep TEXT)`);
   await b.pool.query(`INSERT INTO empresas (id,nome) VALUES (1,'Clinica A'),(2,'Clinica B')`);
   await b.pool.query(`CREATE TABLE sessions (empresa_id INT, client_id INT, status TEXT, agenda_archived BOOL DEFAULT false, scheduled_date TEXT, scheduled_time TEXT)`);
+  await b.pool.query(`CREATE TABLE paxcare_vinculos(client_id INT,empresa_id INT,status TEXT);
+    INSERT INTO paxcare_vinculos VALUES(1,1,'ativo'),(2,2,'ativo')`);
 }, 120_000);
 afterAll(async () => { await b.fechar(); });
 
@@ -63,6 +65,17 @@ describe("conversa interna PaxCare", () => {
     const vazio = await enviarDoCliente(1, { acaoCodigo: "segunda_via_formula" });
     expect(vazio.mensagens[1].documentos).toEqual([]);
     expect(vazio.mensagens[1].encaminhada).toBe(true);
+  });
+  it("cadastro implícito permite conversa, mas não consulta documental sem vínculo ativo",async()=>{
+    await b.pool.query("DELETE FROM paxcare_vinculos WHERE client_id=1 AND empresa_id=1");
+    h.catalogo=[{documentType:"prescricao",documentId:7,label:"Receita sintética",issuedAt:"2026-11-20"}];
+    try{
+      const r=await enviarDoCliente(1,{acaoCodigo:"segunda_via_formula"});
+      expect(r.mensagens[1].documentos).toEqual([]);
+      expect(r.mensagens[1].encaminhada).toBe(true);
+    }finally{
+      await b.pool.query("INSERT INTO paxcare_vinculos VALUES(1,1,'ativo')");h.catalogo=[];
+    }
   });
   it("modulo sem entrega, texto livre sem correspondencia e sem credito vao para a equipe", async () => {
     expect((await enviarDoCliente(1, { acaoCodigo: "nutri" })).mensagens[1].encaminhada).toBe(true);

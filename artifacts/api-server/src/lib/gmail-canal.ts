@@ -23,6 +23,8 @@ import { getNomeAssistenteAtendimento } from "./atendimento-ia-config";
 // ───────────── Porta (provedor) ─────────────
 export interface AnexoSaida { filename: string; content: Buffer; contentType: string }
 export interface PortaGmail {
+  /** Ausente conserva o contrato histórico do Gmail; Zoho declara o próprio provedor. */
+  provedor?: "gmail" | "zoho";
   endereco(): Promise<string | null>;
   listarNovas(p: { historyId: string | null; max: number }): Promise<{ ids: string[]; historyId: string | null }>;
   obter(id: string): Promise<MensagemGmailApi>;
@@ -52,6 +54,7 @@ export function garantirGmail(): Promise<void> {
         identidade TEXT, cliente_id INTEGER, suspeita_injecao BOOLEAN NOT NULL DEFAULT FALSE, recebida_em TIMESTAMPTZ, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
       await c.query(`CREATE UNIQUE INDEX IF NOT EXISTS gmail_mensagens_unica ON gmail_mensagens (conta_id, gmail_message_id)`);
+      await c.query(`ALTER TABLE gmail_contas ADD COLUMN IF NOT EXISTS provedor TEXT NOT NULL DEFAULT 'gmail'`);
       await c.query(`CREATE INDEX IF NOT EXISTS gmail_mensagens_empresa ON gmail_mensagens (empresa_id, criado_em DESC)`);
       await c.query(`CREATE TABLE IF NOT EXISTS gmail_respostas (
         id BIGSERIAL PRIMARY KEY, mensagem_id BIGINT NOT NULL, empresa_id INTEGER NOT NULL, thread_id TEXT NOT NULL, para TEXT NOT NULL,
@@ -86,15 +89,31 @@ async function auditar(empresaId: number | null, contaId: number | null, evento:
   await db.execute(sql`INSERT INTO gmail_auditoria (empresa_id,conta_id,evento,detalhe) VALUES (${empresaId},${contaId},${evento},${JSON.stringify(detalhe)}::jsonb)`);
 }
 
-export async function registrarConta(p: { empresaId: number; endereco: string; por: number | null; envioAutomatico?: boolean }): Promise<number> {
+export async function registrarConta(p: { empresaId: number; endereco: string; por: number | null; envioAutomatico?: boolean; provedor?: "gmail" | "zoho" }): Promise<number> {
   await garantirGmail();
   const e = p.endereco.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error("endereco_invalido");
-  const ex = (await db.execute(sql`SELECT id,empresa_id FROM gmail_contas WHERE lower(endereco)=${e}`)).rows[0] as { id: number; empresa_id: number } | undefined;
-  if (ex) { if (ex.empresa_id !== p.empresaId) throw new Error("conta_ja_mapeada_para_outra_clinica"); return ex.id; }
-  const r = (await db.execute(sql`INSERT INTO gmail_contas (empresa_id,endereco,autorizado_por,envio_automatico) VALUES (${p.empresaId},${e},${p.por},${p.envioAutomatico === true}) RETURNING id`)).rows[0] as { id: number };
+  const provedor = p.provedor ?? "gmail";
+  const ex = (await db.execute(sql`SELECT id,empresa_id,provedor FROM gmail_contas WHERE lower(endereco)=${e}`)).rows[0] as { id: number; empresa_id: number; provedor: string } | undefined;
+  if (ex) {
+    if (ex.empresa_id !== p.empresaId) throw new Error("conta_ja_mapeada_para_outra_clinica");
+    if (ex.provedor !== provedor) throw new Error("provedor_divergente_da_conta");
+    return ex.id;
+  }
+  const r = (await db.execute(sql`INSERT INTO gmail_contas (empresa_id,endereco,autorizado_por,envio_automatico,provedor) VALUES (${p.empresaId},${e},${p.por},${provedor === "gmail" && p.envioAutomatico === true},${provedor}) RETURNING id`)).rows[0] as { id: number };
   await auditar(p.empresaId, r.id, "conta_mapeada", { por: p.por });
   return r.id;
+}
+
+/** A credencial conectada precisa pertencer à mesma conta e clínica, não apenas ao mesmo transporte. */
+export async function validarPortaEmail(contaId: number, empresaId: number, porta: PortaGmail): Promise<string | null> {
+  const conta = (await db.execute(sql`SELECT endereco,provedor FROM gmail_contas
+    WHERE id=${contaId} AND empresa_id=${empresaId} AND ativo=true`)).rows[0] as { endereco: string; provedor: string } | undefined;
+  if (!conta || conta.provedor !== (porta.provedor ?? "gmail")) return "conta_ou_provedor_nao_autorizado";
+  try {
+    const endereco = await porta.endereco();
+    return endereco?.trim().toLowerCase() === conta.endereco.trim().toLowerCase() ? null : "credencial_de_outra_conta";
+  } catch { return "identidade_da_conta_nao_verificada"; }
 }
 
 // ───────────── Identidade conservadora ─────────────
@@ -297,7 +316,7 @@ export async function processarMensagem(m: LinhaMensagem, conta: LinhaConta, por
   if (!respId) return "resposta_ja_existente";
   await auditar(e, conta.id, "resposta_preparada", { mensagem: m.id, identidade: id.nivel, itens: itens.map((i) => i.resultado) });
   // Envio automático só com: conta liberada, controle automático, identidade confirmada e e-mail sem suspeita de manipulação.
-  if (conta.envio_automatico && controle.acao === "automatico" && !m.suspeita_injecao && respostaAutomaticaOk) await enviarResposta(respId, porta, deps);
+  if (porta.provedor !== "zoho" && conta.envio_automatico && controle.acao === "automatico" && !m.suspeita_injecao && respostaAutomaticaOk) await enviarResposta(respId, porta, deps);
   return "resposta_preparada";
 }
 
@@ -309,6 +328,11 @@ async function nomeCliente(id: number): Promise<string | null> {
 // ───────────── Envio ─────────────
 export async function enviarResposta(respostaId: number, porta: PortaGmail, deps: DepsComposicao = {}): Promise<{ estado: string; erro?: string }> {
   await garantirGmail();
+  const origem = (await db.execute(sql`SELECT m.conta_id,r.empresa_id FROM gmail_respostas r
+    JOIN gmail_mensagens m ON m.id=r.mensagem_id AND m.empresa_id=r.empresa_id WHERE r.id=${respostaId}`)).rows[0] as { conta_id: number; empresa_id: number } | undefined;
+  if (!origem) return { estado: "inexistente" };
+  const bloqueioPorta = await validarPortaEmail(origem.conta_id, origem.empresa_id, porta);
+  if (bloqueioPorta) return { estado: "bloqueado", erro: bloqueioPorta };
   const claim = (await db.execute(sql`UPDATE gmail_respostas SET estado='enviando',atualizado_em=NOW() WHERE id=${respostaId} AND estado='pendente_aprovacao' RETURNING *`)).rows[0] as
     { id: number; mensagem_id: number; empresa_id: number; thread_id: string; para: string; assunto: string; texto: string; itens: ItemResolvido[]; flyer: boolean; remetente: string | null; automatica_permitida: boolean } | undefined;
   if (!claim) return { estado: "ja_tratada" };
@@ -320,9 +344,22 @@ export async function enviarResposta(respostaId: number, porta: PortaGmail, deps
     // Reconfere identidade e proveniência no momento do envio; qualquer dúvida cancela o envio inteiro.
     const id = await identificarRemetente(claim.empresa_id, msg.de_email);
     if (id.nivel !== "confirmado") return falha("erro", "identidade_nao_confirmada_no_envio");
+    if (!id.clienteId || !id.locationId || id.clienteId !== msg.cliente_id) return falha("erro", "identidade_alterada_desde_o_rascunho");
+    const catalogoAtual = await listarCatalogo({ clienteId: id.clienteId, empresaId: claim.empresa_id, locationId: id.locationId });
     for (const d of docs) {
       const doc = d.documento!;
-      if (doc.tipo === "nota_fiscal") { if (!doc.url || !/^https:\/\//.test(doc.url)) return falha("erro", "nota_sem_pdf_fiscal_do_provedor"); continue; }
+      const fonte = catalogoAtual.find(x => x.documentType === doc.tipo && x.documentId === doc.id);
+      if (!fonte) return falha("erro", "documento_nao_pertence_ao_catalogo_atual_da_clinica_e_cliente");
+      if (fonte.documentType === "nota_fiscal") {
+        if (!doc.url || fonte.url !== doc.url || !/^https:\/\//.test(doc.url)) return falha("erro", "nota_sem_pdf_fiscal_do_provedor");
+        continue;
+      }
+      if (fonte.documentType === "plano_alimentar" || fonte.documentType === "treino") {
+        const { lerPdfPlano } = await import("./plano-prescricao-pdf");
+        const bytes = await lerPdfPlano(fonte);
+        anexos.push({ filename: `${fonte.documentType}-${fonte.documentId}.pdf`, content: bytes, contentType: "application/pdf" });
+        continue;
+      }
       const orig = await getIssuedDocument(doc.tipo as ClinicalDocumentType, doc.id);
       if (!orig || orig.clientId !== id.clienteId || orig.empresaId !== claim.empresa_id || !orig.pdfData) return falha("erro", "documento_original_indisponivel");
       const bytes = Buffer.from(orig.pdfData, "base64");
@@ -353,6 +390,9 @@ export async function enviarResposta(respostaId: number, porta: PortaGmail, deps
 
 /** Aceite do Gmail ≠ envio conferido ≠ entrega. Aqui só se confirma que a mensagem está em ENVIADOS. */
 export async function conferirEnvio(respostaId: number, porta: PortaGmail): Promise<string> {
+  const origem = (await db.execute(sql`SELECT m.conta_id,r.empresa_id FROM gmail_respostas r
+    JOIN gmail_mensagens m ON m.id=r.mensagem_id AND m.empresa_id=r.empresa_id WHERE r.id=${respostaId}`)).rows[0] as { conta_id: number; empresa_id: number } | undefined;
+  if (!origem || await validarPortaEmail(origem.conta_id, origem.empresa_id, porta)) return "bloqueado";
   const r = (await db.execute(sql`SELECT gmail_id_saida,estado FROM gmail_respostas WHERE id=${respostaId}`)).rows[0] as { gmail_id_saida: string | null; estado: string } | undefined;
   if (!r?.gmail_id_saida || r.estado !== "aceito") return r?.estado ?? "inexistente";
   const m = await porta.obter(r.gmail_id_saida);
@@ -369,12 +409,15 @@ export async function registrarEntregaComEvidencia(respostaId: number, evidencia
 // ───────────── Ingestão durável e idempotente ─────────────
 export interface ResultadoIngestao { motivo: string | null; novas: number; ignoradas: number; processadas: number; recuperadas: number }
 
-export async function ingerir(porta: PortaGmail, opts: { max?: number; deps?: DepsComposicao } = {}): Promise<ResultadoIngestao> {
+export async function ingerir(porta: PortaGmail, opts: { max?: number; deps?: DepsComposicao; empresaId?: number } = {}): Promise<ResultadoIngestao> {
   await garantirGmail();
   const res: ResultadoIngestao = { motivo: null, novas: 0, ignoradas: 0, processadas: 0, recuperadas: 0 };
   const endereco = (await porta.endereco())?.toLowerCase() ?? null;
-  const conta = endereco ? (await db.execute(sql`SELECT id,empresa_id,endereco,envio_automatico,history_id,proximo_em,ativo FROM gmail_contas WHERE lower(endereco)=${endereco}`)).rows[0] as unknown as (LinhaConta & { proximo_em: string | null; ativo: boolean }) | undefined : undefined;
+  const conta = endereco ? (await db.execute(sql`SELECT id,empresa_id,endereco,envio_automatico,history_id,proximo_em,ativo FROM gmail_contas WHERE lower(endereco)=${endereco} AND provedor=${porta.provedor ?? "gmail"}`)).rows[0] as unknown as (LinhaConta & { proximo_em: string | null; ativo: boolean }) | undefined : undefined;
   if (!conta || !conta.ativo) { await auditar(null, null, "conta_nao_mapeada", {}); res.motivo = "conta_gmail_nao_mapeada_para_clinica"; return res; }
+  if (opts.empresaId !== undefined && conta.empresa_id !== opts.empresaId) {
+    res.motivo = "conta_nao_pertence_a_clinica_da_sessao"; return res;
+  }
   if (conta.proximo_em && new Date(conta.proximo_em).getTime() > Date.now()) { res.motivo = "aguardando_backoff_de_quota"; return res; }
   const lock = await pool.connect();
   try {
@@ -432,7 +475,9 @@ export async function reprocessarMensagem(mensagemId: number, porta: PortaGmail)
   await garantirGmail();
   const m = (await db.execute(sql`SELECT * FROM gmail_mensagens WHERE id=${mensagemId}`)).rows[0] as unknown as LinhaMensagem | undefined;
   if (!m) return "inexistente";
+  const bloqueioPorta = await validarPortaEmail(m.conta_id, m.empresa_id, porta);
+  if (bloqueioPorta) return bloqueioPorta;
   if (m.estado === "ignorada_auto") return "ignorada_auto";
-  const conta = (await db.execute(sql`SELECT id,empresa_id,endereco,envio_automatico,history_id FROM gmail_contas WHERE id=${m.conta_id}`)).rows[0] as unknown as LinhaConta;
+  const conta = (await db.execute(sql`SELECT id,empresa_id,endereco,envio_automatico,history_id,provedor FROM gmail_contas WHERE id=${m.conta_id}`)).rows[0] as unknown as LinhaConta;
   return processarMensagem(m, conta, porta);
 }

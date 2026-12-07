@@ -6,6 +6,7 @@ import { getIssuedDocument, criarTokenClinicalShare } from "./clinical-document-
 import { absoluteBaseUrl } from "./messaging/base-url";
 import { escaparHtmlTelegram } from "./orientacao-texto";
 import { sendTelegram } from "./telegram";
+import { identificadorProvedor } from "./cam-identificador-provedor";
 import { vinculoTelegramAtualUnico } from "./telegram-vinculo-atual";
 import { enviarTextoEvolution } from "./evolution";
 import { carregarFrases } from "./telegram-frases";
@@ -39,7 +40,8 @@ async function enviarTextoDoCanal(
 ): Promise<{ sent: boolean; mock: boolean; error?: string; providerId?: string | null }> {
   if (e.canal !== "whatsapp") {
     const result = await sendTelegram(chatId, escaparHtmlTelegram(texto), { disableWebPagePreview: true });
-    return { sent: result.sent && !result.mock, mock: result.mock, error: result.error };
+    return { sent: result.sent && !result.mock, mock: result.mock, error: result.error,
+      providerId: result.messageId ? String(result.messageId) : null };
   }
   const origem = e.inboxMessageId - 1_000_000_000_000;
   const result = await enviarTextoEvolution(e.empresaId, chatId, texto, contexto, null, reissueRequestId,
@@ -328,7 +330,7 @@ export async function enviarLinkReceitaConfirmada(
     }
     return { ...result, textoHistorico: message };
   }
-  const result = await deliverApprovedClinicalDocumentReissue(documento.reissueRequestId);
+  const result = await deliverApprovedClinicalDocumentReissue(documento.reissueRequestId, e);
   if (!result.sent) return { ...result, textoHistorico: "A segunda via ainda não foi liberada. A equipe precisa conferir o registro." };
   return {
     ...result,
@@ -339,7 +341,8 @@ export async function enviarLinkReceitaConfirmada(
 
 export async function deliverApprovedClinicalDocumentReissue(
   requestId: string,
-): Promise<{ sent: boolean; mock: boolean; error?: string }> {
+  origem?: EntradaAtendimento,
+): Promise<{ sent: boolean; mock: boolean; error?: string; providerId?: string | null }> {
   const rows = await db.execute(sql`SELECT r.id,r.client_id,r.empresa_id,r.location_id,r.document_type,
       r.document_id,r.document_label,r.document_pdf_sha256,r.payment_status,r.requested_by_channel,
       c.telegram_chat_id,d.chat_id AS offer_chat_id
@@ -365,6 +368,9 @@ export async function deliverApprovedClinicalDocumentReissue(
   const empresaId = Number(row.empresa_id);
   const locationId = Number(row.location_id);
   const channel = row.requested_by_channel === "whatsapp" ? "whatsapp" : "telegram";
+  if (origem && (origem.empresaId !== empresaId || origem.clienteId !== clientId || (origem.canal ?? "telegram") !== channel)) {
+    return { sent: false, mock: false, error: "origem_da_confirmacao_fora_do_escopo" };
+  }
   const chatId = channel === "whatsapp" ? row.offer_chat_id : row.telegram_chat_id;
   if (!chatId) return { sent: false, mock: false, error: "destino_indisponivel" };
   if (channel === "whatsapp") {
@@ -424,25 +430,27 @@ export async function deliverApprovedClinicalDocumentReissue(
       titulo: escaparHtmlTelegram(issued.label),
       url: escaparHtmlTelegram(url),
     });
-  let result: { sent: boolean; mock: boolean; error?: string; providerId?: string | null };
+  let result: { sent: boolean; mock: boolean; error?: string; providerId?: string | null; messageId?: number };
   try {
     result = channel === "whatsapp"
       ? await enviarTextoDoCanal({
-          inboxMessageId: 0, empresaId, clienteId: clientId, clienteNome: "", chatId, texto: "", canal: "whatsapp",
+          inboxMessageId: origem?.inboxMessageId ?? 0, empresaId, clienteId: clientId, clienteNome: "", chatId, texto: "", canal: "whatsapp",
         }, chatId, message, "segunda_via_documento", requestId)
       : await sendTelegram(chatId, message, { disableWebPagePreview: true });
   } catch {
     result = { sent: false, mock: false, error: "resultado_do_envio_indeterminado" };
   }
+  const providerId = identificadorProvedor(result,channel);
+  const aceitoReal = result.sent && !result.mock && !!providerId;
   await db.execute(sql`UPDATE clinical_document_reissue_requests
     SET request_status=CASE WHEN request_status='failed' THEN request_status
-          ELSE ${result.sent ? "provider_accepted" : "unknown"} END,
+           ELSE ${aceitoReal ? "provider_accepted" : "unknown"} END,
         delivery_status=CASE WHEN delivery_status IN ('delivered','read','failed') THEN delivery_status
-          ELSE ${result.sent ? "provider_accepted" : "unknown"} END,
+           ELSE ${aceitoReal ? "provider_accepted" : "unknown"} END,
         delivery_completed_at=CASE WHEN delivery_status IN ('delivered','read') THEN COALESCE(delivery_completed_at,NOW())
           ELSE delivery_completed_at END,
         delivery_result=CASE WHEN delivery_status IN ('delivered','read','failed') THEN delivery_result
-          ELSE ${result.sent
+           ELSE ${aceitoReal
             ? `O ${channel} aceitou o envio do link seguro.`
             : `O ${channel} não confirmou o resultado; confira antes de repetir.`} END,
         updated_at=NOW()
@@ -451,14 +459,15 @@ export async function deliverApprovedClinicalDocumentReissue(
     requestId,
     empresaId,
     locationId,
-    eventType: result.sent ? "delivery_provider_accepted" : "delivery_unknown",
+    eventType: aceitoReal ? "delivery_provider_accepted" : "delivery_unknown",
     details: {
       channel,
-      confirmed: result.sent,
-      ...(channel === "whatsapp" ? { providerMessageId: result.providerId ?? null } : {}),
+      confirmed: aceitoReal,
+      providerMessageId: providerId,
       ...(result.error ? { error: result.error } : {}),
     },
   });
-  return result;
+  return { ...result, sent: aceitoReal, providerId,
+    ...(!aceitoReal && !result.error ? { error: "resultado_do_envio_indeterminado" } : {}) };
 }
 

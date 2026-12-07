@@ -5,11 +5,12 @@ import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
+import { createHash as hashCam, randomBytes as bytesCam } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 const h = vi.hoisted(() => ({ db: null as any, enviados: [] as { chat: string; texto: string }[], settings: {} as Record<string, string>,
   noEnvio:null as null|((chat:string)=>Promise<void>), pg: null as any,
-  asaasChargeCount: 0,
+  asaasChargeCount: 0, modoProvedor: "real" as "real" | "simulacao" | "sem_id",
   aprendizResposta: '{"pergunta":"Qual é o horário da clínica?"}' }));
 vi.mock("@workspace/db", () => ({
   db: { execute: (...a: unknown[]) => h.db.execute(...a) },
@@ -31,7 +32,7 @@ vi.mock("../lib/secure-settings", () => ({
     updatedAt: null,
   }),
 }));
-vi.mock("../lib/telegram", () => ({ sendTelegram: async (chat: string, texto: string) => { h.enviados.push({ chat, texto }); await h.noEnvio?.(chat); return { sent: true, mock: false }; } }));
+vi.mock("../lib/telegram", () => ({ sendTelegram: async (chat: string, texto: string) => { h.enviados.push({ chat, texto }); await h.noEnvio?.(chat); return { sent: true, mock: h.modoProvedor==="simulacao", messageId: h.modoProvedor==="sem_id"?undefined:h.enviados.length }; } }));
 vi.mock("../lib/asaas", () => ({
   asaasCreateCustomer: async () => ({ id: "asaas-customer-synthetic" }),
   asaasCreateCharge: async (input: { value: number; externalReference: string }) => {
@@ -76,12 +77,12 @@ vi.mock("../lib/clinical-document-share", () => ({
       professionalId: 42,
     }));
   },
-  criarTokenClinicalShare: () => ({
-    token: "a".repeat(43),
-    tokenHash: "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0",
-    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-  }),
-  hashClinicalShareToken: () => "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0",
+  criarTokenClinicalShare: () => {
+    const token=bytesCam(32).toString("base64url");
+    return {token,tokenHash:hashCam("sha256").update(token).digest("hex"),
+      expiresAt:new Date(Date.now()+7*24*60*60*1000).toISOString()};
+  },
+  hashClinicalShareToken: (token:string) => hashCam("sha256").update(token).digest("hex"),
 }));
 
 import { aplicarMigracaoAtendimento, depsReaisAtendimento, pausarParaHumano, devolverParaIA, lerConfigAtendimento,
@@ -541,7 +542,9 @@ describe("documentos clínicos no Telegram", () => {
     try {
       const envio = await enviarLinkReceitaConfirmada("C1", confirmacaoEntrada, confirmacaoPlano, "owner-903");
       expect(envio.sent).toBe(true);
-      expect(envio.textoHistorico).not.toContain("a".repeat(43));
+      const token=h.enviados.at(-1)?.texto.match(/\/share\/([A-Za-z0-9_-]+)/)?.[1];
+      expect(token).toBeTruthy();
+      expect(envio.textoHistorico).not.toContain(token!);
       expect(h.enviados.at(-1)?.texto).toContain("/api/clinical-documents/share/");
       const tokenSalvo = await pool.query(`SELECT delivery_share_token_hash,delivery_share_expires_at
         FROM clinical_document_reissue_requests WHERE id=$1`, [confirmacaoPlano.documento!.reissueRequestId]);
@@ -827,6 +830,25 @@ describe("conferência humana, consentimento, reenvio manual e escopo de emissã
       VALUES($1,'processando','owner-rev','{"resposta":{"estado":"enviando"}}')`, [inbox]);
     return enviarLinkReceitaConfirmada("C1", e, plano, "owner-rev");
   };
+
+  it.each(["simulacao","sem_id"] as const)("aceite %s não aprova a entrega do original nem permite novo disparo",async(modo)=>{
+    await limpar(false,false);
+    try {
+      await pool.query("UPDATE protocols SET end_date='2099-12-31' WHERE id=7001");
+      const {createReissueRequest}=await import("../lib/clinical-document-reissue-policy");
+      const {deliverApprovedClinicalDocumentReissue}=await import("../lib/atendimento-telegram-reenvio");
+      const r=await createReissueRequest({...baseRequest,clientConsent:true,
+        operationKey:modo==="simulacao"?"00000000-0000-4000-8000-000000009801":"00000000-0000-4000-8000-000000009802"});
+      expect(r.status).toBe("approved");
+      h.modoProvedor=modo;
+      expect((await deliverApprovedClinicalDocumentReissue(r.id)).sent).toBe(false);
+      const estado=await pool.query("SELECT request_status,delivery_status FROM clinical_document_reissue_requests WHERE id=$1",[r.id]);
+      expect(estado.rows[0]).toEqual({request_status:"unknown",delivery_status:"unknown"});
+      const quantidade=h.enviados.length;
+      expect((await deliverApprovedClinicalDocumentReissue(r.id)).sent).toBe(false);
+      expect(h.enviados).toHaveLength(quantidade);
+    }finally{h.modoProvedor="real";await restaurar();}
+  });
 
   it("revisão humana com taxa: pede o consentimento ao cliente, cobra só depois do sim e entrega só depois do pagamento", async () => {
     await limpar(true, true);

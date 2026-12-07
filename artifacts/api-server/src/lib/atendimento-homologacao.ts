@@ -165,6 +165,14 @@ async function enviar(empresaId: number, canal: Canal, dest: Destino, texto: str
 /** Um clique: pergunta N no WhatsApp e N+1 no Telegram, em sequência. Só avança com novo clique. */
 export async function proximaRodada(empresaId: number, usuarioId: number | null) {
   await garantirHomologacao();
+  const { presencaAtiva } = await import("./homologacao-supervisor");
+  if (!usuarioId || !await presencaAtiva(empresaId)) {
+    return { fim: false as const, rodada: null, aguardandoSupervisor: true as const, resultados: [] };
+  }
+  const { preflightRodada1 } = await import("./homologacao-preflight");
+  if ((await preflightRodada1(empresaId)).decisao !== "GO") {
+    return { fim: false as const, rodada: null, aguardandoVerificacoes: true as const, resultados: [] };
+  }
   // Cada canal só recebe a próxima pergunta depois que a resposta anterior foi APROVADA (ou liberada de forma explícita). Nunca por tempo.
   const { canaisLivres } = await import("./homologacao-supervisor");
   const livres = await canaisLivres(empresaId);
@@ -194,6 +202,12 @@ export async function proximaRodada(empresaId: number, usuarioId: number | null)
       continue;
     }
     const d = dest as Destino;
+    const { decidirControle } = await import("./atendimento-controle");
+    const controle = await decidirControle({ empresaId, canal, clienteId: d.clienteId });
+    if (controle.acao === "bloqueado") {
+      resultados.push({ canal, casoId: caso.id, statusEnvio: "bloqueado", erro: controle.motivo ?? "canal_bloqueado" });
+      continue;
+    }
     const esperado = await respostaEsperada(empresaId, d, caso).catch((e) => `erro_ao_calcular: ${(e as Error).message}`);
     const ins = await db.execute(sql`INSERT INTO homologacao_execucoes (empresa_id,rodada,caso_id,canal,cliente_id,destino_mascarado,texto_caso,resposta_esperada,criado_por)
       VALUES (${empresaId},${rodada},${caso.id},${canal},${d.clienteId},${canal === "whatsapp" ? mascararContato(d.destino!) : `chat …${d.destino!.slice(-3)}`},${caso.texto},${esperado},${usuarioId})
@@ -222,18 +236,15 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
         AND direcao='entrada' AND recebida_em>${x.despachado_em} ORDER BY id LIMIT 30`)).rows as Array<{ id: number; texto: string; recebida_em: string }>;
       const ent = cands.find((c) => entradaCorrespondeAoCaso(x.texto_caso, c.texto));
       if (!ent) continue;
-      // Saída vinculada: a ficha da MESMA entrada precisa existir; a saída é a primeira antes da próxima entrada do cliente.
-      const ficha = (await db.execute(sql`SELECT id,estado_final FROM (SELECT f.id, (SELECT e.estado FROM atendimento_ficha_evento e WHERE e.ficha_id=f.id AND e.tipo='estado' ORDER BY e.id DESC LIMIT 1) AS estado_final
-        FROM atendimento_ficha f WHERE f.empresa_id=${empresaId} AND f.canal='telegram' AND f.mensagem_ref=${`tg:${ent.id}`}) q`).catch(() => ({ rows: [] }))).rows[0] as { id: number; estado_final: string | null } | undefined;
-      const prox = (await db.execute(sql`SELECT recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
-        AND direcao='entrada' AND id>${ent.id} ORDER BY id LIMIT 1`)).rows[0] as { recebida_em: string } | undefined;
-      const sai = ficha ? (await db.execute(sql`SELECT id,texto,recebida_em FROM telegram_inbox_messages WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}
-        AND direcao='saida' AND recebida_em>=${ent.recebida_em} AND (${prox?.recebida_em ?? null}::timestamptz IS NULL OR recebida_em<${prox?.recebida_em ?? null}::timestamptz) ORDER BY id LIMIT 1`)).rows[0] as { id: number; texto: string; recebida_em: string } | undefined : undefined;
+      // A referência da saída e o identificador real vêm da MESMA reserva de envio.
+      // Histórico sem essa prova permanece pendente; não inferir por proximidade de horário.
+      const { buscarSaidaTelegramCorrelacionada } = await import("./homologacao-evidencia-telegram");
+      const sai = await buscarSaidaTelegramCorrelacionada(db, { empresaId, clienteId: x.cliente_id, entradaId: Number(ent.id) });
       const est = (await db.execute(sql`SELECT estado,desfecho FROM telegram_atendimento_respostas WHERE inbox_message_id=${ent.id}`)).rows[0] as { estado?: string; desfecho?: string } | undefined;
-      const provedorOk = !!sai && !!ficha && ["enviado", "entregue"].includes(ficha.estado_final ?? "");
+      const provedorOk = !!sai;
       await db.execute(sql`UPDATE homologacao_execucoes SET entrada_em=${ent.recebida_em},entrada_ref=${`tg:${ent.id}`},saida_ref=${provedorOk ? `tg:${sai!.id}` : null},resposta_real_em=${provedorOk ? sai!.recebida_em : null},
-        status_provedor_resposta=${ficha?.estado_final ?? est?.estado ?? null},motivo=${est?.desfecho ?? est?.estado ?? null},
-        status_final=${provedorOk ? "respondido" : sai && ficha ? "falha_envio_resposta" : "aguardando_motor"} WHERE id=${x.id}`);
+        status_provedor_resposta=${sai?.estado ?? est?.estado ?? null},motivo=${est?.desfecho ?? est?.estado ?? null},
+        status_final=${provedorOk ? "respondido" : "aguardando_motor"} WHERE id=${x.id}`);
     } else {
       const v = (await db.execute(sql`SELECT telefone FROM evolution_vinculos_cliente WHERE empresa_id=${empresaId} AND cliente_id=${x.cliente_id}`)).rows[0] as { telefone?: string } | undefined;
       if (!v?.telefone) continue;
@@ -254,7 +265,8 @@ export async function atualizarEvidencias(empresaId: number): Promise<void> {
 export async function painel(empresaId: number) {
   await (await import("./homologacao-supervisor")).garantirSupervisor();
   await atualizarEvidencias(empresaId);
-  const participantes = (await db.execute(sql`SELECT p.canal,p.cliente_id,c.name FROM homologacao_participantes p JOIN clients c ON c.id=p.cliente_id WHERE p.empresa_id=${empresaId}`)).rows;
+  const participantes = (await db.execute(sql`SELECT p.canal,p.cliente_id,c.name FROM homologacao_participantes p JOIN clients c ON c.id=p.cliente_id
+    AND c.empresa_id=p.empresa_id AND c.status='active' AND c.deleted_at IS NULL WHERE p.empresa_id=${empresaId}`)).rows;
   const execucoes = (await db.execute(sql`SELECT e.*,k.codigo,k.titulo FROM homologacao_execucoes e JOIN homologacao_casos k ON k.id=e.caso_id
     WHERE e.empresa_id=${empresaId} ORDER BY e.rodada DESC,e.id DESC LIMIT 100`)).rows;
   const total = Number(((await db.execute(sql`SELECT COUNT(*)::int AS n FROM homologacao_casos WHERE ativo`)).rows[0] as { n: number }).n);
@@ -262,15 +274,30 @@ export async function painel(empresaId: number) {
   const comTexto = [];
   for (const e of execucoes as Array<Record<string, unknown>>) {
     let resposta_real: string | null = null;
+    let providerIdResposta: string | null = null;
+    let statusAtualProvedor: string | null = null;
     const ref = typeof e.saida_ref === "string" ? e.saida_ref : "";
     const id = Number(ref.split(":")[1]);
     if (id) {
       const q = ref.startsWith("tg:")
-        ? await db.execute(sql`SELECT texto AS t FROM telegram_inbox_messages WHERE id=${id} AND empresa_id=${empresaId}`)
-        : await db.execute(sql`SELECT corpo AS t FROM evolution_mensagens WHERE id=${id} AND empresa_id=${empresaId}`);
+        ? await db.execute(sql`SELECT texto AS t FROM telegram_inbox_messages WHERE id=${id} AND empresa_id=${empresaId} AND cliente_id=${e.cliente_id}`)
+        : await db.execute(sql`SELECT corpo AS t,provider_id,status FROM evolution_mensagens WHERE id=${id} AND empresa_id=${empresaId} AND cliente_id=${e.cliente_id}`);
       resposta_real = (q.rows[0] as { t?: string } | undefined)?.t ?? null;
+      if (ref.startsWith("tg:")) {
+        const entradaId = Number(String(e.entrada_ref ?? "").split(":")[1]);
+        if (entradaId) {
+          const { buscarSaidaTelegramCorrelacionada } = await import("./homologacao-evidencia-telegram");
+          const evidencia = await buscarSaidaTelegramCorrelacionada(db, { empresaId, clienteId: Number(e.cliente_id), entradaId });
+          if (evidencia?.id == id) { providerIdResposta = evidencia.provider_id; statusAtualProvedor = evidencia.estado; }
+        }
+      } else {
+        const dado = q.rows[0] as { provider_id?: string; status?: string } | undefined;
+        providerIdResposta = dado?.provider_id ?? null;
+        statusAtualProvedor = dado?.status ?? null;
+      }
     }
-    comTexto.push({ ...e, resposta_real });
+    comTexto.push({ ...e, resposta_real, providerIdResposta,
+      status_provedor_resposta: statusAtualProvedor ?? e.status_provedor_resposta });
   }
   return { participantes, execucoes: comTexto, totalCasos: total };
 }

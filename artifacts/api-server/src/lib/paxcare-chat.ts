@@ -168,14 +168,37 @@ async function estadoDoVinculo(contaId: number, empresaId: number): Promise<{ es
   ]);
   const doEmpresa = vinc.filter((v) => v.empresa_id === empresaId);
   const clienteLocalId = assoc.rows[0] ? Number(assoc.rows[0].client_id) : null;
-  if (doEmpresa.some((v) => v.status === "ativo")) return { estado: "ativo", clienteLocalId };
-  if (doEmpresa.length) return { estado: "revogado", clienteLocalId };
+  if (doEmpresa.some((v) => v.status !== "ativo")) return { estado: "revogado", clienteLocalId };
+  if (doEmpresa.length) return { estado: "ativo", clienteLocalId };
   return { estado: clienteLocalId !== null ? "ativo" : "inexistente", clienteLocalId };
 }
 
 async function auditar(contaId: number, empresaId: number, evento: string, detalhe?: string): Promise<void> {
   try { await pool.query(`INSERT INTO paxcare_chat_auditoria (conta_id, empresa_id, evento, detalhe) VALUES ($1,$2,$3,$4)`, [contaId, empresaId, evento, detalhe ?? null]); }
   catch { /* auditoria nunca derruba a conversa */ }
+}
+
+/** Registro documental estrito: se não puder registrar a autorização, não liberar o arquivo. */
+export async function registrarAcessoOriginalCam(
+  c: ContextoConversa, ref: { tipo: string; id: number }, evento: "original_autorizado" | "original_resposta_concluida",
+) {
+  const r = await pool.query(`INSERT INTO paxcare_chat_auditoria (conta_id,empresa_id,evento,detalhe)
+    VALUES ($1,$2,$3,$4) RETURNING id`,
+    [c.contaId,c.empresaId,evento,JSON.stringify({clienteId:c.clienteLocalId,tipo:ref.tipo,documentoId:ref.id,canal:"paxcare"})]);
+  return String(r.rows[0].id);
+}
+
+/** A conversa legada não concede, por associação implícita, acesso a documentos. */
+export async function validarVinculoDocumental(c: ContextoConversa, banco: Pick<typeof pool,"query">=pool): Promise<void> {
+  const [vinculos, associacoes] = await Promise.all([
+    banco.query(`SELECT v.status FROM paxcare_vinculos v WHERE v.empresa_id=$2 AND v.client_id IN
+      (SELECT client_origem_id FROM paxcare_contas WHERE id=$1 UNION SELECT client_id FROM paxcare_conta_clientes WHERE conta_id=$1)`,[c.contaId,c.empresaId]),
+    banco.query(`SELECT client_id FROM paxcare_conta_clientes WHERE conta_id=$1 AND empresa_id=$2`,[c.contaId,c.empresaId]),
+  ]).catch(e=>{if((e as {code?:string}).code==="42P01")throw new VinculoBloqueado("vinculo_documental_nao_configurado");throw e;});
+  if (vinculos.rows.length!==1 || vinculos.rows[0].status!=="ativo" || associacoes.rows.length!==1 ||
+    Number(associacoes.rows[0].client_id)!==c.clienteLocalId) {
+    throw new VinculoBloqueado("vinculo_documental_ativo_inequivoco_necessario");
+  }
 }
 
 /** Resolve conta + clínica escolhida e VALIDA o vínculo no servidor. empresaSolicitada vem do cliente e nunca é confiada sem esta checagem. */
@@ -340,8 +363,12 @@ export async function enviarDoCliente(clienteId: number, p: { texto?: string; ac
   await medir(c.empresaId, "recebida", entrada.id);
 
   const credito = await podeAtenderAutomatico(c.empresaId).catch(() => ({ pode: false }));
+  let documentosAutorizados=true;
+  if(acao?.tipoAcao==="documento"){
+    try{await validarVinculoDocumental(c);}catch{documentosAutorizados=false;}
+  }
   // Sem cadastro local nesta clínica não há prontuário a consultar: documentos e retorno vão para a equipe.
-  const r = credito.pode ? await decidir(acao, { empresaId: c.empresaId, locationId: c.locationId }, c.clienteLocalId ?? 0).catch(() => ({ texto: frase.equipe, encaminhar: true } as Resposta))
+  const r = !documentosAutorizados ? {texto:frase.equipe,encaminhar:true} : credito.pode ? await decidir(acao, { empresaId: c.empresaId, locationId: c.locationId }, c.clienteLocalId ?? 0).catch(() => ({ texto: frase.equipe, encaminhar: true } as Resposta))
     : { texto: frase.semCredito, encaminhar: true };
   const saida = (await gravar(c.empresaId, c.contaId, c.clienteLocalId, "sistema", r.texto, { acao: acao?.codigo ?? null, encaminhada: r.encaminhar, documentos: r.documentos, refId: entrada.id }))!;
   await medir(c.empresaId, "enviada", saida.id);

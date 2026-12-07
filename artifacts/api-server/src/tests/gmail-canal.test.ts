@@ -98,6 +98,33 @@ describe("mapeamento conta Gmail → clínica", () => {
   it("a mesma conta não pode ser mapeada para duas clínicas", async () => {
     await expect(g.registrarConta({ empresaId: 2, endereco: "CLINICA-A@gmail.test", por: 1 })).rejects.toThrow("conta_ja_mapeada_para_outra_clinica");
   });
+  it("não confunde um endereço Gmail já registrado com uma conta Zoho", async () => {
+    await expect(g.registrarConta({empresaId:1,endereco:"clinica-a@gmail.test",por:1,provedor:"zoho"})).rejects.toThrow("provedor_divergente_da_conta");
+  });
+  it("bloqueia a ingestão de outra clínica antes de consultar a mensagem",async () => {
+    const {porta,enviados}=criarPorta("clinica-a@gmail.test",[email("fora-da-sessao",{texto:"oi"})]);
+    porta.obter=vi.fn(porta.obter);
+    const r=await g.ingerir(porta,{empresaId:2});
+    expect(r.motivo).toBe("conta_nao_pertence_a_clinica_da_sessao");
+    expect(porta.obter).not.toHaveBeenCalled(); expect(enviados).toHaveLength(0);
+  });
+  it("não usa a credencial de outra conta para aprovar ou conferir uma resposta",async () => {
+    const {porta}=criarPorta("clinica-a@gmail.test",[email("porta-divergente",{texto:"Qual o horário de funcionamento?"})]);
+    await g.ingerir(porta);
+    const r=await resposta("porta-divergente");
+    const errada=criarPorta("outra@clinica.test",[]);
+    expect(await g.enviarResposta(r.id,errada.porta)).toMatchObject({estado:"bloqueado",erro:"credencial_de_outra_conta"});
+    expect(await g.conferirEnvio(r.id,errada.porta)).toBe("bloqueado");
+    expect(errada.enviados).toHaveLength(0);
+    expect((await resposta("porta-divergente")).estado).toBe("pendente_aprovacao");
+  });
+  it("registra Zoho sem ativar envio automático nem aceitar uma porta Gmail",async () => {
+    const id=await g.registrarConta({empresaId:1,endereco:"institucional@clinica.test",por:1,provedor:"zoho",envioAutomatico:true});
+    const r=(await pool.query("SELECT provedor,envio_automatico FROM gmail_contas WHERE id=$1",[id])).rows[0];
+    expect(r).toMatchObject({provedor:"zoho",envio_automatico:false});
+    const {porta}=criarPorta("institucional@clinica.test",[]);
+    expect(await g.validarPortaEmail(id,1,porta)).toBe("conta_ou_provedor_nao_autorizado");
+  });
 });
 
 describe("ingestão e segurança", () => {

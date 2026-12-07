@@ -4,9 +4,9 @@ import { BASE } from "./_shared";
 import { getCollabToken } from "@/lib/collab-auth";
 
 const auth = (): Record<string, string> => { const t = getCollabToken(); return t ? { Authorization: `Bearer ${t}` } : {}; };
-type Conta = { id: number; endereco: string; ativo: boolean; envio_automatico: boolean; estado_conexao: string };
+type Conta = { id: number; endereco: string; provedor: "gmail" | "zoho"; ativo: boolean; envio_automatico: boolean; estado_conexao: string };
 type Linha = { id: number; assunto: string; estado: string; motivo: string | null; categoria: string | null; identidade: string | null; de: string; resposta_id: number | null; resposta_estado: string | null; resposta_erro: string | null };
-const ESTADO: Record<string, string> = { pendente_aprovacao: "Resposta pronta, aguardando aprovação", enviando: "Enviando", aceito: "Aceito pelo Gmail (ainda não é entrega)", enviado: "Conferido em Enviados", entregue: "Entregue (com prova)", erro: "Erro", resultado_incerto: "Resultado incerto: conferir antes de repetir" };
+const ESTADO: Record<string, string> = { pendente_aprovacao: "Resposta pronta, aguardando aprovação", enviando: "Enviando", aceito: "Aceito pelo provedor (ainda não é entrega)", enviado: "Conferido em Enviados", entregue: "Entregue (com prova)", erro: "Erro", resultado_incerto: "Resultado incerto: conferir antes de repetir" };
 
 type Dep = { codigo: string; rotulo: string; modo: string; prioridade_humana: boolean; sla_horas: number };
 type End = { departamento_codigo: string; endereco: string | null; modo: string; estado: string; erro: string | null };
@@ -88,8 +88,8 @@ export function GmailCaixa() {
       <table className="w-full text-[12px]">
         <caption className="text-left font-black uppercase">Contas mapeadas para esta clínica</caption>
         <thead><tr><th className="text-left">Endereço</th><th className="text-left">Conexão</th><th className="text-left">Envio automático</th></tr></thead>
-        <tbody>{contas.map((c) => <tr key={c.id}><td>{c.endereco}</td><td>{c.estado_conexao}</td><td>{c.envio_automatico ? "Ligado" : "Desligado (aprovação humana)"}</td></tr>)}
-          {!contas.length && <tr><td colSpan={3}>Nenhuma conta Gmail mapeada.</td></tr>}</tbody>
+        <tbody>{contas.map((c) => <tr key={c.id}><td>{c.endereco} — {c.provedor === "zoho" ? "Zoho" : "Gmail"}</td><td>{c.estado_conexao}</td><td>{c.provedor === "zoho" ? "Desligado durante a homologação" : c.envio_automatico ? "Ligado" : "Desligado (aprovação humana)"}</td></tr>)}
+          {!contas.length && <tr><td colSpan={3}>Nenhuma conta de e-mail mapeada.</td></tr>}</tbody>
       </table>
       <table className="w-full text-[12px]">
         <caption className="text-left font-black uppercase">E-mails recebidos (sem corpo da mensagem)</caption>

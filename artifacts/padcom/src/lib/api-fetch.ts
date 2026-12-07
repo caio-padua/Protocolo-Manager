@@ -9,6 +9,6 @@ export async function apiJson<T>(caminho: string, init: RequestInit = {}): Promi
   });
   if (r.status === 204) return undefined as T;
   const corpo = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((corpo as { error?: string }).error ?? `Erro ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error((corpo as { error?: string }).error ?? `Erro ${r.status}`), { status: r.status });
   return corpo as T;
 }

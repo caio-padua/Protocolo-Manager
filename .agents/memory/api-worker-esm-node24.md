@@ -12,3 +12,9 @@ Um build ESM verde não prova que o artefato inicia no Node 24 quando a árvore 
 **Why:** quando um worker empacota código de logger compartilhado de outro pacote, o destino de transporte `pino-pretty` é resolvido no contexto do pacote consumidor, não no pacote de origem.
 
 **How to apply:** declare o transporte de desenvolvimento como dependência direta do worker que o executa e valide cofre, banco e primeiro ciclo no processo real do artefato.
+
+Scripts de diagnóstico precisam executar no mesmo contexto de módulos do serviço.
+
+**Why:** avaliação em linha pode usar CommonJS mesmo quando o projeto usa módulos ECMAScript, alterando o comportamento de metadados de módulo e importações.
+
+**How to apply:** prefira um arquivo de módulo explícito para diagnósticos que importem o servidor; uma falha na avaliação em linha não comprova defeito no serviço.

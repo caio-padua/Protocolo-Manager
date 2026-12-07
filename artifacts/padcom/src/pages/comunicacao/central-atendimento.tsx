@@ -18,7 +18,7 @@ const ABAS: Array<{ id: Aba; titulo: string; ajuda: string; icon: typeof Headset
   { id: "frases", titulo: "Frases e aprendizado", ajuda: "Textos automáticos, perguntas aprendidas e modelos", icon: MessageSquareText },
   { id: "modelos", titulo: "Modelos e anexos", ajuda: "Texto padrão, flyer e arquivos (PAM, MFC) com interruptor por mensagem", icon: Paperclip },
   { id: "instagram", titulo: "Instagram", ajuda: "Conexão, campanhas por publicação e leads de pacientes", icon: Instagram },
-  { id: "gmail", titulo: "E-mail", ajuda: "Gmail da clínica: pedidos, respostas na mesma conversa e estados de envio", icon: Mail },
+  { id: "gmail", titulo: "E-mail", ajuda: "Contas por provedor: Gmail e Zoho têm autorizações e verificações próprias", icon: Mail },
 ];
 
 export default function CentralAtendimento() {

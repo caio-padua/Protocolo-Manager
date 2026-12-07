@@ -265,7 +265,7 @@ router.get("/central-atendimento/gmail", requireCollaborator, requireMessageClin
   await garantirGmail();
   const e = req.messageEmpresaId!;
   const [contas, mensagens] = await Promise.all([
-    db.execute(sql`SELECT id,endereco,ativo,envio_automatico,estado_conexao,proximo_em FROM gmail_contas WHERE empresa_id=${e} ORDER BY id`),
+    db.execute(sql`SELECT id,endereco,provedor,ativo,envio_automatico,estado_conexao,proximo_em FROM gmail_contas WHERE empresa_id=${e} ORDER BY id`),
     // Sem o corpo do e-mail: a lista mostra assunto, categoria, identidade e estado da resposta.
     db.execute(sql`SELECT m.id,m.assunto,m.estado,m.motivo,m.categoria,m.identidade,m.recebida_em,regexp_replace(COALESCE(m.de_email,''),'^(.{2}).*(@.*)$','\\1***\\2') AS de,
         r.id AS resposta_id,r.estado AS resposta_estado,r.erro AS resposta_erro,r.texto AS resposta_texto
@@ -293,25 +293,50 @@ router.post("/central-atendimento/gmail/contas", requireCollaborator, requirePla
   try { res.status(201).json({ id: await registrarConta({ empresaId: req.messageEmpresaId!, endereco: String(req.body?.endereco ?? ""), por: req.collaborator?.professionalId ?? null }) }); }
   catch (err) { res.status(409).json({ error: (err as Error).message }); }
 });
-router.post("/central-atendimento/gmail/sincronizar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (_req, res): Promise<void> => { res.json(await ingerir(portaGmailReal)); });
+router.post("/central-atendimento/gmail/sincronizar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => { res.json(await ingerir(portaGmailReal, { empresaId: req.messageEmpresaId! })); });
 router.post("/central-atendimento/gmail/respostas/:id/aprovar-envio", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   const dono = (await db.execute(sql`SELECT 1 FROM gmail_respostas WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
   if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Resposta não encontrada." }); return; }
-  res.json(await enviarResposta(id, portaGmailReal));
+  const { portaDaRespostaEmail } = await import("../lib/zoho-cam");
+  res.json(await enviarResposta(id, await portaDaRespostaEmail(id, req.messageEmpresaId!)));
 });
 router.post("/central-atendimento/gmail/respostas/:id/conferir", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   const dono = (await db.execute(sql`SELECT 1 FROM gmail_respostas WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
   if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Resposta não encontrada." }); return; }
-  res.json({ estado: await conferirEnvio(id, portaGmailReal) });
+  const { portaDaRespostaEmail } = await import("../lib/zoho-cam");
+  res.json({ estado: await conferirEnvio(id, await portaDaRespostaEmail(id, req.messageEmpresaId!)) });
 });
 router.post("/central-atendimento/gmail/mensagens/:id/reprocessar", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   const dono = (await db.execute(sql`SELECT 1 FROM gmail_mensagens WHERE id=${id} AND empresa_id=${req.messageEmpresaId!}`)).rows.length;
   if (!Number.isSafeInteger(id) || !dono) { res.status(404).json({ error: "Mensagem não encontrada." }); return; }
-  res.json({ resultado: await reprocessarMensagem(id, portaGmailReal) });
+  const { portaDaMensagemEmail } = await import("../lib/zoho-cam");
+  res.json({ resultado: await reprocessarMensagem(id, await portaDaMensagemEmail(id,req.messageEmpresaId!)) });
 });
 router.get("/central-atendimento/homologacao/preflight", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => { res.json(await preflightRodada1(req.messageEmpresaId!)); });
+
+router.get("/central-atendimento/zoho/prontidao", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const departamento = String(req.query.departamento ?? "atendimento");
+  const { DEPARTAMENTOS_PADRAO } = await import("../lib/email-departamentos");
+  if (!DEPARTAMENTOS_PADRAO.some(d => d.codigo === departamento)) { res.status(400).json({ error: "Departamento inválido." }); return; }
+  const { verificarZohoCam } = await import("../lib/zoho-cam");
+  const v = await verificarZohoCam(req.messageEmpresaId!, departamento);
+  // Jamais devolver o perfil administrativo, identificadores de autorização ou credenciais do provedor.
+  res.json({ provedor: "zoho", departamento, prontoParaTeste: v.prontoParaTeste, verificacoes: v.verificacoes,
+    estadoEndereco: v.endereco?.estado ?? "nao_preparado", envioAutomatico: false, homologado: false });
+});
+router.post("/central-atendimento/zoho/sincronizar", requireCollaborator, requirePlatformOwner, requireMessageClinic, async (req, res): Promise<void> => {
+  const { registrarZohoCam } = await import("../lib/zoho-cam");
+  const { presencaAtiva } = await import("../lib/homologacao-supervisor");
+  if (!await presencaAtiva(req.messageEmpresaId!)) {
+    res.status(409).json({error:"Declare a presença do supervisor real antes da leitura supervisionada."}); return;
+  }
+  try {
+    const porta = await registrarZohoCam(req.messageEmpresaId!, String(req.body?.departamento ?? "atendimento"), req.collaborator?.professionalId ?? null);
+    res.json(await ingerir(porta, { empresaId: req.messageEmpresaId! }));
+  } catch { res.status(409).json({ error: "Zoho bloqueado: consulte a prontidão da conta institucional." }); }
+});
 
 export default router;

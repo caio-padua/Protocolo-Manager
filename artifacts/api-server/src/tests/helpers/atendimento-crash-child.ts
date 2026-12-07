@@ -20,7 +20,7 @@ await tentarAtendimentoDuravel(exec,Number(idRaw),{
     if(ponto==="antes_transporte")process.exit(23);
     await pool.query("INSERT INTO efeitos_sinteticos (origem,chat,texto) VALUES ($1,$2,$3)",[Number(idRaw),chat,texto]);
     if(ponto==="apos_transporte")process.exit(23);
-    return {sent:true,mock:false};
+    return {sent:true,mock:false,messageId:1234};
   },
 });
 await pool.end();

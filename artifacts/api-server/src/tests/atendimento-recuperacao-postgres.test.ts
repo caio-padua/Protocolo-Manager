@@ -26,11 +26,24 @@ function deps(over:Partial<DepsAtendimentoDuravel>={}):DepsAtendimentoDuravel{
   return {permitido:async()=>true,pausar:vi.fn(async()=>{}),chatAlerta:async()=>"222",autorizarResposta:async()=>true,
     planejar:vi.fn(async()=>({pausa:"sem_orientacao_aprovada",alerta:"ALERTA SINTÉTICO",resposta:"RESPOSTA SINTÉTICA",
       orientacaoId:null,desfecho:"encaminhado_humano" as const})),
-    enviar:vi.fn(async()=>({sent:true,mock:false})),...over};
+    enviar:vi.fn(async()=>({sent:true,mock:false,messageId:1234})),...over};
 }
 const cair=(id:number,ponto:string)=>expect(()=>execFileSync(process.execPath,["--import","tsx","src/tests/helpers/atendimento-crash-child.ts",b.dir,String(id),ponto],{stdio:"pipe",timeout:15000})).toThrow();
 
 describe("atendimento recuperável, somente banco descartável",()=>{
+  it.each([undefined,0,-1,NaN,"sem-id"])("aceite sem identificador Telegram válido (%s) fica incerto e não se repete",async(messageId)=>{
+    const id=await novo();
+    const apos=vi.fn(async()=>{});
+    const d=deps({planejar:async()=>({pausa:null,alerta:null,resposta:`RESPOSTA SINTÉTICA ${id}`,orientacaoId:null,desfecho:"encaminhado_humano"}),
+      enviar:vi.fn(async()=>({sent:true,mock:false,messageId})),aposRespostaEntregue:apos});
+    await tentarAtendimentoDuravel(b.db,id,d);
+    expect((await estado(id)).estado).toBe("incerto");
+    expect((await estado(id)).etapas.resposta.providerId).toBeNull();
+    expect(apos).not.toHaveBeenCalled();
+    expect((await b.pool.query("SELECT count(*)::int AS n FROM telegram_inbox_messages WHERE direcao='saida' AND texto=$1",[`RESPOSTA SINTÉTICA ${id}`])).rows[0].n).toBe(0);
+    await vencer(id);await tentarAtendimentoDuravel(b.db,id,d);
+    expect(d.enviar).toHaveBeenCalledTimes(1);
+  });
   it.each(["desligado","desvinculado","duplicado"])("mudança %s durante o planejamento não pausa nem envia",async(caso)=>{
     const id=await novo();let permitido=true;
     const d=deps({permitido:async()=>permitido});
@@ -102,7 +115,7 @@ describe("atendimento recuperável, somente banco descartável",()=>{
     const contar=async()=>Number((await b.pool.query("SELECT count(*) n FROM telegram_inbox_messages WHERE direcao='saida' AND chat_id='111'")).rows[0].n);
     const antes=await contar();
     const id=await novo();let n=0;
-    await tentarAtendimentoDuravel(b.db,id,deps({enviar:async()=>++n===1?{sent:true,mock:false}:{sent:false,mock:false,error:"telegram_http_503"}}));
+    await tentarAtendimentoDuravel(b.db,id,deps({enviar:async()=>++n===1?{sent:true,mock:false,messageId:1234}:{sent:false,mock:false,error:"telegram_http_503"}}));
     expect(await contar()).toBe(antes);
     await vencer(id);const d=deps();await tentarAtendimentoDuravel(b.db,id,d);
     // Só a etapa pendente (resposta) é reenviada; o alerta já aceito e a intenção não são refeitos.

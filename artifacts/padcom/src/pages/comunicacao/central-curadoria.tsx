@@ -3,6 +3,7 @@ import { Headset, RefreshCw, Send, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiJson } from "@/lib/api-fetch";
 import { BlockTitle, ConsoleShell } from "./_shared";
+import { ZohoCamProntidao } from "./zoho-cam-prontidao";
 
 type Acao = { id?: number; escopoRef?: string; codigo: string; rotulo: string; aliases: string[]; tipoAcao: string; ordem: number; ativo: boolean; escopo: string };
 type Execucao = {
@@ -10,11 +11,13 @@ type Execucao = {
   status_envio: string; erro_envio: string | null; resposta_esperada: string; resposta_real: string | null;
   status_provedor_resposta: string | null; status_final: string; motivo: string | null;
   provider_id: string | null; despachado_em: string | null; entrada_em: string | null; resposta_real_em: string | null;
+  providerIdResposta?: string | null;
   avaliacao_status: string; avaliador: string | null; avaliado_em: string | null; avaliado_via: string | null; resposta_hash: string | null; observacao_avaliacao: string | null;
 };
 type Kaizen = { id: number; execucao_id: number; titulo: string; observacao: string; status: string };
 const AVALIACAO: Record<string, string> = { nao_avaliada: "Aguardando o supervisor", aprovada: "APROVADA", reprovada: "REPROVADA", reprovada_liberada: "Reprovada e liberada pelo supervisor" };
 type Painel = { participantes: { canal: string; name: string }[]; execucoes: Execucao[]; totalCasos: number };
+type Prontidao = { decisao: "GO" | "NO-GO"; verificacoes: { item: string; estado: "ok" | "falha" | "nao_verificado"; detalhe: string; acaoHumana: string | null }[] };
 
 const ESTADO: Record<string, string> = {
   aguardando_envio: "Aguardando envio", nao_enviado: "NÃO enviado", aguardando_cliente: "Enviado ao canal; aguardando a pessoa responder",
@@ -35,9 +38,13 @@ export default function CentralCuradoria() {
   const [hab, setHab] = useState<{ segmentos: string[]; origem: string; disponiveis: { codigo: string; rotulo: string; integracao: { modulo: string; rotulo: string; implementado: boolean } | null }[] } | null>(null);
   const [planos, setPlanos] = useState<{ tipo: string; id: number; cliente: string; situacao: string }[]>([]);
   const [semPermissao, setSemPermissao] = useState(false);
+  const [erroHomologacao, setErroHomologacao] = useState<string | null>(null);
   const [kaizen, setKaizen] = useState<Kaizen[]>([]);
   const [presente, setPresente] = useState<{ ate: string } | null>(null);
   const [obs, setObs] = useState<Record<number, string>>({});
+  const [prontidao, setProntidao] = useState<Prontidao | null>(null);
+  const [verificando, setVerificando] = useState(false);
+  const [erroProntidao, setErroProntidao] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -50,13 +57,17 @@ export default function CentralCuradoria() {
     } catch (e) { toast({ title: "Falha ao carregar a Central", description: (e as Error).message, variant: "destructive" }); }
     try {
       const p = await apiJson<Painel>("/central-atendimento/homologacao");
-      setPainel(p); setSemPermissao(false);
+      setPainel(p); setSemPermissao(false); setErroHomologacao(null);
       // Nome vem do cadastro do cliente já vinculado como participante (nunca um sobrenome digitado de memória).
       const doCadastro = (canal: string) => p.participantes.find((x) => x.canal === canal)?.name;
       setNomes((n) => ({ whatsapp: doCadastro("whatsapp") ?? n.whatsapp, telegram: doCadastro("telegram") ?? n.telegram }));
     }
-    catch { setSemPermissao(true); }
-    try { const k = await apiJson<{ kaizen: Kaizen[]; supervisorPresente: { ate: string } | null }>("/central-atendimento/homologacao/kaizen"); setKaizen(k.kaizen); setPresente(k.supervisorPresente); } catch { /* sem permissão: já tratado acima */ }
+    catch (e) {
+      const status = (e as Error & { status?: number }).status;
+      setPainel(null); setSemPermissao(status === 401 || status === 403);
+      setErroHomologacao(status === 401 || status === 403 ? null : "Não foi possível carregar as evidências da homologação; não confundir indisponibilidade com falta de permissão.");
+    }
+    try { const k = await apiJson<{ kaizen: Kaizen[]; supervisorPresente: { ate: string } | null }>("/central-atendimento/homologacao/kaizen"); setKaizen(k.kaizen); setPresente(k.supervisorPresente); } catch { setPresente(null); }
   }, [toast]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -77,10 +88,16 @@ export default function CentralCuradoria() {
   async function proxima() {
     setOcupado(true);
     try {
-      const r = await apiJson<{ fim: boolean; aguardandoAprovacao?: boolean; resultados: { canal: string; statusEnvio: string; erro: string | null }[] }>("/central-atendimento/homologacao/proxima-rodada", { method: "POST" });
-      toast({ title: r.fim ? "Todos os casos já foram enviados" : r.aguardandoAprovacao ? "Nenhum canal livre: falta aprovar a resposta pendente" : "Rodada disparada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
+      const r = await apiJson<{ fim: boolean; aguardandoAprovacao?: boolean; aguardandoSupervisor?: boolean; aguardandoVerificacoes?: boolean; resultados: { canal: string; statusEnvio: string; erro: string | null }[] }>("/central-atendimento/homologacao/proxima-rodada", { method: "POST" });
+      toast({ title: r.aguardandoSupervisor ? "Bloqueado: falta supervisor presente" : r.aguardandoVerificacoes ? "Bloqueado: confira a prontidão dos canais" : r.fim ? "Todos os casos já foram enviados" : r.aguardandoAprovacao ? "Nenhum canal livre: falta aprovar a resposta pendente" : "Resultado da tentativa de rodada", description: r.resultados.map((x) => `${x.canal}: ${x.statusEnvio}${x.erro ? ` (${x.erro})` : ""}`).join(" | ") });
       await carregar();
     } catch (e) { toast({ title: "Falha", description: (e as Error).message, variant: "destructive" }); } finally { setOcupado(false); }
+  }
+  async function verificarProntidao() {
+    setVerificando(true); setErroProntidao(null);
+    try { setProntidao(await apiJson<Prontidao>("/central-atendimento/homologacao/preflight")); }
+    catch (e) { setProntidao(null); setErroProntidao((e as Error).message); }
+    finally { setVerificando(false); }
   }
   async function presenca(encerrar: boolean) {
     try { await apiJson("/central-atendimento/homologacao/supervisor-presente", { method: "POST", body: JSON.stringify(encerrar ? { encerrar: true } : { minutos: 60 }) }); await carregar(); }
@@ -111,18 +128,44 @@ export default function CentralCuradoria() {
     <ConsoleShell icon={Headset} title="Curadoria da Central" subtitle="Ações do menu, métricas e homologação real por canal">
       <div className="panel-3d-sub space-y-3 p-4">
         <BlockTitle icon={Send}>Homologação real</BlockTitle>
+        {erroHomologacao && <p className="text-sm" role="alert">{erroHomologacao}</p>}
         {semPermissao ? <p className="text-sm">Somente o dono da plataforma opera a homologação.</p> : (<>
           <div className="flex flex-wrap items-end gap-2 text-sm">
             <label>WhatsApp (nome)<input className="field-engraved block px-2 py-1" value={nomes.whatsapp} onChange={(e) => setNomes({ ...nomes, whatsapp: e.target.value })} /></label>
             <label>Telegram (nome)<input className="field-engraved block px-2 py-1" value={nomes.telegram} onChange={(e) => setNomes({ ...nomes, telegram: e.target.value })} /></label>
             <button className="btn-3d-soft px-3 py-1" disabled={ocupado} onClick={descobrir}>Vincular participantes</button>
-            <button className="bevel-3d px-3 py-1 font-semibold" disabled={ocupado || (painel?.participantes.length ?? 0) < 2} onClick={proxima}>Próxima rodada</button>
+            <button className="bevel-3d px-3 py-1 font-semibold" disabled={ocupado || !presente || (painel?.participantes.length ?? 0) < 2} onClick={proxima}>Próxima rodada</button>
             <button className="btn-3d-soft px-3 py-1" onClick={() => void presenca(!!presente)}>{presente ? "Encerrar presença do supervisor" : "Declarar supervisor presente (60 minutos)"}</button>
             <button className="btn-3d-soft px-3 py-1" onClick={() => void carregar()}><RefreshCw className="inline h-3 w-3" /> Atualizar</button>
           </div>
           <p className="text-xs">Supervisor: {presente ? `presente até ${new Date(presente.ate).toLocaleTimeString("pt-BR")}; a palavra OK da participante aprova a rodada pendente` : "não declarado presente; a palavra OK por mensagem NÃO aprova, use os botões abaixo"}. A próxima pergunta de cada canal só sai depois da aprovação.</p>
           <p className="text-xs">Vinculados: {painel?.participantes.map((p) => `${p.canal} = ${p.name}`).join(" | ") || "nenhum"}. Casos: {painel?.totalCasos ?? 0}.</p>
-          <div className="overflow-x-auto"><table className="w-full text-xs">
+          <div className="concave-3d space-y-3 p-3" data-testid="cam-prontidao">
+            <button className="btn-3d-soft px-3 py-2" disabled={verificando} onClick={() => void verificarProntidao()}>Verificar prontidão sem enviar</button>
+            <p className="text-sm" role="status">{verificando ? "Consultando os provedores, sem enviar mensagens." : prontidao ? (prontidao.decisao === "GO" ? "Verificações dos canais aprovadas; isso não comprova entrega de documento." : "BLOQUEADO: há verificações obrigatórias pendentes.") : "Prontidão não verificada; nenhuma conexão ou entrega foi presumida."}</p>
+            {erroProntidao && <p role="alert">Não foi possível verificar: {erroProntidao}</p>}
+            {prontidao && <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+              <thead><tr><th>Verificação</th><th>Estado</th><th>Evidência</th><th>O que falta</th></tr></thead>
+              <tbody>{prontidao.verificacoes.map(v => <tr key={v.item} className="border-t align-top">
+                <td className="p-2">{v.item}</td><td className="p-2">{v.estado === "ok" ? "PASSOU" : v.estado === "falha" ? "FALHOU" : "BLOQUEADO"}</td>
+                <td className="p-2">{v.detalhe}</td><td className="p-2">{v.estado === "ok" ? "—" : v.acaoHumana ?? "Verificação ainda necessária."}</td>
+              </tr>)}</tbody></table></div>}
+          </div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="cam-instrucoes-pendentes">
+            {["whatsapp", "telegram"].map(canal => {
+              const pendente = painel?.execucoes.find(x => x.canal === canal && x.status_final === "aguardando_cliente" && x.despachado_em);
+              const nome = painel?.participantes.find(p => p.canal === canal)?.name ?? "Participante não vinculado";
+              return <div key={canal} className="concave-3d space-y-2 p-3">
+                <b className="text-sm">{canal === "whatsapp" ? "WhatsApp" : "Telegram"} — {nome}</b>
+                <p className="text-xs">{pendente ? "A instrução já foi enviada; não reenviar a rodada. Peça à participante para responder, no mesmo canal, exatamente:" : "Nenhuma instrução já enviada aguarda resposta neste canal; confira as evidências abaixo."}</p>
+                <p className="field-engraved min-h-12 whitespace-pre-wrap break-words p-3 text-sm">{pendente?.texto_caso ?? "—"}</p>
+                <p className="text-xs">Após responder, aguardar o atendimento; se ele pedir confirmação de reenvio, confirmar apenas o próprio documento.</p>
+                <p className="text-xs">Aceite da instrução pelo provedor não comprova leitura, resposta nem entrega de documento.</p>
+              </div>;
+            })}
+          </div>
+          <ZohoCamProntidao />
+          <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs">
             <thead><tr className="text-left"><th>Rodada</th><th>Caso</th><th>Canal / destino</th><th>Envio</th><th>Esperado (catálogo)</th><th>Resposta real do motor</th><th>Estado</th><th>Evidências e decisão</th></tr></thead>
             <tbody>{painel?.execucoes.map((x) => (
               <tr key={x.id} className="border-t align-top">
@@ -131,7 +174,8 @@ export default function CentralCuradoria() {
                 <td>{x.resposta_real ?? "-"}<br />{x.status_provedor_resposta ? `provedor: ${x.status_provedor_resposta}` : ""}{x.motivo ? ` | ${x.motivo}` : ""}</td>
                 <td>{ESTADO[x.status_final] ?? x.status_final}</td>
                 <td>
-                  Identificador da rodada: R{x.id}<br />Código do provedor: {x.provider_id ?? "-"}<br />Enviado: {x.despachado_em ?? "-"}<br />Pergunta recebida: {x.entrada_em ?? "-"}<br />Resposta: {x.resposta_real_em ?? "-"}<br />
+                  Identificador da rodada: R{x.id}<br />Código da instrução no provedor: {x.provider_id ?? "—"}<br />Código da resposta no provedor: {x.providerIdResposta ?? "Não comprovado"}<br />Enviado: {x.despachado_em ?? "—"}<br />Pergunta recebida: {x.entrada_em ?? "Não comprovada"}<br />Resposta: {x.resposta_real_em ?? "Não comprovada"}<br />
+                  Entrega: {["entregue", "lido", "delivered", "read"].includes(x.status_provedor_resposta ?? "") ? "Confirmada pelo provedor" : "Não comprovada; aceite não equivale a entrega"}<br />
                   Avaliação: {AVALIACAO[x.avaliacao_status] ?? x.avaliacao_status}{x.avaliador ? ` (${x.avaliador}, ${x.avaliado_via}, ${x.avaliado_em})` : ""}{x.resposta_hash ? <><br />Hash da resposta: {x.resposta_hash.slice(0, 16)}</> : null}{x.observacao_avaliacao ? <><br />Observação: {x.observacao_avaliacao}</> : null}
                   {x.status_final === "respondido" && x.avaliacao_status === "nao_avaliada" && (<div className="space-y-1">
                     <input className="field-engraved block w-full px-1" placeholder="Observação (obrigatória para reprovar)" value={obs[x.id] ?? ""} onChange={(e) => setObs({ ...obs, [x.id]: e.target.value })} />

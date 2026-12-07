@@ -601,11 +601,48 @@ router.get("/area-paciente/exames", async (req: Request, res: Response): Promise
 });
 
 // --- DOCUMENTOS (lista RAS + protocolos para download) ----------------------
+router.get("/area-paciente/conversa/documentos/:tipo/:id", async (req: Request, res: Response): Promise<void> => {
+  const clientId = getClientId(req);
+  if (clientId === null) { unauthorized(res); return; }
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  const { garantirChat, resolverContexto, validarVinculoDocumental, registrarAcessoOriginalCam, VinculoBloqueado, ChatInvalido } = await import("../lib/paxcare-chat");
+  try {
+    await garantirChat();
+    const empresa = req.query.empresaId == null ? undefined : Number(req.query.empresaId);
+    const contexto = await resolverContexto(clientId, empresa);
+    if (!contexto.clienteLocalId || !contexto.locationId) { res.status(404).json({ error: "Original indisponível nesta clínica." }); return; }
+    await validarVinculoDocumental(contexto);
+    const { lerOriginalCatalogado } = await import("../lib/cam-documento-original");
+    const original = await lerOriginalCatalogado({ clienteId: contexto.clienteLocalId, empresaId: contexto.empresaId, locationId: contexto.locationId },
+      { tipo: String(req.params.tipo), id: Number(req.params.id) });
+    if (!original) { res.status(404).json({ error: "Original indisponível nesta clínica." }); return; }
+    const referencia = { tipo: String(req.params.tipo), id: Number(req.params.id) };
+    const acessoId = await registrarAcessoOriginalCam(contexto, referencia, "original_autorizado");
+    res.setHeader("X-Cam-Acesso", acessoId);
+    res.once("finish", () => {
+      if (res.statusCode === 200) void registrarAcessoOriginalCam(contexto, referencia, "original_resposta_concluida")
+        .catch(() => console.warn("[CAM] Falha ao registrar conclusão da resposta documental; não presumir leitura do cliente."));
+    });
+    if (original.tipo === "link_oficial") { res.json({ tipo: "link_oficial", url: original.url }); return; }
+    res.attachment(original.nome).type(original.contentType).send(original.bytes);
+  } catch (err) {
+    if (err instanceof VinculoBloqueado) { res.status(403).json({ error: "Documento bloqueado: falta vínculo ativo e inequívoco com esta clínica." }); return; }
+    if (err instanceof ChatInvalido) { res.status(400).json({ error: "Contexto da clínica inválido." }); return; }
+    res.status(500).json({ error: "Não foi possível acessar o documento original." });
+  }
+});
+
 router.get("/area-paciente/documentos", async (req: Request, res: Response): Promise<void> => {
   const clientId = getClientId(req);
   if (clientId === null) { unauthorized(res); return; }
 
   try {
+    const { garantirChat, resolverContexto, validarVinculoDocumental } = await import("../lib/paxcare-chat");
+    await garantirChat();
+    const contexto = await resolverContexto(clientId, req.query.empresaId == null ? undefined : Number(req.query.empresaId));
+    await validarVinculoDocumental(contexto);
+    if (!contexto.clienteLocalId) { res.json({ ras: [], protocols: [] }); return; }
     const rasList = await db
       .select({
         id: rasTable.id,
@@ -615,7 +652,7 @@ router.get("/area-paciente/documentos", async (req: Request, res: Response): Pro
         professionalName: rasTable.professionalName,
       })
       .from(rasTable)
-      .where(eq(rasTable.clientId, clientId))
+      .where(and(eq(rasTable.clientId, contexto.clienteLocalId), eq(rasTable.empresaId, contexto.empresaId)))
       .orderBy(desc(rasTable.serviceDate));
 
     const protocols = await db
@@ -626,11 +663,14 @@ router.get("/area-paciente/documentos", async (req: Request, res: Response): Pro
         status: protocolsTable.status,
       })
       .from(protocolsTable)
-      .where(eq(protocolsTable.clientId, clientId))
+      .where(and(eq(protocolsTable.clientId, contexto.clienteLocalId), eq(protocolsTable.empresaId, contexto.empresaId)))
       .orderBy(desc(protocolsTable.startDate));
 
     res.json({ ras: rasList, protocols });
   } catch (err: any) {
+    const { VinculoBloqueado, ChatInvalido } = await import("../lib/paxcare-chat");
+    if (err instanceof VinculoBloqueado) { res.status(403).json({error:"Documentos bloqueados: falta vínculo ativo e inequívoco com esta clínica."});return; }
+    if (err instanceof ChatInvalido) { res.status(400).json({error:"Clínica inválida."});return; }
     console.error("[AreaPaciente] documentos:", err.message);
     res.status(500).json({ error: "Erro ao carregar documentos" });
   }

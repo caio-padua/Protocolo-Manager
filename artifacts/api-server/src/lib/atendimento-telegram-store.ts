@@ -44,6 +44,7 @@ import {
   type ConfigAtendimentoIA, type DepsAtendimento, type Desfecho, type EntradaAtendimento, type Candidata,
 } from "./atendimento-telegram";
 import { migrarRecuperacaoAtendimento, registrarAtendimentoDuravel, processarAtendimentosDuraveis } from "./atendimento-telegram-recuperacao";
+import { identificadorProvedor } from "./cam-identificador-provedor";
 import { responderSobreDocumentoTelegram, respostaDocumentoAindaAtual } from "./atendimento-telegram-documentos";
 import {
   autorizarCancelamentoReenvio,
@@ -475,11 +476,13 @@ export async function processarAtendimentosPendentes(): Promise<void> {
       return sendTelegram(chat,escaparHtmlTelegram(await formatarSaidaHelenaDoBanco(texto, contexto?.etapa==="resposta" ? contexto.plano : null, {assinaturaClinica:assClinica}))).then(async r=>{
         if(contexto?.etapa==="resposta"){
           const ent={...contexto.entrada,canal:"telegram" as const};
-          if(r.sent&&!r.mock&&r.messageId) idsEnviados.set(ent.inboxMessageId,String(r.messageId));
+          const providerId=identificadorProvedor(r);
+          const aceitoReal=r.sent&&!r.mock&&!!providerId;
+          if(aceitoReal) idsEnviados.set(ent.inboxMessageId,providerId!);
           await registrarFicha({entrada:ent,plano:contexto.plano,mensagemRef:`tg:${ent.inboxMessageId}`,
-            estado:r.sent?"enviado":/^telegram_http_(429|5\d\d)$/.test(r.error??"")?"pendente":r.error?.startsWith("telegram_http_")?"falhou":"incerto",
-            motivo:r.sent?null:r.error??null,respostaId:r.messageId?String(r.messageId):null,
-            tentativa:{resultado:r.sent?"aceito":"falhou",providerId:r.messageId?String(r.messageId):null}});
+            estado:aceitoReal?"enviado":r.mock?"pendente":r.sent?"incerto":/^telegram_http_(429|5\d\d)$/.test(r.error??"")?"pendente":r.error?.startsWith("telegram_http_")?"falhou":"incerto",
+            motivo:aceitoReal?null:r.mock?"simulado_sem_envio_real":r.error??"aceite_nao_comprovado",respostaId:providerId,
+            tentativa:{resultado:aceitoReal?"aceito":r.mock?"simulado":r.sent?"incerto":"falhou",providerId}});
         }
         return r;
       });

@@ -9,8 +9,8 @@ import { getTelegramBotInfo, getWebhookInfo, resolveTelegramWebhookUrl } from ".
 import { resolverDestino } from "./atendimento-homologacao";
 import { decidirControle } from "./atendimento-controle";
 import { getSetting } from "./secure-settings";
-
-export interface VerificacaoPreflight { item: string; estado: "ok" | "falha" | "nao_verificado"; detalhe: string; acaoHumana: string | null }
+import { decidirPreflight, type VerificacaoPreflight } from "./homologacao-preflight-decisao";
+export type { VerificacaoPreflight } from "./homologacao-preflight-decisao";
 
 export async function preflightRodada1(empresaId: number): Promise<{ decisao: "GO" | "NO-GO"; verificacoes: VerificacaoPreflight[] }> {
   const v: VerificacaoPreflight[] = [];
@@ -53,5 +53,5 @@ export async function preflightRodada1(empresaId: number): Promise<{ decisao: "G
   const ids = ((await db.execute(sql`SELECT cliente_id FROM homologacao_participantes WHERE empresa_id=${empresaId}`)).rows as Array<{ cliente_id: number }>).map((x) => x.cliente_id);
   const faltam = ids.filter((i) => !Array.isArray(perm) || !perm.includes(i));
   add("Lista de atendimento autorizado", ids.length && !faltam.length ? "ok" : "falha", ids.length ? `faltam: ${faltam.length}` : "sem participantes", "Incluir os participantes na lista autorizada.");
-  return { decisao: v.every((x) => x.estado === "ok" || x.estado === "nao_verificado") ? "GO" : "NO-GO", verificacoes: v };
+  return { decisao: decidirPreflight(v), verificacoes: v };
 }
