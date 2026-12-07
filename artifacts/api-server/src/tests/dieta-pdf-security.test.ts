@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { iniciarPgDescartavel } from "./helpers/pg-descartavel";
+import { dietaPlanosEmitidosTable } from "@workspace/db";
 
 const mock = vi.hoisted(() => ({
   results: [] as any[][],
@@ -539,27 +543,74 @@ describe("emissão e envio protegido do Plano Nutricional", () => {
     ]);
   });
 
-  it("reenvia para o endereço confirmado sem alterar o e-mail do cliente", async () => {
-    mock.results = validResults();
-    mock.getPlan.mockResolvedValue(plan({ emailEnviado: true, emailStatus: "sent" }));
-    mock.updateResults = [[{ id: 901 }], [{ id: 901 }]];
+  it("persiste o destino alternativo no PostgreSQL sem alterar clients nem outros planos", async () => {
+    const isolated = iniciarPgDescartavel();
+    const pool = new pg.Pool({ connectionString: isolated.url });
+    try {
+      // Leituras de identidade permanecem sintéticas; os UPDATEs da rota são reais.
+      // Não usa DATABASE_URL nem envia mensagens para um provedor externo.
+      await pool.query(`
+        CREATE TABLE clients (
+          id integer PRIMARY KEY, name text NOT NULL, email text,
+          updated_at timestamptz NOT NULL DEFAULT now()
+        );
+        CREATE TABLE dieta_planos_emitidos (
+          id integer PRIMARY KEY, cliente_id integer NOT NULL REFERENCES clients(id),
+          empresa_id integer NOT NULL, location_id integer, professional_id integer,
+          email_destino text, email_enviado boolean NOT NULL DEFAULT true,
+          email_status text NOT NULL DEFAULT 'sent',
+          email_enviado_por integer, email_enviado_em timestamptz
+        );
+        INSERT INTO clients (id, name, email) VALUES
+          (71, 'Cliente Sintetico', 'cliente@example.invalid'),
+          (72, 'Outro Cliente Sintetico', 'outro@example.invalid');
+        INSERT INTO dieta_planos_emitidos
+          (id, cliente_id, empresa_id, location_id, professional_id, email_destino)
+        VALUES
+          (901, 71, 21, 31, 41, 'cliente@example.invalid'),
+          (902, 72, 21, 31, 41, 'outro@example.invalid'),
+          (903, 71, 22, 32, 42, 'outra-clinica@example.invalid');
+      `);
+      const clientsBefore = (await pool.query("SELECT * FROM clients ORDER BY id")).rows;
+      const plansBefore = (await pool.query("SELECT * FROM dieta_planos_emitidos ORDER BY id")).rows;
+      const database = drizzle(pool);
+      mock.db.update.mockImplementation((table: any) => database.update(table));
+      mock.results = validResults();
+      mock.getPlan.mockResolvedValue(plan({ emailEnviado: true, emailStatus: "sent" }));
 
-    const response = await request(app)
-      .post("/dieta/planos-emitidos/901/reenviar")
-      .set("Authorization", `Bearer ${token()}`)
-      .send({ clientId: 71, email: "alternativo@example.invalid" });
+      const response = await request(app)
+        .post("/dieta/planos-emitidos/901/reenviar")
+        .set("Authorization", `Bearer ${token()}`)
+        .send({ clientId: 71, email: "alternativo@example.invalid" });
 
-    expect(response.status).toBe(200);
-    expect(mock.send).toHaveBeenCalledWith(expect.objectContaining({
-      to: "alternativo@example.invalid",
-      attachments: [expect.objectContaining({ content: pdfBytes })],
-    }));
-    expect(mock.updateValues).toContainEqual(expect.objectContaining({
-      emailDestino: "alternativo@example.invalid",
-      emailEnviadoPor: 41,
-      emailStatus: "sent",
-    }));
-  });
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect(response.body).toMatchObject({ ok: true, emailDestino: "alternativo@example.invalid" });
+      expect(mock.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        to: "alternativo@example.invalid",
+        attachments: [expect.objectContaining({ content: pdfBytes })],
+      }));
+      const clientsAfter = (await pool.query("SELECT * FROM clients ORDER BY id")).rows;
+      const plansAfter = (await pool.query("SELECT * FROM dieta_planos_emitidos ORDER BY id")).rows;
+      expect(clientsAfter).toEqual(clientsBefore);
+      expect(clientsAfter.find(row => row.id === 71).email).toBe("cliente@example.invalid");
+      expect(plansAfter[0]).toEqual({
+        ...plansBefore[0],
+        email_destino: "alternativo@example.invalid",
+        email_enviado: true,
+        email_status: "sent",
+        email_enviado_por: 41,
+        email_enviado_em: expect.any(Date),
+      });
+      expect(plansAfter.slice(1)).toEqual(plansBefore.slice(1));
+      expect(mock.db.update).toHaveBeenCalledTimes(2);
+      for (const [table] of mock.db.update.mock.calls) {
+        expect(table).toBe(dietaPlanosEmitidosTable);
+      }
+    } finally {
+      await pool.end();
+      isolated.parar();
+    }
+  }, 30_000);
 
   it("impede dois reenvios concorrentes do mesmo plano", async () => {
     mock.results = validResults();
