@@ -153,7 +153,7 @@ export const modules: ModuleMap = {
   "./components/mockups/topo-menu/M7FitaComMedalhao.tsx": () => import("../components/mockups/topo-menu/M7FitaComMedalhao.tsx"),
   "./components/mockups/topo-menu/M8FitaFinaTituloNaLinha.tsx": () => import("../components/mockups/topo-menu/M8FitaFinaTituloNaLinha.tsx"),
   "./components/mockups/topo-menu/M9AbaPendurada.tsx": () => import("../components/mockups/topo-menu/M9AbaPendurada.tsx"),
+  "./components/mockups/vitrine-demo/VitrineDemo.tsx": () => import("../components/mockups/vitrine-demo/VitrineDemo.tsx"),
   "./components/mockups/validacao/FilaValidacao.tsx": () => import("../components/mockups/validacao/FilaValidacao.tsx"),
-  "./components/mockups/validacao/MesaValidacao.tsx": () => import("../components/mockups/validacao/MesaValidacao.tsx"),
-  "./components/mockups/vitrine-demo/VitrineDemo.tsx": () => import("../components/mockups/vitrine-demo/VitrineDemo.tsx")
+  "./components/mockups/validacao/MesaValidacao.tsx": () => import("../components/mockups/validacao/MesaValidacao.tsx")
 };
