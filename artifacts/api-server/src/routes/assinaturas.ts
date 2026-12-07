@@ -365,6 +365,7 @@ assinaturasRouter.get("/assinaturas/solicitacoes-entrega", requireCollaborator, 
       .where(
         and(
           eq(assinaturaSolicitacoesTable.pacienteId, pid),
+          eq(assinaturaSolicitacoesTable.empresaId, req.messageEmpresaId!),
           like(assinaturaSolicitacoesTable.escopo, "RAS_FAP_ENTREGA%"),
         ),
       )
