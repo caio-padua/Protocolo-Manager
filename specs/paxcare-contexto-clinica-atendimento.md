@@ -26,6 +26,9 @@ Se não houver identificação inequívoca, perguntar à pessoa antes de consult
 17. Expirado o contexto, a próxima pergunta exige nova escolha e confirmação. O prazo não começa no primeiro contato do dia.
 18. Se o cliente indicar outra clínica, pedir confirmação da mudança antes de usá-la.
 19. Não iniciar a contagem de uma resposta apenas preparada, recusada ou com resultado incerto como se ela tivesse sido entregue.
+20. O cadastro do cliente permite editar o prazo de inatividade, inicialmente trinta minutos, e selecionar as clínicas participantes.
+21. Uma clínica participante dispensa a pergunta; duas ou mais exigem identificação; nenhuma bloqueia a escolha automática.
+22. A ordem primária, secundária, terciária e seguintes é preferência de atendimento, não altera a empresa protetora do prontuário.
 
 ## Dependências e riscos encontrados
 

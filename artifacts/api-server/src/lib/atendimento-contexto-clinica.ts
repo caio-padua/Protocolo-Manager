@@ -1,6 +1,6 @@
 import { escolherClinica, clinicasMencionadas, montarPerguntaClinica, type OpcaoClinicaAtendimento } from "./atendimento-escolha-clinica";
 
-const PRAZO_MS = 30 * 60 * 1000;
+const PRAZO_PADRAO_MINUTOS = 30;
 export type ContextoClinica =
   | { etapa: "escolha"; pedido: string; opcoes: OpcaoClinicaAtendimento[]; ultimaAtividade: number }
   | { etapa: "confirmacao"; pedido: string; empresaId: number; ultimaAtividade: number }
@@ -34,11 +34,21 @@ export function processarContextoClinica(
   opcoesAtuais: OpcaoClinicaAtendimento[],
   agora: number,
   listaEntregue: boolean,
+  prazoMinutos = PRAZO_PADRAO_MINUTOS,
 ): ResultadoContexto {
+  if (!Number.isSafeInteger(prazoMinutos) || prazoMinutos < 1 || !Number.isSafeInteger(prazoMinutos * 60 * 1000)) {
+    throw new Error("prazo_de_conversa_invalido");
+  }
   if (!Number.isFinite(agora) || (estado && agora < estado.ultimaAtividade)) {
     throw new Error("tempo_de_conversa_invalido");
   }
-  if (!estado || agora - estado.ultimaAtividade >= PRAZO_MS) {
+  if (!opcoesAtuais.length) return { tipo: "sem_clinica" };
+  if (opcoesAtuais.length === 1 &&
+      (!estado || (estado.etapa === "ativo" && estado.empresaId === opcoesAtuais[0].empresaId))) {
+    return { tipo: "continuar", pedido: texto, empresaId: opcoesAtuais[0].empresaId,
+      estado: { etapa: "ativo", empresaId: opcoesAtuais[0].empresaId, ultimaAtividade: agora } };
+  }
+  if (!estado || agora - estado.ultimaAtividade >= prazoMinutos * 60 * 1000) {
     const escolha = escolherClinica(texto, opcoesAtuais, false);
     const clinica = escolha.tipo === "escolhida" ? opcoesAtuais.find(c => c.empresaId === escolha.empresaId) : undefined;
     return clinica

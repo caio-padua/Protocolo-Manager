@@ -50,4 +50,17 @@ describe("contexto de clínica na conversa", () => {
     expect(processarContextoClinica(espera, "sim", opcoes, 1000, false))
       .toMatchObject({ tipo: "responder", estado: { etapa: "confirmacao" } });
   });
+  it("uma única clínica escolhida dispensa a pergunta", () => {
+    expect(processarContextoClinica(null, "minha nota", [opcoes[0]], 0, false))
+      .toMatchObject({ tipo: "continuar", pedido: "minha nota", empresaId: 1 });
+  });
+  it("nenhuma clínica escolhida impede prosseguimento", () => {
+    expect(processarContextoClinica(null, "minha nota", [], 0, false)).toEqual({ tipo: "sem_clinica" });
+  });
+  it("respeita o prazo individual em minutos", () => {
+    const ativo: ContextoClinica = { etapa: "ativo", empresaId: 2, ultimaAtividade: 0 };
+    expect(processarContextoClinica(ativo, "nota", opcoes, 59 * 60000, false, 60).tipo).toBe("continuar");
+    expect(processarContextoClinica(ativo, "nota", opcoes, 60 * 60000, false, 60).tipo).toBe("responder");
+    expect(() => processarContextoClinica(ativo, "nota", opcoes, 0, false, 0)).toThrow("prazo_de_conversa_invalido");
+  });
 });
