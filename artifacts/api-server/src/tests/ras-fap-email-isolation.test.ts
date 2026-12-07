@@ -648,14 +648,31 @@ describe("POST /api/ras/physical/:protocolId/reenviar-email — chama e-mail exa
     expect(postSlackAlert).not.toHaveBeenCalled();
   });
 
-  it("mantém a falha de e-mail sem chamar Slack se o canal não está configurado", async () => {
-    vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", undefined);
+  it.each([undefined, "", "   "])("usa o canal padrão se PADAXOR_SLACK_CHANNEL_ID é %j", async (channel) => {
+    vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", channel);
     vi.mocked(emailSvc.sendProtocolEmail).mockResolvedValueOnce({ success: false, error: "SMTP refused" });
     const response = await request(buildApp())
       .post("/api/ras/physical/42/reenviar-email").send({});
 
     expect(response.status).toBe(502);
-    expect(postSlackAlert).not.toHaveBeenCalled();
+    expect(postSlackAlert).toHaveBeenCalledExactlyOnceWith("C0BLW5S7GQL", expect.stringContaining("SMTP refused"));
+    expect(vi.mocked(postSlackAlert).mock.calls[0][1]).toContain(FAKE_CLIENT.name);
+  });
+
+  it("preserva o 502 de e-mail quando o alerta Slack rejeita", async () => {
+    vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", "C_TEST_RAS_RESEND_CHANNEL");
+    vi.mocked(emailSvc.sendProtocolEmail).mockResolvedValueOnce({ success: false, error: "Quota exceeded" });
+    vi.mocked(postSlackAlert).mockRejectedValueOnce(new Error("Slack unavailable"));
+
+    const response = await request(buildApp())
+      .post("/api/ras/physical/42/reenviar-email").send({});
+
+    expect(response.status).toBe(502);
+    expect(response.body.error).toContain("Quota exceeded");
+    expect(emailSvc.sendProtocolEmail).toHaveBeenCalledTimes(1);
+    expect(postSlackAlert).toHaveBeenCalledExactlyOnceWith(
+      "C_TEST_RAS_RESEND_CHANNEL", expect.stringContaining("Quota exceeded"),
+    );
   });
 
   it("chama sendProtocolEmail exatamente uma vez por acionamento", async () => {

@@ -767,8 +767,7 @@ router.post("/ras/physical/:protocolId/reenviar-email", requireCollaborator, req
   if (!documentIdentity) return;
 
   async function alertEmailFailure(errorMessage: string): Promise<void> {
-    const channel = process.env.PADAXOR_SLACK_CHANNEL_ID;
-    if (!channel) return;
+    const channel = process.env.PADAXOR_SLACK_CHANNEL_ID?.trim() || "C0BLW5S7GQL";
     await postSlackAlert(
       channel,
       `Falha no reenvio do RASP FAP para *${client.name}* ` +
