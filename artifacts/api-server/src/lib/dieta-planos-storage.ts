@@ -9,6 +9,7 @@
 import { db, dietaPlanosEmitidosTable } from "@workspace/db";
 import { sql, desc, eq, and, lt, isNotNull } from "drizzle-orm";
 import { ObjectStorageService } from "./objectStorage";
+import { brtDateTime } from "./brt";
 
 const storage = new ObjectStorageService();
 
@@ -117,6 +118,7 @@ export async function purgeOldDietaPdfs(): Promise<number> {
 
   const svc = new ObjectStorageService();
   let removed = 0;
+  const removedPlanIds: number[] = [];
 
   for (const row of stale) {
     if (!row.pdfStorageKey) continue;
@@ -138,6 +140,22 @@ export async function purgeOldDietaPdfs(): Promise<number> {
       .set({ pdfStorageKey: null })
       .where(eq(dietaPlanosEmitidosTable.id, row.id));
     removed++;
+    removedPlanIds.push(row.id);
+  }
+
+  if (removed > 0) {
+    // A limpeza já terminou: indisponibilidade/rejeição do Slack não muda seu resultado.
+    try {
+      const channelId = process.env.PADAXOR_SLACK_CHANNEL_ID?.trim();
+      if (!channelId) throw new Error("PADAXOR_SLACK_CHANNEL_ID não configurado");
+      const { postSlackAlertChecked } = await import("./slack-reporter");
+      await postSlackAlertChecked(
+        channelId,
+        `*Dieta — limpeza de PDFs antigos*\nPDFs removidos: ${removed}\nIDs dos planos: ${removedPlanIds.join(", ")}\nData da limpeza: ${brtDateTime()} (BRT)`,
+      );
+    } catch {
+      console.error("[dieta-pdfs] Falha ao alertar CEO no Slack sobre limpeza de PDFs");
+    }
   }
 
   return removed;
