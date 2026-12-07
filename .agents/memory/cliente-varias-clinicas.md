@@ -9,3 +9,7 @@ Cliente tem UMA empresa protetora (clients.empresa_id, nunca muda) e pode ter cl
 Decisão do Dr. Caio: quando a própria cliente seleciona uma clínica onde é atendida, essa seleção também autoriza documentos pelo e-mail cadastrado.
 **Why:** a escolha da clínica deve valer para o atendimento por e-mail.
 **How to apply:** distinguir a seleção comprovada da cliente de um vínculo criado administrativamente; a regra ainda não foi implementada nem substitui a confirmação técnica existente.
+
+O atendimento deve reconhecer que a pessoa pode frequentar duas ou mais clínicas e identificar, ou perguntar quando necessário, a qual clínica se refere o pedido.
+**Why:** o Dr. Caio quer que o sistema considere todas as clínicas atendentes, sem presumir o contexto de uma solicitação ambígua.
+**How to apply:** preservar a regra de entrega pela clínica emissora e pedir esclarecimento quando o contexto não determinar a clínica; capacidade ainda não comprovada nos canais.
