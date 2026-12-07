@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Componentes reais; transporte inteiramente sintético, sem sessão, banco ou fornecedor real.
-async function montar(page: Page, matriz = false) {
+async function montar(page: Page, matriz = false, paginaCompleta = false, abrirEditor = true) {
   page.on("pageerror", (error) => { throw error; });
   const modulo = await page.request.get("/src/pages/substances/InsumosPainel.tsx");
   const versaoDependencias = (await modulo.text()).match(/@tanstack_react-query\.js\?v=([a-f0-9]+)/)?.[1];
@@ -32,6 +32,8 @@ async function montar(page: Page, matriz = false) {
       await route.fulfill({ json: { insumos: itens } });
     } else if (url.pathname.endsWith("/fornecedores")) {
       await route.fulfill({ json: [{ id: 701, nome: "Fornecedor sintético", ativo: true }, { id: 702, nome: "Outro fornecedor sintético", ativo: true }] });
+    } else if (url.pathname.endsWith("/substances")) {
+      await route.fulfill({ json: [] });
     } else await route.fulfill({ status: 501, json: { error: "Transporte não previsto no teste sintético" } });
   });
   // A página existe somente no interceptador do teste, não é adicionada ao aplicativo.
@@ -48,14 +50,16 @@ async function montar(page: Page, matriz = false) {
       window.$RefreshReg$ = () => {};
       window.$RefreshSig$ = () => (type) => type;
       window.__vite_plugin_react_preamble_installed__ = true;
-      const {${matriz ? "MatrizInsumos" : "InsumosPainel"}} = await import('/src/pages/${matriz ? "matriz-fornecedores/MatrizInsumos" : "substances/InsumosPainel"}.tsx');
+      const modulo = await import('/src/pages/${paginaCompleta ? "substances/index" : matriz ? "matriz-fornecedores/MatrizInsumos" : "substances/InsumosPainel"}.tsx');
+      const Componente = modulo.${paginaCompleta ? "default" : matriz ? "MatrizInsumos" : "InsumosPainel"};
       localStorage.setItem('substancias-painel-insumos-aberto','1');
+      localStorage.setItem('substancias-painel-fornecedores-aberto','0');
       ReactDOM.createRoot(document.getElementById('teste')).render(React.createElement(QueryClientProvider,
         {client:new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})},
-        React.createElement(${matriz ? "MatrizInsumos" : "InsumosPainel"})));
+        React.createElement(Componente)));
     </script></body></html>` }));
   await page.goto("/__teste_insumos__");
-  await page.getByRole("button", { name: "Editar Insumo sintético 901", exact: true }).click();
+  if (abrirEditor) await page.getByRole("button", { name: "Editar Insumo sintético 901", exact: true }).click();
   return gravacoes;
 }
 
@@ -128,4 +132,39 @@ test("erro de concorrência mantém o formulário e o rascunho", async ({ page }
   await expect(page.getByRole("alert")).toContainText("alterado por outra pessoa");
   await expect(page.getByLabel("Nome do item")).toHaveValue("Rascunho sintético preservado");
   expect(gravacoes).toHaveLength(0);
+});
+
+test("Editar permanece visível na largura do painel e após rolar a tabela", async ({ page }) => {
+  await page.setViewportSize({ width: 548, height: 619 });
+  await montar(page, false, false, false);
+  const tabela = page.getByTestId("tabela-insumos");
+  const editar = page.getByRole("button", { name: "Editar Insumo sintético 901", exact: true });
+  await expect(editar).toBeInViewport();
+  await tabela.evaluate((t) => { t.parentElement!.scrollLeft = 500; });
+  await expect(editar).toBeInViewport();
+  await page.screenshot({ path: "test-results/insumos-editar-visivel.png", fullPage: true });
+  await editar.click();
+  await expect(page.getByTestId("form-insumo")).toBeInViewport();
+  await expect(page.getByLabel("Nome do item")).toHaveValue("Insumo sintético 901");
+});
+
+test("título completo e três painéis; recolher substâncias preserva a busca", async ({ page }) => {
+  await montar(page, false, true, false);
+  await expect(page.getByRole("heading", { name: "Substâncias, Insumos e Fornecedores — Cadastro" })).toBeVisible();
+  await expect(page.getByTestId("painel-fornecedores")).toBeVisible();
+  await expect(page.getByTestId("painel-insumos")).toBeVisible();
+  const substancias = page.getByTestId("painel-substancias");
+  const busca = substancias.getByPlaceholder("Buscar por nome, categoria ou composição...");
+  await busca.fill("Busca sintética preservada");
+  const toggle = page.getByTestId("button-toggle-painel-substancias");
+  await toggle.click();
+  await expect(busca).toBeHidden();
+  await expect(toggle).toHaveText("Maximizar");
+  await page.getByTestId("button-toggle-painel-insumos").click();
+  await page.screenshot({ path: "test-results/catalogo-tres-paineis-monitor.png", fullPage: true });
+  await toggle.click();
+  await expect(busca).toHaveValue("Busca sintética preservada");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeInViewport();
+  await page.screenshot({ path: "test-results/catalogo-tres-paineis-celular.png", fullPage: true });
 });

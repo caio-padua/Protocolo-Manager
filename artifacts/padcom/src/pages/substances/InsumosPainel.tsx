@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, PackageOpen, Plus, Pencil, Power } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
@@ -143,6 +143,10 @@ export function InsumosPainel() {
   const [cat, setCat] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [form, setForm] = useState<Form | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (form) editorRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [form]);
   const q = useInsumos();
   const alternar = () => { const p = !aberto; setAberto(p); try { localStorage.setItem(CHAVE, p ? "1" : "0"); } catch { /* sem armazenamento */ } };
   const ativo = useMutation({ mutationFn: (v: { id: number; ativo: boolean }) => api(`/api/insumos/${v.id}/ativo`, { method: "PATCH", body: JSON.stringify({ ativo: v.ativo }) }),
@@ -173,7 +177,7 @@ export function InsumosPainel() {
             )}
           </div>
           {(popular.isError || q.isError) && <p role="alert" className="text-sm text-amber-700">{((popular.error ?? q.error) as Error).message}</p>}
-          {form && <Formulario key={`${form.id ?? "novo"}-${form.versao}`} inicial={form} categorias={categorias.map(([c]) => c)} onFechar={() => setForm(null)} />}
+          {form && <div ref={editorRef} className="scroll-mt-4"><Formulario key={`${form.id ?? "novo"}-${form.versao}`} inicial={form} categorias={categorias.map(([c]) => c)} onFechar={() => setForm(null)} /></div>}
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categorias de insumos">
             <button type="button" role="tab" aria-selected={!cat} onClick={() => setCat(null)} className={`min-h-9 px-3 text-[11px] font-black uppercase tracking-widest ${!cat ? "btn-3d" : "btn-3d-soft"}`}>Todas · {todos.length}</button>
             {categorias.map(([c, n]) => <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={`min-h-9 px-3 text-[11px] font-black uppercase tracking-widest ${cat === c ? "btn-3d" : "btn-3d-soft"}`}>{c} · {n}</button>)}
@@ -181,21 +185,22 @@ export function InsumosPainel() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-xs" data-testid="tabela-insumos">
               <thead><tr className="bg-[#efe3c4] text-left text-[10px] font-black uppercase tracking-widest">
-                {["Categoria / subcategoria", "Item", "Dimensão", "Cor", "Uso clínico", "Marcas", "Fornecedores e custo unitário", "Unidade", ""].map((h) => <th key={h} className="px-2 py-2">{h}</th>)}
+                <th className="sticky left-0 z-10 bg-[#efe3c4] px-2 py-2">Ações</th>
+                {["Categoria / subcategoria", "Item", "Dimensão", "Cor", "Uso clínico", "Marcas", "Fornecedores e custo unitário", "Unidade"].map((h) => <th key={h} className="px-2 py-2">{h}</th>)}
               </tr></thead>
               <tbody>
                 {lista.map((i) => (
                   <tr key={i.id} className={`border-t align-top ${i.ativo ? "" : "opacity-50"}`} data-testid={`linha-insumo-${i.id}`}>
+                    <td className="sticky left-0 z-10 min-w-[120px] bg-card px-2 py-2 shadow-[2px_0_3px_rgba(0,0,0,0.08)]">
+                      <button type="button" className="btn-3d-soft inline-flex min-h-11 items-center justify-center gap-2 px-3" aria-label={`Editar ${i.nome}`} onClick={() => setForm(doInsumo(i))}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar</button>
+                      <button type="button" className="btn-3d-soft mt-2 flex min-h-10 items-center justify-center gap-1 px-2 text-[10px]" aria-label={i.ativo ? `Desativar ${i.nome}` : `Reativar ${i.nome}`} onClick={() => ativo.mutate({ id: i.id, ativo: !i.ativo })}><Power className="h-3.5 w-3.5" aria-hidden="true" />{i.ativo ? "Desativar" : "Reativar"}</button>
+                    </td>
                     <td className="px-2 py-2"><b>{i.categoria}</b><br /><span className="text-muted-foreground">{i.subcategoria}</span></td>
                     <td className="px-2 py-2 font-semibold">{i.nome}{i.sintetico && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-black uppercase text-amber-800">dado de teste</span>}</td>
                     <td className="px-2 py-2">{i.dimensao}</td><td className="px-2 py-2">{i.cor}</td><td className="px-2 py-2">{i.usoClinico}</td>
                     <td className="px-2 py-2">{i.marcas.join(" · ")}</td>
                     <td className="px-2 py-2">{i.ofertas.map((o) => <div key={o.fornecedorId}>{o.fornecedorNome}{o.marca ? ` (${o.marca})` : ""}: <b>{brlC(o.custoUnitarioCentavos)}</b></div>)}</td>
                     <td className="px-2 py-2">{i.unidade}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      <button type="button" className="btn-3d-soft mr-1 inline-flex h-8 w-8 items-center justify-center" aria-label={`Editar ${i.nome}`} onClick={() => setForm(doInsumo(i))}><Pencil className="h-3.5 w-3.5" /></button>
-                      <button type="button" className="btn-3d-soft inline-flex h-8 w-8 items-center justify-center" aria-label={i.ativo ? `Desativar ${i.nome}` : `Reativar ${i.nome}`} onClick={() => ativo.mutate({ id: i.id, ativo: !i.ativo })}><Power className="h-3.5 w-3.5" /></button>
-                    </td>
                   </tr>
                 ))}
                 {!lista.length && !q.isLoading && <tr><td colSpan={9} className="px-2 py-6 text-center text-muted-foreground">Nenhum insumo nesta seleção.</td></tr>}

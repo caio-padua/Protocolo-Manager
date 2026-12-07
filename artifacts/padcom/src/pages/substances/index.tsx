@@ -51,6 +51,13 @@ export default function Substances() {
   const [confirmandoId, setConfirmandoId] = useState<number | null>(null);
   const [salvandoAtivo, setSalvandoAtivo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [painelAberto, setPainelAberto] = useState(() => {
+    try { return localStorage.getItem("substancias-painel-catalogo-aberto") !== "0"; } catch { return true; }
+  });
+  const alternarPainel = () => setPainelAberto((atual) => {
+    try { localStorage.setItem("substancias-painel-catalogo-aberto", atual ? "0" : "1"); } catch { /* sem armazenamento */ }
+    return !atual;
+  });
 
   // Desativar = disponivel:false (nunca apaga; a Matriz e os seletores já respeitam).
   const alternarAtiva = async (substance: any) => {
@@ -107,21 +114,10 @@ export default function Substances() {
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black tracking-tight uppercase">Substâncias e Fornecedores — Cadastro</h1>
+          <h1 className="text-3xl font-black tracking-tight uppercase">Substâncias, Insumos e Fornecedores — Cadastro</h1>
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-1">
-            Cadastre substâncias e fornecedores, veja os valores por fornecedor e os benefícios clínicos.
+            Cadastre substâncias, insumos e fornecedores em seus respectivos painéis.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 self-start">
-        <Button type="button" className="btn-3d min-h-11 gap-2" onClick={() => setCriando(true)} disabled={criando} data-testid="button-nova-substancia">
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nova substância
-        </Button>
-        <div className="concave-3d px-3 py-1.5 flex items-center gap-2">
-          <Beaker className="h-4 w-4 text-primary" />
-          <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-            {substances?.length || 0} substâncias{inativas ? ` · ${inativas} ${inativas === 1 ? "desativada" : "desativadas"}` : ""}
-          </span>
-        </div>
         </div>
       </div>
 
@@ -129,6 +125,21 @@ export default function Substances() {
 
       <InsumosPainel />
 
+      <section className="panel-3d overflow-hidden" aria-label="Substâncias" data-testid="painel-substancias">
+        <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
+          <div className="bevel-3d inline-flex min-w-0 items-center gap-2 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary">
+            <Beaker className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Substâncias <span className="font-bold normal-case tracking-normal text-muted-foreground">· {substances?.length ?? 0} itens{inativas ? ` · ${inativas} desativadas` : ""}</span></span>
+          </div>
+          <button type="button" className="btn-3d-soft inline-flex min-h-10 min-w-[132px] shrink-0 items-center justify-center gap-2 px-3 text-xs font-black uppercase tracking-widest"
+            aria-expanded={painelAberto} aria-controls="conteudo-painel-substancias" onClick={alternarPainel} data-testid="button-toggle-painel-substancias">
+            {painelAberto ? <><ChevronUp className="h-4 w-4" /> Minimizar</> : <><ChevronDown className="h-4 w-4" /> Maximizar</>}
+          </button>
+        </div>
+        <div id="conteudo-painel-substancias" hidden={!painelAberto} className="border-t p-3 sm:p-4 space-y-4">
+          <Button type="button" className="btn-3d min-h-11 gap-2" onClick={() => setCriando(true)} disabled={criando} data-testid="button-nova-substancia">
+            <Plus className="h-4 w-4" aria-hidden="true" /> Nova substância
+          </Button>
       {criando && (
         <SubstanciaNova
           categorias={Array.from(new Set((substances ?? []).map((x: any) => x.category).filter(Boolean))) as string[]}
@@ -452,6 +463,8 @@ export default function Substances() {
           })}
         </div>
       )}
+        </div>
+      </section>
     </div>
   );
 }

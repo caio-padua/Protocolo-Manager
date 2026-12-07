@@ -24,6 +24,15 @@ matriz de fornecedores, por um interruptor "Substâncias | Insumos".
 - Limite: persistência em banco e isolamento entre empresas não foram reexecutados nesta reforma exclusivamente de interface; rotas e permissões não foram modificadas.
 - Sem importação do catálogo anexado, publicação ou operação externa.
 
+### Correção solicitada após conferência de tela — 06/12/2026
+- A ação de edição ficava fora da largura visível da tabela; mover para a primeira coluna fixa, com texto “Editar”, e levar o formulário aberto à área visível.
+- Renomear cadastro, menu e resumo para “Substâncias, Insumos e Fornecedores”, preservando os endereços existentes.
+- Conter busca, cadastro, avisos e cartões de substâncias em painel horizontal independente com “Minimizar” e “Maximizar”; preservar busca e rascunhos ao recolher.
+- Não alterar contratos, dados clínicos, autorização, cálculos nem integrações.
+- Verificar edição sem deslocamento horizontal na largura do painel exibido pelo titular e no celular; verificar o recolhimento das substâncias.
+- Evidência: sete testes de navegador aprovados com dados e transporte sintéticos; inclui visibilidade de Editar em 548 pixels após rolagem horizontal, abertura do formulário, título, três painéis e busca preservada após recolher.
+- Conferência de tipos aprovada; imagens sintéticas de monitor e celular conferidas. Captura da rota real confirmou título e painel de substâncias; a sessão anônima não permite validar gravação real de insumos.
+
 ## Regras
 1. Sem tela nova: o cadastro é um painel horizontal (Minimizar/Maximizar) na tela de Substâncias; a cotação é um interruptor na tela da Matriz de fornecedores.
 2. Marca (fabricante do produto) e fornecedor (quem vende) são conceitos distintos. Marcas ficam em `insumo_marcas` (até 4 por insumo); fornecedores são os de `fornecedores_cadastrados`.
