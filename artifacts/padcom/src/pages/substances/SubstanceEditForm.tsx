@@ -17,6 +17,7 @@ import { collabAuthHeaders } from "@/lib/collab-auth";
 import { BODY_SYSTEM_LABELS, barColorForScore, CATEGORY_METERS, CATEGORY_METER_ORDER } from "./shared";
 import { VariantesSubstanciaConsulta } from "./VariantesSubstanciaConsulta";
 import { LimitesEstoqueSubstancia } from "./LimitesEstoqueSubstancia";
+import { KitInsumos } from "./KitInsumos";
 import { GerenciarCategorias, Quadrado, useCategorias } from "../matriz-fornecedores/Categorias";
 import { CatalogoAbas, CatalogoEditorCabecalho, CatalogoRodape, CatalogoSecao, type GrupoCatalogo } from "./CatalogoLayout";
 
@@ -587,6 +588,7 @@ export function SubstanceEditForm({
                   </Select>
                 </Field>
                 <LimitesEstoqueSubstancia substanceId={substance.id} />
+                <KitInsumos modo="substancia" id={substance.id} />
                 <div className="col-span-2 sm:col-span-3">
                   <p className="mb-2 text-xs font-semibold">O médico participa da aplicação?</p>
                   <div role="group" aria-label="Participação do médico" className="flex flex-wrap gap-2">

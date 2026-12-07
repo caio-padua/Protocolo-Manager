@@ -23,6 +23,7 @@ import {
 import { usePermissoes } from "@/lib/permissoes";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { doseSugeridaProduto, duracaoValidaMinutos, existeCombinacaoDistinta, nomeSugeridoProduto } from "./sugestao-produto";
+import { KitInsumos } from "../substances/KitInsumos";
 import { ProfissionaisNecessarios, type GrupoProfissional } from "./ProfissionaisNecessarios";
 import { CatalogoProdutos } from "./CatalogoProdutos";
 import { FichaApresentacao } from "./FichaApresentacao";
@@ -806,6 +807,13 @@ export default function Procedimentos() {
               onChange={(grupos) => alterarCampo("profissionaisNecessarios", grupos)}
               identidade={`${me?.id ?? "sem-sessao"}:${procedimentosQuery.data?.empresaId ?? "sem-clinica"}`}
               enabled={formularioAberto && servidorAtualizado} />
+
+            <section className="panel-3d-sub space-y-3 p-4" aria-label="Insumos necessários">
+              <h3 className="text-xs font-black uppercase tracking-widest text-primary">Insumos necessários</h3>
+              {editandoId == null
+                ? <p className="text-sm text-muted-foreground">Salve o procedimento para puxar o kit das substâncias ligadas.</p>
+                : <KitInsumos modo="procedimento" id={editandoId} />}
+            </section>
 
             <div className="concave-3d flex items-start gap-3 p-3">
               <Checkbox

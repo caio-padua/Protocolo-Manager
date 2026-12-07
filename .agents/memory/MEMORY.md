@@ -196,3 +196,4 @@
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
 - [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
 - [Autorização e montagem de rotas](middleware-montagem-e-autorizacao.md) — testar a composição real do roteador; uma guarda isolada pode passar e não proteger o caminho montado.
+- [Kit de insumos e preço de teste](kit-insumos-preco-teste.md) — kit por via herdado no procedimento; x4 + insumos ao custo; 31 substâncias sem oferta não recebem preço inventado.
