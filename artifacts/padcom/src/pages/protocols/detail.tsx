@@ -323,11 +323,16 @@ export default function ProtocolDetail() {
                           throw new Error(body?.details || body?.error || "Erro ao emitir protocolo");
                         }
                         if (body?.emailSent === false) {
+                          const missingEmail = body?.emailError === "Cliente sem e-mail cadastrado.";
                           toast({
-                            title: body?.driveUploaded
+                            title: missingEmail
+                              ? "E-mail não enviado — falta cadastrar o endereço"
+                              : body?.driveUploaded
                               ? "Protocolo salvo no Drive; e-mail não confirmado"
                               : "Entrega incompleta; Drive e e-mail não confirmados",
-                            description: `${body?.emailError || "Não foi possível confirmar o envio. Verifique o histórico antes de reenviar."}${body?.rasFapGenerated === false ? " O RASP FAP também não foi gerado." : ""}`,
+                            description: `${missingEmail
+                              ? `Cadastre o e-mail no cadastro do cliente para permitir o envio do protocolo.${body?.driveUploaded ? " Protocolo salvo no Drive." : " O arquivo no Drive também não foi confirmado."}`
+                              : body?.emailError || "Não foi possível confirmar o envio. Verifique o histórico antes de reenviar."}${body?.rasFapGenerated === false ? " O RASP FAP também não foi gerado." : ""}`,
                             variant: "warning",
                             duration: 8000,
                           } as any);
