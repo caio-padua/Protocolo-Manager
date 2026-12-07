@@ -8,7 +8,6 @@
 - [Homologação com participantes presentes](homologacao-presenca-dr-caio.md) — Dr. Caio ao lado do participante = identidade validada; não repetir confirmação.
 - **Fotos** — [upload e histórico](foto-upload-historico.md) · [nome no Drive](drive-foto-nomenclatura.md) · [arquivo vazio](multer-zero-bytes.md).
 - [Previa de link — padrao Receituario](previa-link-padrao-receituario.md) — cartao aprovado; ler skill-layout-paxter/references/previa-de-link.md; nome novo + ?v=N; og:image URL absoluta.
-- [CORS Replit e prévia local](cors-replit-domains-env-doc.md) — Unir domínios oficiais; a origem `127.0.0.1` só entra na lista durante desenvolvimento.
 - [Drive: watcher e importação](drive-watcher-index.md) · [escopo de proteções por rota](drive-watcher-guard-global.md) — identidade e reprocessamento; cada sub-roteador limita a proteção aos próprios caminhos.
 - [Filtros nulos em SQL drizzle — fragmentos condicionais](sql-null-int-filter.md) — ${null}::int explode no Postgres; usar frag condicional: `faseMin !== null ? sql\`AND col >= ${faseMin}\` : sql\`\`
 - **AI Central e implantação PADAXOR** — [guard e gateway](ai-central-guard.md) · [quatro ondas](deploy-ondas-status.md) — acesso CEO/clone; worker separado; configuração por ambiente.

@@ -14,3 +14,5 @@ description: Índice de decisões sobre operações, homologação, comunicaçã
 - [WhatsApp por Evolution](evolution-whatsapp-qr.md) — conta empresarial legada preservada; contas novas isoladas por clínica/chave e autoria não presumida.
 - [WhatsApp: segurança de entrada](whatsapp-seguranca-entrada.md) — prova de posse, vínculo único e preservação dos limites da homologação.
 - [Redes sociais cliente/profissional](redes-sociais-submenu.md) — aba própria; Instagram do cliente fica na coluna; demais na tabela redes_sociais.
+- [CORS Replit e prévia local](cors-replit-domains-env-doc.md) — Unir domínios oficiais; `127.0.0.1` só em desenvolvimento.
+- [Verificação de alertas Slack](slack-validacao-alertas.md) — histórico converte emoji Unicode em `:warning:`; confirmar texto e link, não só HTTP 200.
