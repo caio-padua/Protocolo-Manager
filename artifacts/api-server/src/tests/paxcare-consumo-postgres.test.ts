@@ -1,8 +1,7 @@
 /** Somente PostgreSQL descartável, contratos/clientes sintéticos e nenhum provedor financeiro. */
 import {afterAll,beforeAll,describe,expect,it} from "vitest";
 import {iniciarPgDescartavel} from "./helpers/pg-descartavel";
-const pg=iniciarPgDescartavel();
-process.env.DATABASE_URL=pg.url;
+let pg:ReturnType<typeof iniciarPgDescartavel>|undefined;
 let pool:any;
 let servico:typeof import("../lib/paxcare-planos");
 let id=2000;
@@ -10,13 +9,15 @@ const base={id:1,nome:"PLANO SINTÉTICO",descricao:null,status:"ativo",gratuito:
   franquia_qtd:3,franquia_unidade:"evento",franquia_periodo:"mensal",preco_excedente_centavos:100,
   desconto_excedente_pct:"20.00",beneficios:[],termo_aceite:"TERMO SINTÉTICO"};
 beforeAll(async()=>{
+  pg=iniciarPgDescartavel();
+  process.env.DATABASE_URL=pg.url;
   pool=(await import("@workspace/db")).pool;
   servico=await import("../lib/paxcare-planos");
   await pool.query(`CREATE TABLE clients(id integer primary key,name text,empresa_id integer)`);
   await servico.ensurePaxcarePlanosTables();
   await pool.query(`INSERT INTO paxcare_planos(id,nome) VALUES(1,'SINTÉTICO')`);
-});
-afterAll(async()=>{await pool?.end();pg.parar();});
+},60_000);
+afterAll(async()=>{await pool?.end();pg?.parar();});
 async function assinatura(p:unknown=base,empresa=5){
   const cliente=++id;
   await pool.query(`INSERT INTO clients VALUES($1,'CLIENTE SINTÉTICO',$2)`,[cliente,empresa]);
@@ -40,6 +41,13 @@ describe("persistência segura do consumo",()=>{
     expect(r.filter(x=>x.ok&&!x.repetido)).toHaveLength(1);
     expect(r.filter(x=>x.ok&&x.repetido)).toHaveLength(9);
     expect(await total(a.assinatura)).toMatchObject({n:1,qtd:1,dentro:1,valor:0});
+  });
+  it("quantidades diferentes com a mesma chave geram conflito mesmo concorrentes",async()=>{
+    const a=await assinatura();
+    const rs=await Promise.all([1,2].map(q=>servico.registrarConsumo(a.cliente,q,"MESMA-COM-VALORES-DIFERENTES")));
+    expect(rs.filter(r=>r.ok&&!r.repetido)).toHaveLength(1);
+    expect(rs.filter(r=>!r.ok&&r.motivo==="CHAVE_CONFLITANTE")).toHaveLength(1);
+    expect((await total(a.assinatura)).n).toBe(1);
   });
   it("mistura entradas válidas e inválidas sem registrar as inválidas",async()=>{
     const a=await assinatura();
@@ -68,7 +76,8 @@ describe("persistência segura do consumo",()=>{
     const original=(await pool.query(`SELECT plano_snapshot FROM paxcare_assinaturas WHERE id=$1`,[a.assinatura])).rows[0].plano_snapshot;
     expect(await servico.registrarConsumo(a.cliente,5,"SEM-FRANQUIA")).toMatchObject({ok:true,dentro:5,excedente:0,valorCentavos:null});
     await pool.query(`UPDATE paxcare_planos SET preco_centavos=999 WHERE id=1`);
-    expect(await servico.registrarConsumo(a.cliente,1,"SEM-FRANQUIA")).toMatchObject({ok:true,repetido:true,dentro:5});
+    expect(await servico.registrarConsumo(a.cliente,5,"SEM-FRANQUIA")).toMatchObject({ok:true,repetido:true,dentro:5});
+    expect(await servico.registrarConsumo(a.cliente,1,"SEM-FRANQUIA")).toEqual({ok:false,motivo:"CHAVE_CONFLITANTE"});
     expect((await total(a.assinatura)).qtd).toBe(5);
     const atual=(await pool.query(`SELECT plano_snapshot,cobranca_status FROM paxcare_assinaturas WHERE id=$1`,[a.assinatura])).rows[0];
     expect(atual.plano_snapshot).toEqual(original);
@@ -86,6 +95,27 @@ describe("persistência segura do consumo",()=>{
     await Promise.all([servico.registrarConsumo(a.cliente,4,"IGUAL"),servico.registrarConsumo(b.cliente,1,"IGUAL")]);
     expect(await total(a.assinatura)).toMatchObject({qtd:4,dentro:3,excedente:1,valor:80});
     expect(await total(b.assinatura)).toMatchObject({qtd:1,dentro:1,excedente:0,valor:0});
+  });
+  it("não registra consumo se o cancelamento obteve a trava primeiro",async()=>{
+    const a=await assinatura();
+    const cx=await pool.connect();
+    try {
+      await cx.query("BEGIN");
+      await cx.query("UPDATE paxcare_assinaturas SET status='cancelada',cancelado_em=NOW() WHERE id=$1",[a.assinatura]);
+      const aguardando=servico.registrarConsumo(a.cliente,1,"APOS-CANCELAMENTO");
+      const fim=Date.now()+5000;
+      let bloqueada=false;
+      while(Date.now()<fim){
+        const r=await pool.query(`SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid()
+          AND wait_event_type='Lock' AND query ILIKE '%paxcare_assinaturas%' AND query ILIKE '%FOR UPDATE%'`);
+        if(r.rows.length){bloqueada=true;break;}
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      expect(bloqueada).toBe(true);
+      await cx.query("COMMIT");
+      expect(await aguardando).toEqual({ok:false,motivo:"SEM_ASSINATURA"});
+      expect((await total(a.assinatura)).n).toBe(0);
+    } finally { await cx.query("ROLLBACK").catch(()=>{}); cx.release(); }
   });
   it.each([{dentro:2,valor:null},{dentro:1,valor:100}])
     ("recusa inconsistência do registro histórico sem comparar com a nova quantidade: %j",async legado=>{

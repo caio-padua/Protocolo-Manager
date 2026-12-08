@@ -86,6 +86,7 @@ export function garantirCatalogo(): Promise<void> {
     `);
     await pool.query(`ALTER TABLE cat_contratos ADD COLUMN IF NOT EXISTS valor_periodo_centavos BIGINT NOT NULL DEFAULT 0`);
     await aplicarProposta();
+    await aplicarRascunhosCamCredits();
   })().catch((e) => { _pronto = null; throw e; });
   return _pronto;
 }
@@ -96,6 +97,21 @@ export function garantirCatalogo(): Promise<void> {
 const BASE = ["agenda", "pacientes", "cockpit", "prescricao_protocolo_basico", "documentos", "area_cliente"];
 const OPERACAO = [...BASE, "protocolos_avancados", "aplicacoes_rasp", "estoque", "orcamento_crm"];
 const AUTOMACAO = [...OPERACAO, "financeiro_avancado", "exames", "indicadores"];
+
+const RASCUNHOS_CAM = [
+  { codigo: "CAM.TEXT", nome: "CAM Texto", mensal: 9700, implantacao: 19700 },
+  { codigo: "CAM.VOICE", nome: "CAM Voice", mensal: 19700, implantacao: 49700 },
+  { codigo: "CAM.VOICE.PLUS", nome: "CAM Voice Plus", mensal: 39700, implantacao: 99700 },
+];
+const EVENTOS_CAM = [
+  ["STT.SECONDS", "Transcrição", "segundo"],
+  ["TTS.CHARS", "Síntese de voz", "caractere"],
+  ["LLM.INPUT_TOKENS", "Entrada de inteligência artificial", "token"],
+  ["LLM.OUTPUT_TOKENS", "Saída de inteligência artificial", "token"],
+  ["PROSODY.SECONDS", "Análise de voz", "segundo"],
+  ["CHANNEL.MESSAGE", "Mensagem de canal", "mensagem"],
+  ["DOCUMENT.PROCESS", "Processamento de documento", "documento"],
+] as const;
 
 const PLANOS = [
   { codigo: "nucleo", nome: "Núcleo", descricao: "Agenda, pacientes, Cockpit, prescrição e protocolo básico, documentos e Área do Cliente.", preco: 49700, desc: 10, comp: 0, presc: 2, un: 1, mods: BASE, franq: 0,
@@ -263,6 +279,43 @@ export const TIPO_DO_CODIGO: Record<string, TipoEvento> = {
   msg_recebida: "recebida", msg_enviada: "enviada", msg_solucionada: "solucionada", msg_tempo: "tempo",
 };
 
+/** Semeia somente propostas inativas no catálogo já existente, sem tocar saldos. */
+export async function aplicarRascunhosCamCredits(): Promise<void> {
+  if (process.env.NODE_ENV === "production") throw new Error("Catálogo de homologação bloqueado em produção.");
+  await txn(async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(7790041)");
+    const marker = await c.query(`SELECT 1 FROM cat_config WHERE chave='cam_credits_rascunhos_iniciais'`);
+    if (marker.rows.length) return;
+    for (const p of RASCUNHOS_CAM) {
+      for (const item of [
+        { codigo: p.codigo, nome: p.nome, preco: p.mensal, tipo: "modulo", unidade: "mês", recorrencia: "mensal" },
+        { codigo: `${p.codigo}.IMPLANTACAO`, nome: `Implantação ${p.nome}`, preco: p.implantacao, tipo: "servico", unidade: "implantação", recorrencia: "unico" },
+      ]) {
+        await c.query(
+          `INSERT INTO cat_itens (tipo,codigo,nome,preco_centavos,unidade,recorrencia,disponibilidade,status,observacao,proposta_ref,proposta_data,atualizado_por)
+           VALUES ($1,$2,$3,$4,$5,$6,'cadastrado_nao_integrado','rascunho','Proposta não aprovada; sem contratação ou cobrança.','Proposta do responsável','2026-12-07','rascunho CAM')
+           ON CONFLICT (codigo) DO NOTHING`,
+          [item.tipo, item.codigo, item.nome, item.preco, item.unidade, item.recorrencia]);
+      }
+    }
+    await c.query(
+      `INSERT INTO cat_itens (tipo,codigo,nome,preco_centavos,unidade,recorrencia,disponibilidade,status,observacao,proposta_ref,proposta_data,atualizado_por)
+       VALUES ('servico','PAXCARE.CREDITS','PAXCARE Credits',NULL,'crédito','avulso','cadastrado_nao_integrado','rascunho',
+         'Produto do cliente; não é carteira da clínica. Sem preço ou cobrança ativados.','Proposta do responsável','2026-12-07','rascunho CAM')
+       ON CONFLICT (codigo) DO NOTHING`);
+    for (const [codigo, nome, unidade] of EVENTOS_CAM) {
+      await c.query(
+        `INSERT INTO cat_tarifas (codigo,versao,grupo,nome_evento,unidade,preco_centavos,moeda,disponibilidade,ativo,observacao,proposta_ref,proposta_data,criado_por)
+         SELECT $1,1,'cam',$2,$3,NULL,'BRL','cadastrado_nao_integrado',false,
+           'Tarifa não aprovada nem integrada.','Proposta do responsável','2026-12-07','rascunho CAM'
+         WHERE NOT EXISTS (SELECT 1 FROM cat_tarifas WHERE codigo=$1)`,
+        [codigo, nome, unidade]);
+    }
+    await c.query(`INSERT INTO cat_config (chave,valor,atualizado_por)
+      VALUES ('cam_credits_rascunhos_iniciais','true'::jsonb,'sistema') ON CONFLICT (chave) DO NOTHING`);
+  });
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Leitura
 // ─────────────────────────────────────────────────────────────────────────────
@@ -292,7 +345,7 @@ export async function lerCatalogo() {
     pool.query(`SELECT * FROM cat_itens ORDER BY tipo, ordem, id`),
     pool.query(`SELECT DISTINCT ON (codigo) * FROM cat_tarifas ORDER BY codigo, versao DESC`),
     pool.query(`SELECT * FROM cat_custos ORDER BY id`),
-    pool.query(`SELECT chave, valor FROM cat_config WHERE chave <> 'proposta_inicial_aplicada' AND chave <> 'tarifas_motor_espelhadas'`),
+    pool.query(`SELECT chave, valor FROM cat_config WHERE chave NOT IN ('proposta_inicial_aplicada','tarifas_motor_espelhadas','cam_credits_rascunhos_iniciais')`),
   ]);
   const planos = pl.rows.map((p) => ({ ...p, preco_mensal_centavos: Number(p.preco_mensal_centavos), franquia_texto_centavos: Number(p.franquia_texto_centavos),
     desconto_anual_pct: Number(p.desconto_anual_pct), financeiro: financeiroDoPlano({ ...p, preco_mensal_centavos: Number(p.preco_mensal_centavos), desconto_anual_pct: Number(p.desconto_anual_pct) }) }));
@@ -337,6 +390,20 @@ const CAMPOS_PLANO: Record<string, string> = {
 const CAMPOS_ITEM: Record<string, string> = { nome: "text", descricao: "text", preco_centavos: "int", unidade: "text", recorrencia: "text", disponibilidade: "text", escopo: "text", observacao: "text", status: "text" };
 const CAMPOS_CUSTO: Record<string, string> = { custo_referencia: "num", custo_referencia_saida: "num", fonte: "text", fonte_data: "date", fonte_oficial: "bool", custo_efetivo: "num", limite_clinica: "text", observacao: "text", moeda: "text", unidade: "text", servico: "text", provedor: "text" };
 
+const PRODUTOS_CAM_CREDITS = new Set(["CAM.TEXT", "CAM.VOICE", "CAM.VOICE.PLUS", "PAXCARE.CREDITS"]);
+const codigoProdutoEspecial = (codigo: string) => codigo.trim().toUpperCase().replaceAll("_", ".");
+const itemEspecial = (codigo: string) => {
+  const normalizado = codigoProdutoEspecial(codigo);
+  return PRODUTOS_CAM_CREDITS.has(normalizado) || PRODUTOS_CAM_CREDITS.has(normalizado.replace(/\.IMPLANTACAO$/, ""));
+};
+const contemItemEspecial = (valor: unknown): boolean => {
+  if (typeof valor === "string") return itemEspecial(valor);
+  if (Array.isArray(valor)) return valor.some(contemItemEspecial);
+  if (valor && typeof valor === "object")
+    return Object.entries(valor).some(([chave, conteudo]) => itemEspecial(chave) || contemItemEspecial(conteudo));
+  return false;
+};
+
 function validar(campos: Record<string, string>, body: Record<string, unknown>) {
   const sets: string[] = []; const vals: unknown[] = [];
   for (const [k, tipo] of Object.entries(campos)) {
@@ -367,6 +434,8 @@ export async function editarPlano(codigo: string, body: Record<string, unknown>,
   await garantirCatalogo();
   const { sets, vals } = validar(CAMPOS_PLANO, body);
   if (body.status !== undefined && !["rascunho", "proposta", "ativo", "inativo"].includes(String(body.status))) throw new RangeError("status do plano inválido");
+  if (body.status === "ativo" && PRODUTOS_CAM_CREDITS.has(codigoProdutoEspecial(codigo)))
+    throw new RangeError("Produto ainda sem fluxo de aprovação e contratação habilitado.");
   if (body.ambiente !== undefined && body.ambiente !== "homologacao") throw new RangeError("planos desta entrega ficam em homologação");
   if (body.desconto_anual_pct !== undefined && Number(body.desconto_anual_pct) > 100) throw new RangeError("desconto anual não pode exceder 100%");
   return txn(async (c) => {
@@ -381,8 +450,12 @@ export async function editarPlano(codigo: string, body: Record<string, unknown>,
 
 export async function criarPlano(body: Record<string, unknown>, por: string) {
   await garantirCatalogo();
-  const codigo = String(body.codigo ?? "").trim().toLowerCase();
-  if (!/^[a-z0-9_]{2,40}$/.test(codigo)) throw new RangeError("código: letras minúsculas, números e _");
+  const informado = String(body.codigo ?? "").trim();
+  const canonico = informado.toUpperCase();
+  const codigo = PRODUTOS_CAM_CREDITS.has(canonico) ? canonico : informado.toLowerCase();
+  if (!PRODUTOS_CAM_CREDITS.has(codigo) && !/^[a-z0-9_]{2,40}$/.test(codigo)) throw new RangeError("código: letras minúsculas, números e _");
+  if (body.status === "ativo" && PRODUTOS_CAM_CREDITS.has(codigoProdutoEspecial(codigo)))
+    throw new RangeError("Produto ainda sem fluxo de aprovação e contratação habilitado.");
   if (typeof body.nome !== "string" || !body.nome.trim()) throw new RangeError("nome obrigatório");
   await pool.query(`INSERT INTO cat_planos (codigo, nome, preco_mensal_centavos, ambiente, status, atualizado_por) VALUES ($1,$2,0,'homologacao','rascunho',$3)`, [codigo, body.nome.trim(), por]);
   const { codigo: _c, ...resto } = body; void _c;
@@ -392,6 +465,10 @@ export async function criarPlano(body: Record<string, unknown>, por: string) {
 export async function editarItem(codigo: string, body: Record<string, unknown>, por: string) {
   await garantirCatalogo();
   const { sets, vals } = validar(CAMPOS_ITEM, body);
+  if (itemEspecial(codigo)
+      && ((body.status !== undefined && !["rascunho", "proposta", "inativo"].includes(String(body.status)))
+      || (body.disponibilidade !== undefined && body.disponibilidade !== "cadastrado_nao_integrado")))
+    throw new RangeError("Produto ainda sem fluxo de aprovação e contratação habilitado.");
   return txn(async (c) => {
     const ant = (await c.query(`SELECT * FROM cat_itens WHERE codigo = $1 FOR UPDATE`, [codigo])).rows[0];
     if (!ant) throw new RangeError("item inexistente");
@@ -425,6 +502,10 @@ export async function editarTarifa(codigo: string, body: Record<string, unknown>
     if (preco !== null && !(typeof preco === "number" && Number.isSafeInteger(preco) && preco >= 0)) throw new RangeError("preco_centavos: inteiro não negativo");
     const ativo = pick<boolean>("ativo", ant.ativo);
     if (typeof ativo !== "boolean") throw new RangeError("ativo: verdadeiro/falso");
+    if (ativo && EVENTOS_CAM.some(([id]) => id === codigo)) throw new RangeError("Tarifa CAM ainda sem aprovação e integração.");
+    if (EVENTOS_CAM.some(([id]) => id === codigo)
+        && "disponibilidade" in body && body.disponibilidade !== "cadastrado_nao_integrado")
+      throw new RangeError("Tarifa CAM ainda sem aprovação e integração.");
     if (ativo && process.env.NODE_ENV === "production") throw new RangeError("ativação de tarifa está bloqueada em produção");
     const unidade = pick<string>("unidade", ant.unidade);
     const regraCobranca = pick<string | null>("regra_cobranca", ant.regra_cobranca);
@@ -451,7 +532,7 @@ export async function editarTarifa(codigo: string, body: Record<string, unknown>
 
 export async function editarConfig(chave: string, valor: unknown, por: string) {
   await garantirCatalogo();
-  if (["proposta_inicial_aplicada", "tarifas_motor_espelhadas"].includes(chave)) throw new RangeError("chave reservada");
+  if (["proposta_inicial_aplicada", "tarifas_motor_espelhadas", "cam_credits_rascunhos_iniciais"].includes(chave)) throw new RangeError("chave reservada");
   if (valor === undefined) throw new RangeError("valor obrigatório");
   const percentual = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
   const cambioValido = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v) && v > 0);
@@ -522,6 +603,11 @@ export async function analiseMargem() {
 // Contratos (piloto): congelam o plano aplicado
 // ─────────────────────────────────────────────────────────────────────────────
 export async function criarContrato(p: { empresaId: number; planoCodigo: string; rotulo: string; condicao?: "mensal" | "anual_antecipado"; por: string; ambiente?: string }) {
+  // O contrato genérico de piloto aceita propostas antigas sem aprovação.
+  // Estes produtos ainda não têm fluxo próprio de aprovação/aceite integrado:
+  // nunca converter seus rascunhos em contrato por essa rota legada.
+  if (PRODUTOS_CAM_CREDITS.has(codigoProdutoEspecial(p.planoCodigo)))
+    throw new RangeError("Produto ainda sem fluxo de aprovação e contratação habilitado.");
   await garantirCatalogo();
   if ((p.ambiente ?? AMBIENTE_PADRAO) !== "homologacao") throw new RangeError("somente homologação nesta implementação");
   if (!Number.isSafeInteger(p.empresaId) || p.empresaId < 1) throw new RangeError("clínica inválida");
@@ -533,6 +619,10 @@ export async function criarContrato(p: { empresaId: number; planoCodigo: string;
     if (!empresa) throw new RangeError("clínica inexistente");
     const pl = (await c.query(`SELECT * FROM cat_planos WHERE codigo = $1`, [p.planoCodigo])).rows[0];
     if (!pl) throw new RangeError("plano inexistente");
+    if (contemItemEspecial(pl.modulos)) throw new RangeError("Produto ainda sem fluxo de aprovação e contratação habilitado.");
+    // Propostas legadas já são utilizadas na homologação; rascunhos e planos
+    // inativos não podem virar contratos. Estado desconhecido também recusa.
+    if (pl.status !== "proposta" && pl.status !== "ativo") throw new RangeError("Plano não disponível para contratação.");
     const vig = (await c.query(`SELECT id FROM cat_contratos WHERE empresa_id = $1 AND status IN ('piloto','ativo')`, [p.empresaId])).rows[0];
     if (vig) throw new RangeError("a clínica já tem contrato vigente; encerre-o antes");
     const cfg = (await c.query(`SELECT chave, valor FROM cat_config WHERE chave IN ('juros_padrao_pct','multa_padrao_pct')`)).rows;

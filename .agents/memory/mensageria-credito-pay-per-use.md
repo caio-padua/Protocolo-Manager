@@ -29,6 +29,13 @@ Confirmar o pagamento e retomar o atendimento são etapas recuperáveis separada
 
 **How to apply:** a reentrega válida da mesma confirmação tenta a recuperação, sem repetir crédito ou consumo; a retomada exige procedência da própria clínica e ambiente.
 
+## Custo fracionário dos fornecedores
+Conservar as frações de custo até a agregação; aplicar o mínimo faturável do fornecedor conforme a tarifa vigente, sem arredondar cada chamada para centavos.
+
+**Why:** arredondar cada chamada de baixo custo distorce o custo total e a margem; custo do fornecedor não é a tarifa cobrada ao cliente.
+
+**How to apply:** na mensageria por voz ou inteligência artificial, registrar precisão suficiente e conciliar com a cobrança real do fornecedor; custo desconhecido ou incerto não é zero.
+
 **Asaas produção recusa cobrança abaixo de R$ 5,00** (inclusive centavos/PIX). Teto autorizado pelo titular para testes reais é R$ 1,00: logo teste real em produção é inviável; só sandbox. Nunca subir o teto sem ordem.
 
 **Conciliação Asaas**: cobranças do Concierge ficam em scheduling_requests, não em payments; ler as duas fontes. Webhook de produção do Asaas foi achado apontando ao domínio de desenvolvimento, desabilitado/interrompido e sem authToken: eventos de pagamento não chegam; religar pode reentregar eventos antigos, então só com ordem do titular.

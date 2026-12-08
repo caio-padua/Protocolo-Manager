@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { verifyPatientToken } from "../lib/portal-token";
 import { requireCollaborator } from "./collaborator.js";
 import { isPlatformOwner } from "../lib/clinical-access.js";
-import { hashOferta, pendenciasParaAtivar, periodoRef, type Plano } from "../lib/paxcare-planos.js";
+import { calcularConsumo, hashOferta, pendenciasParaAtivar, periodoRef, type Plano } from "../lib/paxcare-planos.js";
 
 /**
  * PAXCARE planos B2C. Catalogo = so o titular da plataforma; contratacao = so o paciente autenticado
@@ -56,8 +56,100 @@ const view = (p: Plano & Record<string, unknown>) => ({
 
 // ------------------------- ADMINISTRADOR (catalogo) ---------------------------
 router.get("/paxcare/planos", requireCollaborator, exigeDono, async (_req, res): Promise<void> => {
-  const r = await db.execute(sql`SELECT * FROM paxcare_planos ORDER BY id`);
-  res.json((r.rows as unknown as Plano[]).map((p) => view(p as never)));
+  const r = await db.execute(sql`
+    WITH contagem AS (
+      SELECT plano_id, ambiente, status, COUNT(*)::int AS quantidade
+      FROM paxcare_assinaturas GROUP BY plano_id, ambiente, status
+    ), resumo AS (
+      SELECT plano_id, jsonb_agg(jsonb_build_object('ambiente', ambiente, 'status', status, 'quantidade', quantidade)
+        ORDER BY ambiente, status) AS itens
+      FROM contagem GROUP BY plano_id
+    )
+    SELECT p.*, COALESCE(r.itens, '[]'::jsonb) AS assinaturas_resumo
+    FROM paxcare_planos p LEFT JOIN resumo r ON r.plano_id=p.id ORDER BY p.id
+  `);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json((r.rows as unknown as (Plano & { assinaturas_resumo: unknown })[])
+    .map((p) => ({ ...view(p as never), assinaturasPorAmbiente: p.assinaturas_resumo })));
+});
+
+const Simulacao = z.object({
+  periodo: Per,
+  unidade: z.string().trim().min(1).max(60),
+  quantidade: z.number().int().min(0).max(1_000_000),
+  precoReferenciaCentavos: z.number().int().min(0).max(100_000_000).nullable(),
+}).strict();
+
+const ConsultaAssinaturas = z.object({
+  ambiente: z.enum(["teste", "real"]),
+  pagina: z.coerce.number().int().min(1).max(10_000),
+}).strict();
+
+router.get("/paxcare/assinaturas", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  const parsed = ConsultaAssinaturas.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Informe o ambiente e uma página válida." }); return; }
+  const { ambiente, pagina } = parsed.data;
+  const limite = 20;
+  const r = await db.execute(sql`
+    SELECT a.id, c.name AS cliente, a.plano_snapshot->>'nome' AS plano_aceito, a.status, a.ambiente,
+      a.aceite_em, a.cobranca_status
+    FROM paxcare_assinaturas a
+    JOIN clients c ON c.id=a.client_id
+    WHERE a.ambiente=${ambiente}
+    ORDER BY a.id DESC LIMIT ${limite + 1} OFFSET ${(pagina - 1) * limite}
+  `);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ ambiente, pagina, temProxima: r.rows.length > limite, assinaturas: r.rows.slice(0, limite) });
+});
+
+router.get("/paxcare/consumo-resumo", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  const parsed = ConsultaAssinaturas.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Informe o ambiente e uma página válida." }); return; }
+  const { ambiente, pagina } = parsed.data;
+  const limite = 20;
+  const r = await db.execute(sql`
+    SELECT a.plano_id, c.periodo_ref AS periodo, a.plano_snapshot->>'nome' AS plano,
+      NULLIF(BTRIM(a.plano_snapshot->>'franquia_unidade'), '') AS unidade, SUM(c.qtd)::text AS quantidade
+    FROM paxcare_consumo c JOIN paxcare_assinaturas a ON a.id=c.assinatura_id
+    WHERE a.ambiente=${ambiente}
+    GROUP BY a.plano_id, c.periodo_ref, a.plano_snapshot->>'nome',
+      NULLIF(BTRIM(a.plano_snapshot->>'franquia_unidade'), ''),
+      CASE WHEN NULLIF(BTRIM(a.plano_snapshot->>'franquia_unidade'), '') IS NULL THEN a.id END
+    ORDER BY MAX(c.criado_em) DESC, c.periodo_ref DESC, a.plano_id, a.plano_snapshot->>'nome',
+      NULLIF(BTRIM(a.plano_snapshot->>'franquia_unidade'), ''),
+      CASE WHEN NULLIF(BTRIM(a.plano_snapshot->>'franquia_unidade'), '') IS NULL THEN a.id END
+    LIMIT ${limite + 1} OFFSET ${(pagina - 1) * limite}
+  `);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ ambiente, pagina, temProxima: r.rows.length > limite, consumo: r.rows.slice(0, limite) });
+});
+
+// Simulação isolada: somente leitura; não contrata, reserva, cobra ou registra consumo.
+router.post("/paxcare/planos/simular", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  const parsed = Simulacao.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Parâmetros de simulação inválidos." }); return; }
+  const { periodo, unidade, quantidade, precoReferenciaCentavos } = parsed.data;
+  const r = await db.execute(sql`SELECT * FROM paxcare_planos WHERE status='ativo' ORDER BY id`);
+  const referencia = precoReferenciaCentavos === null ? null : quantidade * precoReferenciaCentavos;
+  const planos = (r.rows as unknown as Plano[]).map(p => {
+    const indisponivel = (motivo: string) => ({ id: p.id, nome: p.nome, disponivel: false, motivo });
+    if (!p.gratuito && (p.preco_centavos === null || p.periodicidade !== periodo))
+      return indisponivel("Preço ou periodicidade incompatível.");
+    if (p.franquia_qtd === null || !p.franquia_unidade || !p.franquia_periodo)
+      return indisponivel("Franquia, unidade ou período não informado.");
+    if (p.franquia_unidade !== unidade || p.franquia_periodo !== periodo)
+      return indisponivel("Unidade ou período da franquia diferente.");
+    const calculo = quantidade === 0 ? { ok: true as const, dentro: 0, excedente: 0, valorCentavos: null } : calcularConsumo(p, 0, quantidade);
+    if (!calculo.ok) return indisponivel(calculo.motivo === "SEM_EXCEDENTE_PRECIFICADO" ? "Excedente sem preço cadastrado." : "Dados ou valor fora dos limites.");
+    const assinatura = p.gratuito ? 0 : p.preco_centavos!;
+    const excedente = calculo.valorCentavos ?? 0;
+    const total = assinatura + excedente;
+    return { id: p.id, nome: p.nome, disponivel: true, dentroFranquia: calculo.dentro, unidadesExcedentes: calculo.excedente,
+      assinaturaCentavos: assinatura, excedenteCentavos: excedente, totalCentavos: total,
+      economiaHipoteticaCentavos: referencia === null ? null : referencia - total };
+  });
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ periodo, unidade, quantidade, referenciaCentavos: referencia, planos });
 });
 
 router.post("/paxcare/planos", requireCollaborator, exigeDono, async (req, res): Promise<void> => {

@@ -24,6 +24,31 @@ beforeAll(async () => {
 afterAll(async () => { try { await pool?.end(); } catch { /* ignora */ } pg.parar(); });
 
 describe("proposta persistida e cálculos", () => {
+  it("cadastra os valores CAM como rascunhos e os eventos sem tarifas ativas", async () => {
+    const itens = (await pool.query(`SELECT codigo,preco_centavos,status,disponibilidade FROM cat_itens
+      WHERE codigo LIKE 'CAM.%' OR codigo='PAXCARE.CREDITS' ORDER BY codigo`)).rows;
+    expect(itens.map((r) => [r.codigo, r.preco_centavos === null ? null : Number(r.preco_centavos)])).toEqual([
+      ["CAM.TEXT", 9700], ["CAM.TEXT.IMPLANTACAO", 19700],
+      ["CAM.VOICE", 19700], ["CAM.VOICE.IMPLANTACAO", 49700],
+      ["CAM.VOICE.PLUS", 39700], ["CAM.VOICE.PLUS.IMPLANTACAO", 99700],
+      ["PAXCARE.CREDITS", null],
+    ]);
+    expect(itens.every(r => r.status === "rascunho" && r.disponibilidade === "cadastrado_nao_integrado")).toBe(true);
+    const tarifas = (await pool.query(`SELECT codigo,ativo,preco_centavos FROM cat_tarifas WHERE grupo='cam'`)).rows;
+    expect(tarifas).toHaveLength(7);
+    expect(tarifas.every(r => r.ativo === false && r.preco_centavos === null)).toBe(true);
+  });
+  it("impede ativar os rascunhos e preserva a edição ao repetir a carga", async () => {
+    await expect(catalogo.editarItem("CAM.TEXT", { status: "ativo" }, "teste-isolado")).rejects.toThrow(/sem fluxo de aprovação/i);
+    await expect(catalogo.editarItem("CAM.TEXT.IMPLANTACAO", { disponibilidade: "disponivel" }, "teste-isolado")).rejects.toThrow(/sem fluxo de aprovação/i);
+    await expect(catalogo.editarTarifa("STT.SECONDS", { ativo: true, preco_centavos: 1 }, "teste-isolado")).rejects.toThrow(/sem aprovação/i);
+    await expect(catalogo.editarTarifa("STT.SECONDS", { disponibilidade: "integrado" }, "teste-isolado")).rejects.toThrow(/sem aprovação/i);
+    await expect(catalogo.editarConfig("cam_credits_rascunhos_iniciais", false, "teste-isolado")).rejects.toThrow(/reservada/i);
+    expect((await catalogo.lerCatalogo()).config).not.toHaveProperty("cam_credits_rascunhos_iniciais");
+    await catalogo.editarItem("CAM.TEXT", { preco_centavos: 9800 }, "teste-isolado");
+    await catalogo.aplicarRascunhosCamCredits();
+    expect(Number((await pool.query(`SELECT preco_centavos FROM cat_itens WHERE codigo='CAM.TEXT'`)).rows[0].preco_centavos)).toBe(9800);
+  });
   it("semeia os quatro planos e calcula valores anuais sem arredondamento oculto", async () => {
     const c = await catalogo.lerCatalogo();
     expect(c.planos.map((p) => p.codigo)).toEqual(["nucleo", "operacao", "automacao", "full"]);
@@ -119,5 +144,47 @@ describe("preço congelado no evento e franquia mensal", () => {
       .rejects.toThrow(/clínica inexistente/i);
     await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: "nucleo", rotulo: "não deve criar", condicao: "desconhecida" as never, por: "teste-isolado" }))
       .rejects.toThrow(/condição de pagamento inválida/i);
+  });
+  it("não converte os produtos CAM e Credits em contratos genéricos antes da aprovação", async () => {
+    for (const codigo of ["CAM.TEXT", "CAM.VOICE", "CAM.VOICE.PLUS", "PAXCARE.CREDITS"]) {
+      await expect(catalogo.criarPlano({ codigo, nome: "Oferta sintética", status: "ativo" }, "teste-isolado"))
+        .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+      expect((await pool.query(`SELECT codigo FROM cat_planos WHERE codigo=$1`, [codigo])).rows).toHaveLength(0);
+      const plano = await catalogo.criarPlano({ codigo, nome: "Oferta sintética" }, "teste-isolado");
+      expect(plano).toMatchObject({ codigo, status: "rascunho" });
+      await expect(catalogo.editarPlano(codigo, { status: "ativo" }, "teste-isolado"))
+        .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+      // Defesa em profundidade mesmo se um registro for alterado fora do serviço.
+      await pool.query(`UPDATE cat_planos SET status='ativo' WHERE codigo=$1`, [codigo]);
+      await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: codigo, rotulo: "não deve criar", por: "teste-isolado" }))
+        .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+    }
+    const contratos = await pool.query(`SELECT plano_codigo FROM cat_contratos WHERE plano_codigo = ANY($1::text[])`,
+      [["CAM.TEXT", "CAM.VOICE", "CAM.VOICE.PLUS", "PAXCARE.CREDITS"]]);
+    expect(contratos.rows).toHaveLength(0);
+  });
+  it("também bloqueia as variantes aceitas pelo cadastro atual", async () => {
+    for (const codigo of ["cam_text", "cam_voice", "cam_voice_plus", "paxcare_credits"]) {
+      await catalogo.criarPlano({ codigo, nome: "Oferta sintética" }, "teste-isolado");
+      await expect(catalogo.editarPlano(codigo, { status: "ativo" }, "teste-isolado"))
+        .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+      await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: codigo, rotulo: "não deve criar", por: "teste-isolado" }))
+        .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+    }
+  });
+  it("recusa planos genéricos em rascunho ou inativos", async () => {
+    await catalogo.criarPlano({ codigo: "oferta_sintetica", nome: "Oferta sintética" }, "teste-isolado");
+    await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: "oferta_sintetica", rotulo: "não deve criar", por: "teste-isolado" }))
+      .rejects.toThrow(/não disponível/i);
+    await catalogo.editarPlano("oferta_sintetica", { status: "inativo" }, "teste-isolado");
+    await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: "oferta_sintetica", rotulo: "não deve criar", por: "teste-isolado" }))
+      .rejects.toThrow(/não disponível/i);
+  });
+  it("recusa produtos não aprovados dentro dos módulos de outro plano", async () => {
+    await catalogo.criarPlano({ codigo: "oferta_com_cam", nome: "Oferta sintética", status: "proposta", modulos: ["agenda", "cam_voice"] }, "teste-isolado");
+    await expect(catalogo.criarContrato({ empresaId: 991, planoCodigo: "oferta_com_cam", rotulo: "não deve criar", por: "teste-isolado" }))
+      .rejects.toThrow(/sem fluxo de aprovação e contratação/i);
+    const r = await pool.query(`SELECT 1 FROM cat_contratos WHERE plano_codigo='oferta_com_cam'`);
+    expect(r.rows).toHaveLength(0);
   });
 });

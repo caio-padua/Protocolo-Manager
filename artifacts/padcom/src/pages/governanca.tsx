@@ -11,11 +11,14 @@ import {
   FileText,
   FlaskConical,
   Lock,
+  ExternalLink,
   ShieldCheck,
   Stethoscope,
   Users,
 } from "lucide-react";
+import { Link } from "wouter";
 import { ConsoleShell } from "./comunicacao/_shared";
+import { PaxCarePlanosPainel } from "./paxcare-planos";
 import { getCollabToken } from "@/lib/collab-auth";
 import { usePermissoes } from "@/lib/permissoes";
 import { ClinicalAccessConsole } from "./governanca/ClinicalAccessConsole";
@@ -103,13 +106,18 @@ export default function Governanca() {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [produto, setProduto] = useState<"paxmed" | "paxcare">("paxmed");
+  const [paxcareAberto, setPaxcareAberto] = useState(false);
 
   // So o CEO edita. Sem sessao de colaborador (acesso total), tambem liberamos
   // a edicao — o back ainda valida (403 se nao for CEO), entao e seguro.
   const podeEditar = acessoTotal || isCeo;
+  const podeAlterarMatriz = podeEditar && !carregando && !permLoading && !salvando && !erroCarga;
 
   async function carregar() {
     setCarregando(true);
+    setErroCarga(null);
     try {
       const token = getCollabToken();
       const res = await fetch(`${BASE}/api/settings/governanca`, {
@@ -117,8 +125,21 @@ export default function Governanca() {
       });
       if (res.ok) {
         const data = (await res.json()) as { matriz: Matriz };
-        setMat(data.matriz);
+        const matriz = data?.matriz;
+        const valida = matriz && typeof matriz === "object" && !Array.isArray(matriz)
+          && Object.values(matriz).every(row => row && typeof row === "object" && !Array.isArray(row)
+            && Object.values(row).every(v => typeof v === "boolean"));
+        if (valida) setMat(matriz);
+        else setErroCarga("O servidor retornou liberações inválidas; os dados exibidos não estão confirmados.");
+      } else if (res.status === 401) {
+        setErroCarga("Sessão de colaborador ausente ou expirada: os dados exibidos não estão confirmados.");
+      } else if (res.status === 403) {
+        setErroCarga("Acesso recusado pelo servidor: os dados exibidos não estão confirmados.");
+      } else {
+        setErroCarga(`O servidor não entregou as liberações (código ${res.status}); os dados exibidos não estão confirmados.`);
       }
+    } catch {
+      setErroCarga("Sem conexão com o servidor: os dados exibidos não estão confirmados.");
     } finally {
       setCarregando(false);
     }
@@ -129,7 +150,7 @@ export default function Governanca() {
   }, []);
 
   function flip(itemId: string, papelId: string) {
-    if (!podeEditar) return;
+    if (!podeAlterarMatriz) return;
     setMat((prev) => ({
       ...prev,
       [itemId]: { ...prev[itemId], [papelId]: !prev[itemId]?.[papelId] },
@@ -138,6 +159,7 @@ export default function Governanca() {
   }
 
   async function salvar() {
+    if (!podeAlterarMatriz || salvando) return;
     setSalvando(true);
     setAviso(null);
     try {
@@ -167,7 +189,7 @@ export default function Governanca() {
   }
 
   function restaurar() {
-    if (!podeEditar) return;
+    if (!podeAlterarMatriz) return;
     setMat(permissoesDefault());
     setAviso("Padrão restaurado — clique em Salvar para aplicar.");
   }
@@ -188,13 +210,52 @@ export default function Governanca() {
       title="Permissões e Acessos"
       subtitle="Quem pode usar cada ferramenta. Ligue a chave dourada para liberar o papel; desligue para bloquear. As telas obedecem na hora."
     >
+      {/* Seletor de produto: so muda a vista; nao altera permissao, licenca, catalogo, contrato ou saldo. */}
+      <section className="panel-3d px-5 py-4" aria-label="Produto">
+        <div role="tablist" aria-label="Produto" className="grid grid-cols-2 gap-2 sm:inline-grid sm:w-auto"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              const prox = produto === "paxmed" ? "paxcare" : "paxmed";
+              setProduto(prox); if (prox === "paxcare") setPaxcareAberto(true);
+              document.getElementById(`aba-${prox}`)?.focus();
+            }
+          }}>
+          {([["paxmed", "PAXMED", "B2B · empresas para empresas"], ["paxcare", "PAXCARE", "B2C · empresa para clientes"]] as const).map(([id, nome, sub]) => (
+            <button key={id} id={`aba-${id}`} type="button" role="tab" aria-selected={produto === id}
+              aria-controls={`painel-${id}`} tabIndex={produto === id ? 0 : -1} data-testid={`tab-${id}`}
+              onClick={() => { setProduto(id); if (id === "paxcare") setPaxcareAberto(true); }}
+              className="tecla-3d min-h-[44px] px-5 py-2 text-left sm:min-w-[12rem]">
+              <span className="block text-[12px] font-black uppercase tracking-[0.14em] text-[#16294a]">{nome}</span>
+              <span className="tecla-sub block text-[10px] font-semibold uppercase tracking-wide">{sub}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-[11px] text-[#647c97]">
+          Liberar uma ferramenta para um papel, ter licença comercial e a ferramenta estar tecnicamente disponível são coisas distintas. Trocar de produto aqui não altera nenhuma delas.
+        </p>
+      </section>
+
+      <div id="painel-paxmed" role="tabpanel" aria-labelledby="aba-paxmed" hidden={produto !== "paxmed"} className="space-y-4">
+      <section className="panel-3d flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-[11px] text-[#647c97]">Esta matriz libera ferramentas para a equipe. Planos, módulos e tarifas comerciais das clínicas ficam no catálogo PAXMED.</span>
+        <Link href="/licenciado" data-testid="link-catalogo-paxmed" className="btn-3d-soft inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 px-4 text-[12px] font-bold uppercase tracking-wide">
+          <ExternalLink className="h-4 w-4" /> Catálogo comercial PAXMED
+        </Link>
+      </section>
+      {erroCarga && (
+        <div role="alert" className="paxter-alert paxter-alert-amber flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span>{erroCarga}</span>
+          <button type="button" onClick={() => void carregar()} className="btn-3d-soft min-h-[44px] shrink-0 px-4 text-[12px] font-bold uppercase tracking-wide">Tentar de novo</button>
+        </div>
+      )}
       {/* KPIs + selo do decisor */}
       <section className="panel-3d px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex gap-2">
             <Kpi rotulo="Papéis" valor={String(PAPEIS.length)} Icon={Users} />
             <Kpi rotulo="Ferramentas" valor={String(totalFerramentas)} Icon={FileText} />
-            <Kpi rotulo="Liberações ativas" valor={String(totalOn)} Icon={ShieldCheck} />
+            <Kpi rotulo="Liberações ativas" valor={erroCarga || carregando ? "—" : String(totalOn)} Icon={ShieldCheck} />
           </div>
           <div
             className="flex items-center gap-2 rounded-md bg-[#0e1c34] px-3 py-1.5"
@@ -271,7 +332,7 @@ export default function Governanca() {
                             on={!!mat[it.id]?.[p.id]}
                             onClick={() => flip(it.id, p.id)}
                             locked={it.soCeo}
-                            disabled={!podeEditar}
+                            disabled={!podeAlterarMatriz}
                             label={`Permissão ${it.nome} para ${p.nome}`}
                           />
                         </div>
@@ -296,7 +357,7 @@ export default function Governanca() {
           <button
             type="button"
             onClick={restaurar}
-            disabled={!podeEditar || salvando}
+            disabled={!podeAlterarMatriz || salvando}
             className="btn-3d-soft inline-flex items-center gap-1.5 px-4 py-2.5 text-[12px] font-bold uppercase tracking-wide disabled:opacity-50"
           >
             Restaurar padrão
@@ -304,7 +365,7 @@ export default function Governanca() {
           <button
             type="button"
             onClick={salvar}
-            disabled={!podeEditar || salvando}
+            disabled={!podeAlterarMatriz || salvando}
             className="btn-3d inline-flex items-center gap-1.5 px-5 py-2.5 text-[12px] font-bold uppercase tracking-wide disabled:opacity-50"
           >
             <ShieldCheck className="h-4 w-4" /> {salvando ? "Salvando…" : "Salvar liberações"}
@@ -312,6 +373,18 @@ export default function Governanca() {
         </div>
       </section>
       <ClinicalAccessConsole platformOwner={isCeo} />
+      </div>
+
+      <div id="painel-paxcare" role="tabpanel" aria-labelledby="aba-paxcare" hidden={produto !== "paxcare"}>
+        {paxcareAberto && (
+          <div className="space-y-4">
+            <p className="concave-3d px-4 py-3 text-[11px] text-[#647c97]">
+              Pendente nesta central: carteira PAXCARE, matriz comercial por ferramenta, gestão de assinaturas, fornecedor de voz, faturamento e comparação de margem líquida. O servidor exige sessão de colaborador e titular.
+            </p>
+            <PaxCarePlanosPainel embutido />
+          </div>
+        )}
+      </div>
     </ConsoleShell>
   );
 }

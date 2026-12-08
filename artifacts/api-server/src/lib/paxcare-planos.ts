@@ -162,14 +162,16 @@ export function calcularConsumo(p: CamposCalculo, jaUsado: number, qtd: number):
 
 export type ResultadoConsumo =
   | { ok: true; repetido: boolean; dentro: number; excedente: number; valorCentavos: number | null }
-  | { ok: false; motivo: "SEM_ASSINATURA" | MotivoCalculo };
+  | { ok: false; motivo: "SEM_ASSINATURA" | "CHAVE_CONFLITANTE" | MotivoCalculo };
 
 /** Registra consumo do paciente: idempotente por chave, serializado por assinatura (franquia nunca estoura em concorrencia). */
 export async function registrarConsumo(clientId: number, qtd: number, chaveIdem: string): Promise<ResultadoConsumo> {
   if (!inteiroBanco(clientId, 1) || !inteiroBanco(qtd, 1) || typeof chaveIdem !== "string" || !chaveIdem.trim())
     return { ok: false, motivo: "DADOS_INVALIDOS" };
   return db.transaction(async (tx) => {
-    const a = (await tx.execute(sql`SELECT id, plano_snapshot FROM paxcare_assinaturas WHERE client_id=${clientId} AND status='ativa'`)).rows[0] as { id: number; plano_snapshot: Plano } | undefined;
+    // A mesma linha é travada pelo cancelamento: consumo não pode registrar
+    // numa assinatura que foi cancelada enquanto aguardava a transação.
+    const a = (await tx.execute(sql`SELECT id, plano_snapshot FROM paxcare_assinaturas WHERE client_id=${clientId} AND status='ativa' FOR UPDATE`)).rows[0] as { id: number; plano_snapshot: Plano } | undefined;
     if (!a) return { ok: false, motivo: "SEM_ASSINATURA" } as const;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"paxcare-consumo:" + a.id}))`);
     const rep = (await tx.execute(sql`SELECT qtd, dentro_franquia, excedente, valor_excedente_centavos FROM paxcare_consumo WHERE assinatura_id=${a.id} AND chave_idem=${chaveIdem}`)).rows[0] as
@@ -177,6 +179,7 @@ export async function registrarConsumo(clientId: number, qtd: number, chaveIdem:
     if (rep) {
       const salvo = { dentro: rep.dentro_franquia, excedente: rep.excedente, valorCentavos: rep.valor_excedente_centavos };
       if (!inteiroBanco(rep.qtd, 1) || !valoresPersistiveis(salvo, rep.qtd)) return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
+      if (rep.qtd !== qtd) return { ok: false, motivo: "CHAVE_CONFLITANTE" } as const;
       return { ok: true, repetido: true, ...salvo } as const;
     }
     const plano = a.plano_snapshot;

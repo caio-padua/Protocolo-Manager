@@ -128,6 +128,60 @@ describe("planos PaxCare", () => {
     expect(pago.status).toBe(201);
     expect((await pool.query(`SELECT cobranca_status FROM paxcare_assinaturas WHERE client_id=2`)).rows[0].cobranca_status).toBe("pendente_integracao");
   });
+  it("titular vê contagem por ambiente e cliente não recebe dados administrativos", async () => {
+    const admin = await request(app).get("/api/paxcare/planos");
+    expect(admin.headers["cache-control"]).toMatch(/private, no-store/);
+    expect(admin.body.find((p: any) => p.id === planoId).assinaturasPorAmbiente)
+      .toEqual([{ ambiente: "teste", status: "ativa", quantidade: 1 }]);
+    auth.owner = false;
+    expect((await request(app).get("/api/paxcare/planos")).status).toBe(403);
+    auth.owner = true;
+    const cliente = await request(app).get("/api/area-paciente/paxcare/planos").set(H(1));
+    expect(cliente.body.planos.every((p: any) => !("assinaturasPorAmbiente" in p))).toBe(true);
+  });
+  it("projeção usa franquia real sem registrar consumo, contrato ou cobrança", async () => {
+    const corpo = { periodo: "mensal", unidade: "pedido", quantidade: 5, precoReferenciaCentavos: 1500 };
+    const antes = await pool.query(`SELECT (SELECT count(*) FROM paxcare_consumo)::int AS consumo, (SELECT count(*) FROM paxcare_assinaturas)::int AS assinaturas`);
+    auth.owner = false;
+    expect((await request(app).post("/api/paxcare/planos/simular").send(corpo)).status).toBe(403);
+    auth.owner = true;
+    const resposta = await request(app).post("/api/paxcare/planos/simular").send(corpo);
+    expect(resposta.status).toBe(200);
+    expect(resposta.headers["cache-control"]).toMatch(/private, no-store/);
+    expect(resposta.body.planos.find((p: any) => p.id === planoId)).toMatchObject({
+      disponivel: true, dentroFranquia: 2, unidadesExcedentes: 3, assinaturaCentavos: 0,
+      excedenteCentavos: 2400, totalCentavos: 2400, economiaHipoteticaCentavos: 5100,
+    });
+    expect(resposta.body.planos.find((p: any) => p.nome === "Pago")).toMatchObject({ disponivel: false });
+    const semReferencia = await request(app).post("/api/paxcare/planos/simular").send({ ...corpo, quantidade: 0, precoReferenciaCentavos: null });
+    expect(semReferencia.body.planos.find((p: any) => p.id === planoId)).toMatchObject({ totalCentavos: 0, economiaHipoteticaCentavos: null });
+    expect((await request(app).post("/api/paxcare/planos/simular").send({ ...corpo, quantidade: -1 })).status).toBe(400);
+    const depois = await pool.query(`SELECT (SELECT count(*) FROM paxcare_consumo)::int AS consumo, (SELECT count(*) FROM paxcare_assinaturas)::int AS assinaturas`);
+    expect(depois.rows).toEqual(antes.rows);
+  });
+  it("projeção recusa dados ausentes e períodos diferentes, e não inclui planos inativos", async () => {
+    const id = (await request(app).post("/api/paxcare/planos").send({ nome: "Simulação paga" })).body.id;
+    const rascunho = (await request(app).post("/api/paxcare/planos").send({ nome: "Simulação rascunho" })).body.id;
+    const encerrado = (await request(app).post("/api/paxcare/planos").send({ nome: "Simulação encerrada" })).body.id;
+    await request(app).post(`/api/paxcare/planos/${encerrado}/encerrar`);
+    await request(app).patch(`/api/paxcare/planos/${id}`).send({
+      precoCentavos: 1000, periodicidade: "mensal", franquiaQtd: 1, franquiaUnidade: "pedido",
+      franquiaPeriodo: "mensal", termoAceite: "Termo sintético",
+    });
+    await request(app).post(`/api/paxcare/planos/${id}/ativar`);
+    const corpo = { periodo: "mensal", unidade: "pedido", quantidade: 2, precoReferenciaCentavos: 0 };
+    const primeiro = await request(app).post("/api/paxcare/planos/simular").send(corpo);
+    expect(primeiro.body.planos.find((p: any) => p.id === id)).toMatchObject({ disponivel: false, motivo: "Excedente sem preço cadastrado." });
+    expect(primeiro.body.planos.map((p: any) => p.id)).not.toContain(rascunho);
+    expect(primeiro.body.planos.map((p: any) => p.id)).not.toContain(encerrado);
+    await request(app).patch(`/api/paxcare/planos/${id}`).send({ precoExcedenteCentavos: 500 });
+    const calculo = await request(app).post("/api/paxcare/planos/simular").send(corpo);
+    expect(calculo.body.planos.find((p: any) => p.id === id)).toMatchObject({ disponivel: true, totalCentavos: 1500, economiaHipoteticaCentavos: -1500 });
+    const unidade = await request(app).post("/api/paxcare/planos/simular").send({ ...corpo, unidade: "outra" });
+    expect(unidade.body.planos.find((p: any) => p.id === id)).toMatchObject({ disponivel: false });
+    const anual = await request(app).post("/api/paxcare/planos/simular").send({ ...corpo, periodo: "anual" });
+    expect(anual.body.planos.find((p: any) => p.id === id)).toMatchObject({ disponivel: false });
+  });
   it("preco do plano muda mas o contrato guarda o snapshot; encerrar nao cancela contratos", async () => {
     await request(app).patch(`/api/paxcare/planos/${planoId}`).send({ nome: "Renomeado" });
     expect((await request(app).get("/api/area-paciente/paxcare/assinatura").set(H(1))).body.assinatura.plano.nome).toBe("Teste Gratis");
@@ -153,5 +207,53 @@ describe("planos PaxCare", () => {
   it("excedente sem preco cadastrado e recusado (nunca inventa valor)", async () => {
     const { calcularConsumo } = await import("../lib/paxcare-planos");
     expect(calcularConsumo({ franquia_qtd: 1, preco_excedente_centavos: null, desconto_excedente_pct: null }, 1, 1)).toEqual({ ok: false, motivo: "SEM_EXCEDENTE_PRECIFICADO" });
+  });
+  it("consulta administrativa pagina e separa ambientes sem retornar termos ou dados clínicos", async () => {
+    const ids = await pool.query(`INSERT INTO clients (name, empresa_id) SELECT 'Sintético ' || n, 1 FROM generate_series(1, 22) n RETURNING id`);
+    for (let i = 0; i < ids.rows.length; i++) {
+      await pool.query(`INSERT INTO paxcare_assinaturas (client_id, plano_id, status, ambiente, aceite_termo, aceite_hash, plano_snapshot, cobranca_status)
+        SELECT $1, plano_id, 'cancelada', $2, aceite_termo, aceite_hash, plano_snapshot, cobranca_status
+        FROM paxcare_assinaturas WHERE client_id=1 AND status='ativa'`, [ids.rows[i].id, i === 0 ? "real" : "teste"]);
+    }
+    auth.owner = false;
+    expect((await request(app).get("/api/paxcare/assinaturas?ambiente=teste&pagina=1")).status).toBe(403);
+    auth.owner = true;
+    expect((await request(app).get("/api/paxcare/assinaturas?ambiente=teste&pagina=0")).status).toBe(400);
+    expect((await request(app).get("/api/paxcare/assinaturas?ambiente=teste&pagina=10001")).status).toBe(400);
+    expect((await request(app).get("/api/paxcare/assinaturas?ambiente=outro&pagina=1")).status).toBe(400);
+    const primeira = await request(app).get("/api/paxcare/assinaturas?ambiente=teste&pagina=1");
+    expect(primeira.status).toBe(200);
+    expect(primeira.headers["cache-control"]).toMatch(/private, no-store/);
+    expect(primeira.body).toMatchObject({ ambiente: "teste", pagina: 1, temProxima: true });
+    expect(primeira.body.assinaturas).toHaveLength(20);
+    expect(primeira.body.assinaturas.every((a: any) => a.ambiente === "teste" && !("aceite_termo" in a) && !("plano_snapshot" in a))).toBe(true);
+    const segunda = await request(app).get("/api/paxcare/assinaturas?ambiente=teste&pagina=2");
+    expect(segunda.body.assinaturas.length).toBeGreaterThan(0);
+    expect(segunda.body.temProxima).toBe(false);
+    const reais = await request(app).get("/api/paxcare/assinaturas?ambiente=real&pagina=1");
+    expect(reais.body.assinaturas).toHaveLength(1);
+    expect(reais.body.assinaturas[0]).toMatchObject({ ambiente: "real", plano_aceito: "Teste Gratis" });
+  });
+  it("consumo agregado preserva plano, unidade, ambiente e unidades desconhecidas", async () => {
+    const registros = await pool.query(`SELECT id FROM paxcare_assinaturas WHERE status='cancelada' AND ambiente='teste' ORDER BY id LIMIT 4`);
+    expect(registros.rows).toHaveLength(4);
+    for (let i = 0; i < 4; i++) {
+      const id = registros.rows[i].id;
+      const unidade = i === 0 ? "pedido" : i === 1 ? "mensagem" : null;
+      await pool.query(`UPDATE paxcare_assinaturas SET plano_snapshot=jsonb_set(plano_snapshot, '{franquia_unidade}', $2::jsonb) WHERE id=$1`, [id, JSON.stringify(unidade)]);
+      await pool.query(`INSERT INTO paxcare_consumo (assinatura_id, periodo_ref, qtd, chave_idem, dentro_franquia, excedente) VALUES ($1,'2026-10',$2,$3,$2,0)`, [id, i + 1, `teste-resumo-${i}`]);
+    }
+    auth.owner = false;
+    expect((await request(app).get("/api/paxcare/consumo-resumo?ambiente=teste&pagina=1")).status).toBe(403);
+    auth.owner = true;
+    const r = await request(app).get("/api/paxcare/consumo-resumo?ambiente=teste&pagina=1");
+    expect(r.status).toBe(200);
+    expect(r.headers["cache-control"]).toMatch(/private, no-store/);
+    const linhas = r.body.consumo.filter((c: any) => c.plano_id === planoId && c.periodo === "2026-10");
+    expect(linhas).toHaveLength(4);
+    expect(linhas.find((c: any) => c.unidade === "pedido").quantidade).toBe("1");
+    expect(linhas.find((c: any) => c.unidade === "mensagem").quantidade).toBe("2");
+    expect(linhas.filter((c: any) => c.unidade === null).map((c: any) => c.quantidade).sort()).toEqual(["3", "4"]);
+    expect((await request(app).get("/api/paxcare/consumo-resumo?ambiente=real&pagina=1")).body.consumo).toEqual([]);
   });
 });

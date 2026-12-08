@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import { Numeral, Valor } from "@/components/numeral/Numeral";
+import { SimuladorPlanos } from "./SimuladorPlanos";
+import { AssinaturasPlanos } from "./AssinaturasPlanos";
+import { ConsumoPlanos } from "./ConsumoPlanos";
 
 // PAXCARE > PLANOS (titular da plataforma). Nada vem preenchido: preço, franquia, excedente e desconto nascem vazios.
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -8,6 +12,7 @@ type Plano = {
   precoCentavos: number | null; periodicidade: "mensal" | "anual" | null;
   franquiaQtd: number | null; franquiaUnidade: string | null; franquiaPeriodo: "mensal" | "anual" | null;
   precoExcedenteCentavos: number | null; descontoExcedentePct: number | null; beneficios: string[]; termoAceite: string | null;
+  assinaturasPorAmbiente?: { ambiente: "teste" | "real"; status: "ativa" | "cancelada"; quantidade: number }[];
 };
 const reais = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const paraCentavos = (s: string) => { const t = s.trim().replace(/\./g, "").replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN; };
@@ -76,7 +81,7 @@ function Editor({ plano, onDone, onMsg }: { plano: Plano; onDone: () => void; on
           <div><label className={rot}>Desconto no excedente (%)</label><input inputMode="decimal" className={campo} value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} placeholder="nenhum" /></div>
         </div>
         <div><label className={rot}>Benefícios (um por linha)</label><textarea className={campo} rows={3} value={f.be} onChange={(e) => setF({ ...f, be: e.target.value })} /></div>
-        <div><label className={rot}>Termo de aceite (texto que o paciente lê)</label><textarea className={campo} rows={4} value={f.te} onChange={(e) => setF({ ...f, te: e.target.value })} /></div>
+        <div><label className={rot}>Termo de aceite (texto que o cliente lê)</label><textarea className={campo} rows={4} value={f.te} onChange={(e) => setF({ ...f, te: e.target.value })} /></div>
       </fieldset>
       {!encerrado && (
         <div className="flex flex-wrap gap-2">
@@ -89,36 +94,123 @@ function Editor({ plano, onDone, onMsg }: { plano: Plano; onDone: () => void; on
   );
 }
 
-export default function PaxCarePlanos() {
-  const [planos, setPlanos] = useState<Plano[] | null>(null);
+type Carga =
+  | { estado: "carregando" }
+  | { estado: "ok"; planos: Plano[] }
+  | { estado: "sem-sessao" }
+  | { estado: "recusado" }
+  | { estado: "rede" }
+  | { estado: "falha"; status: number };
+
+const brl = (c: number | null) => (c === null ? null : <Valor valor={c / 100} planilha />);
+const NI = <span className="text-muted-foreground italic">não informado</span>;
+
+function Comparacao({ planos }: { planos: Plano[] }) {
+  const linhas: Array<[string, (p: Plano) => React.ReactNode]> = [
+    ["Situação", (p) => p.status],
+    ["Preço", (p) => (p.gratuito ? "gratuito" : brl(p.precoCentavos) ?? NI)],
+    ["Cobrança", (p) => (p.gratuito ? "—" : p.periodicidade ?? NI)],
+    ["Franquia", (p) => (p.franquiaQtd === null ? NI : <><Numeral>{p.franquiaQtd}</Numeral> {p.franquiaUnidade ?? ""}{p.franquiaPeriodo ? ` / ${p.franquiaPeriodo}` : ""}</>)],
+    ["Excedente", (p) => brl(p.precoExcedenteCentavos) ?? NI],
+    ["Desconto no excedente", (p) => (p.descontoExcedentePct === null ? NI : <Numeral>{new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 20 }).format(p.descontoExcedentePct)}%</Numeral>)],
+    ["Benefícios", (p) => (p.beneficios.length ? <Numeral>{p.beneficios.length}</Numeral> : "nenhum")],
+    ["Termo de aceite", (p) => (p.termoAceite ? "redigido" : NI)],
+    ["Assinaturas registradas", (p) => p.assinaturasPorAmbiente === undefined ? NI : p.assinaturasPorAmbiente.length === 0 ? "nenhuma" :
+      <div className="space-y-1">{p.assinaturasPorAmbiente.map(a => <div key={`${a.ambiente}-${a.status}`}><Numeral>{a.quantidade}</Numeral> · {a.ambiente} · {a.status}</div>)}</div>],
+  ];
+  return (
+    <section className="panel-3d rounded-xl p-4" aria-label="Comparação dos planos" data-testid="paxcare-comparacao">
+      <h2 className="bevel-3d inline-flex px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-primary">Comparação dos planos cadastrados</h2>
+      <p className="mt-2 text-[11px] text-muted-foreground">Somente valores salvos no catálogo PaxCare. Campo vazio aparece como não informado, nunca como zero. Uma assinatura registrada não comprova pagamento.</p>
+      <div className="mt-3 overflow-x-auto" tabIndex={0} aria-label="Tabela rolável de comparação">
+        <table className="w-full min-w-[520px] border-separate border-spacing-y-1 text-xs">
+          <thead><tr>
+            <th scope="col" className="concave-3d px-2 py-2 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">Condição</th>
+            {planos.map((p) => <th key={p.id} scope="col" className="concave-3d px-2 py-2 text-left font-bold text-primary">{p.nome}</th>)}
+          </tr></thead>
+          <tbody>{linhas.map(([rot, f]) => (
+            <tr key={rot}><th scope="row" className="px-2 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{rot}</th>
+              {planos.map((p) => <td key={p.id} className="px-2 py-1.5 text-primary">{f(p)}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Painel reutilizável (tela /paxcare-planos e aba PAXCARE de /cadastros/governanca). A autorização é do servidor. */
+export function PaxCarePlanosPainel({ embutido = false }: { embutido?: boolean }) {
+  const [carga, setCarga] = useState<Carga>({ estado: "carregando" });
   const [msg, setMsg] = useState<string | null>(null);
   const [nome, setNome] = useState("");
+  const [criando, setCriando] = useState(false);
+  const criandoRef = useRef(false);
   const carregar = useCallback(async () => {
-    const r = await fetch(`${BASE}/api/paxcare/planos`, { headers: collabAuthHeaders() });
-    if (r.status === 403) { setMsg("Acesso restrito ao titular da plataforma."); setPlanos([]); return; }
-    if (!r.ok) { setMsg("Não foi possível carregar os planos."); setPlanos([]); return; }
-    setPlanos(await r.json());
+    let r: Response;
+    try { r = await fetch(`${BASE}/api/paxcare/planos`, { headers: collabAuthHeaders() }); }
+    catch { setCarga({ estado: "rede" }); return; }
+    if (r.status === 401) { setCarga({ estado: "sem-sessao" }); return; }
+    if (r.status === 403) { setCarga({ estado: "recusado" }); return; }
+    if (!r.ok) { setCarga({ estado: "falha", status: r.status }); return; }
+    try {
+      const j = await r.json();
+      if (!Array.isArray(j)) { setCarga({ estado: "falha", status: r.status }); return; }
+      setCarga({ estado: "ok", planos: j as Plano[] });
+    } catch { setCarga({ estado: "falha", status: r.status }); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   async function criar() {
-    const r = await fetch(`${BASE}/api/paxcare/planos`, { method: "POST", headers: collabAuthHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ nome }) });
-    if (!r.ok) { setMsg("Informe o nome do plano."); return; }
-    setNome(""); setMsg("Rascunho criado. Preencha e ative."); await carregar();
+    if (criandoRef.current || carga.estado !== "ok" || nome.trim().length < 2) return;
+    criandoRef.current = true;
+    setCriando(true);
+    try {
+      let r: Response;
+      try { r = await fetch(`${BASE}/api/paxcare/planos`, { method: "POST", headers: collabAuthHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ nome }) }); }
+      catch { setMsg("Não foi possível confirmar a criação. Confira os planos antes de tentar novamente."); await carregar(); return; }
+      if (r.status === 401) { setMsg("Sessão de colaborador ausente ou expirada."); return; }
+      if (r.status === 403) { setMsg("Acesso restrito ao titular da plataforma."); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); setMsg(j.error ?? "Não foi possível criar o rascunho."); return; }
+      setNome(""); setMsg("Rascunho criado. Preencha e ative."); await carregar();
+    } finally { criandoRef.current = false; setCriando(false); }
   }
+  const bloqueio = carga.estado === "sem-sessao" ? "Sessão de colaborador ausente ou expirada. Entre novamente para administrar os planos."
+    : carga.estado === "recusado" ? "Acesso recusado pelo servidor: os planos PaxCare são restritos ao titular da plataforma."
+    : carga.estado === "rede" ? "Sem conexão com o servidor. Os planos não foram carregados; isto não significa catálogo vazio."
+    : carga.estado === "falha" ? `O servidor não entregou os planos (código ${carga.status}). Isto não significa catálogo vazio.` : null;
   return (
-    <div className="p-4 max-w-3xl mx-auto space-y-4">
+    <div className={embutido ? "space-y-4" : "p-4 max-w-3xl mx-auto space-y-4"}>
       <header className="panel-3d rounded-xl p-5">
         <p className="text-accent text-[9px] font-black uppercase tracking-widest">PaxCare</p>
-        <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Planos do paciente</h1>
+        {embutido
+          ? <h2 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Planos do cliente</h2>
+          : <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Planos do cliente</h1>}
         <p className="text-muted-foreground text-xs mt-1">Nenhum valor vem preenchido. A assinatura do PaxCare é separada do PAM de cada clínica. Planos encerrados ficam guardados e contratos existentes continuam.</p>
       </header>
       {msg && <div role="status" className="concave-3d rounded-lg px-4 py-3 text-sm">{msg}</div>}
-      <div className="panel-3d rounded-xl p-4 flex gap-2">
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do novo plano" className="flex-1 min-h-[44px] rounded-md border bg-background px-3 text-sm" />
-        <button disabled={nome.trim().length < 2} onClick={() => void criar()} className="btn-3d min-h-[44px] px-4 text-xs font-black uppercase tracking-widest disabled:opacity-40">Criar rascunho</button>
-      </div>
-      {planos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : planos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p> :
-        planos.map((p) => <Editor key={`${p.id}-${p.status}`} plano={p} onDone={() => void carregar()} onMsg={setMsg} />)}
+      {bloqueio ? (
+        <div role="alert" className="paxter-alert paxter-alert-amber flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between" data-testid="paxcare-erro">
+          <span>{bloqueio}</span>
+          <button type="button" onClick={() => { setCarga({ estado: "carregando" }); void carregar(); }} className="btn-3d-soft min-h-[44px] shrink-0 px-4 text-xs font-black uppercase tracking-widest">Tentar de novo</button>
+        </div>
+      ) : (
+        <div className="panel-3d rounded-xl p-4 flex gap-2">
+          <input value={nome} onChange={(e) => setNome(e.target.value)} aria-label="Nome do novo plano" placeholder="Nome do novo plano" className="flex-1 min-w-0 min-h-[44px] rounded-md border bg-background px-3 text-sm" />
+          <button disabled={nome.trim().length < 2 || carga.estado !== "ok" || criando} onClick={() => void criar()} className="btn-3d min-h-[44px] px-4 text-xs font-black uppercase tracking-widest disabled:opacity-40">{criando ? "Criando…" : "Criar rascunho"}</button>
+        </div>
+      )}
+      {carga.estado === "carregando" ? <div className="space-y-2" aria-busy="true"><div className="concave-3d h-16 animate-pulse rounded-lg" /><div className="concave-3d h-16 animate-pulse rounded-lg" /><span className="sr-only">Carregando…</span></div>
+        : carga.estado === "ok" && carga.planos.length === 0 ? <p className="concave-3d rounded-lg px-4 py-3 text-sm text-muted-foreground">Nenhum plano cadastrado no catálogo PaxCare.</p>
+        : carga.estado === "ok" ? <>
+            <Comparacao planos={carga.planos} />
+            <AssinaturasPlanos />
+            <ConsumoPlanos />
+            <SimuladorPlanos planos={carga.planos} />
+            {carga.planos.map((p) => <Editor key={`${p.id}-${p.status}`} plano={p} onDone={() => void carregar()} onMsg={setMsg} />)}
+          </> : null}
     </div>
   );
+}
+
+export default function PaxCarePlanos() {
+  return <PaxCarePlanosPainel />;
 }
