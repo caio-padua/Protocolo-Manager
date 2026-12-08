@@ -19,8 +19,13 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
-import { Field, Metric, type Receita } from "./shared";
-import { protocoloIdAtivoMaisRecente } from "./protocoloAtivo";
+import { Field, Metric, type Protocolo, type Receita } from "./shared";
+import {
+  protocoloIdAtivoMaisRecente,
+  resolverNomeProtocolo,
+  rotuloFiltroProtocolo,
+  tituloFiltroProtocolo,
+} from "./protocoloAtivo";
 import TiposDeDieta from "./TiposDeDieta";
 import Receitas from "./Receitas";
 import ListaDeCompras from "./ListaDeCompras";
@@ -241,10 +246,24 @@ function MontarCardapio() {
     },
   });
 
+  const { data: protocolos } = useQuery<Protocolo[]>({
+    queryKey: ["dieta", "protocolos"],
+    queryFn: async () => {
+      const r = await fetch("/api/dieta/protocolos");
+      if (!r.ok) throw new Error("Falha ao carregar tipos de dieta");
+      return r.json();
+    },
+  });
+
   const protocoloIdDoCliente = useMemo(() => {
     if (!prescricoesCliente) return null;
     return protocoloIdAtivoMaisRecente(prescricoesCliente);
   }, [prescricoesCliente]);
+
+  const nomeProtocoloDoCliente = useMemo(
+    () => resolverNomeProtocolo(protocolos, protocoloIdDoCliente),
+    [protocolos, protocoloIdDoCliente],
+  );
 
   // Protocolo efetivo para filtrar receitas (null = mostrar todas)
   const protocoloFiltroEfetivo = filtrarPorProtocolo && protocoloIdDoCliente ? protocoloIdDoCliente : null;
@@ -930,10 +949,10 @@ function MontarCardapio() {
                         ? "bevel-3d text-primary"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    title={filtrarPorProtocolo ? "Clique para ver todas as receitas" : "Clique para filtrar pelo tipo de dieta do paciente"}
+                    title={tituloFiltroProtocolo(filtrarPorProtocolo, nomeProtocoloDoCliente)}
                   >
                     <Info className="h-3 w-3" />
-                    {filtrarPorProtocolo ? "Filtrado pelo tipo de dieta" : "Todas as receitas"}
+                    {rotuloFiltroProtocolo(filtrarPorProtocolo, nomeProtocoloDoCliente)}
                   </button>
                 )}
               </div>
