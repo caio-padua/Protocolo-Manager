@@ -15,6 +15,7 @@ import { PadconSymbol } from "@/components/layout/paxter-fx/PadconSymbol";
 import { PadconWordmark } from "@/components/layout/paxter-fx/PadconWordmark";
 import { ParxisWordmark } from "@/components/layout/paxter-fx/ParxisWordmark";
 import { PAXCARE_SITE_URL } from "@/lib/brand";
+import paxcareWordmarkGold from "@/assets/brand/paxcare-wordmark-gold.png";
 import { useScreenTheme } from "@/components/theme/useScreenTheme";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { isAppPasswordValid, PASSWORD_POLICY_MESSAGE } from "@workspace/password-policy";
@@ -285,16 +286,16 @@ export default function Area() {
         >
           <PaxterSymbolGlass size={40} tone={theme === "dark" ? "dark" : "light"} sharp={true} />
           <div className="flex flex-col items-start gap-0.5">
-            <span aria-label="PAX CARE" style={{ fontFamily: "'EB Garamond', serif", fontWeight: 800, fontSize: 18, lineHeight: 1, letterSpacing: "0.22em", color: "#b8924d", whiteSpace: "nowrap" }}>PAX CARE</span>
+            <img src={paxcareWordmarkGold} alt="PAXCARE" draggable={false} style={{ height: 18, width: "auto", display: "block", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.25))" }} />
             <p
               className="text-accent"
               style={{
                 fontFamily: "'EB Garamond', serif",
-                fontWeight: 600, fontSize: 9,
+                fontWeight: 600, fontSize: 10, fontStyle: "italic",
                 letterSpacing: "0.10em",
               }}
             >
-              Clinical Intelligence System
+              Sua saúde com você
             </p>
           </div>
         </a>
@@ -593,7 +594,7 @@ function LoginShell({ subtitle, children }: { subtitle: string; children: ReactN
               <PaxterSymbolGlass size={52} tone={isDark ? "dark" : "light"} sharp={true} />
             </a>
             <div className="flex flex-col items-start gap-1">
-              <span aria-label="PAX CARE" style={{ fontFamily: "'EB Garamond', serif", fontWeight: 800, fontSize: 23, lineHeight: 1, letterSpacing: "0.22em", color: "#b8924d", whiteSpace: "nowrap" }}>PAX CARE</span>
+              <img src={paxcareWordmarkGold} alt="PAXCARE" draggable={false} style={{ height: 24, width: "auto", display: "block", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.25))" }} />
               <p
                 className="text-accent"
                 style={{
