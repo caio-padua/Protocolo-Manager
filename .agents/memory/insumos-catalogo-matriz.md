@@ -6,6 +6,11 @@ Insumos usam insumos/insumo_marcas/insumo_ofertas (esquema criado em lib/insumos
 **Why:** Dr. Caio exige marca (fabricante) separada de fornecedor (distribuidor); dados de teste fictícios devem ser visíveis e rotulados.
 **How to apply:** fornecedores semeados têm fonte "INSUMOS-TESTE" e ficam fora da matriz de substâncias sem oferta de substância; semente idempotente recusada em produção; spec em specs/catalogo-insumos-matriz.md.
 
+## Preços na fase de laboratório — orientação atual do titular
+Na fase de laboratório, usar os preços de referência fornecidos pelo titular como base e gravar ofertas editáveis em pelo menos dois fornecedores por item; distribuir valores acima e abaixo da referência, alternando qual fornecedor é mais caro. Não exibir rótulos de “fictício” ou “teste” nas telas de operação do laboratório. Não afirmar que uma cotação foi confirmada pelo fornecedor quando ela não foi.
+**Why:** em 08/12/2026, o titular esclareceu que precisa ver o sistema funcionando com preços distribuídos antes da revisão para entrada em operação.
+**How to apply:** valores ficam persistidos nos campos de oferta existentes, nunca embutidos no componente visual; usar fornecedor e marca nos campos próprios; preservar a procedência sem converter uma simulação de laboratório em confirmação comercial.
+
 ## Edição visível e separação dos catálogos
 O titular determinou que o cadastro se chame “Substâncias, Insumos e Fornecedores” e que as três partes tenham painéis horizontais independentes, minimizáveis.
 
