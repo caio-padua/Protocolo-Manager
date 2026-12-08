@@ -20,6 +20,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { PaxterClientSelector } from "@/components/PaxterClientSelector";
 import { Field, Metric, type Receita } from "./shared";
+import { protocoloIdAtivoMaisRecente } from "./protocoloAtivo";
 import TiposDeDieta from "./TiposDeDieta";
 import Receitas from "./Receitas";
 import ListaDeCompras from "./ListaDeCompras";
@@ -242,8 +243,7 @@ function MontarCardapio() {
 
   const protocoloIdDoCliente = useMemo(() => {
     if (!prescricoesCliente) return null;
-    const ativa = prescricoesCliente.find((p) => p.status === "ativa" && p.protocoloId);
-    return ativa?.protocoloId ?? null;
+    return protocoloIdAtivoMaisRecente(prescricoesCliente);
   }, [prescricoesCliente]);
 
   // Protocolo efetivo para filtrar receitas (null = mostrar todas)
