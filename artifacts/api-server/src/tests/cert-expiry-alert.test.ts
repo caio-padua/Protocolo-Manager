@@ -166,6 +166,45 @@ describe("checkCertExpiryAndAlert — cert vencido", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Bloco 3b — Cenários de aceite: 25 dias, 0 dias e 40 dias
+// ---------------------------------------------------------------------------
+
+describe("checkCertExpiryAndAlert — cenários de aceite (25 / 0 / 40 dias)", () => {
+  it("25 dias: envia alerta ao canal com a mensagem de proximidade do vencimento", async () => {
+    const deps = makeDeps(isoInDays(25));
+    await checkCertExpiryAndAlert(deps);
+    expect(deps.postAlert).toHaveBeenCalledOnce();
+    const [channel, text] = deps.postAlert.mock.calls[0] as [string, string];
+    expect(channel).toBeTruthy();
+    expect(text).toContain("Certificado próximo do vencimento");
+    expect(text).toContain("Faltam *25 dias*");
+    expect(text).not.toContain("CERTIFICADO VENCIDO");
+  });
+
+  it("0 dias: envia a mensagem CERTIFICADO VENCIDO", async () => {
+    const deps = makeDeps(isoInDays(0));
+    await checkCertExpiryAndAlert(deps);
+    expect(deps.postAlert).toHaveBeenCalledOnce();
+    expect(deps.postAlert.mock.calls[0][1]).toContain("CERTIFICADO VENCIDO");
+  });
+
+  it("dias negativos: envia a mensagem CERTIFICADO VENCIDO e informa inoperância", async () => {
+    const deps = makeDeps(isoInDays(-3));
+    await checkCertExpiryAndAlert(deps);
+    expect(deps.postAlert).toHaveBeenCalledOnce();
+    const text: string = deps.postAlert.mock.calls[0][1];
+    expect(text).toContain("CERTIFICADO VENCIDO");
+    expect(text).toContain("inoperante");
+  });
+
+  it("40 dias: não envia alerta", async () => {
+    const deps = makeDeps(isoInDays(40));
+    await checkCertExpiryAndAlert(deps);
+    expect(deps.postAlert).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Bloco 4 — Cert saudável (≥ 30 dias)
 // ---------------------------------------------------------------------------
 
