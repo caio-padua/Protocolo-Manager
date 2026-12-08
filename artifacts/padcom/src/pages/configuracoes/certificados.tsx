@@ -32,7 +32,7 @@ interface PadesOk {
   ok: true;
   message: string;
   state?: string;
-  cert: { issuer: string; serial: string; validFrom: string; validTo: string };
+  cert: { subject: string; issuer: string; serial: string; validFrom: string; validTo: string };
 }
 interface PadesErr {
   ok: false;
@@ -51,7 +51,7 @@ function isPadesStatus(value: unknown): value is PadesStatus {
   }
   if (body.ok !== true || !body.cert || typeof body.cert !== "object") return false;
   const cert = body.cert as Record<string, unknown>;
-  return ["issuer", "serial", "validFrom", "validTo"].every((key) => typeof cert[key] === "string");
+  return ["subject", "issuer", "serial", "validFrom", "validTo"].every((key) => typeof cert[key] === "string");
 }
 
 function usePadesStatus() {
@@ -188,7 +188,18 @@ function PadesCertCard() {
           </div>
         </div>
       ) : certData ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="concave-3d min-w-0 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+              Titular
+            </div>
+            <div
+              className="mt-1 break-words text-sm font-medium text-emerald-700 dark:text-emerald-400"
+              title={certData.subject}
+            >
+              {certData.subject || "—"}
+            </div>
+          </div>
           <div className="concave-3d px-3 py-2">
             <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
               Emissor

@@ -226,7 +226,29 @@ describe("POST /api/protocols/:id/carta-email — paciente sem e-mail cadastrado
   );
 });
 
-describe("GET /api/protocols/carta-pdf-certcheck — certificado indisponível", () => {
+describe("GET /api/protocols/carta-pdf-certcheck — diagnóstico PAdES", () => {
+  it("retorna o subject do certificado sem incluir o CPF extraído separadamente", async () => {
+    vi.mocked(pdfSignerLib.getCertInfo).mockReturnValue({
+      subject: "CN=Dr. Caio Augusto Pádua",
+      issuer: "CN=Autoridade Sintética",
+      serial: "123456",
+      validFrom: "2026-01-01T00:00:00.000Z",
+      validTo: "2099-01-01T00:00:00.000Z",
+      cpf: "123.456.789-00",
+    });
+
+    const res = await request(buildApp())
+      .get("/api/protocols/carta-pdf-certcheck")
+      .set("Authorization", "Bearer synthetic-token");
+
+    expect(res.status).toBe(200);
+    expect(res.body.cert).toMatchObject({
+      subject: "CN=Dr. Caio Augusto Pádua",
+      issuer: "CN=Autoridade Sintética",
+    });
+    expect(res.body.cert).not.toHaveProperty("cpf");
+  });
+
   it.each([
     {
       failure: "Certificado digital A1 nao configurado. Suba o arquivo .pfx.",

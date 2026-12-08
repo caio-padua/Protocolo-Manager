@@ -1310,8 +1310,8 @@ router.post("/protocols/:id/emit-document", requireCollaborator, async (req, res
 // ── Diagnóstico de certificado para a Carta de Tratamento ────────────────────
 // ATENÇÃO: esta rota DEVE ficar antes de qualquer rota /:id para evitar que
 // "carta-pdf-certcheck" seja capturado como id numérico pelo Express.
-// Rota protegida (requireCollaborator): apenas metadados de validade e emissor
-// são retornados — CPF e dados sensíveis do titular NÃO são expostos.
+// Rota protegida (requireCollaborator): retorna metadados do certificado e o
+// subject para identificação do titular; o CPF extraído separadamente não é exposto.
 router.get("/protocols/carta-pdf-certcheck", requireCollaborator, async (_req, res): Promise<void> => {
   try {
     const info = getCertInfo();
@@ -1329,6 +1329,7 @@ router.get("/protocols/carta-pdf-certcheck", requireCollaborator, async (_req, r
         : state === "expired" ? "Certificado global vencido; assinatura digital indisponível."
           : "Certificado global ainda não vigente; assinatura digital indisponível.",
       cert: {
+        subject:      info.subject,
         issuer:       info.issuer,
         serial:       info.serial,
         validFrom:    info.validFrom,
