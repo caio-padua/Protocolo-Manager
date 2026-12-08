@@ -325,7 +325,7 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
       });
     }
 
-    for (const outcome of ["sucesso", "504", "rede"] as const) {
+    for (const outcome of ["sucesso", "500", "422", "504", "rede"] as const) {
       test(`fim da geração (${viewport.name}, ${outcome}): remove aviso e spinner`, async ({ page, context }) => {
         await page.setViewportSize(viewport);
         // A resposta só é liberada após provar o estado pendente. Isso evita
@@ -333,9 +333,20 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
         let releaseResponse!: () => void;
         const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve; });
         await page.route("**/api/dieta/emitir-pdf", async (route) => {
+          expect(route.request().method()).toBe("POST");
+          expect(route.request().postDataJSON()).toMatchObject({
+            clientId: 42,
+            enviarEmail: false,
+          });
           await responseGate;
           if (outcome === "rede") {
             await route.abort("failed");
+          } else if (outcome === "500" || outcome === "422") {
+            await route.fulfill({
+              status: Number(outcome),
+              contentType: "application/json",
+              body: JSON.stringify({ error: "Falha interna" }),
+            });
           } else if (outcome === "504") {
             await route.fulfill({
               status: 504,
@@ -357,6 +368,11 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
         await page.getByLabel("Peso (kg)").fill("75");
         await page.getByLabel("Altura (cm)").fill("175");
         await page.getByLabel("Idade", { exact: true }).fill("35");
+        await expect(
+          page.locator('label:has(input[type="checkbox"])')
+            .filter({ hasText: /Enviar por e-mail/i })
+            .locator('input[type="checkbox"]')
+        ).not.toBeChecked();
         await page.locator("button", { hasText: /Selecionar cliente/i }).click();
         await page.getByText("Ana Silva").first().click();
 
@@ -383,9 +399,17 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
           await popup.waitForURL(/^blob:/);
           await expect(page.getByText("PDF gerado!", { exact: true })).toBeVisible();
         } else {
-          await expect(page.getByText("Não foi possível emitir", { exact: true })).toBeVisible();
+          const errorToast = page
+            .getByRole("region", { name: /Notifications/i })
+            .getByRole("listitem")
+            .filter({ hasText: "Não foi possível emitir" });
+          await expect(errorToast).toBeVisible();
+          await expect(errorToast.getByText("Não foi possível emitir", { exact: true })).toBeVisible();
+          if (outcome === "500" || outcome === "422") {
+            await expect(errorToast.getByText("Falha interna", { exact: true })).toBeVisible();
+          }
           if (outcome === "504") {
-            await expect(page.getByText("Tempo limite ao gerar o plano nutricional.", { exact: true })).toBeVisible();
+            await expect(errorToast.getByText("Tempo limite ao gerar o plano nutricional.", { exact: true })).toBeVisible();
           }
           await expect.poll(() => popup.isClosed()).toBe(true);
         }
