@@ -1337,10 +1337,21 @@ router.get("/protocols/carta-pdf-certcheck", requireCollaborator, async (_req, r
       },
     });
   } catch (err: any) {
+    const failure = err instanceof Error ? err.message : "";
+    const details = /Certificado digital A1 nao configurado/i.test(failure)
+      ? "Nenhum certificado A1 foi localizado. Envie um arquivo .pfx/.p12 em Configurações > Certificados Digitais."
+      : /Senha do certificado nao configurada/i.test(failure)
+        ? "A senha do certificado não está cadastrada. Envie novamente o certificado com a senha correta."
+        : /password|senha|PFX/i.test(failure)
+          ? "Não foi possível abrir o certificado com a senha disponível. Confira a senha cadastrada e o arquivo enviado."
+          : /private key|certificate not found/i.test(failure)
+            ? "O arquivo não contém um certificado utilizável. Envie um arquivo .pfx/.p12 válido."
+            : "A configuração do certificado não pôde ser validada. Confira o arquivo e a senha cadastrados.";
     res.status(503).json({
       ok: false,
       state: "unavailable",
       message: "Certificado não configurado ou senha incorreta.",
+      details,
     });
   }
 });

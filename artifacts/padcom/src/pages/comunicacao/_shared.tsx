@@ -192,14 +192,16 @@ export function StatusInsert({
   error = false,
   labelOn = "Ligado",
   labelOff = "Não configurado",
+  labelError = "Indisponível",
 }: {
   on: boolean;
   pending?: boolean;
   error?: boolean;
   labelOn?: string;
   labelOff?: string;
+  labelError?: string;
 }) {
-  const text = pending ? "Verificando…" : error ? "Indisponível" : on ? labelOn : labelOff;
+  const text = pending ? "Verificando…" : error ? labelError : on ? labelOn : labelOff;
   const color = pending
     ? "text-muted-foreground"
     : error
@@ -278,6 +280,7 @@ export function IntegrationCard({
   error = false,
   labelOn,
   labelOff,
+  labelError,
   toggle,
   children,
 }: {
@@ -289,6 +292,7 @@ export function IntegrationCard({
   error?: boolean;
   labelOn?: string;
   labelOff?: string;
+  labelError?: string;
   toggle?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -305,7 +309,14 @@ export function IntegrationCard({
           {/* Luz de vela a DIREITA do nome (decisao do CEO 28/06/2026: melhor concordancia). */}
           <span className={`paxter-led paxter-led-breathe ${ledClass} shrink-0`} />
         </div>
-        <StatusInsert on={on} pending={pending} error={error} labelOn={labelOn} labelOff={labelOff} />
+        <StatusInsert
+          on={on}
+          pending={pending}
+          error={error}
+          labelOn={labelOn}
+          labelOff={labelOff}
+          labelError={labelError}
+        />
       </div>
 
       {/* ZONA B — toggle no TOPO (antes da informacao) */}

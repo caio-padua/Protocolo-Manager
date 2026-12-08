@@ -31,14 +31,28 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 interface PadesOk {
   ok: true;
   message: string;
+  state?: string;
   cert: { issuer: string; serial: string; validFrom: string; validTo: string };
 }
 interface PadesErr {
   ok: false;
   message: string;
   details?: string;
+  state?: string;
 }
 type PadesStatus = PadesOk | PadesErr;
+
+function isPadesStatus(value: unknown): value is PadesStatus {
+  if (!value || typeof value !== "object") return false;
+  const body = value as Record<string, unknown>;
+  if (typeof body.message !== "string") return false;
+  if (body.ok === false) {
+    return body.details === undefined || typeof body.details === "string";
+  }
+  if (body.ok !== true || !body.cert || typeof body.cert !== "object") return false;
+  const cert = body.cert as Record<string, unknown>;
+  return ["issuer", "serial", "validFrom", "validTo"].every((key) => typeof cert[key] === "string");
+}
 
 function usePadesStatus() {
   const [data, setData] = useState<PadesStatus | null>(null);
@@ -54,18 +68,35 @@ function usePadesStatus() {
     fetch(`${BASE}/api/protocols/carta-pdf-certcheck`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
-      .then(async (r) => {
-        const body = (await r.json().catch(() => null)) as PadesStatus | null;
+      .then(async (response) => {
+        const body: unknown = await response.json().catch(() => null);
         if (!alive) return;
-        if (body) {
+        if (isPadesStatus(body) && (response.ok || body.ok === false)) {
           setData(body);
+          setHttpError(false);
+        } else if (!response.ok) {
+          setData({
+            ok: false,
+            message: "Não foi possível verificar o certificado.",
+            details: `O servidor respondeu com erro HTTP ${response.status}.`,
+            state: "unavailable",
+          });
+          setHttpError(false);
         } else {
-          setData({ ok: false, message: "Resposta inválida do servidor.", details: String(r.status) });
+          setData({
+            ok: false,
+            message: "Resposta inválida do servidor.",
+            details: "O servidor não retornou os dados esperados do certificado.",
+            state: "unavailable",
+          });
+          setHttpError(false);
         }
-        setHttpError(false);
       })
       .catch(() => {
-        if (alive) setHttpError(true);
+        if (alive) {
+          setData(null);
+          setHttpError(true);
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -75,7 +106,12 @@ function usePadesStatus() {
     };
   }, [rev]);
 
-  const refetch = useCallback(() => setRev((v) => v + 1), []);
+  const refetch = useCallback(() => {
+    setLoading(true);
+    setData(null);
+    setHttpError(false);
+    setRev((v) => v + 1);
+  }, []);
   return { data, loading, httpError, refetch };
 }
 
@@ -94,17 +130,19 @@ function fmtDate(raw: string | undefined): string {
 // ---------------------------------------------------------------------------
 function PadesCertCard() {
   const { data, loading, httpError, refetch } = usePadesStatus();
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function handleRefresh() {
-    setRefreshing(true);
-    refetch();
-    // pequeno delay visual para o spinner não piscar instantâneo
-    setTimeout(() => setRefreshing(false), 800);
-  }
 
   const ok = data?.ok === true;
   const certData = ok ? (data as PadesOk).cert : null;
+  const statusError = !loading && (httpError || data?.ok === false);
+  const errorLabel = httpError
+    ? "Verificação indisponível"
+    : data?.state === "expired"
+      ? "Certificado vencido"
+      : data?.state === "not_yet_valid"
+        ? "Certificado não vigente"
+        : data?.state === "unavailable" || data?.ok === false
+          ? "Cert não configurado"
+          : "Verificação indisponível";
 
   return (
     <IntegrationCard
@@ -113,9 +151,10 @@ function PadesCertCard() {
       accent="text-sky-600"
       on={ok && !loading && !httpError}
       pending={loading}
-      error={httpError}
+      error={statusError}
       labelOn="Cert ICP-Brasil: OK"
       labelOff="Cert não configurado"
+      labelError={errorLabel}
     >
       {/* Subtítulo */}
       <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -190,11 +229,11 @@ function PadesCertCard() {
       <Button
         variant="outline"
         size="sm"
-        onClick={handleRefresh}
-        disabled={loading || refreshing}
+        onClick={refetch}
+        disabled={loading}
         className="gap-2 self-start"
       >
-        <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? "animate-spin" : ""}`} />
+        <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
         {httpError || data?.ok === false ? "Tentar novamente" : "Re-verificar"}
       </Button>
     </IntegrationCard>

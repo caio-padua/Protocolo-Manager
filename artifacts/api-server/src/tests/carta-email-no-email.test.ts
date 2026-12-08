@@ -118,6 +118,7 @@ import * as gmailLib from "../lib/google-gmail";
 import * as cartaLib from "../lib/pdf-carta-tratamento";
 import * as emailLib from "../lib/email-service";
 import * as archiveLib from "../lib/clinical-document-archive";
+import * as pdfSignerLib from "../lib/pdf-signer";
 import protocolsRouter from "../routes/protocols";
 
 const FAKE_PROTOCOL = {
@@ -223,4 +224,34 @@ describe("POST /api/protocols/:id/carta-email — paciente sem e-mail cadastrado
       expect(emailLib.sendCartaTratamentoEmail).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("GET /api/protocols/carta-pdf-certcheck — certificado indisponível", () => {
+  it.each([
+    {
+      failure: "Certificado digital A1 nao configurado. Suba o arquivo .pfx.",
+      detail: "Nenhum certificado A1 foi localizado.",
+    },
+    {
+      failure: "Could not open PFX certificate with any known password",
+      detail: "Não foi possível abrir o certificado com a senha disponível.",
+    },
+  ])("retorna 503 e orientação segura para erro de certificado", async ({ failure, detail }) => {
+    vi.mocked(pdfSignerLib.getCertInfo).mockImplementation(() => {
+      throw new Error(failure);
+    });
+
+    const res = await request(buildApp())
+      .get("/api/protocols/carta-pdf-certcheck")
+      .set("Authorization", "Bearer synthetic-token");
+
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({
+      ok: false,
+      state: "unavailable",
+      message: "Certificado não configurado ou senha incorreta.",
+    });
+    expect(res.body.details).toContain(detail);
+    expect(res.body.details).not.toContain(failure);
+  });
 });
