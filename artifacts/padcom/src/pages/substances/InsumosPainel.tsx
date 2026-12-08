@@ -190,8 +190,7 @@ export function InsumosPainel() {
           <div className="space-y-4" data-testid="lista-insumos">
             {lista.map((i) => <CatalogoRegistro key={i.id} nome={i.nome} icon={PackageOpen} testId={`linha-insumo-${i.id}`}
               etiquetas={<><span className="concave-3d px-2 py-0.5">{i.categoria}</span><span>{i.subcategoria}</span>
-                {!i.ativo && <span className="concave-3d px-2 py-0.5">Desativado</span>}
-                {i.sintetico && <span className="text-amber-800 font-bold">DADO DE TESTE</span>}</>}
+                {!i.ativo && <span className="concave-3d px-2 py-0.5">Desativado</span>}</>}
               descricao={i.usoClinico}
               indicadores={[
                 { rotulo: "Dimensão", valor: i.dimensao },

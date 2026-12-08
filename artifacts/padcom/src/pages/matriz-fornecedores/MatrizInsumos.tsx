@@ -34,7 +34,7 @@ export function MatrizInsumos() {
         <button type="button" onClick={() => setCat(null)} className={`min-h-9 px-3 text-[11px] font-black uppercase tracking-widest ${!cat ? "btn-3d" : "btn-3d-soft"}`}>Todas</button>
         {cats.map((c) => <button key={c} type="button" onClick={() => setCat(c)} className={`min-h-9 px-3 text-[11px] font-black uppercase tracking-widest ${cat === c ? "btn-3d" : "btn-3d-soft"}`}>{c}</button>)}
       </div>
-      <p className="text-[11px] font-bold uppercase tracking-widest text-amber-800">Preços fictícios de teste. Marca e fornecedor são campos distintos; custo é por unidade.</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-amber-800">Marca e fornecedor são campos distintos; custo é por unidade.</p>
       {editando && <EditorInsumo insumo={editando} categorias={cats} onFechar={() => setEditando(null)} />}
       <div className="overflow-x-auto panel-3d">
         <table className="w-full border-collapse text-xs">

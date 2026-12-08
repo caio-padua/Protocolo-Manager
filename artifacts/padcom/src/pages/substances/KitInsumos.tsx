@@ -83,7 +83,7 @@ export function KitInsumos({ modo, id }: { modo: "substancia" | "procedimento"; 
           const c = custoDe(l.insumoId);
           return (
             <div key={l.insumoId} className="grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_5.5rem] items-center gap-2 p-2 text-xs">
-              <span className="min-w-0 break-words font-semibold">{l.nome}{c?.estimativa && <span className="ml-1 text-[9px] font-black uppercase text-amber-800">estimativa</span>}</span>
+              <span className="min-w-0 break-words font-semibold">{l.nome}</span>
               <Input inputMode="decimal" aria-label={`Quantidade de ${l.nome}`} value={l.quantidade} disabled={!editavel} onChange={(e) => mudar(i, e.target.value)} />
               <span className="text-right tabular-nums">{c?.custoCentavos != null ? <Valor valor={c.custoCentavos / 100} /> : "—"}</span>
               <button type="button" className="btn-3d-soft px-2 py-1 text-[11px] font-semibold" disabled={!editavel} onClick={() => setEdicao(linhas.filter((_, k) => k !== i))}>Retirar</button>
@@ -102,8 +102,8 @@ export function KitInsumos({ modo, id }: { modo: "substancia" | "procedimento"; 
         <button type="button" className="btn-3d px-4 py-1.5 text-xs font-semibold" disabled={!editavel || gravando || edicao === null} onClick={salvar}>{gravando ? "Gravando…" : "Gravar kit"}</button>
       </div>
       {kit && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Preço de teste">
-          {[["Custo do kit (sem margem)", kit.custoKitCentavos], ["Produto (custo médio)", kit.custoProdutoCentavos], ["Produto com 300%", kit.precoTeste?.produtoCentavos ?? null], ["Preço de teste", kit.precoTeste?.totalCentavos ?? null]].map(([r, v]) => (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Preço simulado">
+          {[["Custo do kit (sem margem)", kit.custoKitCentavos], ["Produto (custo médio)", kit.custoProdutoCentavos], ["Produto com 300%", kit.precoTeste?.produtoCentavos ?? null], ["Preço simulado", kit.precoTeste?.totalCentavos ?? null]].map(([r, v]) => (
             <div key={String(r)} className="panel-3d-sub p-2">
               <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{r}</p>
               <p className="text-sm font-black tabular-nums">{v == null ? "—" : <Valor valor={(v as number) / 100} />}</p>
@@ -111,7 +111,7 @@ export function KitInsumos({ modo, id }: { modo: "substancia" | "procedimento"; 
           ))}
         </div>
       )}
-      <p className="text-xs text-muted-foreground">Simulação: produto com 300% (custo x 4) mais insumos pelo custo. Não altera o preço vigente nem o custo. Valores de insumos marcados "estimativa" ou de teste não são preço de fornecedor.{kit && kit.itensSemPreco > 0 ? ` ${kit.itensSemPreco} insumo(s) sem preço.` : ""}{kit && !kit.precoTeste ? " Sem custo de produto: preço de teste indisponível." : ""}{kit?.produtosSemValor ? ` ${kit.produtosSemValor} substância(s) ligada(s) sem valor.` : ""}</p>
+      <p className="text-xs text-muted-foreground">Simulação: produto com 300% (custo x 4) mais insumos pelo custo. Não altera o preço vigente nem o custo.{kit && kit.itensSemPreco > 0 ? ` ${kit.itensSemPreco} insumo(s) sem preço.` : ""}{kit && !kit.precoTeste ? " Sem custo de produto: preço de teste indisponível." : ""}{kit?.produtosSemValor ? ` ${kit.produtosSemValor} substância(s) ligada(s) sem valor.` : ""}</p>
     </div>
   );
 }
