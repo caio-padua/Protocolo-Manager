@@ -2,7 +2,8 @@
 // Fotos de orientação da antropometria: uma por região, mostrada na "Nova medição"
 // do Cockpit (quadradinho que amplia ao clicar). Sem foto, a tela usa o desenho simples.
 import { useRef, useState } from "react";
-import { Ruler, Upload, Trash2, Loader2, ImageIcon } from "lucide-react";
+import { Ruler, Upload, Trash2, Loader2, ImageIcon, AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SettingsPanel } from "@/components/settings/SettingsUI";
 import { useToast } from "@/hooks/use-toast";
 import { REGIOES_FITA } from "@/pages/cockpit-cliente/avaliacoes/FigurasFita";
@@ -63,7 +64,7 @@ function Cartao({ regiao, titulo, dica, versao }: { regiao: string; titulo: stri
 }
 
 export default function ParametrosSaude() {
-  const { data: metas, isLoading, error } = useFigurasMeta();
+  const { data: metas, isLoading, error, refetch } = useFigurasMeta();
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <SettingsPanel icon={Ruler} title="Antropometria: fotos de como medir">
@@ -72,7 +73,17 @@ export default function ParametrosSaude() {
           Ao clicar nele, a foto abre em tamanho grande para o profissional ver onde passar a fita.
           Direito e esquerdo usam a mesma foto. Formatos aceitos: PNG, JPEG ou WebP, até 4 MB.
         </p>
-        {error && <p className="mb-4 text-sm text-red-600">{error instanceof Error ? error.message : "Erro ao carregar."}</p>}
+        {error && (
+          <div className="mb-4 panel-3d p-4 flex items-start gap-3 text-red-600" role="alert">
+            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">{error instanceof Error ? error.message : "Não foi possível carregar as fotos de orientação."}</p>
+              <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={() => void refetch()}>
+                <RefreshCw className="w-4 h-4" /> Tentar novamente
+              </Button>
+            </div>
+          </div>
+        )}
         {isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {REGIOES_FITA.map((r) => (

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Save, Plus, Trash2, MapPin, Hospital } from "lucide-react";
+import { Building2, Save, Plus, Trash2, MapPin, Hospital, AlertCircle, RefreshCw } from "lucide-react";
 import { SettingsPanel, FieldRow } from "@/components/settings/SettingsUI";
 
 type CompanyDraft = Required<{ [K in keyof CompanySettings]: string }>;
@@ -110,6 +110,12 @@ export default function ConfigEmpresa() {
   }
 
   const loading = company.isLoading || clinics.isLoading;
+  const hasError = company.isError || clinics.isError;
+
+  function retryLoad() {
+    void company.refetch();
+    void clinics.refetch();
+  }
 
   const fieldCls = "field-engraved";
 
@@ -124,6 +130,16 @@ export default function ConfigEmpresa() {
 
       {loading ? (
         <Skeleton className="h-72 w-full" />
+      ) : hasError ? (
+        <div className="panel-3d p-6 flex items-start gap-3 text-red-600" role="alert">
+          <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">Não foi possível carregar os dados da empresa e clínicas</p>
+            <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={retryLoad}>
+              <RefreshCw className="w-4 h-4" /> Tentar novamente
+            </Button>
+          </div>
+        </div>
       ) : (
         <>
           <SettingsPanel icon={Building2} title="Dados da Empresa">

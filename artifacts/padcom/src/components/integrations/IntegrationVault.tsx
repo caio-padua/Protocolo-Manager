@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { KeyRound, Save, Plus, Trash2, AlertTriangle, Webhook, Copy, Check } from "lucide-react";
+import { KeyRound, Save, Plus, Trash2, AlertTriangle, Webhook, Copy, Check, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -245,7 +245,7 @@ export function IntegrationVaultCard({
   toggleLabel?: string;
 }) {
   const { toast } = useToast();
-  const { data, loading, error, save, reveal, toggle, addCustom, removeCustom } =
+  const { data, loading, error, reload, save, reveal, toggle, addCustom, removeCustom } =
     useIntegration(provider);
 
   const [values, setValues] = useState<Record<string, string>>({});
@@ -351,7 +351,7 @@ export function IntegrationVaultCard({
 
   // Estado HONESTO: sem dados por falha de leitura, NUNCA mostrar "Faltam 0" como
   // se estivesse desligado (erro != desligado — diretriz do CEO). Mostra o card
-  // com a vela vermelha (Indisponível) e um aviso, sem campos nem botão.
+  // com a vela vermelha (Indisponível), aviso e botão de retry.
   if (!data) {
     return (
       <IntegrationCard
@@ -364,11 +364,23 @@ export function IntegrationVaultCard({
         labelOn={labelOn}
         labelOff={labelOff}
       >
-        <div className="concave-3d flex items-center gap-2 px-3 py-3 text-rose-700 dark:text-rose-400">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span className="text-[12px] font-semibold uppercase tracking-wide">
-            Não foi possível ler o cofre — confirme o login do colaborador e recarregue.
-          </span>
+        <div className="concave-3d flex items-start gap-2 px-3 py-3 text-rose-700 dark:text-rose-400" role="alert">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-wide">
+              Não foi possível ler o cofre — confirme o login do colaborador e tente novamente.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 gap-2"
+              disabled={loading}
+              onClick={() => void reload()}
+            >
+              <RefreshCw className="h-4 w-4" /> Tentar novamente
+            </Button>
+          </div>
         </div>
       </IntegrationCard>
     );

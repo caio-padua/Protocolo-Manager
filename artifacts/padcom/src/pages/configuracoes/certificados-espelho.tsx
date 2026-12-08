@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, Building2, UserRound, Loader2, BadgeCheck, KeyRound, ChevronDown, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ShieldCheck, Building2, UserRound, Loader2, BadgeCheck, KeyRound, ChevronDown, ChevronRight, AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ConsoleShell } from "@/pages/comunicacao/_shared";
 import { getCollabToken } from "@/lib/collab-auth";
 
@@ -101,23 +102,35 @@ const FILTROS = [
 
 export default function CertificadosEspelho() {
   const [empresas, setEmpresas] = useState<Emp[] | null>(null);
+  const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [area, setArea] = useState("todas");
   const [filtro, setFiltro] = useState("todas");
   const [glob, setGlob] = useState<Glob | null>(null);
   const [abertas, setAbertas] = useState<Set<number>>(new Set());
 
-  useEffect(() => {
-    const token = getCollabToken();
-    fetch(`${BASE}/api/settings/certificates-overview`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      .then(async (r) => {
-        const b = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(b.error || "Não foi possível carregar os certificados.");
-        setEmpresas(b.empresas as Emp[]);
-        setGlob(b.global as Glob);
-      })
-      .catch((e) => setErro(e instanceof Error ? e.message : String(e)));
+  const carregar = useCallback(async () => {
+    setCarregando(true);
+    setErro(null);
+    try {
+      const token = getCollabToken();
+      const r = await fetch(`${BASE}/api/settings/certificates-overview`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error || "Não foi possível carregar os certificados.");
+      setEmpresas(b.empresas as Emp[]);
+      setGlob(b.global as Glob);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCarregando(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
 
   const contagem = useMemo(() => {
     const c: Record<string, number> = { todas: empresas?.length ?? 0 };
@@ -177,8 +190,18 @@ export default function CertificadosEspelho() {
         <button type="button" className={botao(false)} style={{ borderRadius: 10 }} onClick={() => setAbertas(new Set())}>Fechar todas</button>
       </div>
 
-      {erro && <div className="concave-3d p-3 text-[13px] text-destructive" style={QUINA}>{erro}</div>}
-      {!empresas && !erro && <div className="flex items-center gap-2 text-[13px]"><Loader2 className="w-4 h-4 animate-spin" /> Carregando...</div>}
+      {erro && (
+        <div className="panel-3d p-6 flex items-start gap-3 text-red-600" style={QUINA} role="alert">
+          <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">{erro}</p>
+            <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={() => void carregar()}>
+              <RefreshCw className="w-4 h-4" /> Tentar novamente
+            </Button>
+          </div>
+        </div>
+      )}
+      {carregando && !erro && <div className="flex items-center gap-2 text-[13px]"><Loader2 className="w-4 h-4 animate-spin" /> Carregando...</div>}
 
       {visiveis.map((e) => {
         const aberta = abertas.has(e.id);

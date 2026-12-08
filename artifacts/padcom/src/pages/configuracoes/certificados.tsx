@@ -13,6 +13,7 @@ import {
   CalendarClock,
   Loader2,
   RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import { ConsoleShell, IntegrationCard, ExplainRow } from "@/pages/comunicacao/_shared";
 import { COLLAB_EVENT, getCollabProfessional, getCollabToken } from "@/lib/collab-auth";
@@ -194,7 +195,7 @@ function PadesCertCard() {
         className="gap-2 self-start"
       >
         <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? "animate-spin" : ""}`} />
-        Re-verificar
+        {httpError || data?.ok === false ? "Tentar novamente" : "Re-verificar"}
       </Button>
     </IntegrationCard>
   );
@@ -277,25 +278,45 @@ export default function ConfigCertificados() {
             labelOn="Configurado"
             labelOff="Ausente"
           >
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="concave-3d px-3 py-2">
-                <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Situação</div>
-                <div className="mt-1 text-sm font-semibold">{configured ? "Configurado" : "Ausente"}</div>
+            {status.isError ? (
+              <div className="concave-3d flex items-start gap-3 px-3 py-3 text-red-600" role="alert">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold">Não foi possível carregar o status do certificado A1</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 gap-2"
+                    onClick={() => void status.refetch()}
+                  >
+                    <RefreshCw className="h-4 w-4" /> Tentar novamente
+                  </Button>
+                </div>
               </div>
-              <div className="concave-3d px-3 py-2">
-                <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Arquivo</div>
-                <div className="mt-1 truncate text-sm font-medium">{st?.fileName || "—"}</div>
-              </div>
-              <div className="concave-3d px-3 py-2">
-                <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">CPF do titular</div>
-                <div className="mt-1 text-sm font-medium">{st?.cpf || "—"}</div>
-              </div>
-            </div>
-            {configured && (
-              <div className="inline-flex items-center gap-2 text-[13px] text-emerald-600 dark:text-emerald-400">
-                <BadgeCheck className="h-4 w-4" />
-                Senha {st?.hasPassword ? "armazenada com segurança" : "não informada"}.
-              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="concave-3d px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Situação</div>
+                    <div className="mt-1 text-sm font-semibold">{configured ? "Configurado" : "Ausente"}</div>
+                  </div>
+                  <div className="concave-3d px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Arquivo</div>
+                    <div className="mt-1 truncate text-sm font-medium">{st?.fileName || "—"}</div>
+                  </div>
+                  <div className="concave-3d px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">CPF do titular</div>
+                    <div className="mt-1 text-sm font-medium">{st?.cpf || "—"}</div>
+                  </div>
+                </div>
+                {configured && (
+                  <div className="inline-flex items-center gap-2 text-[13px] text-emerald-600 dark:text-emerald-400">
+                    <BadgeCheck className="h-4 w-4" />
+                    Senha {st?.hasPassword ? "armazenada com segurança" : "não informada"}.
+                  </div>
+                )}
+              </>
             )}
           </IntegrationCard>
 

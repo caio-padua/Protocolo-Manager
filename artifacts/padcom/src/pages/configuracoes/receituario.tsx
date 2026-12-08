@@ -10,7 +10,7 @@ import {
   ImageIcon, Building2, AlignLeft, Layers, Footprints, Zap, Eye, EyeOff,
   AlertCircle, Info, Printer, Type, Palette, PenLine, Shield, GripVertical,
   SplitSquareVertical, Rows, Users, Stethoscope, BadgeCheck, ZoomIn, X,
-  FolderUp,
+  FolderUp, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -181,6 +181,9 @@ export default function ConfigReceituario() {
   const [activeModelId, setActiveModelId] = useState<number | null>(null);
   const [activeModelConfig, setActiveModelConfig] = useState<Record<string, unknown>>({});
   const [modelLoading, setModelLoading] = useState(true);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [metaError, setMetaError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [savingModel, setSavingModel] = useState(false);
   const [bandModel, setBandModel] = useState<string>(getSavedBandModel);
   const [previewBand, setPreviewBand] = useState<string>(bandModel);
@@ -194,6 +197,8 @@ export default function ConfigReceituario() {
 
   useEffect(() => {
     let cancelled = false;
+    setModelLoading(true);
+    setModelError(null);
     async function loadActiveModel() {
       try {
         const response = await fetch(`${BASE}/api/receituario-modelos/ativo`, {
@@ -237,9 +242,11 @@ export default function ConfigReceituario() {
         if (!cancelled) setActiveModelConfig(migratedConfig);
       } catch (error) {
         if (!cancelled) {
+          const message = error instanceof Error ? error.message : String(error);
+          setModelError(message);
           toast({
             title: "Modelo do receituário não sincronizado",
-            description: error instanceof Error ? error.message : String(error),
+            description: message,
             variant: "destructive",
           });
         }
@@ -249,16 +256,35 @@ export default function ConfigReceituario() {
     }
     void loadActiveModel();
     return () => { cancelled = true; };
-  }, [toast]);
+  }, [toast, loadAttempt]);
 
   // P1: Seletor de clínica e médico
   const [locationsList, setLocationsList] = useState<Array<{ id: number; name: string; razaoSocial?: string; nomeFantasia?: string; cnpj?: string; certTitular?: string; certTipo?: string; certValidade?: string }>>([]);
   const [profsList, setProfsList] = useState<Array<{ id: number; name: string; crm?: string; specialty?: string; category?: string }>>([]);
 
   useEffect(() => {
-    fetch(`${BASE}/api/locations`).then(r => r.json()).then((d: unknown) => { if (Array.isArray(d)) setLocationsList(d); }).catch(() => {});
-    fetch(`${BASE}/api/professionals`, { headers: collabAuthHeaders() }).then(r => r.json()).then((d: unknown) => { if (Array.isArray(d)) setProfsList(d); }).catch(() => {});
-  }, []);
+    let cancelled = false;
+    setMetaError(false);
+    Promise.all([
+      fetch(`${BASE}/api/locations`).then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      }),
+      fetch(`${BASE}/api/professionals`, { headers: collabAuthHeaders() }).then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      }),
+    ])
+      .then(([locs, profs]) => {
+        if (cancelled) return;
+        if (Array.isArray(locs)) setLocationsList(locs);
+        if (Array.isArray(profs)) setProfsList(profs);
+      })
+      .catch(() => {
+        if (!cancelled) setMetaError(true);
+      });
+    return () => { cancelled = true; };
+  }, [loadAttempt]);
 
   const selectedClinica = locationsList.find(l => l.id === (cfg.selectedClinicaId ?? 8));
   const selectedMedico  = profsList.find(p => p.id === (cfg.selectedMedicoId ?? 6));
@@ -465,6 +491,28 @@ export default function ConfigReceituario() {
       </div>
 
       <div className="p-6 max-w-screen-2xl mx-auto">
+        {(modelError || metaError) && (
+          <div className="mb-4 panel-3d p-4 flex items-start gap-3 text-red-600" role="alert">
+            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">
+                {modelError
+                  ? `Não foi possível sincronizar o modelo do receituário (${modelError})`
+                  : "Não foi possível carregar clínicas e profissionais do receituário"}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 gap-2"
+                disabled={modelLoading}
+                onClick={() => setLoadAttempt((v) => v + 1)}
+              >
+                <RefreshCw className="w-4 h-4" /> Tentar novamente
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_580px] gap-6 items-start">
 
           {/* ══════════════════════════════════════════════════════════════════

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 
 type Diagnostico = {
@@ -45,7 +47,17 @@ export function ZapsignDiagnosticoPainel() {
           onClick={() => { if (verificar) void qc.invalidateQueries({ queryKey: ["zapsign-diagnostico"] }); else setVerificar(true); }}>Verificar agora</button>
       </div>
       {q.isLoading && <p className="text-sm">Consultando…</p>}
-      {q.isError && <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p>}
+      {q.isError && (
+        <div role="alert" className="panel-3d-sub p-4 flex items-start gap-3 text-red-600">
+          <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold">{(q.error as Error).message}</p>
+            <Button type="button" variant="outline" size="sm" className="mt-3 gap-2" onClick={() => void q.refetch()}>
+              <RefreshCw className="w-4 h-4" /> Tentar novamente
+            </Button>
+          </div>
+        </div>
+      )}
       {d && (<>
         <table className="w-full text-xs"><tbody>
           {linhas.map(([k, v]) => <tr key={k} className="border-t"><th scope="row" className="py-1.5 pr-3 text-left font-black uppercase tracking-widest text-muted-foreground w-[38%]">{k}</th><td className="py-1.5">{v}</td></tr>)}
