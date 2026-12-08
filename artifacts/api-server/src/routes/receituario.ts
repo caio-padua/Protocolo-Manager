@@ -626,6 +626,7 @@ router.post("/receituario/assinar-imagem-pdf", requireCollaborator, async (req, 
       fileName: result.fileName, driveUrl: result.driveUrl, driveId: result.driveId, emailSent: false });
   } catch (err) {
     if (err instanceof ClinicalIdentityError || err instanceof ClinicalAccessError || err instanceof IdentidadeEmpresa2bError) {
+      req.log?.warn({ status: err.status, message: err.message }, "assinar-imagem-pdf: identidade clínica rejeitada");
       res.status(err.status).json({ error: err.message }); return;
     }
     req.log.error({ err }, "assinar-imagem-pdf: falha na assinatura");
@@ -739,7 +740,13 @@ router.get("/receituario/preview-html", async (req, res): Promise<void> => {
 
     const assetsBaseUrl = "http://localhost:80/padcom";
     const dataEmissao   = new Date().toISOString().slice(0, 10);
-    const crmRqe = (medico as any)?.registrationNumber ?? (medico as any)?.crm ?? "CRM SP 123456";
+    const identityCrm = identity.professional.uf
+      ? `CRM/${identity.professional.uf} ${identity.professional.crm}`
+      : `CRM ${identity.professional.crm}`;
+    const crmRqe = (medico as any)?.registrationNumber ?? (medico as any)?.crm ?? identityCrm;
+    if (!clinica) {
+      req.log?.warn({ clinicId: identity.clinic.id, clientId }, "preview-html: clínica não encontrada na consulta secundária; usando nome/endereço de fallback");
+    }
 
     const html = buildPrescricaoHtml({
       medicoNome: identity.professional.name,
@@ -766,7 +773,12 @@ router.get("/receituario/preview-html", async (req, res): Promise<void> => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.send(html);
   } catch (err) {
-    if (err instanceof ClinicalIdentityError) { res.status(err.status).json({ error: err.message }); return; }
+    if (err instanceof ClinicalIdentityError) {
+      req.log?.warn({ status: err.status, message: err.message, clientId: req.query.clientId }, "preview-html: identidade clínica rejeitada");
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    req.log?.error({ err }, "preview-html: erro inesperado");
     res.status(500).json({ error: String((err as Error).message) });
   }
 });

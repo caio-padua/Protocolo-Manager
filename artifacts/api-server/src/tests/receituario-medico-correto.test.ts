@@ -13,10 +13,52 @@
  *   6. O código-fonte da rota NÃO contém lookup por id=6 para o médico
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import express from "express";
+import request from "supertest";
+
+const routeMock = vi.hoisted(() => ({
+  rows: [] as any[][],
+  emit: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+}));
+
+vi.mock("@workspace/db", async () => ({
+  ...await import("../../../../lib/db/src/schema"),
+  db: {
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => routeMock.rows.shift() ?? [],
+          then: (yes: any, no: any) => Promise.resolve(routeMock.rows.shift() ?? []).then(yes, no),
+        }),
+      }),
+    }),
+    execute: async () => ({ rows: [] }),
+  },
+}));
+
+vi.mock("../middleware/moduleGuard", () => ({
+  moduleGuard: () => (_req: any, _res: any, next: any) => next(),
+}));
+
+vi.mock("../lib/clinical-access", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../lib/clinical-access")>(),
+  clinicalToolAccess: async () => ({ mode: "direto" }),
+}));
+
+vi.mock("../lib/receituario-motor.js", () => ({
+  emitirReceituarioPdf: routeMock.emit,
+  garantirTabelaTokens: vi.fn(),
+}));
+
 import { buildPrescricaoHtml } from "../lib/receituario-html.js";
+import receituarioRouter from "../routes/receituario";
+import { createCollaboratorToken } from "../lib/collaborator-auth";
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -204,4 +246,174 @@ describe("receituario.ts — análise estática: sem lookup por id fixo", () => 
     expect(preview).not.toContain("isPrimaryDoctor");
   });
 
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Bloco 5 — comportamento HTTP de preview-html e assinar-imagem-pdf sem médico primário
+// ──────────────────────────────────────────────────────────────────────────────
+
+describe("receituario routes — comportamento seguro sem isPrimaryDoctor=true", () => {
+  const app = express()
+    .use(express.json())
+    .use((req, _res, next) => {
+      req.log = { info: routeMock.info, warn: routeMock.warn, error: routeMock.error } as any;
+      next();
+    })
+    .use(receituarioRouter);
+
+  const authDoctor = {
+    id: 88,
+    name: "Dra. Clara Mendes",
+    active: true,
+    role: "executor",
+    credentialVersion: 0,
+    professionalType: "medico",
+    isPrimaryDoctor: false,
+    crm: "CRM/MG 778899",
+    registrationNumber: "CRM/MG 778899",
+    registrationCouncil: "CRM-MG",
+    cpf: "111.222.333-44",
+  };
+  const clientRow = {
+    id: 71,
+    name: "Paciente Sintetico",
+    cpf: "000.000.000-00",
+    birthDate: "1990-05-10",
+    phone: "(31) 99999-0000",
+    address: "Rua Exemplo, 10 — Belo Horizonte / MG",
+    email: "paciente@example.invalid",
+    status: "active",
+    empresaId: 21,
+    locationId: 31,
+  };
+  const locationRow = {
+    id: 31,
+    name: "Clinica Horizonte",
+    address: "Av. Afonso Pena, 500 — Belo Horizonte / MG",
+    empresaId: 21,
+    active: "true",
+  };
+  const makeToken = () => createCollaboratorToken({ professionalId: authDoctor.id, role: "executor" });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    routeMock.rows = [];
+    routeMock.emit.mockResolvedValue({
+      pdf: new Uint8Array([1, 2, 3]),
+      fileName: "receita-teste.pdf",
+      driveUrl: null,
+      driveId: null,
+      emailSent: false,
+    });
+  });
+
+  it("GET /receituario/preview-html rejeita requisição sem autenticação (401)", async () => {
+    const res = await request(app).get("/receituario/preview-html?clientId=71");
+    expect(res.status).toBe(401);
+  });
+
+  it("GET /receituario/preview-html renderiza o médico autenticado mesmo com isPrimaryDoctor=false (sem fallback hardcoded)", async () => {
+    // 1. requireCollaborator, 2-5. resolveClinicalEmitter (prof, client, location, membership),
+    // 6-8. preview-html secondary lookups (cliente, medico, clinica)
+    routeMock.rows = [
+      [authDoctor],
+      [authDoctor],
+      [clientRow],
+      [locationRow],
+      [{ id: 1 }],
+      [clientRow],
+      [authDoctor],
+      [locationRow],
+    ];
+
+    const res = await request(app)
+      .get("/receituario/preview-html?clientId=71")
+      .set("Authorization", `Bearer ${makeToken()}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html");
+    expect(res.text).toContain("Dra. Clara Mendes");
+    expect(res.text).toContain("CRM/MG 778899");
+    expect(res.text).toContain("Clinica Horizonte");
+    expect(res.text).not.toContain("Dr. Caio Henrique Fernandes Pádua");
+    expect(res.text).not.toContain("CRM SP 123456");
+    expect(routeMock.warn).not.toHaveBeenCalled();
+  });
+
+  it("GET /receituario/preview-html falha fechado (403) e registra warning quando nenhum médico ativo é encontrado", async () => {
+    // requireCollaborator finds session account, but resolveClinicalEmitter finds no doctor row
+    routeMock.rows = [
+      [authDoctor],
+      [],
+      [clientRow],
+      [locationRow],
+      [{ id: 1 }],
+    ];
+
+    const res = await request(app)
+      .get("/receituario/preview-html?clientId=71")
+      .set("Authorization", `Bearer ${makeToken()}`);
+
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).not.toContain("Dr. Caio Henrique Fernandes Pádua");
+    expect(routeMock.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 403 }),
+      expect.stringContaining("preview-html"),
+    );
+  });
+
+  it("POST /receituario/assinar-imagem-pdf falha fechado (403) e registra warning quando nenhum médico ativo é encontrado", async () => {
+    // requireCollaborator runs at router level + route level, then resolveClinicalEmitter finds no doctor
+    routeMock.rows = [
+      [authDoctor],
+      [authDoctor],
+      [],
+      [clientRow],
+      [locationRow],
+      [{ id: 1 }],
+    ];
+
+    const res = await request(app)
+      .post("/receituario/assinar-imagem-pdf")
+      .set("Authorization", `Bearer ${makeToken()}`)
+      .send({
+        clientId: 71,
+        formulas: [{ nome: "Formula sintetica", posologia: "Uso sintetico" }],
+      });
+
+    expect(res.status).toBe(403);
+    expect(routeMock.emit).not.toHaveBeenCalled();
+    expect(JSON.stringify(res.body)).not.toContain("Dr. Caio Henrique Fernandes Pádua");
+    expect(routeMock.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 403 }),
+      expect.stringContaining("assinar-imagem-pdf"),
+    );
+  });
+
+  it("GET /receituario/preview-html usa CRM validado e emite warning se a consulta secundária da clínica vier vazia", async () => {
+    routeMock.rows = [
+      [authDoctor],
+      [authDoctor],
+      [clientRow],
+      [locationRow],
+      [{ id: 1 }],
+      [clientRow],
+      [],
+      [],
+    ];
+
+    const res = await request(app)
+      .get("/receituario/preview-html?clientId=71")
+      .set("Authorization", `Bearer ${makeToken()}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Dra. Clara Mendes");
+    expect(res.text).toContain("CRM/MG 778899");
+    expect(res.text).not.toContain("CRM SP 123456");
+    expect(res.text).not.toContain("Dr. Caio Henrique Fernandes Pádua");
+    expect(routeMock.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ clinicId: 31, clientId: 71 }),
+      expect.stringContaining("fallback"),
+    );
+  });
 });
