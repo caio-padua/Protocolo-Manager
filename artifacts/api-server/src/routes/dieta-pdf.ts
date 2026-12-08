@@ -137,13 +137,14 @@ router.post("/dieta/emitir-pdf", requireCollaborator, async (req, res): Promise<
     .where(eq(professionalsTable.id, identity.professional.id))
     .limit(1);
 
-  if (!medicoRow?.nome) {
+  const medicoNome = medicoRow?.nome?.trim();
+  if (!medicoNome) {
     res.status(403).json({ error: "Não foi possível confirmar o médico autenticado." });
     return;
   }
 
-  let medicoAssinatura: import("../lib/dieta-pdf").MedicoAssinatura | null = {
-    nome: medicoRow.nome,
+  const medicoAssinatura: import("../lib/dieta-pdf").MedicoAssinatura = {
+    nome: medicoNome,
     crm: identity.professional.crm,
     registrationCouncil: `CRM/${identity.professional.uf}`,
     especialidade: medicoRow.especialidade,
