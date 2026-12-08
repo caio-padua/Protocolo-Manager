@@ -1,9 +1,8 @@
 import type { Pool } from "pg";
-import { INSUMOS_TESTE } from "../data/insumos-teste";
+import { INSUMOS_CATALOGO } from "../data/insumos-teste";
+import catalogoInsumosReferencia from "../data/catalogo-insumos-referencia.json";
 import { classificarFornecedores, garantirClassificacaoFornecedores } from "./fornecedores-catalogos";
-
-export const FONTE_FORNECEDOR_TESTE = "INSUMOS-TESTE: nome informado pelo Dr. Caio; razão social, CNPJ e contato pendentes";
-export const FONTE_OFERTA_TESTE = "DADO DE TESTE (preço fictício)";
+import { distribuirPrecoReferencia, FONTE_FORNECEDOR_CATALOGO, FONTE_PRECO_REFERENCIA } from "./insumos-precos";
 
 let pronto: Promise<void> | null = null;
 export function garantirEsquemaInsumos(pool: Pool): Promise<void> {
@@ -26,9 +25,17 @@ export function garantirEsquemaInsumos(pool: Pool): Promise<void> {
       custo_embalagem_centavos integer NOT NULL CHECK (custo_embalagem_centavos > 0),
       quantidade_embalagem integer NOT NULL CHECK (quantidade_embalagem > 0),
       sintetico boolean NOT NULL DEFAULT false, fonte text NOT NULL DEFAULT 'cadastro manual', data_referencia date NOT NULL DEFAULT CURRENT_DATE,
+      ativa boolean NOT NULL DEFAULT true,
       UNIQUE (insumo_id, fornecedor_id),
       FOREIGN KEY (empresa_id, insumo_id) REFERENCES insumos(empresa_id, id) ON DELETE CASCADE,
       FOREIGN KEY (empresa_id, fornecedor_id) REFERENCES fornecedores_cadastrados(empresa_id, id))`);
+    await pool.query(`ALTER TABLE insumo_ofertas ADD COLUMN IF NOT EXISTS ativa boolean NOT NULL DEFAULT true`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS insumo_ofertas_historico (
+      id bigserial PRIMARY KEY, oferta_id integer NOT NULL, empresa_id integer NOT NULL, insumo_id integer NOT NULL,
+      fornecedor_id integer NOT NULL, marca text, custo_unitario_centavos integer NOT NULL,
+      custo_embalagem_centavos integer NOT NULL, quantidade_embalagem integer NOT NULL,
+      sintetico boolean NOT NULL, fonte text NOT NULL, data_referencia date NOT NULL,
+      motivo text NOT NULL, arquivado_em timestamptz NOT NULL DEFAULT now())`);
   })().catch((e) => { pronto = null; throw e; });
   return pronto;
 }
@@ -49,7 +56,7 @@ export async function listarInsumos(pool: Pool, empresaId: number): Promise<Insu
             o.custo_embalagem_centavos AS "custoEmbalagemCentavos", o.quantidade_embalagem AS "quantidadeEmbalagem", o.sintetico, o.fonte,
             to_char(o.data_referencia,'YYYY-MM-DD') AS "dataReferencia"
        FROM insumo_ofertas o JOIN fornecedores_cadastrados f ON f.empresa_id=o.empresa_id AND f.id=o.fornecedor_id
-      WHERE o.empresa_id=$1 ORDER BY o.insumo_id, f.nome`, [empresaId]);
+      WHERE o.empresa_id=$1 AND o.ativa=true ORDER BY o.insumo_id, f.nome`, [empresaId]);
   const marcas = new Map<number, string[]>(); for (const r of m.rows) marcas.set(r.insumo_id, [...(marcas.get(r.insumo_id) ?? []), r.marca]);
   const ofertas = new Map<number, OfertaInsumo[]>(); for (const r of o.rows) { const { insumo_id, ...resto } = r; ofertas.set(insumo_id, [...(ofertas.get(insumo_id) ?? []), resto]); }
   return i.rows.map((r) => ({ ...r, marcas: marcas.get(r.id) ?? [], ofertas: ofertas.get(r.id) ?? [] }));
@@ -70,6 +77,7 @@ const inteiro = (v: unknown, campo: string): number => {
 };
 
 export async function salvarInsumo(pool: Pool, empresaId: number, id: number | null, versao: number | null, e: Entrada): Promise<number> {
+  await garantirEsquemaInsumos(pool);
   const campos = { categoria: txt(e.categoria, "categoria"), subcategoria: txt(e.subcategoria, "subcategoria"), nome: txt(e.nome, "nome"),
     dimensao: txt(e.dimensao, "dimensão"), cor: txt(e.cor, "cor"), uso: txt(e.usoClinico, "uso clínico"), unidade: txt(e.unidade, "unidade"),
     qtd: inteiro(e.quantidadeEmbalagem, "quantidade por embalagem") };
@@ -103,14 +111,25 @@ export async function salvarInsumo(pool: Pool, empresaId: number, id: number | n
       if (!r.rowCount) { const ex = await cli.query(`SELECT 1 FROM insumos WHERE empresa_id=$1 AND id=$2`, [empresaId, id]);
         throw new ErroInsumo(ex.rowCount ? 409 : 404, ex.rowCount ? "Este insumo foi alterado por outra pessoa. Recarregue." : "Insumo não encontrado."); }
       await cli.query(`DELETE FROM insumo_marcas WHERE empresa_id=$1 AND insumo_id=$2`, [empresaId, id]);
-      await cli.query(`DELETE FROM insumo_ofertas WHERE empresa_id=$1 AND insumo_id=$2`, [empresaId, id]);
+      await cli.query(`INSERT INTO insumo_ofertas_historico
+        (oferta_id,empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,motivo)
+        SELECT id,empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,
+          'Oferta substituída ao salvar o cadastro'
+          FROM insumo_ofertas WHERE empresa_id=$1 AND insumo_id=$2 AND ativa=true`, [empresaId, id]);
+      await cli.query(`UPDATE insumo_ofertas SET ativa=false WHERE empresa_id=$1 AND insumo_id=$2 AND ativa=true`, [empresaId, id]);
     }
     for (const [k, m] of marcas.entries()) await cli.query(`INSERT INTO insumo_marcas (empresa_id,insumo_id,posicao,marca) VALUES ($1,$2,$3,$4)`, [empresaId, alvo, k + 1, m]);
     for (const o of ofertas) {
       const f = await cli.query(`SELECT 1 FROM fornecedores_cadastrados WHERE empresa_id=$1 AND id=$2 AND ativo=true`, [empresaId, o.fornecedorId]);
       if (!f.rowCount) throw new ErroInsumo(400, "Fornecedor inexistente ou inativo.");
-      await cli.query(`INSERT INTO insumo_ofertas (empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [empresaId, alvo, o.fornecedorId, o.marca, o.unit, o.emb, campos.qtd]);
+      await cli.query(`INSERT INTO insumo_ofertas
+        (empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,ativa)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,false,'cadastro manual',CURRENT_DATE,true)
+        ON CONFLICT (insumo_id,fornecedor_id) DO UPDATE SET
+          marca=EXCLUDED.marca,custo_unitario_centavos=EXCLUDED.custo_unitario_centavos,
+          custo_embalagem_centavos=EXCLUDED.custo_embalagem_centavos,quantidade_embalagem=EXCLUDED.quantidade_embalagem,
+          sintetico=false,fonte='cadastro manual',data_referencia=CURRENT_DATE,ativa=true`,
+        [empresaId, alvo, o.fornecedorId, o.marca, o.unit, o.emb, campos.qtd]);
     }
     await cli.query("COMMIT");
     return alvo as number;
@@ -130,54 +149,100 @@ export async function alternarAtivoInsumo(pool: Pool, empresaId: number, id: num
 export async function matrizInsumos(pool: Pool, empresaId: number) {
   const insumos = await listarInsumos(pool, empresaId);
   const f = await pool.query(`SELECT DISTINCT f.id, f.nome, f.ativo FROM fornecedores_cadastrados f JOIN insumo_ofertas o ON o.empresa_id=f.empresa_id AND o.fornecedor_id=f.id
-    WHERE f.empresa_id=$1 AND COALESCE((to_jsonb(f)->>'fornece_insumos')::boolean,true) ORDER BY f.id`, [empresaId]);
+    WHERE f.empresa_id=$1 AND o.ativa=true AND COALESCE((to_jsonb(f)->>'fornece_insumos')::boolean,true) ORDER BY f.id`, [empresaId]);
   return { fornecedores: f.rows, linhas: insumos };
 }
 
-// ---------------- semente de teste ----------------
-const BASE_CENTAVOS: Record<string, number> = {
-  "Agulhas Hipodérmicas": 30, "Seringas Descartáveis": 140, "Terapia Endovenosa": 260, "Diluentes": 450, "Ampolas Eletrolíticas": 90,
-  "Sangria Terapêutica": 1800, "Assepsia": 1200, "Algodão e Curativos": 900, "EPIs e Paramentação": 120, "Campos e Protetores": 380, "Descarte Hospitalar": 1450,
-};
-const BASE_SUB: Record<string, number> = { "Cateter Periférico": 380, "Escalpe (Butterfly)": 150, "Equipos de Infusão": 260, "Luvas Estéreis": 650, "Luvas Procedimento": 28, "Aventais": 520, "Cabeça e Pés": 45 };
-const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-
-export function embalagemDe(unidade: string): number {
-  const m = unidade.match(/c\/\s*(\d+)/i); return m ? Number(m[1]) : 1;
-}
-
-export async function popularInsumosTeste(pool: Pool, empresaId: number) {
-  if (process.env.NODE_ENV === "production") throw new ErroInsumo(403, "A carga de dados de teste não roda em produção.");
+// ---------------- carga do catálogo de referência ----------------
+export async function popularCatalogoInsumos(pool: Pool, empresaId: number) {
+  if (process.env.NODE_ENV === "production") throw new ErroInsumo(403, "A carga do catálogo não está disponível neste ambiente.");
   await garantirEsquemaInsumos(pool);
-  const itens = INSUMOS_TESTE as any[];
-  const nomesForn = [...new Set(itens.flatMap((x) => [x.fornecedor_1, x.fornecedor_2]))] as string[];
+  const itens = INSUMOS_CATALOGO as any[];
+  const referencias = catalogoInsumosReferencia as {
+    id: number; nome_item: string; fornecedor_1: string; fornecedor_2: string;
+    qtd_embalagem: number; preco_embalagem_centavos: number; marca_1: string; marca_2: string;
+  }[];
+  if (referencias.length !== 54 || itens.length !== referencias.length) {
+    throw new ErroInsumo(500, "O catálogo de referência está incompleto.");
+  }
+  const nomesForn = [...new Set(referencias.flatMap((x) => [x.fornecedor_1, x.fornecedor_2]))];
   for (const n of nomesForn)
     await pool.query(`INSERT INTO fornecedores_cadastrados (empresa_id,nome,fornecedor,fabricante,fonte)
-      SELECT $1,$2,true,false,$3 WHERE NOT EXISTS (SELECT 1 FROM fornecedores_cadastrados WHERE empresa_id=$1 AND lower(btrim(nome))=lower(btrim($2)))`, [empresaId, n, FONTE_FORNECEDOR_TESTE]);
+      SELECT $1,$2,true,false,$3 WHERE NOT EXISTS (SELECT 1 FROM fornecedores_cadastrados WHERE empresa_id=$1 AND lower(btrim(nome))=lower(btrim($2)))`, [empresaId, n, FONTE_FORNECEDOR_CATALOGO]);
+  await pool.query(`UPDATE fornecedores_cadastrados SET fornece_insumos=true
+    WHERE empresa_id=$1 AND lower(btrim(nome))=ANY($2::text[]) AND fornece_insumos IS DISTINCT FROM true`, [empresaId, nomesForn.map((n) => n.toLowerCase().trim())]);
   const forn = new Map((await pool.query(`SELECT id, lower(btrim(nome)) AS n FROM fornecedores_cadastrados WHERE empresa_id=$1`, [empresaId])).rows.map((r) => [r.n, r.id as number]));
-  let novos = 0, jaExistiam = 0;
-  for (const x of itens) {
-    const cli = await pool.connect();
-    try {
-      await cli.query("BEGIN");
-      const qtd = embalagemDe(x.unidade);
-      const ins = await cli.query(`INSERT INTO insumos (empresa_id,categoria,subcategoria,nome,dimensao,cor,uso_clinico,unidade,quantidade_embalagem,sintetico,origem)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,'fixture Dr. Caio (teste)') ON CONFLICT DO NOTHING RETURNING id`,
-        [empresaId, x.categoria, x.subcategoria, x.nome_item, x.dimensao, x.cor, x.uso_clinico, x.unidade, qtd]);
-      if (!ins.rowCount) { jaExistiam++; await cli.query("ROLLBACK"); continue; }
-      const id = ins.rows[0].id as number;
-      const marcas = [x.marca_1, x.marca_2, x.marca_3, x.marca_4].filter(Boolean) as string[];
-      for (const [k, m] of marcas.entries()) await cli.query(`INSERT INTO insumo_marcas (empresa_id,insumo_id,posicao,marca) VALUES ($1,$2,$3,$4)`, [empresaId, id, k + 1, m]);
-      const base = BASE_SUB[x.subcategoria] ?? BASE_CENTAVOS[x.categoria] ?? 500;
-      const itemUnit = Math.max(1, Math.round(base * (0.85 + (hash(x.nome_item) % 31) / 100)));
-      for (const [k, fn] of [x.fornecedor_1, x.fornecedor_2].entries()) {
-        const fator = k === 0 ? 1 : 1 + ((hash(x.nome_item + fn) % 14) - 4) / 100; // o 2º varia de -4% a +9%
-        const unit = Math.max(1, Math.round(itemUnit * fator));
-        await cli.query(`INSERT INTO insumo_ofertas (empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8)`, [empresaId, id, forn.get(fn.toLowerCase().trim()), marcas[k] ?? marcas[0], unit, unit * qtd, qtd, FONTE_OFERTA_TESTE]);
+  let novos = 0, jaExistiam = 0, ofertasCriadas = 0, ofertasPreservadas = 0, ofertasArquivadas = 0;
+  let itensKitSemPrecoAtualizados = 0;
+  const cli = await pool.connect();
+  try {
+    await cli.query("BEGIN");
+    const legado = await cli.query(`INSERT INTO insumo_ofertas_historico
+      (oferta_id,empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,motivo)
+      SELECT id,empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,
+        'Carga anterior associou três fornecedores e marcou a referência como confirmada'
+        FROM insumo_ofertas WHERE empresa_id=$1 AND ativa=true AND fonte='Referência de mercado'`, [empresaId]);
+    ofertasArquivadas = legado.rowCount ?? 0;
+    await cli.query(`UPDATE insumo_ofertas SET ativa=false WHERE empresa_id=$1 AND ativa=true AND fonte='Referência de mercado'`, [empresaId]);
+
+    for (const [idx, x] of itens.entries()) {
+      const ref = referencias[idx];
+      if (Number(x.id) !== ref.id || x.nome_item !== ref.nome_item
+        || x.fornecedor_1 !== ref.fornecedor_1 || x.fornecedor_2 !== ref.fornecedor_2) {
+        throw new ErroInsumo(500, `O item ${ref.id} do catálogo não corresponde ao cadastro de insumos.`);
       }
-      await cli.query("COMMIT"); novos++;
-    } catch (e) { await cli.query("ROLLBACK"); throw e; } finally { cli.release(); }
+      const qtd = ref.qtd_embalagem;
+      const marcas = [x.marca_1, x.marca_2, x.marca_3, x.marca_4].filter(Boolean) as string[];
+      const ins = await cli.query(`INSERT INTO insumos (empresa_id,categoria,subcategoria,nome,dimensao,cor,uso_clinico,unidade,quantidade_embalagem,sintetico,origem)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,'Catálogo de referência informado pelo titular') ON CONFLICT DO NOTHING RETURNING id`,
+        [empresaId, x.categoria, x.subcategoria, x.nome_item, x.dimensao, x.cor, x.uso_clinico, x.unidade, qtd]);
+      let id: number;
+      if (ins.rowCount) {
+        id = ins.rows[0].id as number;
+        for (const [k, m] of marcas.entries()) await cli.query(`INSERT INTO insumo_marcas (empresa_id,insumo_id,posicao,marca) VALUES ($1,$2,$3,$4)`, [empresaId, id, k + 1, m]);
+        novos++;
+      } else {
+        const existente = await cli.query(`SELECT id,origem FROM insumos WHERE empresa_id=$1 AND lower(btrim(nome))=lower(btrim($2))`, [empresaId, x.nome_item]);
+        if (!existente.rowCount) throw new ErroInsumo(500, `Não foi possível localizar o insumo ${x.nome_item}.`);
+        id = existente.rows[0].id as number;
+        jaExistiam++;
+        if (existente.rows[0].origem === "catálogo Dr. Caio") {
+          await cli.query(`UPDATE insumos SET sintetico=true,origem='Catálogo de referência informado pelo titular',atualizado_em=now()
+            WHERE empresa_id=$1 AND id=$2`, [empresaId, id]);
+        }
+      }
+
+      const precos = distribuirPrecoReferencia(idx, ref.preco_embalagem_centavos, qtd);
+      const fornecedores = [ref.fornecedor_1, ref.fornecedor_2];
+      const marcasOfertadas = [ref.marca_1, ref.marca_2];
+      for (let k = 0; k < fornecedores.length; k++) {
+        const fornecedorId = forn.get(fornecedores[k].toLowerCase().trim());
+        if (!fornecedorId) throw new ErroInsumo(409, `Cadastre o fornecedor ${fornecedores[k]} antes de carregar o catálogo.`);
+        const preco = precos[k];
+        const gravada = await cli.query(`INSERT INTO insumo_ofertas
+          (empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte,data_referencia,ativa)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8,CURRENT_DATE,true)
+          ON CONFLICT (insumo_id,fornecedor_id) DO UPDATE SET
+            marca=EXCLUDED.marca,custo_unitario_centavos=EXCLUDED.custo_unitario_centavos,
+            custo_embalagem_centavos=EXCLUDED.custo_embalagem_centavos,quantidade_embalagem=EXCLUDED.quantidade_embalagem,
+            sintetico=true,fonte=EXCLUDED.fonte,data_referencia=CURRENT_DATE,ativa=true
+          WHERE insumo_ofertas.ativa=false AND insumo_ofertas.fonte='Referência de mercado'`,
+          [empresaId, id, fornecedorId, marcasOfertadas[k] || marcas[0] || null, preco.custoUnitarioCentavos, preco.custoEmbalagemCentavos, qtd, FONTE_PRECO_REFERENCIA]);
+        if (gravada.rowCount) ofertasCriadas++;
+        else ofertasPreservadas++;
+      }
+    }
+    const itensSemOferta = await cli.query(`UPDATE insumos i SET sintetico=true,origem='material do kit',atualizado_em=now()
+      WHERE i.empresa_id=$1 AND i.origem='catálogo Dr. Caio'
+        AND NOT EXISTS (SELECT 1 FROM insumo_ofertas o WHERE o.empresa_id=i.empresa_id AND o.insumo_id=i.id AND o.ativa=true)`,
+      [empresaId]);
+    itensKitSemPrecoAtualizados = itensSemOferta.rowCount ?? 0;
+    await cli.query("COMMIT");
+  } catch (e) {
+    await cli.query("ROLLBACK");
+    throw e;
+  } finally {
+    cli.release();
   }
-  return { fornecedores: nomesForn.length, novos, jaExistiam };
+  return { fornecedores: nomesForn.length, novos, jaExistiam, ofertasCriadas, ofertasPreservadas, ofertasArquivadas, itensKitSemPrecoAtualizados };
 }

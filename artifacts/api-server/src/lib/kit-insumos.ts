@@ -85,34 +85,27 @@ export function kitPadrao(via: Via, volumeMl: number | null): ItemPadrao[] {
   ];
 }
 
-/** Insumos pedidos pelo Dr. Caio que faltavam no catálogo. Preço marcado como ESTIMATIVA, sem fornecedor real. */
+/** Materiais do kit que não constam no catálogo de preços do titular. */
 const NOVOS = [
-  { nome: N.blood, categoria: "Algodão e Curativos", subcategoria: "Hemostático", dimensao: "—", cor: "Branco", uso: "Compressão após punção", unidade: "Cx c/ 100 un", q: 100, c: 45 },
-  { nome: N.canulaImp, categoria: "Implantes", subcategoria: "Cânulas", dimensao: "—", cor: "Metal", uso: "Introdução do pellet no subcutâneo", unidade: "Unidade", q: 1, c: 1800 },
-  { nome: N.canulaGuia, categoria: "Implantes", subcategoria: "Cânulas", dimensao: "—", cor: "Metal", uso: "Guia do trajeto do implante", unidade: "Unidade", q: 1, c: 1500 },
-  { nome: N.micropore, categoria: "Algodão e Curativos", subcategoria: "Fixação", dimensao: "25 mm x 10 m", cor: "Bege", uso: "Fixação do curativo (usa cerca de 30 cm)", unidade: "Rolo 10 m", q: 1, c: 650 },
-  { nome: N.nylon, categoria: "Implantes", subcategoria: "Sutura", dimensao: "5-0", cor: "Preto", uso: "Sutura da incisão do implante, agulha curva", unidade: "Envelope", q: 1, c: 480 },
-  { nome: N.lido, categoria: "Implantes", subcategoria: "Anestésico", dimensao: "20 mL", cor: "—", uso: "Anestesia local do implante (usa 10 mL)", unidade: "Frasco 20 mL", q: 1, c: 850 },
+  { nome: N.blood, categoria: "Algodão e Curativos", subcategoria: "Hemostático", dimensao: "—", cor: "Branco", uso: "Compressão após punção", unidade: "Cx c/ 100 un", q: 100 },
+  { nome: N.canulaImp, categoria: "Implantes", subcategoria: "Cânulas", dimensao: "—", cor: "Metal", uso: "Introdução do pellet no subcutâneo", unidade: "Unidade", q: 1 },
+  { nome: N.canulaGuia, categoria: "Implantes", subcategoria: "Cânulas", dimensao: "—", cor: "Metal", uso: "Guia do trajeto do implante", unidade: "Unidade", q: 1 },
+  { nome: N.micropore, categoria: "Algodão e Curativos", subcategoria: "Fixação", dimensao: "25 mm x 10 m", cor: "Bege", uso: "Fixação do curativo (usa cerca de 30 cm)", unidade: "Rolo 10 m", q: 1 },
+  { nome: N.nylon, categoria: "Implantes", subcategoria: "Sutura", dimensao: "5-0", cor: "Preto", uso: "Sutura da incisão do implante, agulha curva", unidade: "Envelope", q: 1 },
+  { nome: N.lido, categoria: "Implantes", subcategoria: "Anestésico", dimensao: "20 mL", cor: "—", uso: "Anestesia local do implante (usa 10 mL)", unidade: "Frasco 20 mL", q: 1 },
 ];
-export const FONTE_ESTIMATIVA = "ESTIMATIVA a conferir (preço fictício de teste, sem fornecedor real)";
 
 export async function garantirInsumosDoKit(pool: Pool, empresaId: number): Promise<number> {
   await garantirEsquemaKit(pool);
-  const forn = (await pool.query(`SELECT id FROM fornecedores_cadastrados WHERE empresa_id=$1 AND COALESCE((to_jsonb(fornecedores_cadastrados)->>'fornece_insumos')::boolean,true) ORDER BY id LIMIT 1`, [empresaId])).rows[0]?.id;
-  if (!forn) throw new ErroKit(409, "Não há fornecedor de insumos nesta clínica para registrar o preço estimado.");
   let novos = 0;
   for (const x of NOVOS) {
     const cli = await pool.connect();
     try {
       await cli.query("BEGIN");
       const r = await cli.query(`INSERT INTO insumos (empresa_id,categoria,subcategoria,nome,dimensao,cor,uso_clinico,unidade,quantidade_embalagem,sintetico,origem)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,'kit Dr. Caio (estimativa)') ON CONFLICT DO NOTHING RETURNING id`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,'material do kit') ON CONFLICT DO NOTHING RETURNING id`,
         [empresaId, x.categoria, x.subcategoria, x.nome, x.dimensao, x.cor, x.uso, x.unidade, x.q]);
-      if (r.rowCount) {
-        await cli.query(`INSERT INTO insumo_ofertas (empresa_id,insumo_id,fornecedor_id,marca,custo_unitario_centavos,custo_embalagem_centavos,quantidade_embalagem,sintetico,fonte)
-          VALUES ($1,$2,$3,NULL,$4,$5,$6,true,$7)`, [empresaId, r.rows[0].id, forn, x.c, x.c * x.q, x.q, FONTE_ESTIMATIVA]);
-        novos++;
-      }
+      if (r.rowCount) novos++;
       await cli.query("COMMIT");
     } catch (e) { await cli.query("ROLLBACK"); throw e; } finally { cli.release(); }
   }
@@ -124,8 +117,8 @@ export type ItemKit = { insumoId: number; nome: string; quantidade: number; cust
 async function resolverItens(pool: Pool, empresaId: number, linhas: { insumo_id: number; quantidade: string | number; origem: string }[]): Promise<ItemKit[]> {
   if (!linhas.length) return [];
   const { rows } = await pool.query(
-    `SELECT i.id, i.nome, ROUND(AVG(o.custo_unitario_centavos))::int AS custo, bool_or(o.fonte LIKE 'ESTIMATIVA%') AS est
-       FROM insumos i LEFT JOIN insumo_ofertas o ON o.empresa_id=i.empresa_id AND o.insumo_id=i.id
+    `SELECT i.id, i.nome, ROUND(AVG(o.custo_unitario_centavos))::int AS custo, bool_or(o.sintetico) AS est
+       FROM insumos i LEFT JOIN insumo_ofertas o ON o.empresa_id=i.empresa_id AND o.insumo_id=i.id AND o.ativa=true
       WHERE i.empresa_id=$1 AND i.id = ANY($2::int[]) GROUP BY i.id, i.nome`, [empresaId, linhas.map((l) => l.insumo_id)]);
   const m = new Map(rows.map((r) => [r.id as number, r]));
   return linhas.map((l) => {

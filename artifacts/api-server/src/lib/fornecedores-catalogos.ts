@@ -30,7 +30,7 @@ export async function classificarFornecedores<T extends {
   const substancias = await ids("substance_ofertas", tabelas?.substancias);
   return fornecedores.map(f => ({
     ...f,
-    forneceInsumos: f.forneceInsumos ?? (insumos.has(f.id) || f.fonte?.startsWith("INSUMOS-TESTE") === true ? true : null),
+    forneceInsumos: f.forneceInsumos ?? (insumos.has(f.id) || f.fonte?.startsWith("INSUMOS-CATALOGO") === true || f.fonte?.startsWith("INSUMOS-TESTE") === true ? true : null),
     forneceSubstancias: f.forneceSubstancias ?? (substancias.has(f.id) ? true : null),
   }));
 }

@@ -2,7 +2,9 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { startIsolatedPostgres } from "./helpers/postgres-isolado";
 import { listarFornecedores, salvarFornecedor } from "../lib/fornecedores-store";
-import { garantirEsquemaInsumos, salvarInsumo } from "../lib/insumos";
+import { garantirEsquemaInsumos, listarInsumos, popularCatalogoInsumos, salvarInsumo } from "../lib/insumos";
+import { distribuirPrecoReferencia } from "../lib/insumos-precos";
+import catalogoReferencia from "../data/catalogo-insumos-referencia.json";
 import { listarVariantesSubstancia } from "../lib/substance-variantes-store";
 
 let banco: Awaited<ReturnType<typeof startIsolatedPostgres>>;
@@ -16,6 +18,12 @@ const item = (nome: string, fornecedorId: number) => ({
   nome, categoria: "SINTÉTICO", subcategoria: "SINTÉTICO", dimensao: "1", cor: "SINTÉTICO", usoClinico: "SOMENTE TESTE",
   unidade: "caixa de teste", quantidadeEmbalagem: 10, marcas: ["MARCA SINTÉTICA"],
   ofertas: [{ fornecedorId, marca: "MARCA SINTÉTICA", custoUnitarioCentavos: 100, custoEmbalagemCentavos: 1000 }],
+});
+
+it("distribui o valor de referência entre dois fornecedores e inverte a ordem", () => {
+  expect(distribuirPrecoReferencia(0, 1000, 100).map((x) => x.custoEmbalagemCentavos)).toEqual([1200, 900]);
+  expect(distribuirPrecoReferencia(1, 1000, 100).map((x) => x.custoEmbalagemCentavos)).toEqual([900, 1200]);
+  expect(distribuirPrecoReferencia(0, 1000, 100).map((x) => x.custoUnitarioCentavos)).toEqual([12, 9]);
 });
 
 beforeAll(async () => {
@@ -92,4 +100,52 @@ it("cliente antigo que omite a classificação não a apaga", async () => {
   await salvarFornecedor(banco.pool, 5, 9, antigo, registro.id, registro.versao);
   expect((await listarFornecedores(banco.pool, 5)).find(f => f.id === ids.ambos))
     .toMatchObject({ forneceInsumos: true, forneceSubstancias: true });
+});
+
+it("preserva no histórico a oferta substituída ao editar o insumo", async () => {
+  const fornecedorId = ids.ambos;
+  const id = await salvarInsumo(banco.pool, 5, null, null, item("HISTÓRICO DE OFERTA SINTÉTICO", fornecedorId));
+  const antes = (await banco.pool.query(`SELECT versao FROM insumos WHERE id=$1`, [id])).rows[0].versao;
+  await salvarInsumo(banco.pool, 5, id, antes, {
+    ...item("HISTÓRICO DE OFERTA SINTÉTICO", fornecedorId),
+    ofertas: [{ fornecedorId, marca: "MARCA SINTÉTICA", custoUnitarioCentavos: 250, custoEmbalagemCentavos: 2500 }],
+  });
+  expect((await banco.pool.query(`SELECT ativa,custo_embalagem_centavos FROM insumo_ofertas WHERE insumo_id=$1`, [id])).rows)
+    .toEqual([{ ativa: true, custo_embalagem_centavos: 2500 }]);
+  expect((await banco.pool.query(`SELECT oferta_id,custo_embalagem_centavos,motivo FROM insumo_ofertas_historico WHERE insumo_id=$1`, [id])).rows)
+    .toMatchObject([{ custo_embalagem_centavos: 1000, motivo: "Oferta substituída ao salvar o cadastro" }]);
+});
+
+it("carrega 54 itens com dois fornecedores, alterna preços e preserva edição manual", async () => {
+  const carga = await popularCatalogoInsumos(banco.pool, 5);
+  expect(carga).toMatchObject({ novos: 54, ofertasCriadas: 108, ofertasArquivadas: 0 });
+  const itens = await listarInsumos(banco.pool, 5);
+  const catalogo = itens.filter((x) => x.origem === "Catálogo de referência informado pelo titular");
+  expect(catalogo).toHaveLength(54);
+
+  for (const [indice, referencia] of catalogoReferencia.entries()) {
+    const registro = catalogo.find((x) => x.nome === referencia.nome_item)!;
+    expect(registro.ofertas).toHaveLength(2);
+    expect(registro.quantidadeEmbalagem).toBe(referencia.qtd_embalagem);
+    const maior = Math.round(referencia.preco_embalagem_centavos * 1.2);
+    const menor = Math.round(referencia.preco_embalagem_centavos * 0.9);
+    const esperados = indice % 2 === 0 ? [maior, menor] : [menor, maior];
+    const porFornecedor = new Map(registro.ofertas.map((x) => [x.fornecedorNome, x.custoEmbalagemCentavos]));
+    expect([...porFornecedor.keys()].sort()).toEqual([referencia.fornecedor_1, referencia.fornecedor_2].sort());
+    expect([porFornecedor.get(referencia.fornecedor_1), porFornecedor.get(referencia.fornecedor_2)]).toEqual(esperados);
+  }
+
+  const primeiro = catalogo[0];
+  await salvarInsumo(banco.pool, 5, primeiro.id, primeiro.versao, {
+    categoria: primeiro.categoria, subcategoria: primeiro.subcategoria, nome: primeiro.nome,
+    dimensao: primeiro.dimensao, cor: primeiro.cor, usoClinico: primeiro.usoClinico, unidade: primeiro.unidade,
+    quantidadeEmbalagem: primeiro.quantidadeEmbalagem, marcas: primeiro.marcas,
+    ofertas: primeiro.ofertas.map((oferta, indice) => ({
+      fornecedorId: oferta.fornecedorId, marca: oferta.marca,
+      custoUnitarioCentavos: 111 + indice, custoEmbalagemCentavos: 11100 + indice * 100,
+    })),
+  });
+  await popularCatalogoInsumos(banco.pool, 5);
+  const editado = (await listarInsumos(banco.pool, 5)).find((x) => x.id === primeiro.id)!;
+  expect(editado.ofertas.map((x) => x.custoEmbalagemCentavos)).toEqual([11100, 11200]);
 });

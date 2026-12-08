@@ -77,17 +77,50 @@ matriz de fornecedores, por um interruptor "Substâncias | Insumos".
 2. Marca (fabricante do produto) e fornecedor (quem vende) são conceitos distintos. Marcas ficam em `insumo_marcas` (até 4 por insumo); fornecedores são os de `fornecedores_cadastrados`.
 3. Insumos têm tabelas próprias (`insumos`, `insumo_marcas`, `insumo_ofertas`); nunca usam ofertas de substância nem alteram preço de venda, estoque ou lote.
 4. Uma oferta por (insumo, fornecedor), em centavos inteiros, com marca ofertada, embalagem, fonte e data.
-5. Ambiente de teste: os 54 itens enviados pelo Dr. Caio entram como fixture sintética (`sintetico=true`). Preços são fictícios, rotulados "DADO DE TESTE"; associações marca-fornecedor não são verificadas.
-6. Semente idempotente e recusada em produção; nunca sobrescreve edição humana (ON CONFLICT DO NOTHING por nome).
-7. Fornecedores criados pela semente têm `fonte` iniciando em "INSUMOS-TESTE" e ficam fora da matriz de substâncias enquanto não tiverem oferta de substância.
-8. Acesso: somente proprietário da plataforma, clínica vinda da sessão.
+5. Os 54 itens e seus preços de referência fornecidos pelo Dr. Caio são carregados em ofertas persistidas e editáveis. A interface não exibe avisos de dado fictício, teste, recebimento ou edição; a procedência interna não pode afirmar cotação confirmada.
+6. A carga usa os dois fornecedores indicados em cada linha e alterna qual recebe o valor 20% acima e qual recebe o valor 10% abaixo do preço de referência. Nenhum terceiro fornecedor é associado por conveniência.
+7. A carga é idempotente, preserva alterações humanas e arquiva as ofertas substituídas sem apagá-las. A rotina não roda em produção.
+8. Fornecedores criados pela carga têm origem interna identificável como catálogo de insumos e ficam fora da matriz de substâncias enquanto não tiverem oferta de substância.
+9. Acesso: somente proprietário da plataforma, clínica vinda da sessão.
 
 ## Riscos e provas
 | Risco | Proteção | Prova |
 | --- | --- | --- |
-| Preço fictício lido como real | Marca "DADO DE TESTE" na tela e coluna `sintetico` | Captura de tela |
+| Dado de referência confundido com cotação confirmada | Procedência interna fiel; não apresentar confirmação comercial inexistente | Conferência da fonte e da tela |
 | Semente duplica | Chave única por nome | Rodar duas vezes e contar |
-| Colunas vazias na matriz de substâncias | Filtro por fonte INSUMOS-TESTE sem oferta | Contagem de colunas antes/depois |
+| Catálogo de insumos aparecer como catálogo de substâncias | Classificação explícita de fornecedor de insumos; matriz de substâncias depende de ofertas próprias | Contagem das colunas de cada matriz |
+
+## Correção de preços de referência — 08/12/2026
+
+- A planilha do titular contém 54 preços por embalagem, quantidade por embalagem e dois fornecedores separados por item. Esse conjunto é a fonte dos valores de referência.
+- Cada oferta fica gravada em `insumo_ofertas`, no fornecedor indicado, com preço por embalagem e preço unitário calculado em centavos.
+- Para a primeira linha, o primeiro fornecedor recebe 120% da referência e o segundo 90%; a ordem se inverte na linha seguinte e continua alternando.
+- Os campos de preço e fornecedor continuam editáveis pela tela existente. A interface mostra os valores e fornecedores, sem rótulos de “fictício”, “teste”, “recebido”, “não comprovado” ou “editável”.
+- A procedência interna identifica que os valores foram distribuídos a partir do catálogo do titular; não pode declarar que houve cotação ou confirmação do fornecedor.
+- As seis ofertas extras associadas a materiais do kit não têm preço de referência no catálogo enviado. Preservar esses itens e seus registros anteriores, mas não deixar os valores estimados alimentarem a matriz nem o custo do kit.
+- Ofertas substituídas são preservadas no histórico e desativadas, nunca apagadas. A carga não escolhe terceiros fornecedores e não altera ofertas humanas cuja procedência seja de cadastro manual.
+- A regra da versão anterior que tratava os preços como fictícios e pedia rótulo de teste foi substituída por esta decisão do titular em 08/12/2026.
+
+### Riscos e provas da correção de preços
+
+| Risco | Proteção | Prova |
+| --- | --- | --- |
+| Um preço de referência virar cotação confirmada | `sintetico` e procedência interna fiéis, sem afirmação comercial na interface | Consultar campos gravados e captura da tela |
+| Fornecedor extra ou preço arbitrário | Usar exclusivamente os dois fornecedores do catálogo e alternar 120% / 90% | Conferir as 54 linhas e a contagem de ofertas |
+| Perder registros anteriores | Arquivar e desativar ofertas substituídas, sem `DELETE` | Comparar tabela de histórico e ofertas atuais |
+| Estimativa antiga influenciar o kit | Excluir ofertas desativadas das leituras da matriz e dos cálculos | Consultar a matriz e o kit |
+| Carga seguinte apagar edição humana | Atualizar apenas registros da carga anterior; preservar origem manual | Editar, recarregar e comparar o valor |
+
+### Evidência da execução no laboratório — 08/12/2026
+
+- O banco da clínica de laboratório ficou com 54 itens de referência e 108 ofertas ativas, exatamente duas por item.
+- As sete empresas fornecedoras do catálogo são as únicas associadas às novas ofertas; a primeira agulha de referência de R$ 18,90 ficou a R$ 22,68 na Dental Cremer e R$ 17,01 na Cirúrgica Estilo; a linha seguinte inverte a ordem dos valores.
+- As 180 ofertas anteriores foram copiadas para histórico e desativadas; os seis materiais extras do kit continuam cadastrados, sem preço ativo sem referência fornecida.
+- A conferência automática comparou as 54 linhas, fornecedores, quantidades por embalagem e preços: zero divergências.
+- Nove testes isolados de servidor e 16 testes de navegador passaram; a compilação do servidor e a conferência de tipos do painel administrativo passaram.
+- A conferência completa de tipos do servidor continua apontando dois erros preexistentes em `area-paciente-medicacoes.ts`, fora deste catálogo.
+- A captura real da rota `/substances` abriu o painel, mas a sessão anônima não autorizou as consultas; a exibição e a edição foram verificadas nos testes de navegador, e os valores reais do laboratório foram conferidos diretamente no banco.
+- O sistema permaneceu no laboratório; nenhuma publicação ou cotação externa foi feita.
 
 ## Evidência da correção visual — 06/12/2026
 

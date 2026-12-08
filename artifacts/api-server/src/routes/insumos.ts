@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import { acesso } from "./fornecedores";
-import { ErroInsumo, alternarAtivoInsumo, garantirEsquemaInsumos, listarInsumos, matrizInsumos, popularInsumosTeste, salvarInsumo } from "../lib/insumos";
+import { ErroInsumo, alternarAtivoInsumo, garantirEsquemaInsumos, listarInsumos, matrizInsumos, popularCatalogoInsumos, salvarInsumo } from "../lib/insumos";
 
 /** Catálogo de insumos (materiais que não são substâncias) e sua matriz de cotação. Somente proprietário. */
 const router = Router();
@@ -19,8 +19,8 @@ router.get("/insumos", ...guarda, async (req: Request, res: Response) => {
 router.get("/insumos/matriz", ...guarda, async (req: Request, res: Response) => {
   await garantirEsquemaInsumos(pool); res.json(await matrizInsumos(pool, req.tenantContext.empresaId));
 });
-router.post("/insumos/popular-teste", ...guarda, async (req: Request, res: Response) => {
-  try { res.json(await popularInsumosTeste(pool, req.tenantContext.empresaId)); } catch (e) { falha(res, e); }
+router.post("/insumos/popular-catalogo", ...guarda, async (req: Request, res: Response) => {
+  try { res.json(await popularCatalogoInsumos(pool, req.tenantContext.empresaId)); } catch (e) { falha(res, e); }
 });
 router.post("/insumos", ...guarda, async (req: Request, res: Response) => {
   try { await garantirEsquemaInsumos(pool); res.status(201).json({ id: await salvarInsumo(pool, req.tenantContext.empresaId, null, null, req.body ?? {}) }); } catch (e) { falha(res, e); }

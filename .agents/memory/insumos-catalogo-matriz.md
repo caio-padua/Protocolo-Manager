@@ -3,8 +3,8 @@ name: Catálogo de insumos e matriz
 description: insumos (não substâncias) têm tabelas próprias, painel em Substâncias e interruptor na Matriz; marca ≠ fornecedor
 ---
 Insumos usam insumos/insumo_marcas/insumo_ofertas (esquema criado em lib/insumos.ts), nunca substance_ofertas.
-**Why:** Dr. Caio exige marca (fabricante) separada de fornecedor (distribuidor); dados de teste fictícios devem ser visíveis e rotulados.
-**How to apply:** fornecedores semeados têm fonte "INSUMOS-TESTE" e ficam fora da matriz de substâncias sem oferta de substância; semente idempotente recusada em produção; spec em specs/catalogo-insumos-matriz.md.
+**Why:** Dr. Caio exige marca (fabricante) separada de fornecedor (distribuidor); a decisão de 08/12/2026 substituiu a regra anterior de rotular as referências deste catálogo como fictícias.
+**How to apply:** manter ofertas em campos próprios e classificações explícitas; seguir a especificação atual em specs/catalogo-insumos-matriz.md; não declarar cotações confirmadas sem confirmação.
 
 ## Preços na fase de laboratório — orientação atual do titular
 Na fase de laboratório, usar os preços de referência fornecidos pelo titular como base e gravar ofertas editáveis em pelo menos dois fornecedores por item; distribuir valores acima e abaixo da referência, alternando qual fornecedor é mais caro. Não exibir rótulos de “fictício” ou “teste” nas telas de operação do laboratório. Não afirmar que uma cotação foi confirmada pelo fornecedor quando ela não foi.

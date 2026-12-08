@@ -1,5 +1,5 @@
-/** Fixture sintética enviada pelo Dr. Caio (54 insumos). Marcas e fornecedores NÃO verificados. */
-export const INSUMOS_TESTE: Record<string, string | number>[] = [
+/** Metadados dos 54 insumos descritos no catálogo informado pelo titular. */
+export const INSUMOS_CATALOGO: Record<string, string | number>[] = [
  {
   "id": 1,
   "categoria": "Agulhas Hipodérmicas",

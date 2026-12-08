@@ -137,6 +137,15 @@ test("edita todos os campos comerciais e recalcula preços nos dois sentidos", a
   await expect(page.getByLabel("Custo da embalagem 1", { exact: true })).toHaveValue("250,00");
 });
 
+test("cartão do insumo mostra preço da embalagem e preço unitário por fornecedor", async ({ page }) => {
+  await montar(page, false, false, false);
+  const cartao = page.getByTestId("linha-insumo-901");
+  await expect(cartao).toContainText("Fornecedor sintético");
+  await expect(cartao).toContainText("Embalagem:");
+  await expect(cartao).toContainText("123,45");
+  await expect(cartao).toContainText("1,23");
+});
+
 test("trocar o item reinicializa a edição; cancelar não envia nada", async ({ page }) => {
   const gravacoes = await montar(page);
   await page.getByLabel("Nome do item").fill("Rascunho descartado");

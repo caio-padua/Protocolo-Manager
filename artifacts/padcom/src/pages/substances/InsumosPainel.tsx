@@ -166,7 +166,7 @@ export function InsumosPainel() {
   const alternar = () => { const p = !aberto; setAberto(p); try { localStorage.setItem(CHAVE, p ? "1" : "0"); } catch { /* sem armazenamento */ } };
   const ativo = useMutation({ mutationFn: (v: { id: number; ativo: boolean }) => api(`/api/insumos/${v.id}/ativo`, { method: "PATCH", body: JSON.stringify({ ativo: v.ativo }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: INSUMOS_KEY }) });
-  const popular = useMutation({ mutationFn: () => api("/api/insumos/popular-teste", { method: "POST", body: "{}" }),
+  const popular = useMutation({ mutationFn: () => api("/api/insumos/popular-catalogo", { method: "POST", body: "{}" }),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: INSUMOS_KEY }); await qc.invalidateQueries({ queryKey: ["fornecedores-lista"] }); } });
   const todos = q.data ?? [];
   const categorias = useMemo(() => { const m = new Map<string, number>(); todos.forEach((i) => m.set(i.categoria, (m.get(i.categoria) ?? 0) + 1)); return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")); }, [todos]);
@@ -181,7 +181,7 @@ export function InsumosPainel() {
             <button type="button" className="btn-3d inline-flex min-h-10 items-center gap-2 px-4 text-xs font-black uppercase tracking-widest" onClick={() => setForm(vazio)} data-testid="button-novo-insumo"><Plus className="h-4 w-4" /> Novo insumo</button>
             <input className="concave-3d min-h-11 min-w-0 w-full px-3 text-sm" placeholder="Buscar insumo, marca ou uso" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar insumo" />
             {todos.length === 0 && !q.isLoading && (
-              <button type="button" className="btn-3d-soft min-h-10 px-4 text-xs font-black uppercase tracking-widest" disabled={popular.isPending} onClick={() => popular.mutate()}>Carregar 54 insumos de teste</button>
+              <button type="button" className="btn-3d-soft min-h-10 px-4 text-xs font-black uppercase tracking-widest" disabled={popular.isPending} onClick={() => popular.mutate()}>Carregar catálogo de insumos</button>
             )}
           </div>
           {(popular.isError || q.isError) && <p role="alert" className="text-sm text-amber-700">{((popular.error ?? q.error) as Error).message}</p>}
@@ -197,7 +197,11 @@ export function InsumosPainel() {
                 { rotulo: "Cor", valor: i.cor },
                 { rotulo: "Marcas", valor: i.marcas.join(" · ") },
                 { rotulo: "Embalagem", valor: `${i.quantidadeEmbalagem} · ${i.unidade}` },
-                { rotulo: "Custo unitário", valor: i.ofertas.length ? i.ofertas.map((o) => <div key={o.fornecedorId}>{o.fornecedorNome}: {brlC(o.custoUnitarioCentavos)}</div>) : "—" },
+                { rotulo: "Fornecedores e preços", valor: i.ofertas.length ? i.ofertas.map((o) =>
+                  <div key={o.fornecedorId} className="mb-1 flex min-w-0 flex-col">
+                    <span className="font-semibold">{o.fornecedorNome}</span>
+                    <span>Embalagem: {brlC(o.custoEmbalagemCentavos)} · unidade: {brlC(o.custoUnitarioCentavos)}</span>
+                  </div>) : "—" },
               ]}
               acoes={<>
                 <button type="button" className="btn-3d-soft" aria-label={`Editar ${i.nome}`} aria-expanded={form?.id === i.id}
