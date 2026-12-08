@@ -502,6 +502,99 @@ test.describe("Dieta — PDF preview + confirmação de e-mail", () => {
   );
 
   // ---------------------------------------------------------------------------
+  // Task #457 — clicar "Cancelar" no painel de confirmação fecha o painel,
+  //             reabilita "Gerar PDF para Revisão" e não dispara e-mail
+  // ---------------------------------------------------------------------------
+  for (const popupBlocked of [false, true]) {
+    test(
+      `clicar em 'Cancelar' fecha painel, reabilita geração e não envia e-mail (${popupBlocked ? "popup bloqueado" : "nova aba"})`,
+      async ({ page }) => {
+        if (popupBlocked) {
+          await page.addInitScript(() => {
+            window.open = () => null;
+          });
+        }
+
+        // Contador independente do mock para provar que nenhum e-mail foi disparado.
+        const emailRequests: string[] = [];
+        let emitRequests = 0;
+        page.on("request", (request) => {
+          const { pathname } = new URL(request.url());
+          if (pathname === "/api/dieta/enviar-pdf-email") {
+            emailRequests.push(request.url());
+          }
+          if (pathname === "/api/dieta/emitir-pdf") {
+            emitRequests += 1;
+          }
+        });
+
+        await page.goto("/dieta");
+        await expect(page.getByText("Órgão Dieta")).toBeVisible({ timeout: 10_000 });
+
+        await page.getByLabel("Peso (kg)").fill("75");
+        await page.getByLabel("Altura (cm)").fill("175");
+        await page.getByLabel("Idade", { exact: true }).fill("35");
+
+        await page
+          .locator('label:has(input[type="checkbox"])')
+          .filter({ hasText: /Enviar por e-mail/i })
+          .locator('input[type="checkbox"]')
+          .check();
+
+        await page.locator("button", { hasText: /Selecionar cliente/i }).click();
+        await page.getByText("Ana Silva", { exact: true }).click();
+
+        const gerarBtn = page.getByRole("button", { name: /Gerar PDF para Revisão/i });
+        await expect(gerarBtn).toBeEnabled({ timeout: 5_000 });
+
+        const previewPromise = popupBlocked
+          ? page.waitForEvent("download")
+          : page.waitForEvent("popup");
+        await gerarBtn.click();
+        const preview = await previewPromise;
+        if ("waitForURL" in preview) await preview.waitForURL(/^blob:/, { timeout: 10_000 });
+
+        const heading = page.getByText("Revisar e confirmar envio", { exact: true });
+        const confirmarBtn = page.getByRole("button", { name: /Confirmar envio/i });
+        const cancelarBtn = page.getByRole("button", { name: /^Cancelar$/i });
+
+        await expect(heading).toBeVisible({ timeout: 10_000 });
+        await expect(confirmarBtn).toBeVisible();
+        await expect(cancelarBtn).toBeEnabled();
+        await expect(gerarBtn).toBeDisabled();
+
+        // Clica em "Cancelar" para descartar o envio pendente.
+        await cancelarBtn.click();
+
+        // O painel desaparece completamente e o botão de geração volta a ficar habilitado.
+        await expect(heading).toHaveCount(0);
+        await expect(confirmarBtn).toHaveCount(0);
+        await expect(cancelarBtn).toHaveCount(0);
+        await expect(page.getByText("Enviar para Ana Silva?", { exact: true })).toHaveCount(0);
+        await expect(gerarBtn).toBeEnabled();
+
+        // Nenhum e-mail foi disparado.
+        expect(emailRequests).toEqual([]);
+        expect(emailConfirmationBody).toBeUndefined();
+
+        // Confirma que uma nova geração pode ser iniciada imediatamente após cancelar.
+        const secondPreviewPromise = popupBlocked
+          ? page.waitForEvent("download")
+          : page.waitForEvent("popup");
+        await gerarBtn.click();
+        const secondPreview = await secondPreviewPromise;
+        if ("waitForURL" in secondPreview) await secondPreview.waitForURL(/^blob:/, { timeout: 10_000 });
+
+        await expect(heading).toBeVisible({ timeout: 10_000 });
+        await expect(gerarBtn).toBeDisabled();
+        expect(emitRequests).toBe(2);
+        expect(emailRequests).toEqual([]);
+        expect(emailConfirmationBody).toBeUndefined();
+      }
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Task #291 — inserirReceita fora da janela de JI: aviso e salvamento bloqueado
   // ---------------------------------------------------------------------------
   test(
