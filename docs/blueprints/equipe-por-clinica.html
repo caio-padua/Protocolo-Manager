@@ -1,0 +1,82 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
+@page{size:A4;margin:16mm}body{font-family:Inter,Arial,sans-serif;color:#13213b;font-size:11pt;line-height:1.4}
+h1{font-size:20pt;margin:0 0 4px}h2{font-size:13pt;margin:18px 0 6px;border-top:2px solid #b08a3e;padding-top:8px}
+.sub{color:#5b6477;font-size:10pt}table{border-collapse:collapse;width:100%;margin:6px 0;page-break-inside:avoid}
+th,td{border:1px solid #13213b;padding:5px 8px;text-align:left;vertical-align:top;font-size:10pt}
+tr:first-child th,tr:first-child td{background:#f1e7cf;font-weight:700}
+.box{border:2px solid #13213b;border-radius:6px;padding:8px;margin:6px 0;background:#faf6ea;page-break-inside:avoid}
+.flow{font-family:monospace;font-size:10pt;white-space:pre;border:1px dashed #13213b;padding:8px;background:#fff}
+.mock{border:2px solid #13213b;border-radius:8px;padding:10px;background:#f6f1e4}
+.card{display:inline-block;width:30%;border:1px solid #13213b;border-radius:6px;padding:6px;margin:3px;background:#fff;font-size:9.5pt;vertical-align:top}
+.ok{background:#e3f2e1}.bad{background:#f8e0dd}
+</style><body>
+<h1>Equipe por clínica e contagem de vagas</h1>
+<div class="sub">Blueprint de proposta para o Dr. Caio. Data: 09/12/2026. Estado: PROPOSTA, nada construído ainda.</div>
+
+<h2>1. Conclusão primeiro</h2>
+<div class="box">O sistema <b>já separa</b> a equipe por clínica no servidor. Falta a <b>tela dedicada</b> para o administrador da clínica e a <b>contagem de vagas</b> (quadro de profissionais) ligada à licença. Proponho criar a tela "Equipe da clínica" com um contador "3 de 3 vagas" e um limite por clínica que só o CEO altera.</div>
+
+<h2>2. O que já existe (verificado no código e no banco)</h2>
+<table><tr><th>Item</th><th>Situação hoje</th></tr>
+<tr><td>Separação por clínica no servidor</td><td>Sim. A lista de profissionais usa a clínica da sessão: cadastro originário, vínculo adicional (até 5 clínicas) ou local da clínica.</td></tr>
+<tr><td>Visão do CEO</td><td>Sim. Você vê tudo pelo seletor de clínica. Mantido, sem limite, até você mandar limitar.</td></tr>
+<tr><td>Dr. Bruno</td><td>Cadastrado como profissional 45 (administrador e responsável técnico) na Odontologia Esteves, clínica 15.</td></tr>
+<tr><td>Tela de equipe atual</td><td>Mostra "Médicos", "Enfermagem" etc. por categoria. Não mostra vagas, nem limite, nem separa por clínica de forma explícita para o administrador.</td></tr>
+<tr><td>Contagem e limite de vagas</td><td><b>Não existe.</b> A tabela de clínicas só tem o tipo de licenciamento (independente).</td></tr>
+<tr><td>Profissionais hoje por clínica (ativos)</td><td>Instituto Pádua: 41. Instituto Paduzzi: 1. Odontologia Esteves: 1.</td></tr></table>
+
+<h2>3. Blueprint do fluxo</h2>
+<div class="flow">Dr. Bruno entra (CPF + senha)  ->  vê SÓ a Odontologia Esteves
+        |
+        v
+Tela "EQUIPE DA CLÍNICA"  ->  contador "1 de 3 vagas"
+        |
+        +--> NOVO PROFISSIONAL  ->  servidor confere a vaga  ->  ok: cria e vincula à clínica 15
+        |                                                    ->  cheio: avisa e oferece "Pedir mais vagas"
+        v
+Pedido de vagas  ->  chega ao CEO  ->  CEO aprova e altera o limite  ->  contador atualiza
+CEO: vê todas as clínicas, sem limite, e enxerga o contador de cada uma</div>
+
+<h2>4. Desenho da tela (proposta)</h2>
+<div class="mock"><b>EQUIPE DA CLÍNICA - Odontologia Esteves</b> &nbsp; | &nbsp; Vagas: <b>3 de 3 usadas</b> &nbsp; [NOVO PROFISSIONAL] [PEDIR MAIS VAGAS]<br>
+<div class="card"><b>Dr. Bruno da Costa Esteves</b><br>CRO 13176<br>Administrador e responsável técnico<br>ATIVO</div>
+<div class="card"><b>Dentista 2</b><br>CRO (a cadastrar)<br>Profissional<br>ATIVO</div>
+<div class="card"><b>Dentista 3</b><br>CRO (a cadastrar)<br>Profissional<br>ATIVO</div></div>
+
+<h2>5. Regras propostas</h2>
+<table><tr><th>Regra</th><th>Detalhe</th></tr>
+<tr><td>O que conta como vaga</td><td>Profissional ativo vinculado à clínica (cadastro originário ou vínculo adicional). Inativo libera a vaga. Cadastros de teste e o próprio CEO da plataforma não contam.</td></tr>
+<tr><td>Quem altera o limite</td><td>Somente o CEO. Registro de auditoria (quem, quando, valor anterior e novo).</td></tr>
+<tr><td>Limite do teste do Dr. Bruno</td><td>3 vagas (ele mais dois dentistas), editável.</td></tr>
+<tr><td>Quem vê o quê</td><td>Administrador da clínica vê só a própria clínica. CEO vê todas, sem limite.</td></tr>
+<tr><td>Quem é de duas clínicas</td><td>Conta uma vaga em cada clínica vinculada.</td></tr>
+<tr><td>Cobrança</td><td>Nenhuma agora. É fase de teste; o contador só informa. Preço por vaga fica para depois.</td></tr></table>
+
+<h2>6. Falhas previstas</h2>
+<table><tr><th>Falha</th><th>Gravidade</th><th>Barreira</th></tr>
+<tr><td>Duas pessoas criam o último profissional ao mesmo tempo</td><td>Alta</td><td>Conferir a vaga dentro da mesma transação, com trava por clínica.</td></tr>
+<tr><td>Limite só na tela e não no servidor</td><td>Alta</td><td>Servidor recusa com 409 e mensagem clara.</td></tr>
+<tr><td>Reativar profissional estoura o limite</td><td>Média</td><td>A reativação passa pela mesma conferência.</td></tr>
+<tr><td>Administrador ver outra clínica</td><td>Crítica</td><td>Clínica vem da sessão, nunca do navegador; teste com duas clínicas.</td></tr>
+<tr><td>Limite zero ou ausente</td><td>Média</td><td>Ausente = sem limite apenas para o CEO e clínicas legadas; clínica nova nasce com limite definido.</td></tr></table>
+
+<h2>7. Etapas e esforço</h2>
+<table><tr><th>Etapa</th><th>Entrega</th><th>Esforço</th></tr>
+<tr><td>1</td><td>Tabela de vagas por clínica (com auditoria) e regra de contagem no servidor</td><td>Pequeno</td></tr>
+<tr><td>2</td><td>Trava de limite ao criar e reativar profissional</td><td>Pequeno</td></tr>
+<tr><td>3</td><td>Tela "Equipe da clínica" com contador e botão de pedir vagas</td><td>Médio</td></tr>
+<tr><td>4</td><td>Painel do CEO: vagas de todas as clínicas e aprovação de pedidos</td><td>Médio</td></tr>
+<tr><td>5</td><td>Testes com duas clínicas e captura de tela nos dois temas</td><td>Médio</td></tr></table>
+
+<h2>8. Decisão necessária (uma pergunta)</h2>
+<table><tr><th>Opção</th><th>Comportamento ao atingir o limite</th></tr>
+<tr><td>A (recomendada)</td><td>Bloqueia novo cadastro e mostra "Pedir mais vagas". Só o CEO libera.</td></tr>
+<tr><td>B</td><td>Deixa passar, avisa e conta como excedente para cobrar depois.</td></tr>
+<tr><td>C</td><td>Só mostra o contador, sem limite nenhum, durante todo o teste.</td></tr></table>
+
+<h2>9. Já feito nesta conversa</h2>
+<table><tr><th>Item</th><th>Resultado</th></tr>
+<tr><td>Dr. Bruno como cliente</td><td>Já existia (cliente 4299, Instituto Pádua). Completei CPF, e-mail, nascimento, sexo e endereço. Nada foi apagado.</td></tr>
+<tr><td>Dr. Bruno como profissional</td><td>Profissional 45 na clínica 15, sem mudança.</td></tr></table>
+<p><b>RESUMO EM 1 LINHA:</b> a separação por clínica já existe no servidor; falta a tela Equipe da clínica com contador de vagas e limite controlado só por você, a começar com 3 vagas para o Dr. Bruno.</p>
+</body></html>

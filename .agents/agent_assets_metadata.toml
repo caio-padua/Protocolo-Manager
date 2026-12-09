@@ -2160,3 +2160,17 @@ mtime_ms = 1796802245596
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/2eef0905-d81b-4498-a408-2d00d33ccfca/5acc0597-fa07-423f-a171-fb6bf077c322"
 storage_version_token = "1796802248640213"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "C3SPTBmquCQeXaQE6hExl"
+uri = "file://docs/blueprints/equipe-por-clinica.pdf"
+type = "pdf"
+title = "Blueprint: equipe por clínica e vagas"
+description = "Proposta da tela Equipe da clínica com contador de vagas e limite controlado pelo CEO."
+logical_id = "72fc82cd-616b-4ea0-893a-0f0b9e7159fb"
+content_hash = "sha256:e187a795ec9db015a24f378fd9c9092cad64189e993b5e8224ca98c0fa55084e"
+size = 99901
+mtime_ms = 1796851536536
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/72fc82cd-616b-4ea0-893a-0f0b9e7159fb/2924e047-72ee-4798-9367-3a07e94cd89f"
+storage_version_token = "1796851540340175"
+content_type = "application/pdf"
