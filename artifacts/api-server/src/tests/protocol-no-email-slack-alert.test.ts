@@ -128,6 +128,11 @@ vi.mock("../lib/slack-reporter", () => ({
   postSlackAlert: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../lib/clinical-document-archive", () => ({
+  archiveClinicalDocument: vi.fn().mockResolvedValue(1),
+  finalizeArchivedClinicalDocument: vi.fn(),
+}));
+
 vi.mock("../lib/ras-fap-alert", () => ({
   notifySlackRasFapFailure: vi.fn().mockResolvedValue(undefined),
 }));
