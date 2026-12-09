@@ -2118,3 +2118,17 @@ mtime_ms = 1796783974875
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b5709823-41b1-475e-993e-e93a32daa6c4/dadc8c71-227b-4e8c-9d6c-c1e3a1466e96"
 storage_version_token = "1796783979210596"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "1Ehm69gcn5afX3Cd9JJJ9"
+uri = "file://generated-artifacts/emails-empresa-mapa.pdf"
+type = "pdf"
+title = "Mapa dos e-mails da empresa: hoje e proposta"
+description = "Página 1: como está hoje. Página 2: proposta de porta única com triagem por pergunta."
+logical_id = "59607281-18ba-4fb6-bd2f-7a7b05e28d73"
+content_hash = "sha256:8accbeaf0a3a52e58e7a7f5fb2a69c85552b86b00db65b894829dbd0df093ed6"
+size = 79528
+mtime_ms = 1796785781967
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/59607281-18ba-4fb6-bd2f-7a7b05e28d73/b0a2e8a5-f6b6-42b3-9ce0-aa1b1c5a4b04"
+storage_version_token = "1796785784964427"
+content_type = "application/pdf"
