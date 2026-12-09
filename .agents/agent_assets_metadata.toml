@@ -2132,3 +2132,17 @@ mtime_ms = 1796785781967
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/59607281-18ba-4fb6-bd2f-7a7b05e28d73/b0a2e8a5-f6b6-42b3-9ce0-aa1b1c5a4b04"
 storage_version_token = "1796785784964427"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "gxB8bi2HHFwDfwPeoxt2f"
+uri = "file://generated-artifacts/organograma-preco-substancia.pdf"
+type = "pdf"
+title = "Organograma: plano certo x o que eu fiz"
+description = "Fluxo do preço da substância ao protocolo, desvio e como desfazer"
+logical_id = "cd891649-0c51-4fd5-8c40-8db332acc729"
+content_hash = "sha256:5822b2c7b9cb1dbd31a7c5235bdfde1bfa92a52c7dc36fffc5e764e2b767c85a"
+size = 61915
+mtime_ms = 1796787422243
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/cd891649-0c51-4fd5-8c40-8db332acc729/a81281b4-c884-4b17-9740-fcc48b64799f"
+storage_version_token = "1796787423507193"
+content_type = "application/pdf"
