@@ -184,8 +184,8 @@ export interface AsaasPixQrCode {
 
 // Busca o QR Code PIX de uma cobranca (so existe se a cobranca for billingType PIX).
 // GET /payments/{id}/pixQrCode -> { success, encodedImage, payload, expirationDate }.
-export async function asaasGetPixQrCode(paymentId: string): Promise<AsaasPixQrCode> {
-  const raw = await asaasFetch(`/payments/${paymentId}/pixQrCode`, { method: "GET" });
+export async function asaasGetPixQrCode(paymentId: string, ambiente: AsaasAmbiente = "producao"): Promise<AsaasPixQrCode> {
+  const raw = await asaasFetch(`/payments/${paymentId}/pixQrCode`, { method: "GET" }, ambiente);
   return {
     encodedImage: String(raw?.encodedImage ?? ""),
     payload: String(raw?.payload ?? ""),

@@ -75,9 +75,15 @@ const linhaTomadaSchema = z.object({
   orientacao: z.string().trim().max(120).nullable().optional(),
 }).strict();
 /** Linhas de posologia (modelo do Cockpit) -> campos que o motor de lembretes já lê (períodos, via). */
-function derivarDasTomadas<T extends { tomadas?: { qtd: number; via: string; periodo: (typeof PERIODOS_MEDICACAO)[number]; orientacao?: string | null }[]; periodos?: (typeof PERIODOS_MEDICACAO)[number][]; via?: string | null; refeicao?: unknown }>(d: T) {
-  if (!d.tomadas?.length) return d;
-  const tomadas = d.tomadas.map((t) => ({ qtd: t.qtd, via: t.via, periodo: t.periodo, orientacao: t.orientacao?.trim() || null }));
+type TomadaNormalizada = { qtd: number; via: string; periodo: (typeof PERIODOS_MEDICACAO)[number]; orientacao: string | null };
+function derivarDasTomadas<T extends { tomadas?: { qtd: number; via: string; periodo: (typeof PERIODOS_MEDICACAO)[number]; orientacao?: string | null }[]; periodos?: (typeof PERIODOS_MEDICACAO)[number][]; via?: string | null; refeicao?: unknown }>(
+  d: T,
+): Omit<T, "tomadas"> & { tomadas?: TomadaNormalizada[] } {
+  if (!d.tomadas?.length) {
+    const { tomadas: _descartar, ...resto } = d;
+    return resto;
+  }
+  const tomadas: TomadaNormalizada[] = d.tomadas.map((t) => ({ qtd: t.qtd, via: t.via, periodo: t.periodo, orientacao: t.orientacao?.trim() || null }));
   return { ...d, tomadas, periodos: [...new Set(tomadas.map((t) => t.periodo))], via: tomadas[0]!.via, refeicao: null };
 }
 const baseSchema = z.object({

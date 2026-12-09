@@ -4,6 +4,7 @@ import { Numeral, Valor } from "@/components/numeral/Numeral";
 import { SimuladorPlanos } from "./SimuladorPlanos";
 import { AssinaturasPlanos } from "./AssinaturasPlanos";
 import { ConsumoPlanos } from "./ConsumoPlanos";
+import { AdminCreditsCorporate } from "./AdminCreditsCorporate";
 
 // PAXCARE > PLANOS (titular da plataforma). Nada vem preenchido: preço, franquia, excedente e desconto nascem vazios.
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -201,6 +202,7 @@ export function PaxCarePlanosPainel({ embutido = false }: { embutido?: boolean }
       {carga.estado === "carregando" ? <div className="space-y-2" aria-busy="true"><div className="concave-3d h-16 animate-pulse rounded-lg" /><div className="concave-3d h-16 animate-pulse rounded-lg" /><span className="sr-only">Carregando…</span></div>
         : carga.estado === "ok" && carga.planos.length === 0 ? <p className="concave-3d rounded-lg px-4 py-3 text-sm text-muted-foreground">Nenhum plano cadastrado no catálogo PaxCare.</p>
         : carga.estado === "ok" ? <>
+            <AdminCreditsCorporate />
             <Comparacao planos={carga.planos} />
             <AssinaturasPlanos />
             <ConsumoPlanos />

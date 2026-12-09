@@ -36,6 +36,7 @@ const MeuPulsoCliente = lazy(() => import("@/components/MeuPulsoCliente"));
 const MeusMedicamentos = lazy(() => import("@/components/MeusMedicamentos"));
 const RecursosPremiumCliente = lazy(() => import("@/components/RecursosPremiumCliente"));
 const PaxCarePlanosPaciente = lazy(() => import("@/components/PaxCarePlanosPaciente"));
+const PaxCareCreditsCliente = lazy(() => import("@/components/PaxCareCreditsCliente"));
 const ExcluirContaPaxCare = lazy(() => import("@/components/ExcluirContaPaxCare"));
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -118,7 +119,7 @@ function formatClientName(fullName: string): string {
 // ---------------------------------------------------------------------------
 type ClientInfo = { id: number; name: string; cpf: string | null; token: string };
 type TabKey = "inicio" | "protocolos" | "agenda" | "documentos" | "enviar"
-           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "vitrine" | "paxhome" | "paxprice" | "pulso" | "premium" | "conta";
+           | "duvidas" | "suporte" | "evolucao" | "fotos" | "minhacategoria" | "clubvip" | "comunicacao" | "boloes" | "meusjogos" | "paxcare" | "credits" | "vitrine" | "paxhome" | "paxprice" | "pulso" | "premium" | "conta";
 
 const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "inicio",     label: "INÍCIO",      icon: Home },
@@ -133,6 +134,7 @@ const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
   { key: "clubvip",    label: "GRUPO VIP",    icon: Crown },
   { key: "comunicacao", label: "COMUNICAÇÃO", icon: MessageCircle },
   { key: "paxcare",    label: "PAXCARE",     icon: ShieldCheck },
+  { key: "credits",    label: "PAXCARE CREDITS", icon: Wallet },
   { key: "vitrine",    label: "PAXSTORE",    icon: ShoppingBag },
   { key: "paxhome",    label: "PAXHOME",     icon: UserCog },
   { key: "paxprice",   label: "PAXPRICE",    icon: TrendingUp },
@@ -340,6 +342,9 @@ export default function Area() {
             <MeusMedicamentos token={client.token} somenteLeitura={adminMode} />
             <PaxCareCofre token={client.token} />
           </div>
+        )}
+        {tab === "credits" && (
+          <PaxCareCreditsCliente token={client.token} somenteLeitura={adminMode} />
         )}
         {tab === "vitrine" && <PaxStore token={client.token} onSair={() => setTab("inicio")} />}
         {tab === "paxhome" && <SiteEmbutido titulo="PAXHOME" url="https://paxhome.lovable.app" />}

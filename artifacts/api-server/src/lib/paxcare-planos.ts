@@ -187,7 +187,7 @@ export async function registrarConsumo(clientId: number, qtd: number, chaveIdem:
       || !["mensal", "anual", null].includes(plano.franquia_periodo))
       return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
     const ref = periodoRef(plano.franquia_periodo ?? "mensal");
-    const usado = (await tx.execute(sql`SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=${a.id} AND periodo_ref=${ref}`)).rows[0] as { n: string };
+    const usado = (await tx.execute(sql`SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=${a.id} AND periodo_ref=${ref} AND estornado_em IS NULL`)).rows[0] as { n: string };
     const c = calcularConsumo(plano, Number(usado.n), qtd);
     if (!c.ok) return c;
     if (!valoresPersistiveis(c, qtd)) return { ok: false, motivo: "DADOS_INVALIDOS" } as const;
@@ -195,4 +195,110 @@ export async function registrarConsumo(clientId: number, qtd: number, chaveIdem:
       VALUES (${a.id}, ${ref}, ${qtd}, ${chaveIdem}, ${c.dentro}, ${c.excedente}, ${c.valorCentavos})`);
     return { ok: true, repetido: false, dentro: c.dentro, excedente: c.excedente, valorCentavos: c.valorCentavos } as const;
   });
+}
+
+export type ResultadoEstornoConsumo =
+  | { ok: true; repetido: boolean; qtdDevolvida: number; dentroFranquiaDevolvida: number; valorExcedenteEstornadoCentavos: number | null }
+  | { ok: false; motivo: "DADOS_INVALIDOS" | "SEM_ASSINATURA" | "CONSUMO_NAO_ENCONTRADO" | "CHAVE_CONFLITANTE" };
+
+/** Reversão atômica e idempotente de consumo na assinatura: devolve franquia no período sem apagar histórico. */
+export async function estornarConsumo(
+  clientId: number,
+  chaveConsumoOriginal: string,
+  chaveEstorno: string,
+  motivo: string,
+): Promise<ResultadoEstornoConsumo> {
+  if (!inteiroBanco(clientId, 1) || !chaveConsumoOriginal.trim() || !chaveEstorno.trim() || !motivo.trim()) {
+    return { ok: false, motivo: "DADOS_INVALIDOS" };
+  }
+  return db.transaction(async (tx) => {
+    const a = (await tx.execute(sql`SELECT id FROM paxcare_assinaturas WHERE client_id=${clientId} AND status='ativa' FOR UPDATE`)).rows[0] as { id: number } | undefined;
+    if (!a) return { ok: false, motivo: "SEM_ASSINATURA" } as const;
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"paxcare-consumo:" + a.id}))`);
+    const item = (await tx.execute(sql`
+      SELECT id, qtd, dentro_franquia, valor_excedente_centavos, estornado_em, estorno_chave
+      FROM paxcare_consumo WHERE assinatura_id=${a.id} AND chave_idem=${chaveConsumoOriginal} FOR UPDATE
+    `)).rows[0] as { id: number; qtd: number; dentro_franquia: number; valor_excedente_centavos: number | null; estornado_em: string | null; estorno_chave: string | null } | undefined;
+    if (!item) return { ok: false, motivo: "CONSUMO_NAO_ENCONTRADO" } as const;
+    if (item.estornado_em) {
+      if (item.estorno_chave === chaveEstorno) {
+        return {
+          ok: true, repetido: true, qtdDevolvida: item.qtd,
+          dentroFranquiaDevolvida: item.dentro_franquia,
+          valorExcedenteEstornadoCentavos: item.valor_excedente_centavos,
+        } as const;
+      }
+      return { ok: false, motivo: "CHAVE_CONFLITANTE" } as const;
+    }
+    await tx.execute(sql`
+      UPDATE paxcare_consumo SET estornado_em=NOW(), estorno_chave=${chaveEstorno}, estorno_motivo=${motivo.trim().slice(0, 200)}
+      WHERE id=${item.id}
+    `);
+    return {
+      ok: true, repetido: false, qtdDevolvida: item.qtd,
+      dentroFranquiaDevolvida: item.dentro_franquia,
+      valorExcedenteEstornadoCentavos: item.valor_excedente_centavos,
+    } as const;
+  });
+}
+
+/** Catálogo B2C Membership aprovado pelo CEO em valores-base (Essential eliminado; franquias e tarifas permanecem configuráveis/NULL até aprovação). */
+export const PLANOS_MEMBERSHIP_B2C_BASE = [
+  {
+    codigo: "PAXCARE.SILVER",
+    nome: "Silver",
+    ordem: 1,
+    precoCentavos: 990,
+    descontoExcedentePct: 5,
+    descricao: "Plano Membership B2C Silver com 5% de desconto em consumo elegível PAXCARE Credits. Franquia mensal configurável sujeita à aprovação.",
+    beneficios: ["5% de desconto em consumo elegível PAXCARE Credits", "Atendimento essencial e documentos próprios preservados"],
+  },
+  {
+    codigo: "PAXCARE.GOLD",
+    nome: "Gold",
+    ordem: 2,
+    precoCentavos: 1990,
+    descontoExcedentePct: 10,
+    descricao: "Plano Membership B2C Gold com 10% de desconto em consumo elegível PAXCARE Credits. Recursos e franquia configuráveis sujeitos à aprovação.",
+    beneficios: ["10% de desconto em consumo elegível PAXCARE Credits", "Atendimento essencial e documentos próprios preservados"],
+  },
+  {
+    codigo: "PAXCARE.PLATINUM",
+    nome: "Platinum",
+    ordem: 3,
+    precoCentavos: 3990,
+    descontoExcedentePct: 20,
+    descricao: "Plano Membership B2C Platinum com 20% de desconto em consumo elegível PAXCARE Credits. Recursos e franquia configuráveis sujeitos à aprovação.",
+    beneficios: ["20% de desconto em consumo elegível PAXCARE Credits", "Atendimento essencial e documentos próprios preservados"],
+  },
+  {
+    codigo: "PAXCARE.DIAMOND",
+    nome: "Diamond",
+    ordem: 4,
+    precoCentavos: 7990,
+    descontoExcedentePct: 40,
+    descricao: "Plano Membership B2C Diamond com 40% de desconto em consumo elegível PAXCARE Credits. Franquia e diferenciais configuráveis sujeitos à aprovação.",
+    beneficios: ["40% de desconto em consumo elegível PAXCARE Credits", "Atendimento essencial e documentos próprios preservados"],
+  },
+] as const;
+
+/** Semeia os 4 planos B2C em status rascunho uma única vez (nunca ativa automaticamente nem sobrescreve edições). */
+export async function semearPlanosMembershipRascunho(): Promise<{ inseridos: number }> {
+  let inseridos = 0;
+  for (const p of PLANOS_MEMBERSHIP_B2C_BASE) {
+    const r = await db.execute(sql`
+      INSERT INTO paxcare_planos
+        (codigo, nome, descricao, status, gratuito, preco_centavos, periodicidade, franquia_qtd, franquia_unidade, franquia_periodo,
+         preco_excedente_centavos, desconto_excedente_pct, beneficios, termo_aceite, versao, ordem)
+      SELECT
+        ${p.codigo}, ${p.nome}, ${p.descricao}, 'rascunho', FALSE, ${p.precoCentavos}, 'mensal',
+        NULL, NULL, NULL, NULL, ${p.descontoExcedentePct}, ${JSON.stringify(p.beneficios)}::jsonb,
+        ${`Termo de adesão PAXCARE Membership ${p.nome} (homologação). Franquias e tarifas por serviço seguem a versão publicada vigente no momento do consumo. A assinatura não se confunde com categoria de relacionamento da clínica.`},
+        1, ${p.ordem}
+      WHERE NOT EXISTS (SELECT 1 FROM paxcare_planos WHERE codigo=${p.codigo})
+      RETURNING id
+    `);
+    if (r.rows.length > 0) inseridos++;
+  }
+  return { inseridos };
 }
