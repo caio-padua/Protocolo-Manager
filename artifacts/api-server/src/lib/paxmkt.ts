@@ -32,6 +32,16 @@ export async function comEmpresa<T>(pool: Pick<Pool, "connect">, empresaId: numb
   }
 }
 
+/**
+ * Serialização por empresa: toda ALTERAÇÃO de licença (geral ou de módulo) pega o cadeado exclusivo; toda LEITURA autorizada de dado
+ * pega o cadeado compartilhado até o fim da transação. Assim a revogação espera as leituras em andamento e nenhuma leitura
+ * começa com autorização velha (sem acesso residual). Cadeados são liberados sozinhos no COMMIT/ROLLBACK.
+ */
+export const CLASSE_CADEADO_LICENCA = 7101;
+export async function travarLicenca(db: Db, empresaId: number, exclusivo: boolean) {
+  await db.query(`SELECT ${exclusivo ? "pg_advisory_xact_lock" : "pg_advisory_xact_lock_shared"}($1, $2)`, [CLASSE_CADEADO_LICENCA, empresaId]);
+}
+
 /** Licença ativa? SEM linha = não contratado (bloqueado). Lê o banco a cada chamada: revogação vale na hora. */
 export async function licencaDaEmpresa(db: Db, empresaId: number): Promise<{ ativa: boolean; submodulos: string[] }> {
   const r = await db.query(`SELECT status, submodulos FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
@@ -49,21 +59,22 @@ export async function estadoDaLicenca(db: Db, empresaId: number): Promise<{ stat
 }
 
 /** Só o dono da plataforma concede ou revoga licença; revogar preserva o registro. */
-export async function definirLicenca(db: Db, empresaId: number, status: "ativa" | "revogada", submodulos: string[], ator: number | null) {
+export async function definirLicenca(db: Db, empresaId: number, status: "ativa" | "revogada", submodulos: string[], ator: number | null, origem: "dono" | "sincronia" = "dono") {
   if (!Number.isSafeInteger(empresaId) || empresaId < 1) throw new ErroPaxmkt(400, "Empresa inválida.");
   if (status !== "ativa" && status !== "revogada") throw new ErroPaxmkt(400, "Situação inválida.");
   if (!Array.isArray(submodulos) || submodulos.some((s) => !(SUBMODULOS as readonly string[]).includes(s))) throw new ErroPaxmkt(400, "Submódulo desconhecido.");
+  await travarLicenca(db, empresaId, true);
   const e = await db.query(`SELECT 1 FROM empresas WHERE id=$1 AND ativa=true`, [empresaId]);
   if (!e.rowCount) throw new ErroPaxmkt(404, "Empresa não encontrada ou inativa.");
   const unicos = [...new Set(submodulos)];
   await db.query(
-    `INSERT INTO paxmkt_licencas (empresa_id, status, submodulos, concedida_em, revogada_em, atualizado_por, atualizado_em)
-     VALUES ($1,$2,$3, CASE WHEN $2='ativa' THEN now() END, CASE WHEN $2='revogada' THEN now() END, $4, now())
+    `INSERT INTO paxmkt_licencas (empresa_id, status, submodulos, concedida_em, revogada_em, atualizado_por, atualizado_em, revogada_pelo_dono)
+     VALUES ($1,$2,$3, CASE WHEN $2='ativa' THEN now() END, CASE WHEN $2='revogada' THEN now() END, $4, now(), ($2='revogada' AND $5='dono'))
      ON CONFLICT (empresa_id) DO UPDATE SET status=EXCLUDED.status, submodulos=EXCLUDED.submodulos,
        concedida_em = CASE WHEN EXCLUDED.status='ativa' THEN now() ELSE paxmkt_licencas.concedida_em END,
        revogada_em = CASE WHEN EXCLUDED.status='revogada' THEN now() ELSE NULL END,
-       atualizado_por=EXCLUDED.atualizado_por, atualizado_em=now()`,
-    [empresaId, status, unicos, ator]);
+       revogada_pelo_dono=EXCLUDED.revogada_pelo_dono, atualizado_por=EXCLUDED.atualizado_por, atualizado_em=now()`,
+    [empresaId, status, unicos, ator, origem]);
   await evento(db, empresaId, status === "ativa" ? "licenca_concedida" : "licenca_revogada", { submodulos: unicos }, ator);
   return { empresaId, status, submodulos: unicos };
 }

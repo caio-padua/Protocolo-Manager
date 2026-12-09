@@ -7,7 +7,7 @@ import {
 import { brtISODate } from "../lib/brt";
 import { assinaturaDaEmpresa, ESTADOS_V1, FONTES, gravarEstado, licencasDaEmpresa, MODULOS_V1, pedirAtivacao, type EstadoV1, type ModuloV1 } from "../lib/paxmkt-v1";
 import {
-  agendaDaEmpresa, aprovarCriativo, decidirKaizen, gerarKaizen, proporKaizenManual, propostasKaizen, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+  agendaDaEmpresa, aprovarCriativo, decidirKaizen, gerarKaizen, proporKaizenManual, propostasKaizen, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, comProduto, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
 } from "../lib/paxmkt-v11";
 
 const router = Router();
@@ -97,15 +97,15 @@ router.delete("/paxmkt/acessos/:id", requireCollaborator, paxmktGuard(bd), soAdm
 const MODULO_DA_SECAO = { traffic: "traffic", lead: "lead", crm: "crm", brand: "brand" } as const;
 const noModulo = (m: ModuloV1, fn: (db: Pick<typeof pool, "query">, req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
   try {
-    const out = await comEmpresa(pool, emp(req), async (db) => { await exigirModuloAtivo(db, emp(req), m); return fn(db, req); });
+    const out = await comProduto(pool, emp(req), async (db) => { await exigirModuloAtivo(db, emp(req), m); return fn(db, req); });
     res.json(out);
   } catch (e) { tratar(res, e); }
 };
 router.get("/paxmkt/painel/overview", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => visaoGeral(db, emp(req), periodo(req.query.days)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => visaoGeral(db, emp(req), periodo(req.query.days)))); } catch (e) { tratar(res, e); }
 });
 router.get("/paxmkt/painel/modulos", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => licencasDaEmpresa(db, emp(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => licencasDaEmpresa(db, emp(req)))); } catch (e) { tratar(res, e); }
 });
 router.get("/paxmkt/painel/traffic", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.traffic, async (db, req) => ({ series: await serieTrafego(db, emp(req), periodo(req.query.days)), campaigns: await campanhas(db, emp(req)) })));
 router.get("/paxmkt/painel/lead", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.lead, async (db, req) => ({ pages: await paginasDeCaptura(db, emp(req)), leads: await listarLeads(db, emp(req), req.query.limit, ator(req)) })));
@@ -116,10 +116,10 @@ router.patch("/paxmkt/painel/crm/deals/:id", requireCollaborator, paxmktGuard(bd
 router.post("/paxmkt/painel/brand/creatives", requireCollaborator, paxmktGuard(bd), noModulo("brand", (db, req) => criarCriativo(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req))));
 router.put("/paxmkt/painel/brand/creatives/:id/approval", requireCollaborator, paxmktGuard(bd), soAdmin, noModulo("brand", (db, req) => aprovarCriativo(db, emp(req), String(req.params.id), req.body?.status, ator(req))));
 router.get("/paxmkt/painel/credits", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => extratoCredits(db, emp(req), req.query.limit))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => extratoCredits(db, emp(req), req.query.limit))); } catch (e) { tratar(res, e); }
 });
 router.post("/paxmkt/painel/credits", requireCollaborator, paxmktGuard(bd), soDono, async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => lancarCredito(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => lancarCredito(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
 });
 
 const moduloDe = (raw: string): ModuloV1 => {
@@ -128,17 +128,17 @@ const moduloDe = (raw: string): ModuloV1 => {
 };
 // Onda 2: licenciamento. Ver, pedir ativação (administrador) e trocar situação (só dono). Nada aqui cobra: o preço é cálculo de leitura.
 router.get("/paxmkt/painel/licenca", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), async (db) => ({ modules: await licencasDaEmpresa(db, emp(req)), ...(await assinaturaDaEmpresa(db, emp(req))) }))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), async (db) => ({ modules: await licencasDaEmpresa(db, emp(req)), ...(await assinaturaDaEmpresa(db, emp(req))) }))); } catch (e) { tratar(res, e); }
 });
 router.post("/paxmkt/painel/licenca/:modulo/ativacao", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  try { const m = moduloDe(String(req.params.modulo)); res.status(201).json({ state: await comEmpresa(pool, emp(req), (db) => pedirAtivacao(db, emp(req), m, ator(req))) }); } catch (e) { tratar(res, e); }
+  try { const m = moduloDe(String(req.params.modulo)); res.status(201).json({ state: await comProduto(pool, emp(req), (db) => pedirAtivacao(db, emp(req), m, ator(req))) }); } catch (e) { tratar(res, e); }
 });
 router.put("/paxmkt/painel/licenca/:modulo", requireCollaborator, paxmktGuard(bd), soDono, async (req, res) => {
   try {
     const m = moduloDe(String(req.params.modulo));
     const novo = req.body?.state as EstadoV1;
     if (!(ESTADOS_V1 as readonly string[]).includes(novo)) throw new ErroPaxmkt(400, "Situação de licença inválida.");
-    await comEmpresa(pool, emp(req), (db) => gravarEstado(db, emp(req), m, novo, ator(req), "licenca_alterada"));
+    await comProduto(pool, emp(req), (db) => gravarEstado(db, emp(req), m, novo, ator(req), "licenca_alterada"));
     res.json({ state: novo });
   } catch (e) { tratar(res, e); }
 });
@@ -147,21 +147,21 @@ router.get("/paxmkt/painel/fontes", requireCollaborator, paxmktGuard(bd), (_req,
 
 // Onda 6: Kaizen. Ler = qualquer colaborador com licença; gerar/propor = administrador; decidir = administrador.
 router.get("/paxmkt/painel/kaizen", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => propostasKaizen(db, emp(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => propostasKaizen(db, emp(req)))); } catch (e) { tratar(res, e); }
 });
 router.post("/paxmkt/painel/kaizen/gerar", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => gerarKaizen(db, emp(req), ator(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => gerarKaizen(db, emp(req), ator(req)))); } catch (e) { tratar(res, e); }
 });
 router.post("/paxmkt/painel/kaizen", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => proporKaizenManual(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => proporKaizenManual(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
 });
 router.put("/paxmkt/painel/kaizen/:id/decisao", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => decidirKaizen(db, emp(req), String(req.params.id), req.body?.decision, req.body?.reason, ator(req)))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => decidirKaizen(db, emp(req), String(req.params.id), req.body?.decision, req.body?.reason, ator(req)))); } catch (e) { tratar(res, e); }
 });
 
 // Onda 7: CAM e agenda. Leitura agregada da agenda existente (função do banco escopada pela empresa da sessão, sem arquivadas).
 router.get("/paxmkt/painel/agenda", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await comEmpresa(pool, emp(req), (db) => agendaDaEmpresa(db, emp(req), req.query.days, brtISODate()))); } catch (e) { tratar(res, e); }
+  try { res.json(await comProduto(pool, emp(req), (db) => agendaDaEmpresa(db, emp(req), req.query.days, brtISODate()))); } catch (e) { tratar(res, e); }
 });
 
 export default router;

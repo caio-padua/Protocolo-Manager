@@ -9,7 +9,7 @@ import {
   podePedirAtivacao, podeTrocarLicenca, type EstadoV1, type ModuloV1, type PapelCliente, type PapelCorporate,
 } from "../lib/paxmkt-v1";
 import {
-  aprovarCriativo, campanhas, podeEscrever, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+  aprovarCriativo, campanhas, podeEscrever, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, exigirProdutoAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
 } from "../lib/paxmkt-v11";
 
 /**
@@ -231,7 +231,7 @@ function leituraDeModulo(caminho: string, m: ModuloV1, ler: (db: Pick<import("pg
 router.get(`${V1}/organizations/:id/overview`, exigirSessao, rota(async (req, res) => {
   const p = await empresaPermitida(req, res); if (!p) return;
   const dias = periodo(req.query.days);
-  res.json(ENVELOPE(await comEmpresa(pool, p.id, (db) => visaoGeral(db, p.id, dias))));
+  res.json(ENVELOPE(await comEmpresa(pool, p.id, async (db) => { await exigirProdutoAtivo(db, p.id); return visaoGeral(db, p.id, dias); })));
 }));
 leituraDeModulo("series", "traffic", (db, id, req) => serieTrafego(db, id, periodo(req.query.days)));
 leituraDeModulo("campaigns", "traffic", (db, id) => campanhas(db, id));

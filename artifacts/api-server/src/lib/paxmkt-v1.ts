@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { ErroPaxmkt, definirLicenca, evento } from "./paxmkt";
+import { ErroPaxmkt, definirLicenca, evento, travarLicenca } from "./paxmkt";
 
 type Db = Pick<Pool, "query">;
 
@@ -27,6 +27,7 @@ export async function licencasDaEmpresa(db: Db, empresaId: number): Promise<Reco
 
 /** Grava o estado do modulo e mantem a base anterior (paxmkt_licencas) coerente: uma fonte, sem duplicar a verdade. */
 export async function gravarEstado(db: Db, empresaId: number, modulo: ModuloV1, estado: EstadoV1, ator: number | null, acao: string) {
+  await travarLicenca(db, empresaId, true);
   const antes = (await licencasDaEmpresa(db, empresaId))[modulo];
   await db.query(
     `INSERT INTO paxmkt_licenca_modulo (empresa_id, modulo, estado, atualizado_por, atualizado_em) VALUES ($1,$2,$3,$4,now())
@@ -36,9 +37,15 @@ export async function gravarEstado(db: Db, empresaId: number, modulo: ModuloV1, 
   const l = await licencasDaEmpresa(db, empresaId);
   const contaAlgum = MODULOS_V1.some((m) => COBRA.includes(l[m]));
   const ativos = MODULOS_V1.filter((m) => l[m] === "ativo").map((m) => ANTIGO[m]);
-  const existe = await db.query(`SELECT 1 FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
-  // Pedido de ativação nunca revoga a licença do produto (o primeiro módulo ainda está só "solicitado").
-  if (contaAlgum || (existe.rowCount && acao !== "ativacao_solicitada")) await definirLicenca(db, empresaId, contaAlgum ? "ativa" : "revogada", contaAlgum ? ativos : [], ator);
+  const existe = await db.query(`SELECT status, revogada_pelo_dono FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
+  const geral = existe.rows[0]?.status as string | undefined;
+  const donoRevogou = geral === "revogada" && existe.rows[0]?.revogada_pelo_dono === true;
+  // Regra canônica: a licença GERAL só muda por decisão explícita do dono (PUT /paxmkt/licenca). Revogada continua revogada
+  // mesmo que um módulo mude; o estado do módulo fica gravado e só vale quando a licença geral voltar (interseção na leitura).
+  if (!donoRevogou) {
+    if (contaAlgum) await definirLicenca(db, empresaId, "ativa", ativos, ator, "sincronia");
+    else if (geral === "ativa" && acao !== "ativacao_solicitada") await definirLicenca(db, empresaId, "revogada", [], ator, "sincronia");
+  }
   return { antes, depois: estado };
 }
 

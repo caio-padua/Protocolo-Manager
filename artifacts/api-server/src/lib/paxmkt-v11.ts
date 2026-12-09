@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { ErroPaxmkt, evento } from "./paxmkt";
+import { ErroPaxmkt, comEmpresa, evento, licencaDaEmpresa, travarLicenca } from "./paxmkt";
 import { licencasDaEmpresa, MODULOS_V1, type ModuloV1 } from "./paxmkt-v1";
 
 type Db = Pick<Pool, "query">;
@@ -32,9 +32,23 @@ export function periodo(raw: unknown): number {
 }
 
 /** Módulo precisa estar ATIVO (não basta solicitado ou em implantação). Lê o banco a cada chamada. */
+/** Produto liberado? Licença GERAL ativa, lida sob cadeado compartilhado: vale até o fim da transação (sem acesso residual). */
+export async function exigirProdutoAtivo(db: Db, empresaId: number): Promise<string[]> {
+  await travarLicenca(db, empresaId, false);
+  const l = await licencaDaEmpresa(db, empresaId);
+  if (!l.ativa) throw new ErroPaxmkt(403, "PAXMKT não contratado para esta empresa.");
+  return l.submodulos;
+}
+/** Transação da empresa JÁ com a licença geral conferida sob cadeado compartilhado: nenhuma leitura de dado roda sem isso. */
+export function comProduto<T>(pool: Pick<Pool, "connect">, empresaId: number, fn: (db: Db) => Promise<T>): Promise<T> {
+  return comEmpresa(pool, empresaId, async (db) => { await exigirProdutoAtivo(db, empresaId); return fn(db); });
+}
+/** Regra efetiva do módulo = licença geral ativa E submódulo listado nela E estado do módulo "ativo". Qualquer falha = 403. */
 export async function exigirModuloAtivo(db: Db, empresaId: number, modulo: ModuloV1): Promise<void> {
+  const sub = await exigirProdutoAtivo(db, empresaId);
+  const antigo = { traffic: "paxtraffic", lead: "paxlead", crm: "paxcrm", brand: "paxbrand" }[modulo];
   const l = await licencasDaEmpresa(db, empresaId);
-  if (l[modulo] !== "ativo") throw new ErroPaxmkt(403, "Este módulo não está ativo para a empresa.");
+  if (l[modulo] !== "ativo" || !sub.includes(antigo)) throw new ErroPaxmkt(403, "Este módulo não está ativo para a empresa.");
 }
 
 // ---- Tráfego -------------------------------------------------------------------------------------------------

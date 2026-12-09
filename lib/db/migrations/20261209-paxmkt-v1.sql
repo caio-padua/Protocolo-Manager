@@ -48,3 +48,4 @@ CREATE POLICY paxmkt_precos_ler ON paxmkt_precos FOR SELECT TO paxmkt_app USING 
 DROP POLICY IF EXISTS paxmkt_descontos_ler ON paxmkt_descontos;
 CREATE POLICY paxmkt_descontos_ler ON paxmkt_descontos FOR SELECT TO paxmkt_app USING (true);
 -- Mais uma coluna minima de identidade lida pelo papel: empresas.nome/cidade/estado/criado_em sao lidos pela API (conexao normal), nao pelo papel.
+

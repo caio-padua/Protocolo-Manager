@@ -61,3 +61,7 @@ CREATE TABLE IF NOT EXISTS paxmkt_eventos (
   criado_em timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS paxmkt_eventos_empresa_idx ON paxmkt_eventos (empresa_id, id DESC);
+
+-- Origem da revogação geral: true = decisão explícita do dono (PUT /paxmkt/licenca); false = sincronia automática dos módulos.
+-- Revogação do dono nunca é desfeita por mudança de módulo.
+ALTER TABLE paxmkt_licencas ADD COLUMN IF NOT EXISTS revogada_pelo_dono boolean NOT NULL DEFAULT false;
