@@ -278,3 +278,104 @@ function Galeria({ pecas, recarregar }: { pecas: Peca[]; recarregar: () => void 
     </div>
   );
 }
+
+// ---- Credits -------------------------------------------------------------------------------------------------
+type Lancamento = { id: string; key: string; kind: "consumo" | "estorno"; center: string; description: string; amount: number; createdAt: string };
+type CreditsDados = { items: Lancamento[]; byCenter: { center: string; net: number; entries: number }[]; totalNet: number; note: string };
+const NOME_CENTRO: Record<string, string> = { traffic: "Tráfego", lead: "Captação", crm: "Relacionamento", brand: "Marca", geral: "Geral" };
+export function PainelCredits() {
+  return (
+    <Leitura<CreditsDados> caminho="credits?limit=50" vazio={(d) => (d.items.length === 0 ? "Nenhum consumo registrado. Este livro não guarda saldo nem recebe dinheiro." : null)}>
+      {(d) => d.items.length > 0 && (
+        <div className="space-y-3" data-testid="paxmkt-credits">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <Kpi id="credits-total" rotulo="Consumo líquido" fonte="Consumos menos estornos"><Valor valor={d.totalNet} /></Kpi>
+            {d.byCenter.map((c) => <Kpi key={c.center} id={`credits-${c.center}`} rotulo={NOME_CENTRO[c.center] ?? c.center} fonte={`${c.entries} lançamento(s)`}><Valor valor={c.net} /></Kpi>)}
+          </div>
+          <div className="overflow-x-auto"><table className="w-full text-xs" data-testid="paxmkt-extrato">
+            <thead><tr className="text-left text-[9px] uppercase tracking-widest text-muted-foreground"><th className="py-1">Data</th><th>Centro</th><th>Descrição</th><th>Tipo</th><th className="text-right">Valor</th></tr></thead>
+            <tbody>{d.items.map((l) => (
+              <tr key={l.id} className="border-t border-border/40"><td className="py-2">{dataHoraBR(l.createdAt)}</td><td>{NOME_CENTRO[l.center] ?? l.center}</td><td className="break-words">{l.description}</td>
+                <td>{l.kind === "consumo" ? "Consumo" : "Estorno"}</td><td className="text-right"><Valor valor={l.kind === "consumo" ? l.amount : -l.amount} /></td></tr>))}</tbody></table></div>
+          <p className="text-[10px] text-muted-foreground">{d.note}</p>
+        </div>
+      )}
+    </Leitura>
+  );
+}
+
+// ---- Licenciamento -------------------------------------------------------------------------------------------
+type LicencaDados = { modules: Record<string, string>; subscription: { modules: string[]; monthly: number; invoices: unknown[] } };
+const NOME_ESTADO: Record<string, string> = { nao_contratado: "Não contratado", solicitado: "Solicitado", em_implantacao: "Em implantação", ativo: "Ativo", suspenso: "Suspenso" };
+const NOME_MODULO: Record<string, string> = { traffic: "PAXTRAFFIC", lead: "PAXLEAD", crm: "PAXCRM", brand: "PAXBRAND" };
+export function PainelLicenca() {
+  return (
+    <Leitura<LicencaDados> caminho="licenca" vazio={() => null}>
+      {(d, recarregar) => <Licencas dados={d} recarregar={recarregar} />}
+    </Leitura>
+  );
+}
+function Licencas({ dados, recarregar }: { dados: LicencaDados; recarregar: () => void }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  async function pedir(m: string) {
+    if (ocupado) return;
+    setOcupado(m); setAviso(null);
+    const r = await chamarPainel("POST", `licenca/${m}/ativacao`, {});
+    setOcupado(null);
+    if (!r.ok) { setAviso(r.mensagem); return; }
+    recarregar();
+  }
+  async function trocar(m: string, state: string) {
+    if (ocupado) return;
+    setOcupado(m); setAviso(null);
+    const r = await chamarPainel("PUT", `licenca/${m}`, { state });
+    setOcupado(null);
+    if (!r.ok) { setAviso(r.mensagem); return; }
+    recarregar();
+  }
+  return (
+    <div className="space-y-3" data-testid="paxmkt-licenca">
+      <Kpi id="mensalidade" rotulo="Mensalidade calculada" fonte="Cálculo de leitura. Esta tela não cobra."><Valor valor={dados.subscription.monthly} semCentavos /></Kpi>
+      {aviso && <p role="alert" data-testid="paxmkt-licenca-aviso" className="paxter-alert paxter-alert-amber concave-3d rounded-lg p-3 text-xs">{aviso}</p>}
+      <div className="space-y-2">
+        {Object.entries(NOME_MODULO).map(([m, nome]) => {
+          const est = dados.modules[m] ?? "nao_contratado";
+          return (
+            <div key={m} className="panel-3d-sub rounded-lg px-3 py-2 grid grid-cols-1 sm:grid-cols-[8rem_9rem_1fr_auto] items-center gap-2" data-testid={`paxmkt-licenca-${m}`}>
+              <span className="text-sm font-black text-primary">{nome}</span>
+              <span className="concave-3d rounded-[4px] px-2 py-1 text-center text-[9px] font-black uppercase tracking-widest text-primary">{NOME_ESTADO[est] ?? est}</span>
+              <span className="min-h-[44px] flex items-center">
+                <button type="button" onClick={() => void pedir(m)} disabled={!!ocupado || est !== "nao_contratado"} data-testid={`paxmkt-pedir-${m}`} className={`btn-3d px-4 min-h-[44px] text-[10px] font-black uppercase tracking-widest ${est !== "nao_contratado" ? "invisible" : ""}`}>Pedir ativação</button>
+              </span>
+              <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">Situação (dono)
+                <select aria-label={`Situação de ${nome}`} value={est} disabled={!!ocupado} onChange={(e) => void trocar(m, e.target.value)} className="field-engraved min-h-[44px] px-2 text-xs normal-case tracking-normal text-primary">
+                  {Object.entries(NOME_ESTADO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---- Fontes e conectores -------------------------------------------------------------------------------------
+type Fonte = { id: string; name: string; scope: string; purpose: string; state: string };
+export function PainelFontes() {
+  return (
+    <Leitura<Fonte[]> caminho="fontes" vazio={(d) => (d.length === 0 ? "Nenhuma fonte cadastrada." : null)}>
+      {(d) => (
+        <div className="space-y-2" data-testid="paxmkt-fontes">
+          {d.map((f) => (
+            <div key={f.id} className="concave-3d rounded-lg px-3 py-2 grid grid-cols-[1fr_auto] items-center gap-2 min-h-[44px]">
+              <div className="min-w-0"><p className="text-sm font-bold text-primary">{f.name}</p><p className="text-[10px] text-muted-foreground">{f.purpose}</p></div>
+              <span className="bevel-3d px-2 py-1 text-[9px] font-black uppercase tracking-widest min-w-[6.5rem] text-center" style={{ color: f.state === "desconectada" ? "#6b7280" : "#2f7d4f" }}>{f.state === "desconectada" ? "Desconectada" : f.state}</span>
+            </div>))}
+          <p className="text-[10px] text-muted-foreground">Nenhum conector é simulado. A conexão com Meta e Google exige credenciais e aprovação do titular.</p>
+        </div>
+      )}
+    </Leitura>
+  );
+}

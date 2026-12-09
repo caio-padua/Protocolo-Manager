@@ -145,3 +145,57 @@ export async function visaoGeral(db: Db, empresaId: number, dias: number) {
     funnel: [] as unknown[],
   };
 }
+
+// ---- PAXMKT Credits: livro de lançamentos (sem saldo, sem custódia) --------------------------------------------
+export const CENTROS = ["traffic", "lead", "crm", "brand", "geral"] as const;
+const lancJson = (x: any) => ({ id: String(x.id), key: x.chave, kind: x.natureza, center: x.centro, description: x.descricao, amount: reais(x.valor_centavos), reversesId: x.estorna_id == null ? null : String(x.estorna_id), environment: x.ambiente, createdAt: new Date(x.criado_em).toISOString() });
+export async function extratoCredits(db: Db, empresaId: number, limite: unknown) {
+  const n = limite === undefined ? 50 : Number(limite);
+  if (!Number.isInteger(n) || n < 1 || n > 200) throw new ErroPaxmkt(400, "Limite inválido: use de 1 a 200.");
+  const itens = await db.query(`SELECT * FROM paxmkt_credito_lancamento WHERE empresa_id=$1 ORDER BY id DESC LIMIT $2`, [empresaId, n]);
+  const tot = await db.query(
+    `SELECT centro, SUM(CASE WHEN natureza='consumo' THEN valor_centavos ELSE -valor_centavos END)::bigint AS liquido, COUNT(*)::int AS qtd
+       FROM paxmkt_credito_lancamento WHERE empresa_id=$1 GROUP BY centro ORDER BY centro`, [empresaId]);
+  const byCenter = tot.rows.map((r: any) => ({ center: r.centro, net: reais(r.liquido), entries: r.qtd }));
+  return { items: itens.rows.map(lancJson), byCenter, totalNet: byCenter.reduce((s: number, c: { net: number }) => s + c.net, 0), custody: false, note: "Livro de consumo. Não guarda saldo nem recebe dinheiro." };
+}
+/** Só o dono da plataforma lança (tarifa e cobrança são dele). Idempotente por chave: repetição devolve o mesmo lançamento; chave igual com conteúdo diferente é recusada. */
+export async function lancarCredito(db: Db, empresaId: number, b: Record<string, unknown>, ator: number | null) {
+  const chave = typeof b.key === "string" ? b.key.trim() : "";
+  const natureza = b.kind;
+  const centro = b.center;
+  const descricao = typeof b.description === "string" ? b.description.trim() : "";
+  if (chave.length < 8 || chave.length > 120) throw new ErroPaxmkt(400, "Chave de idempotência obrigatória (8 a 120 caracteres).");
+  if (natureza !== "consumo" && natureza !== "estorno") throw new ErroPaxmkt(400, "Natureza inválida.");
+  if (!CENTROS.includes(centro as never)) throw new ErroPaxmkt(400, "Centro de resultado inválido.");
+  if (!descricao || descricao.length > 300) throw new ErroPaxmkt(400, "Descrição obrigatória (até 300 caracteres).");
+  let centavos: number;
+  let estorna: number | null = null;
+  if (natureza === "estorno") {
+    estorna = idNum(String(b.reversesId ?? ""));
+    const orig = await db.query(`SELECT natureza, valor_centavos, centro FROM paxmkt_credito_lancamento WHERE id=$1 AND empresa_id=$2`, [estorna, empresaId]);
+    if (!orig.rowCount || orig.rows[0].natureza !== "consumo") throw new ErroPaxmkt(404, "Lançamento de consumo não encontrado.");
+    centavos = Number(orig.rows[0].valor_centavos); // estorno é sempre integral
+    if (centro !== orig.rows[0].centro) throw new ErroPaxmkt(400, "O estorno deve usar o mesmo centro do consumo.");
+  } else {
+    const v = b.amount;
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 1_000_000_000) throw new ErroPaxmkt(400, "Valor inválido.");
+    centavos = Math.round(v * 100);
+  }
+  const ja = await db.query(`SELECT * FROM paxmkt_credito_lancamento WHERE empresa_id=$1 AND chave=$2`, [empresaId, chave]);
+  if (ja.rowCount) {
+    const x = ja.rows[0];
+    if (x.natureza !== natureza || x.centro !== centro || Number(x.valor_centavos) !== centavos || (x.estorna_id == null ? null : Number(x.estorna_id)) !== estorna) throw new ErroPaxmkt(409, "Esta chave já foi usada com outro conteúdo.");
+    return { ...lancJson(x), repeated: true };
+  }
+  try {
+    const r = await db.query(
+      `INSERT INTO paxmkt_credito_lancamento (empresa_id, chave, natureza, centro, descricao, valor_centavos, estorna_id, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [empresaId, chave, natureza, centro, descricao, centavos, estorna, ator]);
+    await evento(db, empresaId, "credito_lancado", { id: r.rows[0].id, natureza, centro }, ator);
+    return { ...lancJson(r.rows[0]), repeated: false };
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") throw new ErroPaxmkt(409, "Este consumo já foi estornado ou a chave já existe.");
+    throw e;
+  }
+}

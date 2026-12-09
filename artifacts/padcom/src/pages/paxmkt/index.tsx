@@ -3,7 +3,7 @@ import { Lock, ShieldAlert, Megaphone, RefreshCw } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { PlacaTitulo } from "@/components/ui/placa-titulo";
 import { SECOES_PAXMKT } from "./secoes";
-import { PainelCaptacao, PainelCockpit, PainelCrm, PainelMarca, PainelTrafego } from "./paineis";
+import { PainelCaptacao, PainelCockpit, PainelCrm, PainelCredits, PainelFontes, PainelLicenca, PainelMarca, PainelTrafego } from "./paineis";
 import { chamarPainel, type ModulosV1 } from "./api";
 import { MODULOS_PAXMKT, decidirCentral, type EstadoCentral } from "@/lib/paxmkt-acesso";
 
@@ -22,7 +22,7 @@ async function consultar(caminho: string): Promise<{ status: number; json: unkno
 
 // Seções com painel de dados já construído (contrato v1.1). A licença v1 (5 estados) decide se há dados; fonte ausente = vazio.
 const PAINEL: Record<string, ReactElement> = {
-  cockpit: <PainelCockpit />, campanhas: <PainelTrafego />, paxtraffic: <PainelTrafego />, paxlead: <PainelCaptacao />, paxcrm: <PainelCrm />, paxbrand: <PainelMarca />,
+  cockpit: <PainelCockpit />, campanhas: <PainelTrafego />, paxtraffic: <PainelTrafego />, paxlead: <PainelCaptacao />, paxcrm: <PainelCrm />, paxbrand: <PainelMarca />, credits: <PainelCredits />, licenca: <PainelLicenca />, conectores: <PainelFontes />,
 };
 const V1_DO_MODULO: Record<string, keyof ModulosV1> = { paxtraffic: "traffic", paxlead: "lead", paxcrm: "crm", paxbrand: "brand" };
 

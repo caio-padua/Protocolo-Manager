@@ -28,7 +28,7 @@ const chamar = async (m: string, c: string, quem?: string, corpo?: unknown) => {
   const r = await fetch(`${base}/paxmkt/painel/${c}`, { method: m, headers: { "content-type": "application/json", ...(quem ? { "x-teste": quem } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
   return { status: r.status, json: (await r.json().catch(() => null)) as any };
 };
-const A_ADMIN = "1:admin:11", A_MEDICO = "1:medico:12", B_ADMIN = "2:admin:21", C_ADMIN = "3:admin:31";
+const DONO = "1:dono:99", A_ADMIN = "1:admin:11", A_MEDICO = "1:medico:12", B_ADMIN = "2:admin:21", C_ADMIN = "3:admin:31";
 
 beforeAll(async () => {
   banco = await startIsolatedPostgres(); state.pool = banco.pool;
@@ -37,7 +37,7 @@ beforeAll(async () => {
     CREATE TABLE professionals(id integer PRIMARY KEY, empresa_id integer, active boolean DEFAULT true);
     CREATE TABLE professional_empresas(id serial PRIMARY KEY, professional_id integer, empresa_id integer);
     CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');`);
-  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql"]) await q(migracao(n));
+  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql"]) await q(migracao(n));
   // A e B com produto ativo; A com crm e brand ativos; B só com crm solicitado; C sem produto.
   await comEmpresa(state.pool, 1, async (db) => { await definirLicenca(db, 1, "ativa", [], 1); await gravarEstado(db, 1, "crm", "ativo", 1, "t"); await gravarEstado(db, 1, "brand", "ativo", 1, "t"); });
   await comEmpresa(state.pool, 2, async (db) => { await definirLicenca(db, 2, "ativa", [], 1); await gravarEstado(db, 2, "crm", "solicitado", 1, "t"); await gravarEstado(db, 2, "brand", "em_implantacao", 1, "t"); });
@@ -82,5 +82,41 @@ describe("painel PAXMKT (telas do PAXMED)", () => {
     expect(p.status).toBe(200);
     expect((await chamar("PUT", `brand/creatives/${p.json.id}/approval`, A_MEDICO, { status: "aprovado" })).status).toBe(403);
     expect((await chamar("PUT", `brand/creatives/${p.json.id}/approval`, A_ADMIN, { status: "aprovado" })).json.status).toBe("aprovado");
+  });
+
+  it("Credits: só o dono lança; idempotente; estorno integral uma vez; sem saldo; imutável", async () => {
+    const corpo = { key: "consumo-0001-abc", kind: "consumo", center: "traffic", description: "Teste", amount: 12.5 };
+    expect((await chamar("POST", "credits", A_ADMIN, corpo)).status).toBe(403);
+    expect((await chamar("POST", "credits", DONO, { ...corpo, amount: -1 })).status).toBe(400);
+    const a = await chamar("POST", "credits", DONO, corpo);
+    expect(a.status).toBe(200); expect(a.json.repeated).toBe(false);
+    const b = await chamar("POST", "credits", DONO, corpo);
+    expect(b.json.id).toBe(a.json.id); expect(b.json.repeated).toBe(true);
+    expect((await chamar("POST", "credits", DONO, { ...corpo, amount: 99 })).status).toBe(409);
+    const est = { key: "estorno-0001-abc", kind: "estorno", center: "traffic", description: "Estorno", reversesId: a.json.id };
+    expect((await chamar("POST", "credits", DONO, { ...est, center: "crm" })).status).toBe(400);
+    expect((await chamar("POST", "credits", DONO, est)).json.amount).toBe(12.5);
+    expect((await chamar("POST", "credits", DONO, { ...est, key: "estorno-0002-abc" })).status).toBe(409);
+    const ext = await chamar("GET", "credits", A_ADMIN);
+    expect(ext.json.totalNet).toBe(0); expect(ext.json.custody).toBe(false); expect(ext.json.items).toHaveLength(2);
+    expect((await chamar("GET", "credits", A_MEDICO)).status).toBe(403);
+    expect((await chamar("GET", "credits", B_ADMIN)).json.items).toEqual([]); // isolamento
+    await expect(q("UPDATE paxmkt_credito_lancamento SET valor_centavos=1")).rejects.toThrow(/imutavel/);
+    await expect(q("DELETE FROM paxmkt_credito_lancamento")).rejects.toThrow(/imutavel/);
+  });
+
+  it("Licenciamento: administrador pede ativação uma vez; só o dono troca situação; fontes sempre desconectadas", async () => {
+    const l = await chamar("GET", "licenca", A_MEDICO);
+    expect(l.status).toBe(200); expect(l.json.modules.crm).toBe("ativo"); expect(l.json.subscription.invoices).toEqual([]);
+    expect((await chamar("POST", "licenca/traffic/ativacao", A_MEDICO)).status).toBe(403);
+    expect((await chamar("POST", "licenca/xyz/ativacao", A_ADMIN)).status).toBe(404);
+    expect((await chamar("POST", "licenca/traffic/ativacao", A_ADMIN)).json.state).toBe("solicitado");
+    expect((await chamar("POST", "licenca/traffic/ativacao", A_ADMIN)).status).toBe(409);
+    expect((await chamar("PUT", "licenca/traffic", A_ADMIN, { state: "ativo" })).status).toBe(403);
+    expect((await chamar("PUT", "licenca/traffic", DONO, { state: "banana" })).status).toBe(400);
+    expect((await chamar("PUT", "licenca/traffic", DONO, { state: "ativo" })).json.state).toBe("ativo");
+    expect((await chamar("GET", "traffic", A_ADMIN)).status).toBe(200); // passou a ter acesso
+    const f = await chamar("GET", "fontes", A_ADMIN);
+    expect(f.json.length).toBeGreaterThan(0); expect(f.json.every((x: any) => x.state === "desconectada")).toBe(true);
   });
 });

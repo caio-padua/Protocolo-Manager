@@ -4,9 +4,9 @@ import { requireCollaborator } from "./collaborator";
 import {
   ErroPaxmkt, NOMES_SUBMODULOS, comEmpresa, SUBMODULOS, concederAcesso, definirLicenca, definirPerfil, licencaDaEmpresa, paxmktGuard, revogarAcesso,
 } from "../lib/paxmkt";
-import { licencasDaEmpresa, type ModuloV1 } from "../lib/paxmkt-v1";
+import { assinaturaDaEmpresa, ESTADOS_V1, FONTES, gravarEstado, licencasDaEmpresa, MODULOS_V1, pedirAtivacao, type EstadoV1, type ModuloV1 } from "../lib/paxmkt-v1";
 import {
-  aprovarCriativo, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+  aprovarCriativo, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
 } from "../lib/paxmkt-v11";
 
 const router = Router();
@@ -114,5 +114,34 @@ router.post("/paxmkt/painel/crm/deals", requireCollaborator, paxmktGuard(bd), no
 router.patch("/paxmkt/painel/crm/deals/:id", requireCollaborator, paxmktGuard(bd), noModulo("crm", (db, req) => moverNegocio(db, emp(req), String(req.params.id), req.body?.stage, ator(req))));
 router.post("/paxmkt/painel/brand/creatives", requireCollaborator, paxmktGuard(bd), noModulo("brand", (db, req) => criarCriativo(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req))));
 router.put("/paxmkt/painel/brand/creatives/:id/approval", requireCollaborator, paxmktGuard(bd), soAdmin, noModulo("brand", (db, req) => aprovarCriativo(db, emp(req), String(req.params.id), req.body?.status, ator(req))));
+router.get("/paxmkt/painel/credits", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => extratoCredits(db, emp(req), req.query.limit))); } catch (e) { tratar(res, e); }
+});
+router.post("/paxmkt/painel/credits", requireCollaborator, paxmktGuard(bd), soDono, async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => lancarCredito(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
+});
+
+const moduloDe = (raw: string): ModuloV1 => {
+  if (!(MODULOS_V1 as readonly string[]).includes(raw)) throw new ErroPaxmkt(404, "Módulo não encontrado.");
+  return raw as ModuloV1;
+};
+// Onda 2: licenciamento. Ver, pedir ativação (administrador) e trocar situação (só dono). Nada aqui cobra: o preço é cálculo de leitura.
+router.get("/paxmkt/painel/licenca", requireCollaborator, paxmktGuard(bd), async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), async (db) => ({ modules: await licencasDaEmpresa(db, emp(req)), ...(await assinaturaDaEmpresa(db, emp(req))) }))); } catch (e) { tratar(res, e); }
+});
+router.post("/paxmkt/painel/licenca/:modulo/ativacao", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
+  try { const m = moduloDe(String(req.params.modulo)); res.status(201).json({ state: await comEmpresa(pool, emp(req), (db) => pedirAtivacao(db, emp(req), m, ator(req))) }); } catch (e) { tratar(res, e); }
+});
+router.put("/paxmkt/painel/licenca/:modulo", requireCollaborator, paxmktGuard(bd), soDono, async (req, res) => {
+  try {
+    const m = moduloDe(String(req.params.modulo));
+    const novo = req.body?.state as EstadoV1;
+    if (!(ESTADOS_V1 as readonly string[]).includes(novo)) throw new ErroPaxmkt(400, "Situação de licença inválida.");
+    await comEmpresa(pool, emp(req), (db) => gravarEstado(db, emp(req), m, novo, ator(req), "licenca_alterada"));
+    res.json({ state: novo });
+  } catch (e) { tratar(res, e); }
+});
+// Onda 5 (parte honesta): fontes. Nenhum conector é simulado; sem credencial homologada tudo consta desconectada.
+router.get("/paxmkt/painel/fontes", requireCollaborator, paxmktGuard(bd), (_req, res) => { res.json(FONTES); });
 
 export default router;
