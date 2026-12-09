@@ -200,6 +200,23 @@ describe("empresas clínicas sem hierarquia", () => {
     },
   );
 
+  it("recusa empresaMaeId apontando para empresa de profundidade 2 (cadeia PO → A → B → C)", async () => {
+    fake.companies = [
+      { id: 10, nome: "PO", tipo: "clinic", ativa: true, status: "ATIVO", isPlatformOwner: true, empresaMaeId: null, parentEmpresaId: null, modulosAtivos: {}, slug: "po" },
+      { id: 11, nome: "A", tipo: "clinic", ativa: true, status: "ATIVO", isPlatformOwner: false, empresaMaeId: 10, parentEmpresaId: 10, modulosAtivos: {}, slug: "a" },
+      { id: 12, nome: "B", tipo: "clinic", ativa: true, status: "ATIVO", isPlatformOwner: false, empresaMaeId: 11, parentEmpresaId: 11, modulosAtivos: {}, slug: "b" },
+      { id: 13, nome: "C", tipo: "clinic", ativa: true, status: "ATIVO", isPlatformOwner: false, empresaMaeId: 12, parentEmpresaId: 12, modulosAtivos: {}, slug: "c" },
+    ];
+    const app = await buildApp();
+    for (const maeId of [12, 13]) {
+      const response = await request(app).post("/api/empresas").send({
+        nome: "Clínica D", cnae: "86.30-5/03", regimeTributario: "simples_nacional", empresaMaeId: maeId,
+      });
+      expect(response.status).toBe(422);
+      expect(fake.inserted).toHaveLength(0);
+    }
+  });
+
   it.each(["empresaMaeId", "empresa_mae_id", "parentEmpresaId", "parent_empresa_id"])(
     "recusa em PUT o campo hierárquico %s",
     async (field) => {
