@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { Lock, ShieldAlert, Megaphone, RefreshCw } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { PlacaTitulo } from "@/components/ui/placa-titulo";
 import { SECOES_PAXMKT } from "./secoes";
+import { PainelCaptacao, PainelCockpit, PainelCrm, PainelMarca, PainelTrafego } from "./paineis";
+import { chamarPainel, type ModulosV1 } from "./api";
 import { MODULOS_PAXMKT, decidirCentral, type EstadoCentral } from "@/lib/paxmkt-acesso";
 
 // CENTRAL PAXMKT (etapa 2). Só mostra o que o servidor confirmou: licença da empresa selecionada.
@@ -18,6 +20,12 @@ async function consultar(caminho: string): Promise<{ status: number; json: unkno
   }
 }
 
+// Seções com painel de dados já construído (contrato v1.1). A licença v1 (5 estados) decide se há dados; fonte ausente = vazio.
+const PAINEL: Record<string, ReactElement> = {
+  cockpit: <PainelCockpit />, campanhas: <PainelTrafego />, paxtraffic: <PainelTrafego />, paxlead: <PainelCaptacao />, paxcrm: <PainelCrm />, paxbrand: <PainelMarca />,
+};
+const V1_DO_MODULO: Record<string, keyof ModulosV1> = { paxtraffic: "traffic", paxlead: "lead", paxcrm: "crm", paxbrand: "brand" };
+
 const Selo = ({ texto, cor, id }: { texto: string; cor: string; id: string }) => (
   <span data-testid={id} className="concave-3d inline-flex items-center justify-center rounded-[4px] min-w-[9.5rem] shrink-0 px-2 py-1 text-[9px] font-black uppercase tracking-widest whitespace-nowrap" style={{ color: cor }}>{texto}</span>
 );
@@ -25,12 +33,15 @@ const Selo = ({ texto, cor, id }: { texto: string; cor: string; id: string }) =>
 export default function PaxmktCentral() {
   const [estado, setEstado] = useState<EstadoCentral>({ tipo: "carregando" });
   const [secao, setSecao] = useState<string>(SECOES_PAXMKT[0].id);
+  const [v1, setV1] = useState<ModulosV1 | null>(null);
 
   const carregar = useCallback(async () => {
     setEstado({ tipo: "carregando" });
     const licenca = await consultar("licenca");
     const entrada = licenca?.status === 200 && (licenca.json as { contratado?: unknown } | null)?.contratado === true ? await consultar("entrada") : null;
-    setEstado(decidirCentral(licenca, entrada));
+    const decidido = decidirCentral(licenca, entrada);
+    setEstado(decidido);
+    if (decidido.tipo === "liberado") { const m = await chamarPainel<ModulosV1>("GET", "modulos"); setV1(m.ok ? m.dados : null); } else setV1(null);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -85,16 +96,21 @@ export default function PaxmktCentral() {
               <div role="tabpanel" data-testid={`paxmkt-painel-${secaoAtual.id}`} className="panel-3d rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <PlacaTitulo titulo={secaoAtual.nome} />
-                  <Selo id={`paxmkt-secao-estado-${secaoAtual.id}`} texto={semLicenca ? "Fora da licença" : "Indisponível"} cor={semLicenca ? "#8a6d2f" : "#6b7280"} />
+                  <Selo id={`paxmkt-secao-estado-${secaoAtual.id}`} texto={semLicenca ? "Fora da licença" : PAINEL[secaoAtual.id] ? "Dados reais" : "Indisponível"} cor={semLicenca ? "#8a6d2f" : PAINEL[secaoAtual.id] ? "#2f7d4f" : "#6b7280"} />
                 </div>
                 <p className="text-sm text-primary">{secaoAtual.funcao}</p>
-                <div className={`paxter-alert ${semLicenca ? "paxter-alert-amber" : ""} concave-3d rounded-lg p-3 text-xs`} role="status">
-                  {semLicenca ? "Este módulo não está na licença desta empresa. Peça ao responsável da plataforma para incluí-lo." : secaoAtual.dependencia}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="concave-3d rounded-lg p-3"><span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Dados</span><div className="mt-1 text-lg font-black text-primary">—</div></div>
-                  <div className="concave-3d rounded-lg p-3"><span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fonte</span><div className="mt-1 text-lg font-black text-primary">Desconectada</div></div>
-                </div>
+                {semLicenca || !PAINEL[secaoAtual.id] || (V1_DO_MODULO[secaoAtual.modulo ?? ""] && v1?.[V1_DO_MODULO[secaoAtual.modulo ?? ""]] !== "ativo") ? (
+                  <>
+                    <div className={`paxter-alert ${semLicenca || V1_DO_MODULO[secaoAtual.modulo ?? ""] ? "paxter-alert-amber" : ""} concave-3d rounded-lg p-3 text-xs`} role="status">
+                      {semLicenca ? "Este módulo não está na licença desta empresa. Peça ao responsável da plataforma para incluí-lo."
+                        : V1_DO_MODULO[secaoAtual.modulo ?? ""] && PAINEL[secaoAtual.id] ? "Este módulo ainda não está ativo (solicitado ou em implantação). Os dados aparecem quando a equipe PAXMKT ativar." : secaoAtual.dependencia}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="concave-3d rounded-lg p-3"><span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Dados</span><div className="mt-1 text-lg font-black text-primary">—</div></div>
+                      <div className="concave-3d rounded-lg p-3"><span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fonte</span><div className="mt-1 text-lg font-black text-primary">Desconectada</div></div>
+                    </div>
+                  </>
+                ) : PAINEL[secaoAtual.id]}
               </div>
             );
           })()}

@@ -8,6 +8,9 @@ import {
   ESTADOS_V1, FONTES, MODULOS_V1, assinaturaDaEmpresa, categoriaV1, desdeV1, gravarEstado, licencasDaEmpresa, pedirAtivacao,
   podePedirAtivacao, podeTrocarLicenca, type EstadoV1, type ModuloV1, type PapelCliente, type PapelCorporate,
 } from "../lib/paxmkt-v1";
+import {
+  aprovarCriativo, campanhas, podeEscrever, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+} from "../lib/paxmkt-v11";
 
 /**
  * Contrato PAXMKT v1 do Lovable (pacote de 09/12/2026). Base: <origem>/api/paxmkt/v1.
@@ -211,6 +214,109 @@ router.get(`${V1}/organizations/:id/subscription`, exigirSessao, rota(async (req
   const p = await empresaPermitida(req, res); if (!p) return;
   const a = await comEmpresa(pool, p.id, (db) => assinaturaDaEmpresa(db, p.id));
   res.json(ENVELOPE(a.subscription));
+}));
+
+// ---- Extensão v1.1: telas ricas (mesmo envelope, mesmos cabeçalhos e códigos) ---------------------------------
+// Sempre: empresa permitida -> (módulo ativo) -> leitura sob RLS da empresa. Fonte ausente = vazio ou null, nunca número inventado.
+const ator11 = (req: Request) => req.paxmktSessao!.professionalId;
+
+function leituraDeModulo(caminho: string, m: ModuloV1, ler: (db: Pick<import("pg").Pool, "query">, id: number, req: Request) => Promise<unknown>) {
+  router.get(`${V1}/organizations/:id/modules/${m}/${caminho}`, exigirSessao, rota(async (req, res) => {
+    const p = await empresaPermitida(req, res); if (!p) return;
+    const dados = await comEmpresa(pool, p.id, async (db) => { await exigirModuloAtivo(db, p.id, m); return ler(db, p.id, req); });
+    res.json(ENVELOPE(dados));
+  }));
+}
+
+router.get(`${V1}/organizations/:id/overview`, exigirSessao, rota(async (req, res) => {
+  const p = await empresaPermitida(req, res); if (!p) return;
+  const dias = periodo(req.query.days);
+  res.json(ENVELOPE(await comEmpresa(pool, p.id, (db) => visaoGeral(db, p.id, dias))));
+}));
+leituraDeModulo("series", "traffic", (db, id, req) => serieTrafego(db, id, periodo(req.query.days)));
+leituraDeModulo("campaigns", "traffic", (db, id) => campanhas(db, id));
+leituraDeModulo("landing-pages", "lead", (db, id) => paginasDeCaptura(db, id));
+leituraDeModulo("leads", "lead", (db, id, req) => listarLeads(db, id, req.query.limit, ator11(req)));
+leituraDeModulo("deals", "crm", (db, id) => negocios(db, id));
+leituraDeModulo("creatives", "brand", (db, id) => criativos(db, id));
+
+router.post(`${V1}/organizations/:id/modules/crm/deals`, exigirSessao, rota(async (req, res) => {
+  const p = await empresaPermitida(req, res); if (!p) return;
+  if (!podeEscrever(p)) { res.status(403).json({ error: "Este acesso não pode alterar negócios." }); return; }
+  const d = await comEmpresa(pool, p.id, async (db) => { await exigirModuloAtivo(db, p.id, "crm"); return criarNegocio(db, p.id, (req.body ?? {}) as Record<string, unknown>, ator11(req)); });
+  res.status(201).json(ENVELOPE(d));
+}));
+router.patch(`${V1}/organizations/:id/modules/crm/deals/:dealId`, exigirSessao, rota(async (req, res) => {
+  const p = await empresaPermitida(req, res); if (!p) return;
+  if (!podeEscrever(p)) { res.status(403).json({ error: "Este acesso não pode alterar negócios." }); return; }
+  const d = await comEmpresa(pool, p.id, async (db) => { await exigirModuloAtivo(db, p.id, "crm"); return moverNegocio(db, p.id, String(req.params.dealId), req.body?.stage, ator11(req)); });
+  res.json(ENVELOPE(d));
+}));
+router.post(`${V1}/organizations/:id/modules/brand/creatives`, exigirSessao, rota(async (req, res) => {
+  const p = await empresaPermitida(req, res); if (!p) return;
+  if (!podeEscrever(p)) { res.status(403).json({ error: "Este acesso não pode cadastrar peças." }); return; }
+  const d = await comEmpresa(pool, p.id, async (db) => { await exigirModuloAtivo(db, p.id, "brand"); return criarCriativo(db, p.id, (req.body ?? {}) as Record<string, unknown>, ator11(req)); });
+  res.status(201).json(ENVELOPE(d));
+}));
+router.put(`${V1}/organizations/:id/modules/brand/creatives/:creativeId/approval`, exigirSessao, rota(async (req, res) => {
+  const p = await empresaPermitida(req, res); if (!p) return;
+  if (!podePedirAtivacao(p.papel, p.corporate)) { res.status(403).json({ error: "Somente titular, gestor ou equipe PAXMKT aprovam peças." }); return; }
+  const d = await comEmpresa(pool, p.id, async (db) => { await exigirModuloAtivo(db, p.id, "brand"); return aprovarCriativo(db, p.id, String(req.params.creativeId), req.body?.status, ator11(req)); });
+  res.json(ENVELOPE(d));
+}));
+
+// ---- Catálogo e Painel Master (equipe PAXMKT) --------------------------------------------------------------------
+router.get(`${V1}/catalog`, exigirSessao, rota(async (_req, res) => {
+  const v = await pool.query(`SELECT versao FROM paxmkt_precos WHERE vigente_desde <= current_date GROUP BY versao ORDER BY max(vigente_desde) DESC, versao DESC LIMIT 1`);
+  if (!v.rowCount) { res.status(503).json({ error: "Tabela de preços indisponível." }); return; }
+  const versao = v.rows[0].versao as string;
+  const p = await pool.query(`SELECT modulo, implantacao_centavos, mensalidade_centavos FROM paxmkt_precos WHERE versao=$1 ORDER BY modulo`, [versao]);
+  const d = await pool.query(`SELECT min_modulos, percentual FROM paxmkt_descontos WHERE versao=$1 ORDER BY min_modulos`, [versao]);
+  res.json(ENVELOPE({
+    version: versao,
+    modules: p.rows.map((r) => ({ id: r.modulo, setup: Number(r.implantacao_centavos) / 100, monthly: Number(r.mensalidade_centavos) / 100 })),
+    discounts: d.rows.map((r) => ({ minModules: r.min_modulos, percent: r.percentual })),
+  }));
+}));
+
+const soCorporate = (req: Request, res: Response): Extract<Sessao, { kind: "corporate" }> | null => {
+  const s = req.paxmktSessao!;
+  if (s.kind !== "corporate") { res.status(403).json({ error: "Somente a equipe PAXMKT." }); return null; }
+  return s;
+};
+/** Empresas com alguma relação comercial (algum módulo fora de "não contratado"). */
+async function empresasComRelacao(): Promise<number[]> {
+  const r = await pool.query(`SELECT DISTINCT m.empresa_id FROM paxmkt_licenca_modulo m JOIN empresas e ON e.id=m.empresa_id AND e.ativa=true AND e.status='ATIVO' WHERE m.estado <> 'nao_contratado' ORDER BY 1`);
+  return r.rows.map((x) => x.empresa_id as number);
+}
+router.get(`${V1}/corporate/summary`, exigirSessao, rota(async (req, res) => {
+  const s = soCorporate(req, res); if (!s) return;
+  const ids = await empresasComRelacao();
+  let pf = 0, pj = 0, ativos = 0, implantando = 0, suspensos = 0, pedidos = 0, receita = 0;
+  for (const id of ids) {
+    await comEmpresa(pool, id, async (db) => {
+      const per = (await db.query(`SELECT tipo_pessoa FROM paxmkt_perfil_empresa WHERE empresa_id=$1`, [id])).rows[0];
+      if (per?.tipo_pessoa === "PF") pf++; else pj++;
+      const l = await licencasDaEmpresa(db, id);
+      for (const m of MODULOS_V1) { if (l[m] === "ativo") ativos++; else if (l[m] === "em_implantacao") implantando++; else if (l[m] === "suspenso") suspensos++; else if (l[m] === "solicitado") pedidos++; }
+      if (["proprietario", "financeiro"].includes(s.role)) receita += (await assinaturaDaEmpresa(db, id)).subscription.monthly;
+    });
+  }
+  const verReceita = ["proprietario", "financeiro"].includes(s.role);
+  res.json(ENVELOPE({ clients: ids.length, pf, pj, monthlyRevenue: verReceita ? receita : null, activeModules: ativos, inSetup: implantando, suspended: suspensos, activationRequests: pedidos }));
+}));
+router.get(`${V1}/corporate/sources`, exigirSessao, rota(async (req, res) => {
+  if (!soCorporate(req, res)) return;
+  const ids = await empresasComRelacao();
+  res.json(ENVELOPE(ids.flatMap((id) => FONTES.map((f) => ({ ...f, organizationId: String(id) })))));
+}));
+router.get(`${V1}/corporate/activation-requests`, exigirSessao, rota(async (req, res) => {
+  if (!soCorporate(req, res)) return;
+  const r = await pool.query(
+    `SELECT m.empresa_id, m.modulo, m.atualizado_em, m.atualizado_por, p.name FROM paxmkt_licenca_modulo m
+       JOIN empresas e ON e.id=m.empresa_id AND e.ativa=true AND e.status='ATIVO' LEFT JOIN professionals p ON p.id=m.atualizado_por
+      WHERE m.estado='solicitado' ORDER BY m.atualizado_em, m.empresa_id`);
+  res.json(ENVELOPE(r.rows.map((x) => ({ organizationId: String(x.empresa_id), module: x.modulo, requestedAt: new Date(x.atualizado_em).toISOString(), requestedBy: x.name ?? "" }))));
 }));
 
 export default router;

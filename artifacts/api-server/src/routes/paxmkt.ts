@@ -4,6 +4,10 @@ import { requireCollaborator } from "./collaborator";
 import {
   ErroPaxmkt, NOMES_SUBMODULOS, comEmpresa, SUBMODULOS, concederAcesso, definirLicenca, definirPerfil, licencaDaEmpresa, paxmktGuard, revogarAcesso,
 } from "../lib/paxmkt";
+import { licencasDaEmpresa, type ModuloV1 } from "../lib/paxmkt-v1";
+import {
+  aprovarCriativo, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+} from "../lib/paxmkt-v11";
 
 const router = Router();
 // Resolve o pool a cada chamada (não congela a conexão na montagem do roteador).
@@ -86,5 +90,29 @@ router.delete("/paxmkt/acessos/:id", requireCollaborator, paxmktGuard(bd), soAdm
     res.json({ ok: true });
   } catch (e) { tratar(res, e); }
 });
+
+// ---- Painel (telas da central PAXMKT no PAXMED): mesmas funções do contrato v1.1, escopo = empresa selecionada ----
+// Sempre: login -> licença do produto -> módulo ATIVO (licença v1) -> leitura sob RLS. Fonte ausente = vazio/null.
+const MODULO_DA_SECAO = { traffic: "traffic", lead: "lead", crm: "crm", brand: "brand" } as const;
+const noModulo = (m: ModuloV1, fn: (db: Pick<typeof pool, "query">, req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
+  try {
+    const out = await comEmpresa(pool, emp(req), async (db) => { await exigirModuloAtivo(db, emp(req), m); return fn(db, req); });
+    res.json(out);
+  } catch (e) { tratar(res, e); }
+};
+router.get("/paxmkt/painel/overview", requireCollaborator, paxmktGuard(bd), async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => visaoGeral(db, emp(req), periodo(req.query.days)))); } catch (e) { tratar(res, e); }
+});
+router.get("/paxmkt/painel/modulos", requireCollaborator, paxmktGuard(bd), async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => licencasDaEmpresa(db, emp(req)))); } catch (e) { tratar(res, e); }
+});
+router.get("/paxmkt/painel/traffic", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.traffic, async (db, req) => ({ series: await serieTrafego(db, emp(req), periodo(req.query.days)), campaigns: await campanhas(db, emp(req)) })));
+router.get("/paxmkt/painel/lead", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.lead, async (db, req) => ({ pages: await paginasDeCaptura(db, emp(req)), leads: await listarLeads(db, emp(req), req.query.limit, ator(req)) })));
+router.get("/paxmkt/painel/crm", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.crm, (db, req) => negocios(db, emp(req))));
+router.get("/paxmkt/painel/brand", requireCollaborator, paxmktGuard(bd), noModulo(MODULO_DA_SECAO.brand, (db, req) => criativos(db, emp(req))));
+router.post("/paxmkt/painel/crm/deals", requireCollaborator, paxmktGuard(bd), noModulo("crm", (db, req) => criarNegocio(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req))));
+router.patch("/paxmkt/painel/crm/deals/:id", requireCollaborator, paxmktGuard(bd), noModulo("crm", (db, req) => moverNegocio(db, emp(req), String(req.params.id), req.body?.stage, ator(req))));
+router.post("/paxmkt/painel/brand/creatives", requireCollaborator, paxmktGuard(bd), noModulo("brand", (db, req) => criarCriativo(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req))));
+router.put("/paxmkt/painel/brand/creatives/:id/approval", requireCollaborator, paxmktGuard(bd), soAdmin, noModulo("brand", (db, req) => aprovarCriativo(db, emp(req), String(req.params.id), req.body?.status, ator(req))));
 
 export default router;
