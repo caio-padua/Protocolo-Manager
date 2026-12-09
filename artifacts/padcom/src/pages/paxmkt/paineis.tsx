@@ -435,3 +435,22 @@ function Propostas({ itens, nota, recarregar }: { itens: Proposta[]; nota: strin
     </div>
   );
 }
+
+// ---- CAM e agenda --------------------------------------------------------------------------------------------
+type AgendaDados = { from: string; to: string; days: number; byStatus: Record<string, number>; total: number; note: string };
+const NOME_SESSAO: Record<string, string> = { scheduled: "Agendadas", completed: "Realizadas", cancelled: "Canceladas" };
+export function PainelAgenda() {
+  return (
+    <Leitura<AgendaDados> caminho="agenda?days=30" vazio={(d) => (d.total === 0 ? "Nenhuma sessão na agenda nos próximos 30 dias." : null)}>
+      {(d) => d.total > 0 && (
+        <div className="space-y-3" data-testid="paxmkt-agenda">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <Kpi id="agenda-total" rotulo="Total na janela" fonte={`${d.from.split("-").reverse().join("/")} a ${d.to.split("-").reverse().join("/")}`}><Contagem n={d.total} /></Kpi>
+            {Object.entries(d.byStatus).map(([k, v]) => <Kpi key={k} id={`agenda-${k}`} rotulo={NOME_SESSAO[k] ?? k}><Contagem n={v} /></Kpi>)}
+          </div>
+          <p className="text-[10px] text-muted-foreground">{d.note}</p>
+        </div>
+      )}
+    </Leitura>
+  );
+}

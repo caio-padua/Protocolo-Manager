@@ -4,9 +4,10 @@ import { requireCollaborator } from "./collaborator";
 import {
   ErroPaxmkt, NOMES_SUBMODULOS, comEmpresa, SUBMODULOS, concederAcesso, definirLicenca, definirPerfil, licencaDaEmpresa, paxmktGuard, revogarAcesso,
 } from "../lib/paxmkt";
+import { brtISODate } from "../lib/brt";
 import { assinaturaDaEmpresa, ESTADOS_V1, FONTES, gravarEstado, licencasDaEmpresa, MODULOS_V1, pedirAtivacao, type EstadoV1, type ModuloV1 } from "../lib/paxmkt-v1";
 import {
-  aprovarCriativo, decidirKaizen, gerarKaizen, proporKaizenManual, propostasKaizen, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+  agendaDaEmpresa, aprovarCriativo, decidirKaizen, gerarKaizen, proporKaizenManual, propostasKaizen, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
 } from "../lib/paxmkt-v11";
 
 const router = Router();
@@ -156,6 +157,11 @@ router.post("/paxmkt/painel/kaizen", requireCollaborator, paxmktGuard(bd), soAdm
 });
 router.put("/paxmkt/painel/kaizen/:id/decisao", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
   try { res.json(await comEmpresa(pool, emp(req), (db) => decidirKaizen(db, emp(req), String(req.params.id), req.body?.decision, req.body?.reason, ator(req)))); } catch (e) { tratar(res, e); }
+});
+
+// Onda 7: CAM e agenda. Leitura agregada da agenda existente (pool direto: a tabela é do PAXMED; filtro explícito pela empresa da sessão).
+router.get("/paxmkt/painel/agenda", requireCollaborator, paxmktGuard(bd), async (req, res) => {
+  try { res.json(await agendaDaEmpresa(pool, emp(req), req.query.days === undefined ? undefined : req.query.days, brtISODate())); } catch (e) { tratar(res, e); }
 });
 
 export default router;

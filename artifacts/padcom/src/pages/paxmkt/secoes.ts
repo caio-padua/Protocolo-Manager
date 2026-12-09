@@ -17,7 +17,7 @@ export const SECOES_PAXMKT: readonly SecaoPaxmkt[] = [
   { id: "paxbrand", nome: "PAXBRAND", modulo: "paxbrand", funcao: "Marca e identidade.", dependencia: "Peças criativas e aprovação ainda não têm fonte conectada." },
   { id: "kaizen", nome: "Melhoria contínua", modulo: null, funcao: "Propostas de melhoria com decisão humana.", dependencia: "Propostas nascem de dados reais dos módulos ativos; aprovar só autoriza, nada é publicado." },
   { id: "presenca", nome: "Presença digital", modulo: null, funcao: "Perfis e canais da empresa.", dependencia: "Preço e escopo ainda não definidos pelo titular." },
-  { id: "agenda", nome: "CAM e agenda", modulo: null, funcao: "Integração com a agenda e o CAM existentes.", dependencia: "Reaproveita a agenda do PAXMED; ligação ainda não construída." },
+  { id: "agenda", nome: "CAM e agenda", modulo: null, funcao: "Integração com a agenda e o CAM existentes.", dependencia: "Leitura agregada da agenda do PAXMED, sem identidade e sem atribuição a campanhas." },
   { id: "credits", nome: "PAXMKT Credits", modulo: null, funcao: "Extrato, consumo e centros de resultado.", dependencia: "Livro de consumo sem saldo; visível só ao administrador." },
   { id: "licenca", nome: "Licenciamento", modulo: null, funcao: "Módulos contratados por empresa.", dependencia: "Concedido pelo responsável da plataforma; esta tela não contrata nem cobra." },
   { id: "conectores", nome: "Fontes e conectores", modulo: null, funcao: "Origem dos dados de cada módulo.", dependencia: "Todas as fontes constam como desconectadas." },

@@ -36,6 +36,7 @@ beforeAll(async () => {
     INSERT INTO empresas VALUES (1,'Clínica A',true),(2,'Clínica B',true),(3,'Clínica C',true);
     CREATE TABLE professionals(id integer PRIMARY KEY, empresa_id integer, active boolean DEFAULT true);
     CREATE TABLE professional_empresas(id serial PRIMARY KEY, professional_id integer, empresa_id integer);
+    CREATE TABLE sessions(id serial PRIMARY KEY, empresa_id integer, scheduled_date text, status text);
     CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');`);
   for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql", "20261209-paxmkt-kaizen.sql"]) await q(migracao(n));
   // A e B com produto ativo; A com crm e brand ativos; B só com crm solicitado; C sem produto.
@@ -142,5 +143,15 @@ describe("painel PAXMKT (telas do PAXMED)", () => {
     expect((await chamar("POST", "kaizen", A_ADMIN, { module: "lead", title: "t", action: "a", key: "chave-manual-1" })).status).toBe(403); // lead não ativo
     expect((await chamar("POST", "kaizen", A_ADMIN, { module: "crm", title: "t", action: "a", key: "chave-manual-1" })).json.created).toBe(true);
     expect((await chamar("POST", "kaizen", A_ADMIN, { module: "crm", title: "t", action: "a", key: "chave-manual-1" })).json.created).toBe(false);
+  });
+
+  it("Agenda: só contagens da própria empresa, na janela; período inválido recusado", async () => {
+    const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    await q("INSERT INTO sessions(empresa_id,scheduled_date,status) VALUES (1,$1,'scheduled'),(1,$1,'scheduled'),(1,$1,'cancelled'),(1,'2000-01-01','scheduled'),(2,$1,'scheduled')", [hoje]);
+    const a = await chamar("GET", "agenda?days=7", A_MEDICO);
+    expect(a.status).toBe(200); expect(a.json.byStatus).toEqual({ scheduled: 2, cancelled: 1 }); expect(a.json.total).toBe(3); expect(a.json.attribution).toBe("none");
+    expect((await chamar("GET", "agenda?days=0", A_MEDICO)).status).toBe(400);
+    expect((await chamar("GET", "agenda", C_ADMIN)).status).toBe(403);
+    expect((await chamar("GET", "agenda")).status).toBe(401);
   });
 });

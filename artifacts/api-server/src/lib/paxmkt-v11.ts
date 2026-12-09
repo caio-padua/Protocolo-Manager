@@ -275,3 +275,18 @@ export async function decidirKaizen(db: Db, empresaId: number, rawId: string, de
   await evento(db, empresaId, "kaizen_decidido", { id, decisao }, ator);
   return kzJson(r.rows[0]);
 }
+
+// ---- CAM e agenda: leitura agregada da agenda do PAXMED (sem identidade, sem dado clínico) ------------------------
+/** Só contagens por situação, na janela de datas da agenda (texto AAAA-MM-DD, horário de Brasília). Todas as origens: NÃO atribui sessão a campanha. */
+export async function agendaDaEmpresa(db: Db, empresaId: number, dias: unknown, hojeBrt: string) {
+  const n = periodo(dias);
+  const base = new Date(`${hojeBrt}T12:00:00-03:00`).getTime();
+  const iso = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);
+  const de = iso(base), ate = iso(base + n * 86_400_000);
+  const r = await db.query(
+    `SELECT status, COUNT(*)::int AS n FROM sessions WHERE empresa_id=$1 AND scheduled_date >= $2 AND scheduled_date <= $3 GROUP BY status ORDER BY status`,
+    [empresaId, de, ate]);
+  const porSituacao: Record<string, number> = {};
+  for (const x of r.rows) porSituacao[x.status] = x.n;
+  return { from: de, to: ate, days: n, byStatus: porSituacao, total: r.rows.reduce((s: number, x: { n: number }) => s + x.n, 0), attribution: "none", note: "Agenda inteira da empresa, todas as origens. Não há atribuição a campanhas de marketing." };
+}
