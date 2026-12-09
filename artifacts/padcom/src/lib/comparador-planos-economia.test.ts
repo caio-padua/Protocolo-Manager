@@ -40,11 +40,12 @@ describe("Comparador B2C — Qual plano vale mais a pena? (centavos determiníst
     expect(r.semPlanoEhMaisBarato).toBe(true);
   });
 
-  it("comprova extremos e transição ao redor do empate (0, 1c, 19999c, 20001c e R$ 1.000.000,00)", () => {
+  it("comprova extremos e transição ao redor do empate (0, 1c, R$ 199,00, R$ 200,00, R$ 201,00 e R$ 1.000.000,00)", () => {
     expect(simularComparadorB2c({ consumoBrutoCentavos: 0 }).planosMenorCustoNomes).toEqual(["Silver"]);
     expect(simularComparadorB2c({ consumoBrutoCentavos: 1 }).planosMenorCustoNomes).toEqual(["Silver"]);
-    expect(simularComparadorB2c({ consumoBrutoCentavos: 19_999 }).planosMenorCustoNomes).toEqual(["Silver"]);
-    expect(simularComparadorB2c({ consumoBrutoCentavos: 20_001 }).planosMenorCustoNomes).toEqual(["Diamond"]);
+    expect(simularComparadorB2c({ consumoBrutoCentavos: 19_900 }).planosMenorCustoNomes).toEqual(["Silver"]);
+    expect(simularComparadorB2c({ consumoBrutoCentavos: 20_000 }).empateTotal).toBe(true);
+    expect(simularComparadorB2c({ consumoBrutoCentavos: 20_100 }).planosMenorCustoNomes).toEqual(["Diamond"]);
     const grande = simularComparadorB2c({ consumoBrutoCentavos: 100_000_000 });
     expect(grande.planosMenorCustoNomes).toEqual(["Diamond"]);
     expect(Number.isSafeInteger(grande.menorCustoEntrePlanosCentavos)).toBe(true);
