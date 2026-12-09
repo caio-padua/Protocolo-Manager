@@ -72,6 +72,7 @@ import { AgendasSemLocal, agendasSemLocalDaEmpresa, nomeDaAgendaDoLocal } from "
 import { vinculoDoLocal, type VinculoDoLocal } from "./vinculo-do-local";
 import { formatCpfInput } from "@/lib/cpf";
 import AccountAccessPanel from "./AccountAccessPanel";
+import EquipePorClinicaPanel from "./EquipePorClinicaPanel";
 import ProfessionalHistoryPanel from "./ProfessionalHistoryPanel";
 import { AreasAtuacao, type EstadoAreas } from "./AreasAtuacao";
 import { NovaCategoria } from "./NovaCategoria";
@@ -1178,7 +1179,7 @@ export default function Professionals() {
       {/* ─── Cabeçalho ─── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black tracking-tight uppercase">Corpo Clínico</h1>
+          <h1 className="text-3xl font-black tracking-tight uppercase">Colaboradores</h1>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mt-1">
             Profissionais · Vínculos · Agendas
           </p>
@@ -1658,6 +1659,9 @@ export default function Professionals() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {/* Só o dono da plataforma (o servidor confirma de novo na rota): equipe por clínica, em leitura. */}
+      {sessionIdentityLoaded && sessionIsPlatformOwner && <EquipePorClinicaPanel />}
 
       {/* ─── Grid de profissionais agrupados por categoria ─── */}
       {isLoading ? (
