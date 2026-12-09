@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { clearCollabSession, collabAuthHeaders } from "@/lib/collab-auth";
+import { ComparadorEconomiaB2b } from "./ComparadorEconomiaB2b";
 import paxmedWordmark from "../../../../api-server/assets/paxmed-wordmark.png";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -145,6 +146,31 @@ export default function Licenciado() {
           <div className="space-y-2">{visaoClinica.extrato?.length ? visaoClinica.extrato.map((e: Linha) => <div key={e.id} className="concave-3d grid gap-1 p-3 text-xs sm:grid-cols-[8rem_1fr_8rem]"><span>{new Date(e.criado_em).toLocaleString("pt-BR")}</span><span>{e.descricao ?? e.tipo_evento ?? e.natureza} · {e.natureza}</span><b>{dinheiro(Number(e.valor_centavos))}</b></div>) : <p className="text-sm text-slate-500">Nenhum movimento no extrato.</p>}</div>
           <p className="mt-3 text-xs text-slate-500">Esta visão não apresenta custos internos do provedor nem a margem da plataforma.</p>
         </div>
+        <ComparadorEconomiaB2b
+          databinds={{
+            estado: "disponivel",
+            planoAtualCodigo: visaoClinica.contrato?.plano ?? null,
+            mensalidadeAtualCentavos: visaoClinica.contrato?.mensalidadeCentavos ?? null,
+            franquiaTextoAtualCentavos: visaoClinica.contrato?.franquiaTextoCentavos ?? null,
+            consumoRealMensageriaCentavos: Array.isArray(visaoClinica.extrato)
+              ? visaoClinica.extrato
+                  .filter((e: Linha) => e.natureza === "consumo")
+                  .reduce((acc: number, e: Linha) => acc + Number(e.valor_centavos ?? 0), 0)
+              : null,
+            tarifasPublicadas: Array.isArray(visaoClinica.tarifas)
+              ? visaoClinica.tarifas.map((t: Linha) => ({
+                  tipoEvento: String(t.tipo_evento ?? ""),
+                  valorCentavos: t.valor_centavos == null ? null : Number(t.valor_centavos),
+                }))
+              : [],
+            licencasCamPublicadas: [],
+            ligacoesFuturasPendentes: [
+              "Publicação de planos B2B vigentes no endpoint /catalogo/minha-clinica (sem acessar /catalogo/admin).",
+              "Aprovação comercial das licenças CAM Texto, Voice e Voice Plus (hoje em rascunho).",
+              "Consumo real mensal consolidado de 30 e 90 dias por módulo/canal da clínica.",
+            ],
+          }}
+        />
       </section>}
 
       {!carregando && modo === "admin" && catalogo && aba === "Planos e Módulos" && <section className="space-y-4">

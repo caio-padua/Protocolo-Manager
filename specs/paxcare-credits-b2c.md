@@ -57,3 +57,13 @@ Oferecer créditos pré-pagos individuais no PAXCARE, preservando a assistência
 - Interface autenticada verificada em computador e celular; comprovantes e exportação conferidos.
 - Relatório separa o que foi testado de limitações e pendências; sem evidência obrigatória, estado BLOQUEADO, não homologado.
 - Nenhuma publicação, cobrança real, ativação automática ou alteração destrutiva autorizada por esta especificação.
+
+## Pendências acionáveis e roadmap incremental (comparadores B2C e B2B — 09/12/2026)
+
+| Item pendente | Proprietário | Dependência | Critério de aceite | Teste obrigatório |
+|---|---|---|---|---|
+| Credenciais Asaas Sandbox (asaas.sandbox.apiKey e asaas.sandbox.webhookToken) | CEO / Titular | Conta independente em sandbox.asaas.com | Recarga Pix sandbox gera QR real, recebe webhook autenticado e credita exatamente 1 vez | Teste ponta a ponta no sandbox + conciliação |
+| Franquias e benefícios diferenciadores de Silver, Gold, Platinum e Diamond | CEO / Comercial | Decisão comercial para desfazer empate matemático a R$ 199,90 (consumo bruto R$ 200,00) | Planos cadastrados no catálogo B2C com franquias/benefícios aprovados e vigência explícita | Teste de cotação com franquia + comparador B2C exibindo benefícios cadastrados |
+| Publicação dos planos B2B vigentes na rota da clínica (/catalogo/minha-clinica) | Engenharia / CEO | Aprovação de vigência dos planos Núcleo, Operação, Automação e Full sem expor custos internos | Comparador B2B em licenciado/index.tsx consome planos vigentes diretamente de /catalogo/minha-clinica sem chamar /catalogo/admin | Teste de autorização com sessão clínica (403 em /catalogo/admin e 200 em /catalogo/minha-clinica) |
+| Aprovação e publicação de tarifas CAM Texto, Voice e Plus + 9 vozes reais | CEO / Fornecedores | Credenciais de voz e amostras reais das 9 vozes (Helena a Noah) + aprovação comercial | Nenhuma tarifa ou voz ativa sem ID verificado e margem mínima satisfeita | Teste de política fail-closed + verificação de IDs reais e amostras |
+| Captura visual autenticada da aba PAXCARE CREDITS e visão clínica do Licenciado | QA / Engenharia | Sessão autenticada de homologação (sem bypass de auth) | Desktop e mobile sem overflow, alinhamento de colunas/linhas e destaque por moldura validados | Playwright desktop (1440×900) e mobile (390×844) com screenshots |

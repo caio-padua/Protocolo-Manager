@@ -4,6 +4,8 @@ import {
   BarChart3, Layers, ArrowUpRight, AlertTriangle, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { Numeral, Valor } from "@/components/numeral/Numeral";
+import { ComparadorPlanosB2c } from "@/components/ComparadorPlanosB2c";
+import { FEATURE_FLAGS_PADRAO, type PlanoB2cEntrada } from "@/lib/comparador-planos-economia";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -177,9 +179,6 @@ export default function PaxCareCreditsCliente({
   } | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [conciliandoId, setConciliandoId] = useState<string | null>(null);
-
-  // Troca de plano
-  const [planoSelecionadoId, setPlanoSelecionadoId] = useState<number | null>(null);
 
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}` }),
@@ -655,61 +654,40 @@ export default function PaxCareCreditsCliente({
         </div>
       </section>
 
-      {/* Comparador de planos B2C (Silver / Gold / Platinum / Diamond) */}
-      <section className="panel-3d rounded-xl p-5 space-y-4" aria-label="Comparador de planos Membership B2C">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="bevel-3d inline-flex px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-primary">
-            Comparador de planos PAXCARE Membership
-          </h2>
-          {resumo.comparador.sugestao.planoSugeridoNome && (
-            <span className="concave-3d px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-              Sugestão ({resumo.comparador.sugestao.tipo}): {resumo.comparador.sugestao.planoSugeridoNome} · economia estimada{" "}
-              <Valor valor={resumo.comparador.sugestao.economiaMensalEstimadaCentavos / 100} /> (mediante aceite)
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {resumo.comparador.planos.map((p) => {
-            const selecionado = planoSelecionadoId === p.id || (planoSelecionadoId === null && p.atual);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPlanoSelecionadoId(p.id)}
-                className={`text-left rounded-xl p-4 flex flex-col justify-between gap-2 transition-all ${
-                  selecionado
-                    ? "panel-3d ring-2 ring-accent border-2 border-accent"
-                    : "concave-3d border border-border/60"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-base font-black text-primary" style={{ fontFamily: "'EB Garamond', serif" }}>
-                    {p.nome}
-                  </span>
-                  <span className="bevel-3d px-2 py-0.5 text-[10px] font-black uppercase text-primary">
-                    {p.atual ? "Atual" : p.status}
-                  </span>
-                </div>
-                <div className="text-xl font-black text-primary">
-                  <Valor valor={p.mensalidadeCentavos / 100} />
-                  <span className="text-[11px] font-normal text-muted-foreground"> / mês</span>
-                </div>
-                <div className="text-xs text-muted-foreground space-y-0.5">
-                  <div>Desconto elegível: <strong className="text-primary"><Numeral>{p.descontoPct}</Numeral>%</strong></div>
-                  <div>Franquia: <strong className="text-primary">{p.franquiaQtd === null ? "A definir" : `${p.franquiaQtd} ${p.franquiaUnidade ?? ""}`}</strong></div>
-                  <div>Total estimado: <strong className="text-primary"><Valor valor={p.custoTotalEstimadoCentavos / 100} /></strong></div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="concave-3d rounded-lg p-3 text-[11px] text-muted-foreground flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>{resumo.comparador.observacaoMatematica} Nenhuma mudança de plano ocorre sem seu aceite explícito do termo vigente.</span>
-        </div>
-      </section>
+      {/* Comparador interativo B2C: "Qual plano vale mais a pena?" (calculável sem Pix) */}
+      <ComparadorPlanosB2c
+        planosCatalogo={resumo.comparador.planos.map((p): PlanoB2cEntrada => ({
+          id: p.id,
+          codigo: `PAXCARE.${p.nome.toUpperCase()}`,
+          nome: p.nome,
+          status: p.status,
+          mensalidadeCentavos: p.mensalidadeCentavos,
+          descontoPct: p.descontoPct,
+          franquiaQtd: p.franquiaQtd,
+          franquiaUnidade: p.franquiaUnidade,
+          beneficios: [],
+          origemDados: p.id > 0 ? "catalogo_autorizado" : "referencia_aprovada_cenario",
+        }))}
+        databinds={{
+          estado: "disponivel",
+          planoVigente: {
+            id: resumo.assinaturaAtual?.planoId ?? null,
+            nome: resumo.assinaturaAtual?.nome ?? null,
+            mensalidadeCentavos: resumo.comparador.planos.find((x) => x.atual)?.mensalidadeCentavos ?? null,
+            descontoPct: resumo.assinaturaAtual?.descontoPct != null ? Number(resumo.assinaturaAtual.descontoPct) : null,
+          },
+          consumoReal30dCentavos: resumo.resumoPeriodo.dias === 30 ? resumo.resumoPeriodo.consumoBrutoCentavos : null,
+          consumoReal90dCentavos: resumo.resumoPeriodo.dias === 90 ? resumo.resumoPeriodo.consumoBrutoCentavos : null,
+          tarifaPublicadaDisponivel: false,
+          franquiaAprovadaDisponivel: resumo.comparador.planos.some((x) => x.franquiaQtd !== null),
+          descontoAplicadoRealCentavos: resumo.resumoPeriodo.economiaRealCentavos,
+          economiaRealPeriodoCentavos: resumo.resumoPeriodo.economiaRealCentavos,
+          saldoDisponivelCentavos: resumo.carteira.disponivelCentavos,
+          saldoReservadoCentavos: resumo.carteira.reservadoCentavos,
+          recomendacaoFonte: resumo.resumoPeriodo.consumoBrutoCentavos > 0 ? "consumo_real" : "cenario_editavel",
+          flags: FEATURE_FLAGS_PADRAO,
+        }}
+      />
 
       {/* Extrato paginado + Filtros + Exportação CSV (sem conteúdo clínico) */}
       <section className="panel-3d rounded-xl p-5 space-y-4" aria-label="Extrato de movimentações">
