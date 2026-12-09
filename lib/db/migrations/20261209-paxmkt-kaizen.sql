@@ -30,7 +30,7 @@ CREATE OR REPLACE FUNCTION paxmkt_kaizen_travar() RETURNS trigger LANGUAGE plpgs
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'proposta kaizen nao pode ser apagada'; END IF;
   IF OLD.status <> 'proposta' THEN RAISE EXCEPTION 'decisao kaizen e imutavel'; END IF;
-  IF NEW.empresa_id <> OLD.empresa_id OR NEW.chave <> OLD.chave OR NEW.titulo <> OLD.titulo OR NEW.acao <> OLD.acao OR NEW.modulo <> OLD.modulo THEN RAISE EXCEPTION 'so a decisao pode mudar'; END IF;
+  IF NEW.empresa_id <> OLD.empresa_id OR NEW.chave <> OLD.chave OR NEW.titulo <> OLD.titulo OR NEW.acao <> OLD.acao OR NEW.modulo <> OLD.modulo OR NEW.origem <> OLD.origem OR NEW.evidencia <> OLD.evidencia OR NEW.criado_por IS DISTINCT FROM OLD.criado_por OR NEW.criado_em <> OLD.criado_em THEN RAISE EXCEPTION 'so a decisao pode mudar'; END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS paxmkt_kaizen_travar_trg ON paxmkt_proposta_kaizen;

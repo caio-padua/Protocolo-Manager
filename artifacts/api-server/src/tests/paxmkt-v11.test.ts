@@ -175,3 +175,4 @@ describe("v1.1: catálogo e Painel Master", () => {
     expect(f[0]).toMatchObject({ organizationId: "2", module: "lead" });
   });
 });
+

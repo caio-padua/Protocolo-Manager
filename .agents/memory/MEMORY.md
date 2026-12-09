@@ -170,7 +170,6 @@
 - [Tela publica de pagamento PaxMed](pagamento-link-tela-publica.md) — /pagar/:token; valor sempre do Asaas; previa estatica; token em hash.
 - [Comunicação padronizada](comunicacao-padronizada.md) — compositor sem IA, modelos por clínica, regra de flyer, histórico.
 - [Identidades empresariais](identidades-empresariais.md) — canal da clínica, referência, papéis.
-- [Publicação do Manager](publicacao-manager-indisponivel.md) — 404 sem build; falta publicar.
 - [Pedido médico — linha de produção](pedido-medico-linha-producao.md) — prévia pelo motor, assinar-e-enviar num clique, benefício Member isenta só cobrança.
 - [Anamnese de retorno — identidade e cirurgias](anamnese-retorno-identidade-cirurgias.md) — ids 1/2/41 = cadastro; cirurgias 8/9/88/315 só crescem; caso BETE BOQUETE era herança, não mistura.
 - [Anamnese — seletor sem opções vira texto](anamnese-seletor-sem-opcoes.md) — LISTA sem `opcoes` degrada para texto; sexo do cadastro não editável; gênero separado.
@@ -199,3 +198,5 @@
 - [Cliente em várias clínicas](cliente-varias-clinicas.md) — vínculo extra só reconhece; empresa protetora fixa; cada clínica entrega o que emitiu; WhatsApp/Telegram ainda não.
 - [PAXMKT base — licença própria](paxmkt-base-licenca-propria.md) — módulo bloqueado por padrão, guarda estrita sem atalho de dono; docs em docs/paxmkt/.
 - [PAXMKT painel v1.1](paxmkt-painel-v11-decisoes.md) — Credits próprio append-only; Kaizen sem execução; agenda por função segura.
+
+- [PAXMKT licença canônica](paxmkt-licenca-canonica.md) — geral+módulo+submódulo sob cadeado por empresa; ids bigint como texto; centavos inteiros.

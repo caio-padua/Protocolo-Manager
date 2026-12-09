@@ -18,9 +18,10 @@ export const podeEscrever = (p: { papel: string; corporate: boolean }) =>
   p.corporate ? ["proprietario", "comercial", "operacoes"].includes(p.papel) : true;
 
 const reais = (c: unknown) => Number(c) / 100;
-const idNum = (raw: string): number => {
+// IDs bigint trafegam como TEXTO: Number() colide acima de 2^53 (9007199254740992 e ...993 viram o mesmo valor).
+const idNum = (raw: string): string => {
   if (!/^[1-9]\d{0,17}$/.test(raw)) throw new ErroPaxmkt(404, "Item não encontrado.");
-  return Number(raw);
+  return raw;
 };
 
 /** Período em dias: inteiro de 1 a 365; vazio = 30. Valor estranho é recusado, nunca corrigido em silêncio. */
@@ -184,7 +185,7 @@ export async function lancarCredito(db: Db, empresaId: number, b: Record<string,
   if (!CENTROS.includes(centro as never)) throw new ErroPaxmkt(400, "Centro de resultado inválido.");
   if (!descricao || descricao.length > 300) throw new ErroPaxmkt(400, "Descrição obrigatória (até 300 caracteres).");
   let centavos: number;
-  let estorna: number | null = null;
+  let estorna: string | null = null;
   if (natureza === "estorno") {
     estorna = idNum(String(b.reversesId ?? ""));
     const orig = await db.query(`SELECT natureza, valor_centavos, centro FROM paxmkt_credito_lancamento WHERE id=$1 AND empresa_id=$2`, [estorna, empresaId]);
@@ -195,6 +196,8 @@ export async function lancarCredito(db: Db, empresaId: number, b: Record<string,
     const v = b.amount;
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 1_000_000_000) throw new ErroPaxmkt(400, "Valor inválido.");
     centavos = Math.round(v * 100);
+    // Só centavos inteiros: 0,001 não pode arredondar para zero nem para outro valor em silêncio.
+    if (Math.abs(v * 100 - centavos) > 1e-6 || centavos < 1) throw new ErroPaxmkt(400, "Valor inválido: use no máximo duas casas decimais (mínimo R$ 0,01).");
   }
   const ins = await db.query(
     `INSERT INTO paxmkt_credito_lancamento (empresa_id, chave, natureza, centro, descricao, valor_centavos, estorna_id, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -210,7 +213,7 @@ export async function lancarCredito(db: Db, empresaId: number, b: Record<string,
   // Chave já existia (repetição ou corrida): vale só se TODO o conteúdo for idêntico.
   const ja = await db.query(`SELECT * FROM paxmkt_credito_lancamento WHERE empresa_id=$1 AND chave=$2`, [empresaId, chave]);
   const x = ja.rows[0];
-  if (!x || x.natureza !== natureza || x.centro !== centro || x.descricao !== descricao || Number(x.valor_centavos) !== centavos || (x.estorna_id == null ? null : Number(x.estorna_id)) !== estorna) throw new ErroPaxmkt(409, "Esta chave já foi usada com outro conteúdo.");
+  if (!x || x.natureza !== natureza || x.centro !== centro || x.descricao !== descricao || Number(x.valor_centavos) !== centavos || (x.estorna_id == null ? null : String(x.estorna_id)) !== estorna) throw new ErroPaxmkt(409, "Esta chave já foi usada com outro conteúdo.");
   return { ...lancJson(x), repeated: true };
 }
 
@@ -236,6 +239,9 @@ async function inserir(db: Db, empresaId: number, n: Nova, ator: number | null):
   if (r.rowCount) await evento(db, empresaId, "kaizen_proposto", { id: r.rows[0].id, modulo: n.modulo, origem: n.origem }, ator);
   return !!r.rowCount;
 }
+/** Mediana de lista JÁ ordenada: par = média dos dois centrais ([10,20,30,100] = 25). */
+export const medianaOrdenada = (v: number[]) => { const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const tit = (t: string) => (t.length <= 200 ? t : t.slice(0, 199) + "…"); // CHECK do banco: título até 200
 export async function gerarKaizen(db: Db, empresaId: number, ator: number | null) {
   const lic = await licencasDaEmpresa(db, empresaId);
   const sem = semana();
@@ -244,17 +250,17 @@ export async function gerarKaizen(db: Db, empresaId: number, ator: number | null
   if (lic.traffic === "ativo") {
     const cs = await campanhas(db, empresaId);
     for (const c of cs) if (c.leads === 0 && c.investimento >= LIMITES_KAIZEN.semLeadMinReais)
-      novas.push({ chave: `regra:sem-lead:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: `Revisar campanha sem interessados: ${c.name}`, evidencia: `Investimento de ${brl(c.investimento)} e nenhum interessado registrado.`, acao: "Revisar público, anúncio e página antes de manter o investimento." });
+      novas.push({ chave: `regra:sem-lead:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: tit(`Revisar campanha sem interessados: ${c.name}`), evidencia: `Investimento de ${brl(c.investimento)} e nenhum interessado registrado.`, acao: "Revisar público, anúncio e página antes de manter o investimento." });
     const cpls = cs.filter((c) => c.leads > 0).map((c) => c.investimento / c.leads).sort((a, b) => a - b);
     if (cpls.length >= LIMITES_KAIZEN.minCampanhasComLead) {
-      const mediana = cpls[Math.floor(cpls.length / 2)];
+      const mediana = medianaOrdenada(cpls);
       for (const c of cs) if (c.leads > 0 && c.investimento / c.leads > mediana * LIMITES_KAIZEN.cplVezes)
-        novas.push({ chave: `regra:cpl-alto:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: `Reduzir investimento: ${c.name}`, evidencia: `Custo por interessado de ${brl(c.investimento / c.leads)}, mais de ${LIMITES_KAIZEN.cplVezes} vezes a mediana de ${brl(mediana)}.`, acao: "Reduzir o orçamento desta campanha ou reformular o anúncio." });
+        novas.push({ chave: `regra:cpl-alto:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: tit(`Reduzir investimento: ${c.name}`), evidencia: `Custo por interessado de ${brl(c.investimento / c.leads)}, mais de ${LIMITES_KAIZEN.cplVezes} vezes a mediana de ${brl(mediana)}.`, acao: "Reduzir o orçamento desta campanha ou reformular o anúncio." });
     }
   }
   if (lic.lead === "ativo") {
     for (const p of await paginasDeCaptura(db, empresaId)) if (p.visitas >= LIMITES_KAIZEN.paginaVisitasMin && (p.leads / p.visitas) * 100 < LIMITES_KAIZEN.paginaConversaoMinPct)
-      novas.push({ chave: `regra:pagina-baixa:${p.id}:${sem}`, modulo: "lead", origem: "regra", titulo: `Revisar página de captura: ${p.name}`, evidencia: `${p.visitas} visitas e ${p.leads} interessados (${((p.leads / p.visitas) * 100).toFixed(1).replace(".", ",")}%).`, acao: "Revisar título, formulário e chamada para ação da página." });
+      novas.push({ chave: `regra:pagina-baixa:${p.id}:${sem}`, modulo: "lead", origem: "regra", titulo: tit(`Revisar página de captura: ${p.name}`), evidencia: `${p.visitas} visitas e ${p.leads} interessados (${((p.leads / p.visitas) * 100).toFixed(1).replace(".", ",")}%).`, acao: "Revisar título, formulário e chamada para ação da página." });
   }
   if (lic.crm === "ativo") {
     const r = await db.query(`SELECT COUNT(*)::int AS n FROM paxmkt_negocio WHERE empresa_id=$1 AND estagio='novo' AND criado_em < now() - make_interval(days => $2)`, [empresaId, LIMITES_KAIZEN.negocioParadoDias]);
@@ -296,7 +302,7 @@ export async function agendaDaEmpresa(db: Db, empresaId: number, dias: unknown, 
   const n = periodo(dias);
   const base = new Date(`${hojeBrt}T12:00:00-03:00`).getTime();
   const iso = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);
-  const de = iso(base), ate = iso(base + n * 86_400_000);
+  const de = iso(base), ate = iso(base + (n - 1) * 86_400_000); // janela inclusiva de n dias: 1 dia = só hoje
   // Função do banco escopada pela empresa da sessão (RLS por construção); empresaId só para a assinatura comum.
   void empresaId;
   const r = await db.query(`SELECT status, n FROM paxmkt_agenda_contagem($1, $2)`, [de, ate]);
