@@ -2104,3 +2104,17 @@ mtime_ms = 1796625790655
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/3bc4422e-a2c3-4be3-9476-abc2ce16dcae/db7744df-e1b6-4fb3-b097-b08206377fbc"
 storage_version_token = "1796625801135873"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Xi99PJgGvmT-YRU6ULUS0"
+uri = "file://generated-artifacts/painel-situacao-dr-caio.pdf"
+type = "pdf"
+title = "Painel de situação — o que foi feito e o que falta"
+description = "2 páginas: barras com percentual por frente e organograma do caminho da mensagem."
+logical_id = "b5709823-41b1-475e-993e-e93a32daa6c4"
+content_hash = "sha256:a9c38c41fa38b8daa22395ddee2313b8a294ee60a494a2f3386fac25013b1fe4"
+size = 105585
+mtime_ms = 1796783974875
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b5709823-41b1-475e-993e-e93a32daa6c4/dadc8c71-227b-4e8c-9d6c-c1e3a1466e96"
+storage_version_token = "1796783979210596"
+content_type = "application/pdf"
