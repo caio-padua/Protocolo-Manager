@@ -295,7 +295,7 @@ const ABAS_EMPRESA: AbaItem[] = [
   { value: "certificado", label: "Certificado digital", Icon: ShieldCheck },
   { value: "referencias", label: "Origem", Icon: Compass },
   { value: "resp-empresarial", label: "Responsável empresarial", Icon: UserCog },
-  { value: "resp-medico", label: "Responsável médico", Icon: Stethoscope },
+  { value: "resp-medico", label: "Responsável técnico", Icon: Stethoscope },
   { value: "equipe", label: "Equipe", Icon: Users },
   { value: "integ", label: "Integrações", Icon: Plug },
   { value: "contratos", label: "Contratos", Icon: FileSignature },

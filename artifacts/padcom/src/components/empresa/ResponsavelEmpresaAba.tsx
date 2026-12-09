@@ -1,7 +1,7 @@
 // Abas "Responsável médico" e "Responsável empresarial" do cadastro de cada empresa.
 // Os dados do profissional são IMPORTADOS (somente leitura) do Corpo Clínico; aqui só se escolhe quem é.
 // Responsável empresarial = proprietário/administrador (pode não ser médico).
-// Responsável médico = o médico (responsável técnico) da clínica.
+// Responsável técnico = o médico ou cirurgião-dentista (responsável técnico) da clínica.
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, ShieldOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -22,9 +22,9 @@ interface Dados {
 
 const TEXTOS: Record<Funcao, { titulo: string; explica: string; vazio: string; campoApi: "responsavelTecnicoId" | "administradorId" }> = {
   medico: {
-    titulo: "Responsável médico da clínica",
-    explica: "Médico responsável técnico por esta clínica. Pode ser diferente do dono. Escolha entre os médicos vinculados.",
-    vazio: "Nenhum médico responsável definido para esta clínica.",
+    titulo: "Responsável técnico da clínica",
+    explica: "Profissional responsável técnico por esta clínica (médico ou cirurgião-dentista). Pode ser diferente do dono. Escolha entre os profissionais vinculados.",
+    vazio: "Nenhum responsável técnico definido para esta clínica.",
     campoApi: "responsavelTecnicoId",
   },
   empresarial: {
@@ -102,7 +102,7 @@ export function ResponsavelEmpresaAba({ empresaId, funcao }: { empresaId: number
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
             <div><label className="lbl">Nome completo</label><Input readOnly className="field-engraved" value={atual.nome} /></div>
             {funcao === "medico" ? (<>
-              <div><label className="lbl">Registro (CRM)</label><Input readOnly className="field-engraved" value={atual.crm ?? ""} /></div>
+              <div><label className="lbl">Registro profissional (CRM ou CRO)</label><Input readOnly className="field-engraved" value={atual.crm ?? ""} /></div>
               <div><label className="lbl">Especialidade</label><Input readOnly className="field-engraved" value={atual.especialidade ?? ""} /></div>
             </>) : (
               <div><label className="lbl">Função na empresa</label><Input readOnly className="field-engraved" value="Sócio proprietário" /></div>

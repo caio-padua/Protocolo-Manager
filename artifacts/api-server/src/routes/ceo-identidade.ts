@@ -167,12 +167,12 @@ router.put("/ceo/clinicas-responsaveis/:empresaId", requireCollaborator, async (
     const ok = await db.execute(sql`SELECT 1 FROM professionals WHERE id = ${id} AND active AND (empresa_id = ${empresaId} OR id = ${ceoMed})`);
     if (!ok.rows[0]) { res.status(400).json({ error: "Profissional inexistente, inativo ou de outra clínica." }); return; }
     if (funcao === "responsavel_tecnico") {
-      const med = await db.execute(sql`SELECT 1 FROM professionals WHERE id = ${id} AND professional_type = 'medico'`);
-      if (!med.rows[0]) { res.status(400).json({ error: "O responsável técnico precisa ser médico." }); return; }
+      const med = await db.execute(sql`SELECT 1 FROM professionals WHERE id = ${id} AND (professional_type = 'medico' OR registration_council = 'CRO')`);
+      if (!med.rows[0]) { res.status(400).json({ error: "O responsável técnico precisa ser médico ou cirurgião-dentista." }); return; }
       // Quem já estava gravado pode permanecer; uma nova escolha precisa ser médico de fato (não licenciado).
       if (id !== (antes?.rt ?? null)) {
-        const cat = await db.execute(sql`SELECT 1 FROM professionals WHERE id = ${id} AND category = 'medico'`);
-        if (!cat.rows[0]) { res.status(400).json({ error: "O responsável técnico precisa ser médico do Corpo Clínico." }); return; }
+        const cat = await db.execute(sql`SELECT 1 FROM professionals WHERE id = ${id} AND (category = 'medico' OR registration_council = 'CRO')`);
+        if (!cat.rows[0]) { res.status(400).json({ error: "O responsável técnico precisa ser médico ou cirurgião-dentista do Corpo Clínico." }); return; }
       }
     }
     if (funcao === "administrador" && id !== (antes?.adm ?? null)) {
@@ -232,7 +232,7 @@ router.get("/ceo/empresas/:empresaId/responsaveis", requireCollaborator, async (
   const adms = await db.execute(sql`SELECT id, name, category FROM professionals
     WHERE active AND (id = ${adm ?? 0} OR (category = 'administrador_clinica' AND empresa_id = ${empresaId})) ORDER BY name`);
   const meds = await db.execute(sql`SELECT id, name, category FROM professionals
-    WHERE active AND (id = ${rt ?? 0} OR (professional_type = 'medico' AND category = 'medico' AND name NOT LIKE '[TESTE%'
+    WHERE active AND (id = ${rt ?? 0} OR (((professional_type = 'medico' AND category = 'medico') OR registration_council = 'CRO') AND name NOT LIKE '[TESTE%'
       AND (empresa_id = ${empresaId} OR id = ${ceoMed}))) ORDER BY name`);
   const lista = (rows: unknown) => (rows as Array<{ id: number; name: string; category: string }>).map(x => ({ id: x.id, nome: x.name, categoria: x.category }));
   res.json({
