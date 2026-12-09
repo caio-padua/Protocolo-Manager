@@ -26,6 +26,11 @@ import {
   rotuloFiltroProtocolo,
   tituloFiltroProtocolo,
 } from "./protocoloAtivo";
+import {
+  dentroDaJanela,
+  estaForaDaJanelaJejum,
+  HorarioRefeicaoInput,
+} from "./jejumJanela";
 import TiposDeDieta from "./TiposDeDieta";
 import Receitas from "./Receitas";
 import ListaDeCompras from "./ListaDeCompras";
@@ -110,20 +115,6 @@ const round = (n: number) => Math.round(n);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const fmt = (n: number | null | undefined, sufixo = "") =>
   n === null || n === undefined || Number.isNaN(n) ? "—" : `${round1(n)}${sufixo}`;
-
-function toMin(hhmm: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-  if (!m) return null;
-  return Number(m[1]) * 60 + Number(m[2]);
-}
-function dentroDaJanela(hora: string, ini: string, fim: string): boolean {
-  const h = toMin(hora);
-  const i = toMin(ini);
-  const f = toMin(fim);
-  if (h === null || i === null || f === null) return true;
-  if (i === f) return true;
-  return i < f ? h >= i && h <= f : h >= i || h <= f;
-}
 
 export default function DietaPage() {
   return (
@@ -377,7 +368,7 @@ function MontarCardapio() {
       const prot = al?.proteinaG100g != null ? al.proteinaG100g * f : null;
       const carb = al?.carboidratoG100g != null ? al.carboidratoG100g * f : null;
       const gord = al?.gorduraG100g != null ? al.gorduraG100g * f : null;
-      const foraJanela = jejum && it.horario ? !dentroDaJanela(it.horario, janelaIni, janelaFim) : false;
+      const foraJanela = estaForaDaJanelaJejum(jejum, it.horario, janelaIni, janelaFim);
       return { ...it, al, kcal, prot, carb, gord, foraJanela };
     });
   }, [itens, alimentoById, jejum, janelaIni, janelaFim]);
@@ -858,7 +849,13 @@ function MontarCardapio() {
                         </Select>
                       </td>
                       <td className="px-3 py-1.5">
-                        <Input type="time" value={l.horario} onChange={(e) => updLinha(l.uid, { horario: e.target.value })} className="field-engraved h-8 w-[96px] text-xs" />
+                        <HorarioRefeicaoInput
+                          horario={l.horario}
+                          foraJanela={l.foraJanela}
+                          janelaIni={janelaIni}
+                          janelaFim={janelaFim}
+                          onChange={(novoHorario) => updLinha(l.uid, { horario: novoHorario })}
+                        />
                       </td>
                       <td className="px-3 py-1.5">
                         <Select value={l.alimentoId ? String(l.alimentoId) : ""} onValueChange={(v) => {
