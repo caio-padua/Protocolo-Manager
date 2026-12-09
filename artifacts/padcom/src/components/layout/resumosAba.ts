@@ -9,6 +9,7 @@ export const RESUMO_ABA: Record<string, string> = {
   "/central-telegram": "Conversas dos clientes com o bot da clínica",
   "/agenda/motor": "Horários, locais e repetições",
   "/clients": "Cadastro e busca de clientes",
+  "/paxmkt": "Entrada do PAXMKT: licença da empresa e módulos",
   "/paxcare-convite": "Convites que pacientes fizeram a você e o que liberaram",
   "/acolhimento": "Etapas comprovadas, pendências e mensagens manuais de médicos e clientes",
   "/paxcare-convites-medico": "Convites que clientes fizeram a médicos no PaxCare",

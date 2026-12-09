@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useState } from "react";
+import { Lock, ShieldAlert, Megaphone, RefreshCw } from "lucide-react";
+import { collabAuthHeaders } from "@/lib/collab-auth";
+import { MODULOS_PAXMKT, decidirCentral, type EstadoCentral } from "@/lib/paxmkt-acesso";
+
+// CENTRAL PAXMKT (etapa 2). Só mostra o que o servidor confirmou: licença da empresa selecionada.
+// Nenhum módulo é operacional nesta etapa; nenhum número, cliente ou valor é exibido.
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+async function consultar(caminho: string): Promise<{ status: number; json: unknown } | null> {
+  try {
+    const r = await fetch(`${BASE}/api/paxmkt/${caminho}`, { headers: collabAuthHeaders(), cache: "no-store" });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+
+const Selo = ({ texto, cor, id }: { texto: string; cor: string; id: string }) => (
+  <span data-testid={id} className="concave-3d inline-flex items-center justify-center rounded-[4px] min-w-[9.5rem] shrink-0 px-2 py-1 text-[9px] font-black uppercase tracking-widest whitespace-nowrap" style={{ color: cor }}>{texto}</span>
+);
+
+export default function PaxmktCentral() {
+  const [estado, setEstado] = useState<EstadoCentral>({ tipo: "carregando" });
+
+  const carregar = useCallback(async () => {
+    setEstado({ tipo: "carregando" });
+    const licenca = await consultar("licenca");
+    const entrada = licenca?.status === 200 && (licenca.json as { contratado?: unknown } | null)?.contratado === true ? await consultar("entrada") : null;
+    setEstado(decidirCentral(licenca, entrada));
+  }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  const liberado = estado.tipo === "liberado";
+  return (
+    <div className="p-6 max-w-3xl mx-auto space-y-4" data-testid="paxmkt-central">
+      <div className="panel-3d rounded-xl overflow-hidden">
+        <div className="login-card-topbar px-5 py-4 flex items-center gap-3">
+          {liberado ? <Megaphone className="w-6 h-6" style={{ color: "#C9A227" }} /> : <Lock className="w-6 h-6" style={{ color: "#C9A227" }} />}
+          <div className="flex-1 min-w-0">
+            <p className="text-accent text-[9px] font-black uppercase tracking-widest">Produto comercial</p>
+            <h1 className="text-primary font-black text-xl" style={{ fontFamily: "'EB Garamond', serif" }}>PAXMKT</h1>
+          </div>
+          {estado.tipo === "carregando" && <Selo id="paxmkt-estado-carregando" texto="Verificando" cor="#6b7280" />}
+          {estado.tipo === "bloqueado" && <Selo id="paxmkt-estado-bloqueado" texto="Não contratado" cor="#8a6d2f" />}
+          {estado.tipo === "erro" && <Selo id="paxmkt-estado-erro" texto="Bloqueado" cor="#9b2c2c" />}
+          {liberado && <Selo id="paxmkt-estado-liberado" texto="Licença ativa" cor="#2f7d4f" />}
+        </div>
+        <div className="p-5 space-y-3 text-sm text-primary">
+          {estado.tipo === "carregando" && <p data-testid="paxmkt-carregando" className="text-muted-foreground text-xs">Confirmando a licença desta empresa no servidor.</p>}
+          {estado.tipo === "bloqueado" && (
+            <p data-testid="paxmkt-bloqueado">O PAXMKT não está contratado para esta empresa. A licença é concedida pelo responsável da plataforma; esta tela não contrata nem cobra.</p>
+          )}
+          {estado.tipo === "erro" && (
+            <div data-testid="paxmkt-erro" className="space-y-3">
+              <p className="flex items-start gap-2"><ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "#9b2c2c" }} />{estado.mensagem}</p>
+              <button type="button" onClick={() => void carregar()} className="btn-3d inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-[11px] font-black uppercase tracking-widest">
+                <RefreshCw className="w-4 h-4" />Tentar novamente
+              </button>
+            </div>
+          )}
+          {liberado && <p data-testid="paxmkt-liberado">Licença ativa para esta empresa. Os módulos abaixo ainda estão em construção e não operam.</p>}
+        </div>
+      </div>
+
+      {(estado.tipo === "bloqueado" || liberado) && (
+        <div className="panel-3d-sub rounded-xl p-4 space-y-1" data-testid="paxmkt-modulos">
+          <p className="text-accent text-[9px] font-black uppercase tracking-widest">Módulos</p>
+          {MODULOS_PAXMKT.map((m) => {
+            const dado = liberado ? estado.modulos.find((x) => x.id === m.id) : undefined;
+            return (
+              <div key={m.id} data-testid={`paxmkt-modulo-${m.id}`} className="flex items-center gap-3 min-h-[52px]">
+                <div className="flex-1 min-w-0">
+                  <p className="text-primary text-xs font-black uppercase tracking-widest">{m.nome}</p>
+                  <p className="text-muted-foreground text-[11px]">{m.funcao}</p>
+                </div>
+                <Selo id={`paxmkt-licenca-${m.id}`} texto={dado ? (dado.contratado ? "Na licença" : "Fora da licença") : "Bloqueado"} cor={dado?.contratado ? "#2f7d4f" : "#6b7280"} />
+                <Selo id={`paxmkt-construcao-${m.id}`} texto="Em construção" cor="#6b7280" />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

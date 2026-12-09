@@ -87,6 +87,23 @@ describe("licença: só o dono concede e revoga", () => {
   });
 });
 
+describe("tela central: o que a API devolve por empresa", () => {
+  it("licença e módulos de A e de B são independentes (nada de A aparece para B)", async () => {
+    // Estado neste ponto: A tem paxlead+paxcrm; B tem licença sem módulos; C sem licença.
+    expect((await chamar("GET", "/paxmkt/licenca", A_MEDICO)).json).toEqual({ contratado: true, submodulos: ["paxlead", "paxcrm"] });
+    expect((await chamar("GET", "/paxmkt/licenca", B_ADMIN)).json).toEqual({ contratado: true, submodulos: [] });
+    expect((await chamar("GET", "/paxmkt/licenca", SEM_LICENCA_ADMIN)).json).toEqual({ contratado: false, submodulos: [] });
+    const b = await chamar("GET", "/paxmkt/entrada", B_ADMIN);
+    expect(b.json.empresaId).toBe(2);
+    expect(b.json.submodulos.every((s: any) => s.contratado === false && s.estado === "em_construcao")).toBe(true);
+  });
+  it("qualquer perfil logado da empresa licenciada vê a entrada; sem login nada", async () => {
+    expect((await chamar("GET", "/paxmkt/entrada", "1:recepcionista:15")).status).toBe(200);
+    expect((await chamar("GET", "/paxmkt/entrada")).status).toBe(401);
+    expect((await chamar("GET", "/paxmkt/licenca")).status).toBe(401);
+  });
+});
+
 describe("perfil e categorias", () => {
   it("categorias oficiais existem", async () => {
     const c = await chamar("GET", "/paxmkt/categorias", A_MEDICO);

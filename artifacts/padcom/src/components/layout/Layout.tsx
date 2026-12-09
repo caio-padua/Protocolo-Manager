@@ -93,6 +93,7 @@ import {
   Pill,
   Lock,
   UserPlus,
+  Megaphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -294,6 +295,14 @@ const navigation: NavEntry[] = [
       { name: "Vitrine (Pública)", href: "/vitrine", icon: Sparkles },
     ],
   },
+  // PAXMKT: produto comercial com braço permanente no PAXMED. A entrada é só navegação; a licença é decidida no servidor.
+  {
+    name: "PAXMKT",
+    icon: Megaphone,
+    children: [
+      { name: "Central PAXMKT", href: "/paxmkt", icon: Megaphone },
+    ],
+  },
   {
     name: "Interessados PAXMED",
     icon: UserPlus,
@@ -337,6 +346,7 @@ const GRUPO_MODULO: Record<string, string | null> = {
   "O Ato Médico":                  null,     // cockpit e anamnese têm acesso universal
   "Exames":                        "exames_lab",
   "PaxCare (App do Paciente)":     null,
+  "PAXMKT":                        null,     // licença própria checada no servidor pela tela (não usa modulos_ativos)
   "GRUPO VIP":                     null,     // acesso à tela vem do CollaboratorGate da rota /boloes
   "Órgãos de Prescrição":         "protocolos",
   "Arsenal Clínico":               "protocolos",
