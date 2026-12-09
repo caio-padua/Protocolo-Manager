@@ -157,7 +157,7 @@ export async function extratoCredits(db: Db, empresaId: number, limite: unknown)
     `SELECT centro, SUM(CASE WHEN natureza='consumo' THEN valor_centavos ELSE -valor_centavos END)::bigint AS liquido, COUNT(*)::int AS qtd
        FROM paxmkt_credito_lancamento WHERE empresa_id=$1 GROUP BY centro ORDER BY centro`, [empresaId]);
   const byCenter = tot.rows.map((r: any) => ({ center: r.centro, net: reais(r.liquido), entries: r.qtd }));
-  return { items: itens.rows.map(lancJson), byCenter, totalNet: byCenter.reduce((s: number, c: { net: number }) => s + c.net, 0), custody: false, note: "Livro de consumo. Não guarda saldo nem recebe dinheiro." };
+  return { items: itens.rows.map(lancJson), byCenter, totalNet: reais(tot.rows.reduce((a: number, r: any) => a + Number(r.liquido), 0)), custody: false, note: "Livro de consumo. Não guarda saldo nem recebe dinheiro." };
 }
 /** Só o dono da plataforma lança (tarifa e cobrança são dele). Idempotente por chave: repetição devolve o mesmo lançamento; chave igual com conteúdo diferente é recusada. */
 export async function lancarCredito(db: Db, empresaId: number, b: Record<string, unknown>, ator: number | null) {
@@ -182,22 +182,22 @@ export async function lancarCredito(db: Db, empresaId: number, b: Record<string,
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 1_000_000_000) throw new ErroPaxmkt(400, "Valor inválido.");
     centavos = Math.round(v * 100);
   }
-  const ja = await db.query(`SELECT * FROM paxmkt_credito_lancamento WHERE empresa_id=$1 AND chave=$2`, [empresaId, chave]);
-  if (ja.rowCount) {
-    const x = ja.rows[0];
-    if (x.natureza !== natureza || x.centro !== centro || Number(x.valor_centavos) !== centavos || (x.estorna_id == null ? null : Number(x.estorna_id)) !== estorna) throw new ErroPaxmkt(409, "Esta chave já foi usada com outro conteúdo.");
-    return { ...lancJson(x), repeated: true };
-  }
-  try {
-    const r = await db.query(
-      `INSERT INTO paxmkt_credito_lancamento (empresa_id, chave, natureza, centro, descricao, valor_centavos, estorna_id, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [empresaId, chave, natureza, centro, descricao, centavos, estorna, ator]);
-    await evento(db, empresaId, "credito_lancado", { id: r.rows[0].id, natureza, centro }, ator);
-    return { ...lancJson(r.rows[0]), repeated: false };
-  } catch (e) {
-    if ((e as { code?: string }).code === "23505") throw new ErroPaxmkt(409, "Este consumo já foi estornado ou a chave já existe.");
+  const ins = await db.query(
+    `INSERT INTO paxmkt_credito_lancamento (empresa_id, chave, natureza, centro, descricao, valor_centavos, estorna_id, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (empresa_id, chave) DO NOTHING RETURNING *`,
+    [empresaId, chave, natureza, centro, descricao, centavos, estorna, ator]).catch((e: { code?: string }) => {
+    if (e.code === "23505") throw new ErroPaxmkt(409, "Este consumo já foi estornado."); // UNIQUE(estorna_id)
     throw e;
+  });
+  if (ins.rowCount) {
+    await evento(db, empresaId, "credito_lancado", { id: ins.rows[0].id, natureza, centro }, ator);
+    return { ...lancJson(ins.rows[0]), repeated: false };
   }
+  // Chave já existia (repetição ou corrida): vale só se TODO o conteúdo for idêntico.
+  const ja = await db.query(`SELECT * FROM paxmkt_credito_lancamento WHERE empresa_id=$1 AND chave=$2`, [empresaId, chave]);
+  const x = ja.rows[0];
+  if (!x || x.natureza !== natureza || x.centro !== centro || x.descricao !== descricao || Number(x.valor_centavos) !== centavos || (x.estorna_id == null ? null : Number(x.estorna_id)) !== estorna) throw new ErroPaxmkt(409, "Esta chave já foi usada com outro conteúdo.");
+  return { ...lancJson(x), repeated: true };
 }
 
 // ---- Kaizen: propostas de melhoria com decisão humana obrigatória ------------------------------------------------
@@ -254,7 +254,7 @@ export async function proporKaizenManual(db: Db, empresaId: number, b: Record<st
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max + 1) : "");
   const titulo = s(b.title, 200), acao = s(b.action, 500), evidencia = s(b.evidence, 500), chave = s(b.key, 160);
   if (!MODULOS_V1.includes(b.module as never)) throw new ErroPaxmkt(400, "Módulo inválido.");
-  if (!titulo || titulo.length > 200 || !acao || acao.length > 500 || evidencia.length > 500 || chave.length < 8 || chave.length > 160) throw new ErroPaxmkt(400, "Informe título, ação e chave (8 a 160 caracteres); limites de tamanho excedidos.");
+  if (!titulo || titulo.length > 200 || !acao || acao.length > 500 || evidencia.length > 500 || chave.length < 8 || chave.length > 150) throw new ErroPaxmkt(400, "Informe título, ação e chave (8 a 150 caracteres); limites de tamanho excedidos.");
   const lic = await licencasDaEmpresa(db, empresaId);
   if (lic[b.module as ModuloV1] !== "ativo") throw new ErroPaxmkt(403, "O módulo não está ativo nesta empresa.");
   const criou = await inserir(db, empresaId, { chave: `manual:${chave}`, modulo: b.module as ModuloV1, origem: "manual", titulo, evidencia, acao }, ator);
@@ -283,9 +283,9 @@ export async function agendaDaEmpresa(db: Db, empresaId: number, dias: unknown, 
   const base = new Date(`${hojeBrt}T12:00:00-03:00`).getTime();
   const iso = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);
   const de = iso(base), ate = iso(base + n * 86_400_000);
-  const r = await db.query(
-    `SELECT status, COUNT(*)::int AS n FROM sessions WHERE empresa_id=$1 AND scheduled_date >= $2 AND scheduled_date <= $3 GROUP BY status ORDER BY status`,
-    [empresaId, de, ate]);
+  // Função do banco escopada pela empresa da sessão (RLS por construção); empresaId só para a assinatura comum.
+  void empresaId;
+  const r = await db.query(`SELECT status, n FROM paxmkt_agenda_contagem($1, $2)`, [de, ate]);
   const porSituacao: Record<string, number> = {};
   for (const x of r.rows) porSituacao[x.status] = x.n;
   return { from: de, to: ate, days: n, byStatus: porSituacao, total: r.rows.reduce((s: number, x: { n: number }) => s + x.n, 0), attribution: "none", note: "Agenda inteira da empresa, todas as origens. Não há atribuição a campanhas de marketing." };

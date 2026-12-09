@@ -38,7 +38,14 @@ Central lateral PAXMKT no PAXMED, com todas as seções prontas no padrão da sk
 Testes verdes, screenshot desktop/tablet/celular nos dois temas, revisão independente sequencial, aprovação do Dr. Caio por onda.
 
 
-## Estado após a onda 3 (09/12/2026)
-- Telas de Cockpit, PAXTRAFFIC, PAXLEAD, PAXCRM e PAXBRAND leem dados reais; módulo só aparece com estado "ativo" na licença v1; sem fonte = vazio/travessão.
-- Decisão de Credits (onda 4): NÃO criar livro novo. Já existe o livro PAXCARE Credits (`paxcare_credits_*`: carteiras, movimentos idempotentes, tarifas). Reutilizar com nova categoria de serviço "paxmkt", evitando saldo duplicado. Pendente.
-- Ondas 2, 5, 7 e laço Kaizen: PENDENTES. Conexão Meta/Google exige credenciais e aprovação.
+## Estado após as ondas 2 a 7 (09/12/2026)
+| Onda | Estado |
+|---|---|
+| 2 Licenciamento | EM TESTE: ver, pedir ativação (administrador), trocar situação (dono) |
+| 3 Dados v1.1 | EM TESTE: telas de Cockpit, tráfego, captação, CRM e marca |
+| 4 Credits | EM TESTE: livro próprio append-only sem saldo (decisão: não reutilizar PAXCARE) |
+| 5 Fontes | PARCIAL: lista honesta, tudo desconectado; conectores Meta/Google BLOQUEADOS por credenciais e aprovação |
+| 6 Kaizen | EM TESTE: propostas por regra, decisão humana imutável; aprovar não executa nada |
+| 7 Agenda | PARCIAL: contagem agregada; CAM e atribuição a campanhas pendentes |
+Revisão independente: reprovou na primeira passada (7 achados); todos corrigidos e cobertos por teste. Nova revisão pendente.
+Homologação visual (desktop, tablet, celular, claro e escuro) pendente: telas atrás de login.

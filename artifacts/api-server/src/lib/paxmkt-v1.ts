@@ -37,7 +37,8 @@ export async function gravarEstado(db: Db, empresaId: number, modulo: ModuloV1, 
   const contaAlgum = MODULOS_V1.some((m) => COBRA.includes(l[m]));
   const ativos = MODULOS_V1.filter((m) => l[m] === "ativo").map((m) => ANTIGO[m]);
   const existe = await db.query(`SELECT 1 FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
-  if (contaAlgum || existe.rowCount) await definirLicenca(db, empresaId, contaAlgum ? "ativa" : "revogada", contaAlgum ? ativos : [], ator);
+  // Pedido de ativação nunca revoga a licença do produto (o primeiro módulo ainda está só "solicitado").
+  if (contaAlgum || (existe.rowCount && acao !== "ativacao_solicitada")) await definirLicenca(db, empresaId, contaAlgum ? "ativa" : "revogada", contaAlgum ? ativos : [], ator);
   return { antes, depois: estado };
 }
 

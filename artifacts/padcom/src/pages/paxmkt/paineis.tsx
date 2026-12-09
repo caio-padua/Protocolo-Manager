@@ -244,10 +244,13 @@ function Galeria({ pecas, recarregar }: { pecas: Peca[]; recarregar: () => void 
     if (!r.ok) { setAviso(r.mensagem); return; }
     recarregar();
   }
+  const [criando, setCriando] = useState(false);
   async function criar() {
+    if (criando) return;
     if (!titulo.trim()) { setAviso("Informe o título da peça."); return; }
-    setAviso(null);
+    setAviso(null); setCriando(true);
     const r = await chamarPainel("POST", "brand/creatives", { title: titulo.trim(), format: formato, campaign: campanha.trim() });
+    setCriando(false);
     if (!r.ok) { setAviso(r.mensagem); return; }
     setTitulo(""); setCampanha(""); recarregar();
   }
@@ -257,7 +260,7 @@ function Galeria({ pecas, recarregar }: { pecas: Peca[]; recarregar: () => void 
         <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground block space-y-1">Título<input data-testid="paxmkt-peca-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} className="field-engraved w-full min-h-[44px] px-2 text-sm normal-case tracking-normal text-primary" /></label>
         <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground block space-y-1">Formato<select data-testid="paxmkt-peca-formato" value={formato} onChange={(e) => setFormato(e.target.value)} className="field-engraved w-full min-h-[44px] px-2 text-sm normal-case tracking-normal text-primary">{Object.keys(PROPORCAO).map((f) => <option key={f}>{f}</option>)}</select></label>
         <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground block space-y-1">Campanha<input value={campanha} onChange={(e) => setCampanha(e.target.value)} maxLength={200} className="field-engraved w-full min-h-[44px] px-2 text-sm normal-case tracking-normal text-primary" /></label>
-        <button type="button" onClick={() => void criar()} data-testid="paxmkt-nova-peca" className="btn-3d inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-[11px] font-black uppercase tracking-widest"><Plus className="w-4 h-4" />Cadastrar peça</button>
+        <button type="button" onClick={() => void criar()} disabled={criando} data-testid="paxmkt-nova-peca" className="btn-3d inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-[11px] font-black uppercase tracking-widest"><Plus className="w-4 h-4" />Cadastrar peça</button>
       </div>
       {aviso && <p role="alert" data-testid="paxmkt-marca-aviso" className="paxter-alert paxter-alert-amber concave-3d rounded-lg p-3 text-xs">{aviso}</p>}
       {pecas.length === 0 && <Estado vazio="Nenhuma peça cadastrada. Os arquivos das peças só aparecem quando o armazenamento assinado for conectado." />}
@@ -383,14 +386,14 @@ export function PainelFontes() {
 // ---- Melhoria contínua (Kaizen) ------------------------------------------------------------------------------
 type Proposta = { id: string; module: string; origin: string; title: string; evidence: string; action: string; status: "proposta" | "aprovada" | "recusada"; reason: string };
 export function PainelKaizen() {
+  const [aviso, setAviso] = useState<string | null>(null); // fica aqui para sobreviver ao recarregamento da lista
   return (
     <Leitura<{ items: Proposta[]; note: string }> caminho="kaizen" vazio={(d) => (d.items.length === 0 ? "Nenhuma proposta. Elas surgem de dados reais de módulos ativos quando o administrador gera a análise." : null)}>
-      {(d, recarregar) => <Propostas itens={d.items} nota={d.note} recarregar={recarregar} />}
+      {(d, recarregar) => <Propostas itens={d.items} nota={d.note} recarregar={recarregar} aviso={aviso} setAviso={setAviso} />}
     </Leitura>
   );
 }
-function Propostas({ itens, nota, recarregar }: { itens: Proposta[]; nota: string; recarregar: () => void }) {
-  const [aviso, setAviso] = useState<string | null>(null);
+function Propostas({ itens, nota, recarregar, aviso, setAviso }: { itens: Proposta[]; nota: string; recarregar: () => void; aviso: string | null; setAviso: (v: string | null) => void }) {
   const [ocupado, setOcupado] = useState(false);
   const [motivo, setMotivo] = useState<Record<string, string>>({});
   async function gerar() {

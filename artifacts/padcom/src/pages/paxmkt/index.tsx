@@ -41,7 +41,10 @@ export default function PaxmktCentral() {
     const entrada = licenca?.status === 200 && (licenca.json as { contratado?: unknown } | null)?.contratado === true ? await consultar("entrada") : null;
     const decidido = decidirCentral(licenca, entrada);
     setEstado(decidido);
-    if (decidido.tipo === "liberado") { const m = await chamarPainel<ModulosV1>("GET", "modulos"); setV1(m.ok ? m.dados : null); } else setV1(null);
+    if (decidido.tipo === "liberado") {
+      const m = await chamarPainel<ModulosV1>("GET", "modulos");
+      if (m.ok) setV1(m.dados); else { setV1(null); setEstado({ tipo: "erro", mensagem: "Não foi possível confirmar a situação dos módulos. O acesso permanece bloqueado." }); }
+    } else setV1(null);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -96,7 +99,7 @@ export default function PaxmktCentral() {
               <div role="tabpanel" data-testid={`paxmkt-painel-${secaoAtual.id}`} className="panel-3d rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <PlacaTitulo titulo={secaoAtual.nome} />
-                  <Selo id={`paxmkt-secao-estado-${secaoAtual.id}`} texto={semLicenca ? "Fora da licença" : PAINEL[secaoAtual.id] ? "Dados reais" : "Indisponível"} cor={semLicenca ? "#8a6d2f" : PAINEL[secaoAtual.id] ? "#2f7d4f" : "#6b7280"} />
+                  <Selo id={`paxmkt-secao-estado-${secaoAtual.id}`} texto={semLicenca ? "Fora da licença" : PAINEL[secaoAtual.id] ? (V1_DO_MODULO[secaoAtual.modulo ?? ""] && v1?.[V1_DO_MODULO[secaoAtual.modulo ?? ""]] !== "ativo" ? "Módulo inativo" : "Dados reais") : "Indisponível"} cor={semLicenca ? "#8a6d2f" : PAINEL[secaoAtual.id] ? (V1_DO_MODULO[secaoAtual.modulo ?? ""] && v1?.[V1_DO_MODULO[secaoAtual.modulo ?? ""]] !== "ativo" ? "#8a6d2f" : "#2f7d4f") : "#6b7280"} />
                 </div>
                 <p className="text-sm text-primary">{secaoAtual.funcao}</p>
                 {semLicenca || !PAINEL[secaoAtual.id] || (V1_DO_MODULO[secaoAtual.modulo ?? ""] && v1?.[V1_DO_MODULO[secaoAtual.modulo ?? ""]] !== "ativo") ? (

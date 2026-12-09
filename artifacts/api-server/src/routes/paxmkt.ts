@@ -159,9 +159,9 @@ router.put("/paxmkt/painel/kaizen/:id/decisao", requireCollaborator, paxmktGuard
   try { res.json(await comEmpresa(pool, emp(req), (db) => decidirKaizen(db, emp(req), String(req.params.id), req.body?.decision, req.body?.reason, ator(req)))); } catch (e) { tratar(res, e); }
 });
 
-// Onda 7: CAM e agenda. Leitura agregada da agenda existente (pool direto: a tabela é do PAXMED; filtro explícito pela empresa da sessão).
+// Onda 7: CAM e agenda. Leitura agregada da agenda existente (função do banco escopada pela empresa da sessão, sem arquivadas).
 router.get("/paxmkt/painel/agenda", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  try { res.json(await agendaDaEmpresa(pool, emp(req), req.query.days === undefined ? undefined : req.query.days, brtISODate())); } catch (e) { tratar(res, e); }
+  try { res.json(await comEmpresa(pool, emp(req), (db) => agendaDaEmpresa(db, emp(req), req.query.days, brtISODate()))); } catch (e) { tratar(res, e); }
 });
 
 export default router;

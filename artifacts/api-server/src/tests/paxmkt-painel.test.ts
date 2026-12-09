@@ -36,9 +36,9 @@ beforeAll(async () => {
     INSERT INTO empresas VALUES (1,'Clínica A',true),(2,'Clínica B',true),(3,'Clínica C',true);
     CREATE TABLE professionals(id integer PRIMARY KEY, empresa_id integer, active boolean DEFAULT true);
     CREATE TABLE professional_empresas(id serial PRIMARY KEY, professional_id integer, empresa_id integer);
-    CREATE TABLE sessions(id serial PRIMARY KEY, empresa_id integer, scheduled_date text, status text);
+    CREATE TABLE sessions(id serial PRIMARY KEY, empresa_id integer, scheduled_date text, status text, agenda_archived boolean NOT NULL DEFAULT false);
     CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');`);
-  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql", "20261209-paxmkt-kaizen.sql"]) await q(migracao(n));
+  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql", "20261209-paxmkt-kaizen.sql", "20261209-paxmkt-agenda.sql"]) await q(migracao(n));
   // A e B com produto ativo; A com crm e brand ativos; B só com crm solicitado; C sem produto.
   await comEmpresa(state.pool, 1, async (db) => { await definirLicenca(db, 1, "ativa", [], 1); await gravarEstado(db, 1, "crm", "ativo", 1, "t"); await gravarEstado(db, 1, "brand", "ativo", 1, "t"); });
   await comEmpresa(state.pool, 2, async (db) => { await definirLicenca(db, 2, "ativa", [], 1); await gravarEstado(db, 2, "crm", "solicitado", 1, "t"); await gravarEstado(db, 2, "brand", "em_implantacao", 1, "t"); });
@@ -148,10 +148,26 @@ describe("painel PAXMKT (telas do PAXMED)", () => {
   it("Agenda: só contagens da própria empresa, na janela; período inválido recusado", async () => {
     const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
     await q("INSERT INTO sessions(empresa_id,scheduled_date,status) VALUES (1,$1,'scheduled'),(1,$1,'scheduled'),(1,$1,'cancelled'),(1,'2000-01-01','scheduled'),(2,$1,'scheduled')", [hoje]);
+    await q("INSERT INTO sessions(empresa_id,scheduled_date,status,agenda_archived) VALUES (1,$1,'scheduled',true)", [hoje]); // arquivada não conta
     const a = await chamar("GET", "agenda?days=7", A_MEDICO);
     expect(a.status).toBe(200); expect(a.json.byStatus).toEqual({ scheduled: 2, cancelled: 1 }); expect(a.json.total).toBe(3); expect(a.json.attribution).toBe("none");
     expect((await chamar("GET", "agenda?days=0", A_MEDICO)).status).toBe(400);
     expect((await chamar("GET", "agenda", C_ADMIN)).status).toBe(403);
     expect((await chamar("GET", "agenda")).status).toBe(401);
+  });
+
+  it("regressões da revisão: ativação do 1º módulo não revoga a licença; Credits concorrente e descrição divergente", async () => {
+    // empresa D: produto ativo, nenhum módulo em cobrança
+    await q("INSERT INTO empresas VALUES (5,'Clínica D',true)");
+    await comEmpresa(state.pool, 5, async (db) => { await definirLicenca(db, 5, "ativa", [], 1); });
+    expect((await chamar("GET", "overview", "5:admin:51")).status).toBe(200);
+    expect((await chamar("POST", "licenca/crm/ativacao", "5:admin:51")).status).toBe(201);
+    expect((await chamar("GET", "overview", "5:admin:51")).status).toBe(200); // continua liberada
+    // Credits: mesma chave em paralelo = um lançamento, os dois recebem 200
+    const c = { key: "paralelo-0001-abc", kind: "consumo", center: "geral", description: "P", amount: 3 };
+    const rs = await Promise.all([chamar("POST", "credits", DONO, c), chamar("POST", "credits", DONO, c), chamar("POST", "credits", DONO, c)]);
+    expect(rs.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(rs.filter((r) => r.json.repeated === false)).toHaveLength(1);
+    expect((await chamar("POST", "credits", DONO, { ...c, description: "outra" })).status).toBe(409);
   });
 });
