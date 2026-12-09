@@ -226,6 +226,23 @@ describe("empresas clínicas sem hierarquia", () => {
     },
   );
 
+  it("recusa em PUT rebaixar o Platform Owner atual (isPlatformOwner=false)", async () => {
+    fake.companies = [
+      { id: 10, nome: "PO", tipo: "clinic", ativa: true, status: "ATIVO", isPlatformOwner: true, empresaMaeId: null, parentEmpresaId: null, modulosAtivos: {}, slug: "po" },
+    ];
+    const app = await buildApp();
+    const response = await request(app).put("/api/empresas/10").send({ isPlatformOwner: false });
+    expect(response.status).toBe(422);
+    expect(fake.updates).toHaveLength(0);
+  });
+
+  it("recusa em PUT promover outra empresa a Platform Owner (isPlatformOwner=true)", async () => {
+    const app = await buildApp();
+    const response = await request(app).put("/api/empresas/7").send({ isPlatformOwner: true });
+    expect(response.status).toBe(422);
+    expect(fake.updates).toHaveLength(0);
+  });
+
   it.each([
     { tipoLicenciamento: "sub_unidade" },
     { tipoRelacionamento: "licenciada_por_clinica" },

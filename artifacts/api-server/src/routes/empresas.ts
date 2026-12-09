@@ -586,6 +586,9 @@ router.put("/empresas/:id", async (req, res): Promise<void> => {
         .where(eq(empresasTable.id, id))
         .for("update")
         .limit(1);
+      if (currentCompany?.isPlatformOwner && (req.body.isPlatformOwner === false || req.body.is_platform_owner === false)) {
+        return { status: 422 as const, error: "O Platform Owner não pode ser rebaixado por este cadastro." };
+      }
       if (!currentCompany || currentCompany.tipo !== "clinic" || currentCompany.status === "ARQUIVADA" || currentCompany.isPlatformOwner) {
         return { status: 404 as const, error: "Empresa clínica não encontrada." };
       }
