@@ -169,6 +169,7 @@ import empresaCertificadosRouter from "./empresa-certificados";
 import nfseSpPreviaRouter from "./nfse-sp-previa";
 import nfseNacionalRouter from "./nfse-nacional";
 import instagramRouter from "./instagram";
+import paxmktRouter from "./paxmkt";
 import nfseSpPdfRouter from "./nfse-sp-pdf";
 import adminPreviewRouter from "./admin-preview";
 import adminDriveRouter from "./admin-drive";
@@ -225,6 +226,9 @@ router.use(whatsappWebhookRouter);
 
 // Instagram Direct (Meta): webhook, OAuth e formulário públicos; painel protegido por requireCollaborator dentro do roteador.
 router.use(instagramRouter);
+
+// PAXMKT (módulo comercial separado, etapa 1): login + licença própria dentro do roteador; bloqueado por padrão.
+router.use(paxmktRouter);
 
 // Webhook de ENTRADA do Twilio (InboundRequestUrl): recebe mensagens dos usuários
 // e responde via Aurora ADM com contexto clínico. Registrado ANTES do portão.

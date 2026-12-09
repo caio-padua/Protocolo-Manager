@@ -197,3 +197,4 @@
 - [Autorização e montagem de rotas](middleware-montagem-e-autorizacao.md) — testar a composição real do roteador; uma guarda isolada pode passar e não proteger o caminho montado.
 - [Kit de insumos e preço de teste](kit-insumos-preco-teste.md) — kit por via herdado no procedimento; x4 + insumos ao custo; 31 substâncias sem oferta não recebem preço inventado.
 - [Cliente em várias clínicas](cliente-varias-clinicas.md) — vínculo extra só reconhece; empresa protetora fixa; cada clínica entrega o que emitiu; WhatsApp/Telegram ainda não.
+- [PAXMKT base — licença própria](paxmkt-base-licenca-propria.md) — módulo bloqueado por padrão, guarda estrita sem atalho de dono; docs em docs/paxmkt/.
