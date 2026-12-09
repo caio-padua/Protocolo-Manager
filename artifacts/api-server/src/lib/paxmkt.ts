@@ -39,6 +39,15 @@ export async function licencaDaEmpresa(db: Db, empresaId: number): Promise<{ ati
   return l && l.status === "ativa" ? { ativa: true, submodulos: l.submodulos } : { ativa: false, submodulos: [] };
 }
 
+export type EstadoLicenca = "active" | "blocked" | "revoked";
+/** Estado completo para o contrato v1: sem linha = blocked (não contratado); revogada = revoked. */
+export async function estadoDaLicenca(db: Db, empresaId: number): Promise<{ state: EstadoLicenca; modules: string[] }> {
+  const r = await db.query(`SELECT status, submodulos FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
+  const l = r.rows[0];
+  if (!l) return { state: "blocked", modules: [] };
+  return l.status === "ativa" ? { state: "active", modules: l.submodulos } : { state: "revoked", modules: [] };
+}
+
 /** Só o dono da plataforma concede ou revoga licença; revogar preserva o registro. */
 export async function definirLicenca(db: Db, empresaId: number, status: "ativa" | "revogada", submodulos: string[], ator: number | null) {
   if (!Number.isSafeInteger(empresaId) || empresaId < 1) throw new ErroPaxmkt(400, "Empresa inválida.");

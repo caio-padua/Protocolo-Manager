@@ -17,6 +17,7 @@
  */
 
 import cors from "cors";
+import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { logger } from "../lib/logger";
@@ -49,6 +50,9 @@ function buildAllowedOrigins(): string[] {
     "https://padaxor.lovable.app",
     // Prévia oficial do Lovable (endereço exato; nunca curinga).
     "https://id-preview--eb745d14-e232-4648-83f2-896318deef79.lovable.app",
+    // Prévia do projeto Lovable PAXMKT (endereço exato). A origem publicada só entra após confirmação do proprietário,
+    // via ALLOWED_ORIGINS. Nunca curinga.
+    "https://id-preview--dd5c69b0-eb7e-410a-bc05-525f1847a2a4.lovable.app",
   ];
 
   // A prévia do Replit é encaminhada pelo proxy local com esta origem exata.
@@ -72,7 +76,17 @@ function buildAllowedOrigins(): string[] {
   return merged;
 }
 
-const allowedOrigins = buildAllowedOrigins();
+export const allowedOrigins = buildAllowedOrigins();
+
+/** Recusa clara (403 JSON) para origem de navegador não listada, inclusive no preflight. Sem Origin (servidor a servidor) passa. */
+export function recusarOrigemNaoPermitida(req: Request, res: Response, next: NextFunction): void {
+  const origin = req.headers.origin;
+  if (origin && !allowedOrigins.includes(origin)) {
+    res.status(403).json({ error: "Origem não permitida." });
+    return;
+  }
+  next();
+}
 
 export const corsMiddleware = cors({
   origin: (origin, callback) => {
@@ -80,15 +94,12 @@ export const corsMiddleware = cors({
       callback(null, true);
       return;
     }
-    if (allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`CORS: origem não permitida — ${origin}`));
-    }
+    // Origem fora da lista: sem cabeçalhos CORS (o navegador bloqueia). A resposta 403 clara vem de recusarOrigemNaoPermitida.
+    callback(null, allowedOrigins.includes(origin));
   },
   credentials: true,
   methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-scheduling-token", "x-fin-company", "x-request-id"],
+  allowedHeaders: ["Content-Type", "Authorization", "x-scheduling-token", "x-fin-company", "x-request-id", "x-empresa-id"],
   exposedHeaders: ["x-request-id"],
 });
 

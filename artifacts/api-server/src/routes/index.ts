@@ -170,6 +170,7 @@ import nfseSpPreviaRouter from "./nfse-sp-previa";
 import nfseNacionalRouter from "./nfse-nacional";
 import instagramRouter from "./instagram";
 import paxmktRouter from "./paxmkt";
+import paxmktV1Router from "./paxmkt-v1";
 import nfseSpPdfRouter from "./nfse-sp-pdf";
 import adminPreviewRouter from "./admin-preview";
 import adminDriveRouter from "./admin-drive";
@@ -229,6 +230,7 @@ router.use(instagramRouter);
 
 // PAXMKT (módulo comercial separado, etapa 1): login + licença própria dentro do roteador; bloqueado por padrão.
 router.use(paxmktRouter);
+router.use(paxmktV1Router);
 
 // Webhook de ENTRADA do Twilio (InboundRequestUrl): recebe mensagens dos usuários
 // e responde via Aurora ADM com contexto clínico. Registrado ANTES do portão.

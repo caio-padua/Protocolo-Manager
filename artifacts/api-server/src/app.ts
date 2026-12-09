@@ -10,7 +10,7 @@ import { caminhoSeguroParaLog } from "./lib/redact";
 import { checkAiSetup } from "./lib/ai-central";
 import { tenantContextMiddleware } from "./middleware/tenantContext";
 import { papeisEmpresaMiddleware } from "./middleware/papeisEmpresa";
-import { corsMiddleware, helmetMiddleware, rateLimitMiddleware } from "./middleware/securityConfig";
+import { corsMiddleware, helmetMiddleware, rateLimitMiddleware, recusarOrigemNaoPermitida } from "./middleware/securityConfig";
 import { basicAuthMiddleware } from "./middleware/basicAuth";
 import { errorCaptureMiddleware } from "./middleware/errorCapture";
 import { protecaoCredenciaisMiddleware } from "./middleware/protecaoCredenciais.js";
@@ -61,6 +61,7 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // 5. Basic Auth — porta de entrada única do sistema.
 // 6. Rate limit — após o Basic Auth (rotas do paciente já passaram pelo bypass).
 // 7. Tenant context — só para as rotas autenticadas.
+app.use(recusarOrigemNaoPermitida);
 app.use(corsMiddleware);
 app.use(helmetMiddleware);
 app.use(express.json({ limit: "50mb", verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = buf; } }));
