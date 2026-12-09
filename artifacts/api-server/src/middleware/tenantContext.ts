@@ -95,6 +95,11 @@ async function resolveTenantContext(req: Request, res: Response): Promise<void> 
     };
     return;
   }
+  // Contrato v1 do PAXMKT autentica por conta propria (credencial de servico + sessao relida no banco); empresa vem do caminho.
+  if (req.path === "/api/paxmkt/v1" || req.path.startsWith("/api/paxmkt/v1/")) {
+    req.tenantContext = { empresaId: 5, isPlatformOwner: false, perfilPlataforma: "recepcionista", authenticated: false, professionalId: null };
+    return;
+  }
   const authorization = req.headers.authorization;
   const bearer = authorization?.startsWith("Bearer ")
     ? authorization.slice("Bearer ".length).trim()

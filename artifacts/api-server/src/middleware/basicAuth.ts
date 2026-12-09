@@ -42,6 +42,7 @@ import { verifyCollaboratorToken } from "../lib/collaborator-auth.js";
 
 const BYPASS_PREFIXES = [
   "/api/health",
+  "/api/paxmkt/v1",        // contrato v1 do PAXMKT: credencial de servico + sessao propria na rota (nao usa Basic)
   "/api/healthz",
   "/api/area-paciente",
   "/api/client-portal",

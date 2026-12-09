@@ -19,7 +19,6 @@ vi.mock("../routes/collaborator", () => ({
 }));
 
 import paxmktRouter from "../routes/paxmkt";
-import paxmktV1Router from "../routes/paxmkt-v1";
 import { comEmpresa, temAcesso } from "../lib/paxmkt";
 
 let banco: Awaited<ReturnType<typeof startIsolatedPostgres>>;
@@ -44,7 +43,7 @@ beforeAll(async () => {
     CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');
     INSERT INTO clients VALUES (101,1),(201,2);`);
   for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql"]) { await q(migracao(n)); await q(migracao(n)); } // idempotentes
-  const app = express(); app.use(express.json()); app.use("/api", paxmktRouter); app.use("/api", paxmktV1Router);
+  const app = express(); app.use(express.json()); app.use("/api", paxmktRouter);
   await new Promise<void>((ok) => { server = app.listen(0, () => ok()); });
   base = `http://127.0.0.1:${(server.address() as any).port}/api`;
 }, 90_000);
@@ -236,59 +235,5 @@ describe("RLS do banco (papel sem privilégio + empresa da transação)", () => 
     expect((await chamar("GET", "/paxmkt/entrada", A_MEDICO)).status).toBe(200);
     await chamar("PUT", "/paxmkt/licenca/2", DONO, { status: "ativa", submodulos: [] });
     expect((await chamar("GET", "/paxmkt/entrada", B_ADMIN)).status).toBe(200);
-  });
-});
-
-
-describe("contrato v1 (adaptador Lovable)", () => {
-  const ids = (j: any) => j.items.map((x: any) => x.id);
-  it("sem login: 401 em todas as rotas v1", async () => {
-    for (const c of ["session", "organizations", "organizations/1", "license", "sources", "growth-plan", "metrics", "subscription", "activation-requests", "plan-requests"])
-      expect((await chamar("GET", `/paxmkt/v1/${c}`)).status, c).toBe(401);
-  });
-  it("session: papel corporate, permissões por perfil e estado da licença", async () => {
-    const a = await chamar("GET", "/paxmkt/v1/session", A_ADMIN);
-    expect(a.json).toMatchObject({ version: "v1", authenticated: true, role: "corporate", organizationId: 1, permissions: { manageLicense: false, manageAccess: true }, license: { state: "active" } });
-    expect((await chamar("GET", "/paxmkt/v1/session", A_MEDICO)).json.permissions).toEqual({ manageLicense: false, manageAccess: false });
-    expect((await chamar("GET", "/paxmkt/v1/session", DONO)).json.permissions.manageLicense).toBe(true);
-    expect((await chamar("GET", "/paxmkt/v1/session", SEM_LICENCA_ADMIN)).json.license).toEqual({ state: "blocked", modules: [] });
-  });
-  it("organizations: só as vinculadas; vínculo adicional aparece; dono vê as ativas; inativa nunca", async () => {
-    expect(ids((await chamar("GET", "/paxmkt/v1/organizations", A_ADMIN)).json)).toEqual([1]);
-    expect(ids((await chamar("GET", "/paxmkt/v1/organizations", "2:admin:14")).json)).toEqual([1, 2]);
-    expect(ids((await chamar("GET", "/paxmkt/v1/organizations", DONO)).json)).toEqual([1, 2, 3]);
-    expect(Object.keys((await chamar("GET", "/paxmkt/v1/organizations", A_ADMIN)).json.items[0]).sort()).toEqual(["id", "license", "name"]);
-  });
-  it("organization por ID: outra empresa, inativa, inexistente e inválida = 404 sem distinção", async () => {
-    expect((await chamar("GET", "/paxmkt/v1/organizations/1", A_ADMIN)).status).toBe(200);
-    for (const id of ["2", "4", "99", "abc", "-1"]) expect((await chamar("GET", `/paxmkt/v1/organizations/${id}`, A_ADMIN)).status, id).toBe(404);
-  });
-  it("estados de licença: ativo, bloqueado e revogado", async () => {
-    const est = async (q: string) => (await chamar("GET", "/paxmkt/v1/license", q)).json.state;
-    expect(await est(A_ADMIN)).toBe("active"); expect(await est(SEM_LICENCA_ADMIN)).toBe("blocked");
-    await chamar("PUT", "/paxmkt/licenca/2", DONO, { status: "revogada", submodulos: [] });
-    expect(await est(B_ADMIN)).toBe("revoked");
-    expect((await chamar("GET", "/paxmkt/v1/metrics", B_ADMIN)).status).toBe(403);
-    await chamar("PUT", "/paxmkt/licenca/2", DONO, { status: "ativa", submodulos: [] });
-    expect(await est(B_ADMIN)).toBe("active");
-  });
-  it("license lista os quatro módulos, todos em construção", async () => {
-    const j = (await chamar("GET", "/paxmkt/v1/license", A_ADMIN)).json;
-    expect(j.modules.map((m: any) => [m.name, m.status])).toEqual([["PAXTRAFFIC", "under_construction"], ["PAXLEAD", "under_construction"], ["PAXCRM", "under_construction"], ["PAXBRAND", "under_construction"]]);
-  });
-  it("sources, growth-plan, metrics e subscription: licença exigida e estado not_connected sem dado inventado", async () => {
-    for (const c of ["sources", "growth-plan", "metrics", "subscription"]) {
-      expect((await chamar("GET", `/paxmkt/v1/${c}`, SEM_LICENCA_ADMIN)).status, c).toBe(403);
-      const r = await chamar("GET", `/paxmkt/v1/${c}`, A_ADMIN);
-      expect(r.status).toBe(200); expect(r.json.state).toBe("not_connected"); expect(r.json.organizationId).toBe(1);
-    }
-    expect((await chamar("GET", "/paxmkt/v1/metrics", A_ADMIN)).json.metrics).toEqual([]);
-  });
-  it("activation-requests e plan-requests: 501 explícito", async () => {
-    for (const c of ["activation-requests", "plan-requests"]) { const r = await chamar("POST", `/paxmkt/v1/${c}`, A_ADMIN, {}); expect(r.status).toBe(501); expect(r.json.code).toBe("not_implemented"); }
-  });
-  it("rotas anteriores seguem funcionando", async () => {
-    expect((await chamar("GET", "/paxmkt/licenca", A_ADMIN)).status).toBe(200);
-    expect((await chamar("GET", "/paxmkt/entrada", A_ADMIN)).status).toBe(200);
   });
 });

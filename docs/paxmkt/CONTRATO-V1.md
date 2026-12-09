@@ -1,29 +1,37 @@
-# Contrato PAXMKT v1 (adaptador para o Lovable) — versão 1, 09/12/2026
+# Contrato PAXMKT v1 — implementado conforme o pacote do Lovable (09/12/2026)
 
-Sem segredos. Base de homologação PROVISÓRIA (HTTPS, exige login): endereço de desenvolvimento do Replit + `/api/paxmkt/v1`.
-Não é ambiente estável: o endereço muda e dorme. Ambiente estável exige implantação separada (decisão do proprietário).
+Fonte: `PAXMKT_Pacote_Replit` (02-contrato-api-v1.md, openapi-paxmkt-v1.yaml, exemplos-json). Sem segredos neste documento.
 
-## Autenticação
-`Authorization: Bearer <token do colaborador>`, obtido pelo login existente em tempo de execução (nunca embutido no front).
-`x-empresa-id: <id>` seleciona a organização; o servidor valida o vínculo. Sem login = 401.
+## Endereço
+`PAXMKT_MANAGER_URL` = `https://<origem-de-homologação>/api` (o PAXMKT acrescenta `/paxmkt/v1`). Não pode ser paxmed.com.br.
+Base provisória HOJE: domínio de desenvolvimento do Replit (muda e dorme). URL estável exige implantação separada (pendente de ordem).
 
-## CORS
-Lista fechada, sem curinga. Origem não listada = 403 `{"error":"Origem não permitida."}` (inclui preflight).
-Permitidas para este contrato: prévia `https://id-preview--dd5c69b0-eb7e-410a-bc05-525f1847a2a4.lovable.app`. A origem publicada só entra após confirmação (variável `ALLOWED_ORIGINS`).
+## Credencial
+Segredo `PAXMKT_SERVICE_KEY` (16+ caracteres) no cofre do Replit; o mesmo valor vai em `PAXMKT_MANAGER_SERVICE_KEY` no Lovable. Chave ausente/curta = 503 (falha fechada).
 
-## Rotas
-| Rota | Estado | Resposta |
-|---|---|---|
-| GET /session | real | version, authenticated, role=corporate, professionalId, organizationId, permissions{manageLicense, manageAccess}, license{state, modules} |
-| GET /organizations | real | items[{id, name, license{state, modules}}]; só vinculadas (dono: todas ativas) |
-| GET /organizations/:id | real | idem; sem vínculo, inativa ou inexistente = 404 |
-| GET /license | real | organizationId, state, modules[{id,name,included,status=under_construction}] |
-| GET /sources, /growth-plan, /metrics, /subscription | licença exigida (403 sem) | state=not_connected, sem dado inventado |
-| ANY /activation-requests, /plan-requests | 501 | code=not_implemented |
+## Ordem de checagem em toda chamada
+chave de serviço (403) -> `X-Paxmkt-Contract: v1` (400) -> sessão relida no banco (401) -> vínculo com a empresa (403/404) -> papel (403).
 
-`license.state`: `active` | `blocked` (nunca contratada) | `revoked`.
-Papéis: `corporate` (profissional logado). `cliente` final usa a sessão da Área do Cliente e NÃO é atendido por este login (pendente).
-Rotas anteriores (`/api/paxmkt/licenca`, `/entrada`, `/perfil`, `/acessos`, `/categorias`) permanecem.
+## Rotas (todas sob /api/paxmkt/v1) — todas implementadas
+| Chamada | Estado |
+|---|---|
+| POST /session (login), DELETE /session (204), GET /session | real; login reaproveita o login oficial (bloqueio por tentativas e auditoria) |
+| GET /organizations, GET /organizations/:id | real |
+| POST /organizations/:id/modules/:module/activation-requests | real; 201 "solicitado"; repetição 409 |
+| PUT /organizations/:id/modules/:module/license | real; só equipe PAXMKT |
+| GET .../sources | catálogo; TODAS "desconectada" (nenhum conector simulado) |
+| GET .../growth-plan | lista vazia (não há plano real cadastrado) |
+| GET .../modules/:module/metrics | `{figures: []}` (sem fonte conectada) |
+| GET .../subscription | módulos que cobram, mensalidade calculada no servidor (10% para 2 ou 3; 18% para 4), faturas vazias |
+Envelope `{data, origin:"manager", updatedAt}`; o login responde `{token, expiresAt}` sem envelope.
 
-## IMPEDIMENTO
-O contrato v1 do projeto Lovable (dd5c69b0) não está no repositório nem nos repositórios GitHub acessíveis. Os formatos acima são de autoria do servidor, não cópia do Lovable. Falta receber o contrato do Lovable para harmonizar nomes e campos.
+## Suposições a confirmar pelo Dr. Caio (o pacote também as lista como pendentes)
+- Papéis de cliente: administrativo = titular na empresa de origem e gestor nas vinculadas; demais = colaborador.
+- Papel corporate: só o dono da plataforma (proprietario). Comercial, operações, financeiro e leitura ainda sem usuários.
+- ids de empresa são os números reais, em texto ("1", "2"...).
+- Origem Lovable: prévia `id-preview--dd5c69b0-...lovable.app` já liberada no CORS; a publicada (paxmkt.lovable.app) só entra após confirmação.
+  (As chamadas do PAXMKT são servidor a servidor, sem Origin; o CORS não as afeta.)
+- Preços e desconto ficam em tabela versionada (`paxmkt_precos`, `paxmkt_descontos`, versão 2026-12-v1).
+
+## Rotas anteriores
+`/api/paxmkt/licenca`, `/entrada`, `/perfil`, `/acessos`, `/categorias` permanecem. A licença por módulo (5 estados) é a fonte única; a tabela anterior é mantida em sincronia.
