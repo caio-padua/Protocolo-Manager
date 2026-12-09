@@ -31,6 +31,11 @@ import {
   estaForaDaJanelaJejum,
   HorarioRefeicaoInput,
 } from "./jejumJanela";
+import {
+  AvisoLinhasSemAlimento,
+  contarLinhasSemAlimento,
+  podeSalvarCardapio,
+} from "./linhasSemAlimento";
 import TiposDeDieta from "./TiposDeDieta";
 import Receitas from "./Receitas";
 import ListaDeCompras from "./ListaDeCompras";
@@ -446,7 +451,8 @@ function MontarCardapio() {
     },
   });
 
-  const podeSalvar = clientId && itens.some((it) => it.alimentoId) && !algumForaJanela;
+  const linhasSemAlimento = contarLinhasSemAlimento(itens);
+  const podeSalvar = podeSalvarCardapio({ clientId, itens, algumForaJanela });
 
   // --- Mutation: emitir PDF ---
   // FLUXO COM E-MAIL: gera o PDF → abre em nova aba → exibe painel de confirmação.
@@ -794,6 +800,7 @@ function MontarCardapio() {
             Há refeições fora da janela de jejum ({janelaIni}–{janelaFim}). Ajuste o horário para salvar.
           </div>
         )}
+        <AvisoLinhasSemAlimento quantidade={linhasSemAlimento} />
 
         <div className="panel-3d overflow-hidden">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
@@ -862,7 +869,7 @@ function MontarCardapio() {
                           const al = alimentoById.get(Number(v));
                           updLinha(l.uid, { alimentoId: Number(v), quantidadeG: l.quantidadeG ?? al?.porcaoPadraoG ?? 100 });
                         }}>
-                          <SelectTrigger className="field-engraved h-8 min-w-[200px] text-xs"><SelectValue placeholder="Escolher alimento" /></SelectTrigger>
+                          <SelectTrigger className={`field-engraved h-8 min-w-[200px] text-xs ${!l.alimentoId ? "!border-amber-500/70" : ""}`}><SelectValue placeholder="Escolher alimento" /></SelectTrigger>
                           <SelectContent className="max-h-72">
                             {(alimentos ?? []).map((a) => (
                               <SelectItem key={a.id} value={String(a.id)}>
@@ -871,6 +878,11 @@ function MontarCardapio() {
                             ))}
                           </SelectContent>
                         </Select>
+                        {!l.alimentoId && (
+                          <span className="mt-1 block text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Sem alimento — será ignorada ao salvar
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-1.5 text-right">
                         <Input
