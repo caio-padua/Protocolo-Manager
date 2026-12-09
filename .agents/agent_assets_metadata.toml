@@ -2146,3 +2146,17 @@ mtime_ms = 1796787422243
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/cd891649-0c51-4fd5-8c40-8db332acc729/a81281b4-c884-4b17-9740-fcc48b64799f"
 storage_version_token = "1796787423507193"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "7MjMLtxCaCSI7EHG2feDi"
+uri = "file://generated-artifacts/PAXMKT-arquitetura.zip"
+type = "unspecified"
+title = "PAXMKT — arquitetura completa (zip)"
+description = "Arquitetura Kaizen de mão dupla, contrato v1, especificação do loop, documentos do pacote Lovable (sem imagens)."
+logical_id = "2eef0905-d81b-4498-a408-2d00d33ccfca"
+content_hash = "sha256:ec0c4c18a2c1525c0a0f984f5a2a9179eccd0024ec57b5acbec4998bed6d1aac"
+size = 33385
+mtime_ms = 1796802245596
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/2eef0905-d81b-4498-a408-2d00d33ccfca/5acc0597-fa07-423f-a171-fb6bf077c322"
+storage_version_token = "1796802248640213"
+content_type = "application/octet-stream"
