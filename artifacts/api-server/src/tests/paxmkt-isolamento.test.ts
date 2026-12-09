@@ -19,7 +19,7 @@ vi.mock("../routes/collaborator", () => ({
 }));
 
 import paxmktRouter from "../routes/paxmkt";
-import { temAcesso } from "../lib/paxmkt";
+import { comEmpresa, temAcesso } from "../lib/paxmkt";
 
 let banco: Awaited<ReturnType<typeof startIsolatedPostgres>>;
 let server: Server; let base = "";
@@ -40,9 +40,9 @@ beforeAll(async () => {
     INSERT INTO professionals VALUES (11,1,true),(12,1,true),(21,2,true),(31,3,true),(13,1,false),(14,2,true);
     CREATE TABLE professional_empresas(id serial PRIMARY KEY, professional_id integer, empresa_id integer);
     INSERT INTO professional_empresas(professional_id,empresa_id) VALUES (14,1);
-    CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer);
+    CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');
     INSERT INTO clients VALUES (101,1),(201,2);`);
-  await q(migracao("20261209-paxmkt-base.sql")); await q(migracao("20261209-paxmkt-base.sql")); // idempotente
+  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql"]) { await q(migracao(n)); await q(migracao(n)); } // idempotentes
   const app = express(); app.use(express.json()); app.use("/api", paxmktRouter);
   await new Promise<void>((ok) => { server = app.listen(0, () => ok()); });
   base = `http://127.0.0.1:${(server.address() as any).port}/api`;
@@ -142,8 +142,8 @@ describe("acessos corporate e cliente: isolamento e revogação", () => {
   it("acesso cruzado: B não lista nem revoga acessos de A", async () => {
     expect((await chamar("GET", "/paxmkt/acessos", B_ADMIN)).json).toEqual([]);
     expect((await chamar("DELETE", `/paxmkt/acessos/${idProf}`, B_ADMIN)).status).toBe(404);
-    expect(await temAcesso(state.pool, 1, "corporate", 12)).toBe(true);
-    expect(await temAcesso(state.pool, 2, "corporate", 12)).toBe(false);
+    expect(await comEmpresa(state.pool, 1, (d) => temAcesso(d, 1, "corporate", 12))).toBe(true);
+    expect(await comEmpresa(state.pool, 2, (d) => temAcesso(d, 2, "corporate", 12))).toBe(false);
   });
   it("não administrador não gerencia acessos", async () => {
     expect((await chamar("GET", "/paxmkt/acessos", A_MEDICO)).status).toBe(403);
@@ -151,7 +151,7 @@ describe("acessos corporate e cliente: isolamento e revogação", () => {
   });
   it("revogação de acesso vale na hora, preserva o registro e a trilha", async () => {
     expect((await chamar("DELETE", `/paxmkt/acessos/${idProf}`, A_ADMIN)).status).toBe(200);
-    expect(await temAcesso(state.pool, 1, "corporate", 12)).toBe(false);
+    expect(await comEmpresa(state.pool, 1, (d) => temAcesso(d, 1, "corporate", 12))).toBe(false);
     expect((await q(`SELECT revogado_em IS NOT NULL r FROM paxmkt_acessos WHERE id=$1`, [idProf])).rows[0].r).toBe(true);
     expect((await chamar("DELETE", `/paxmkt/acessos/${idProf}`, A_ADMIN)).status).toBe(404);
     expect((await q(`SELECT count(*)::int n FROM paxmkt_eventos WHERE empresa_id=1 AND acao='acesso_revogado'`)).rows[0].n).toBe(1);
@@ -177,8 +177,63 @@ describe("revogação de licença", () => {
     expect((await chamar("GET", "/paxmkt/entrada", A_MEDICO)).status).toBe(200);
   });
   it("falha de banco ao ler licença: 503, nunca libera", async () => {
-    const real = state.pool; state.pool = { query: () => Promise.reject(new Error("caiu")) };
+    const real = state.pool; state.pool = { connect: () => Promise.reject(new Error("caiu")) };
     expect((await chamar("GET", "/paxmkt/entrada", A_MEDICO)).status).toBe(503);
     state.pool = real;
+  });
+});
+
+
+// ---- RLS no banco: valem para a conexão real, que é superusuária e por isso só é contida via SET LOCAL ROLE paxmkt_app ----
+describe("RLS do banco (papel sem privilégio + empresa da transação)", () => {
+  const como = async (sql: string, empresa: number | null, params: unknown[] = []) => {
+    const c = await state.pool.connect();
+    try {
+      await c.query("BEGIN"); await c.query("SET LOCAL ROLE paxmkt_app");
+      if (empresa !== null) await c.query("SELECT set_config('app.paxmkt_empresa', $1, true)", [String(empresa)]);
+      const r = await c.query(sql, params); await c.query("COMMIT"); return r;
+    } catch (e) { await c.query("ROLLBACK").catch(() => undefined); throw e; } finally { c.release(); }
+  };
+  it("controle: sem RLS (superusuário) enxerga todas as empresas — prova que o teste é significativo", async () => {
+    expect((await q(`SELECT count(DISTINCT empresa_id)::int n FROM paxmkt_licencas`)).rows[0].n).toBeGreaterThan(1);
+  });
+  it("com a empresa A, só vê linhas da A em todas as tabelas com empresa", async () => {
+    for (const t of ["paxmkt_licencas", "paxmkt_perfil_empresa", "paxmkt_acessos", "paxmkt_eventos"])
+      expect((await como(`SELECT DISTINCT empresa_id FROM ${t}`, 1)).rows.every((r: any) => r.empresa_id === 1), t).toBe(true);
+  });
+  it("sem empresa informada: zero linhas (falha fechada)", async () => {
+    for (const t of ["paxmkt_licencas", "paxmkt_perfil_empresa", "paxmkt_acessos", "paxmkt_eventos"])
+      expect((await como(`SELECT 1 FROM ${t}`, null)).rowCount, t).toBe(0);
+  });
+  it("empresa A não grava, altera nem apaga linhas da B, mesmo com SQL manual", async () => {
+    await expect(como(`INSERT INTO paxmkt_licencas(empresa_id,status) VALUES (3,'ativa')`, 1)).rejects.toThrow(/row-level security/);
+    await expect(como(`INSERT INTO paxmkt_eventos(empresa_id,acao) VALUES (2,'x')`, 1)).rejects.toThrow(/row-level security/);
+    expect((await como(`UPDATE paxmkt_licencas SET status='revogada' WHERE empresa_id=2`, 1)).rowCount).toBe(0);
+    expect((await q(`SELECT status FROM paxmkt_licencas WHERE empresa_id=2`)).rows[0].status).toBe("ativa");
+  });
+  it("privilégios mínimos: ninguém apaga; trilha só acrescenta; categorias só leitura", async () => {
+    await expect(como(`DELETE FROM paxmkt_acessos WHERE empresa_id=1`, 1)).rejects.toThrow(/permission denied/);
+    await expect(como(`DELETE FROM paxmkt_licencas WHERE empresa_id=1`, 1)).rejects.toThrow(/permission denied/);
+    await expect(como(`UPDATE paxmkt_eventos SET acao='y' WHERE empresa_id=1`, 1)).rejects.toThrow(/permission denied/);
+    await expect(como(`DELETE FROM paxmkt_eventos WHERE empresa_id=1`, 1)).rejects.toThrow(/permission denied/);
+    await expect(como(`INSERT INTO paxmkt_categorias(slug,nome) VALUES ('x','X')`, 1)).rejects.toThrow(/permission denied|row-level security/);
+    expect((await como(`SELECT 1 FROM paxmkt_categorias`, null)).rowCount).toBe(7);
+  });
+  it("o papel não lê dados pessoais: só colunas mínimas de identidade", async () => {
+    await expect(como(`SELECT * FROM clients`, 1)).rejects.toThrow(/permission denied/);
+    await expect(como(`SELECT nome FROM empresas`, 1)).rejects.toThrow(/permission denied/);
+    expect((await como(`SELECT id, empresa_id FROM clients`, 1)).rowCount).toBeGreaterThan(0);
+  });
+  it("papel ausente: a API recusa em vez de liberar (503)", async () => {
+    await q(`ALTER ROLE paxmkt_app RENAME TO paxmkt_app_off`);
+    try { expect((await chamar("GET", "/paxmkt/entrada", A_MEDICO)).status).toBe(503); }
+    finally { await q(`ALTER ROLE paxmkt_app_off RENAME TO paxmkt_app`); }
+  });
+  it("licença revogada continua barrando com RLS ligado; reativa devolve", async () => {
+    await chamar("PUT", "/paxmkt/licenca/2", DONO, { status: "revogada", submodulos: [] });
+    expect((await chamar("GET", "/paxmkt/entrada", B_ADMIN)).status).toBe(403);
+    expect((await chamar("GET", "/paxmkt/entrada", A_MEDICO)).status).toBe(200);
+    await chamar("PUT", "/paxmkt/licenca/2", DONO, { status: "ativa", submodulos: [] });
+    expect((await chamar("GET", "/paxmkt/entrada", B_ADMIN)).status).toBe(200);
   });
 });

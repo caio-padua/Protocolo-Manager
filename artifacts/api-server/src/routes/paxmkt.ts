@@ -2,12 +2,13 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { pool } from "@workspace/db";
 import { requireCollaborator } from "./collaborator";
 import {
-  ErroPaxmkt, NOMES_SUBMODULOS, SUBMODULOS, concederAcesso, definirLicenca, definirPerfil, licencaDaEmpresa, paxmktGuard, revogarAcesso,
+  ErroPaxmkt, NOMES_SUBMODULOS, comEmpresa, SUBMODULOS, concederAcesso, definirLicenca, definirPerfil, licencaDaEmpresa, paxmktGuard, revogarAcesso,
 } from "../lib/paxmkt";
 
 const router = Router();
 // Resolve o pool a cada chamada (não congela a conexão na montagem do roteador).
-const bd = { query: ((...a: Parameters<typeof pool.query>) => (pool.query as any)(...a)) as typeof pool.query };
+const bd = () => pool;
+const emp = (req: Request) => req.tenantContext.empresaId;
 
 function tratar(res: Response, e: unknown): void {
   if (e instanceof ErroPaxmkt) { res.status(e.status).json({ error: e.message }); return; }
@@ -26,13 +27,13 @@ const ator = (req: Request) => req.tenantContext.professionalId ?? null;
 
 // Situação da licença da empresa atual. Só exige login: serve para a tela mostrar "bloqueado" com honestidade.
 router.get("/paxmkt/licenca", requireCollaborator, async (req, res) => {
-  const l = await licencaDaEmpresa(pool, req.tenantContext.empresaId);
+  const l = await comEmpresa(pool, emp(req), (db) => licencaDaEmpresa(db, emp(req)));
   res.json({ contratado: l.ativa, submodulos: l.submodulos });
 });
 
 // Entrada PAXMKT: só com login e licença ativa. Lista os quatro nomes; nenhum dado de marketing é inventado.
 router.get("/paxmkt/entrada", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  const l = await licencaDaEmpresa(pool, req.tenantContext.empresaId);
+  const l = await comEmpresa(pool, emp(req), (db) => licencaDaEmpresa(db, emp(req)));
   res.json({
     produto: "PAXMKT",
     empresaId: req.tenantContext.empresaId,
@@ -40,8 +41,8 @@ router.get("/paxmkt/entrada", requireCollaborator, paxmktGuard(bd), async (req, 
   });
 });
 
-router.get("/paxmkt/categorias", requireCollaborator, async (_req, res) => {
-  const r = await pool.query(`SELECT slug, nome FROM paxmkt_categorias WHERE ativo=true ORDER BY ordem, nome`);
+router.get("/paxmkt/categorias", requireCollaborator, async (req, res) => {
+  const r = await comEmpresa(pool, emp(req), (db) => db.query(`SELECT slug, nome FROM paxmkt_categorias WHERE ativo=true ORDER BY ordem, nome`));
   res.json(r.rows);
 });
 
@@ -49,38 +50,39 @@ router.get("/paxmkt/categorias", requireCollaborator, async (_req, res) => {
 router.put("/paxmkt/licenca/:empresaId", requireCollaborator, soDono, async (req, res) => {
   try {
     const b = (req.body ?? {}) as { status?: unknown; submodulos?: unknown };
-    res.json({ ok: true, ...(await definirLicenca(pool, Number(req.params.empresaId), b.status as "ativa", (b.submodulos ?? []) as string[], ator(req))) });
+    const alvo = Number(req.params.empresaId);
+    res.json({ ok: true, ...(await comEmpresa(pool, alvo, (db) => definirLicenca(db, alvo, b.status as "ativa", (b.submodulos ?? []) as string[], ator(req)))) });
   } catch (e) { tratar(res, e); }
 });
 
 router.get("/paxmkt/perfil", requireCollaborator, paxmktGuard(bd), async (req, res) => {
-  const r = await pool.query(`SELECT tipo_pessoa AS "tipoPessoa", categoria_slug AS categoria, corporate FROM paxmkt_perfil_empresa WHERE empresa_id=$1`, [req.tenantContext.empresaId]);
+  const r = await comEmpresa(pool, emp(req), (db) => db.query(`SELECT tipo_pessoa AS "tipoPessoa", categoria_slug AS categoria, corporate FROM paxmkt_perfil_empresa WHERE empresa_id=$1`, [emp(req)]));
   res.json(r.rows[0] ?? null);
 });
 router.put("/paxmkt/perfil", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
   try {
     const b = (req.body ?? {}) as { tipoPessoa?: unknown; categoria?: unknown; corporate?: unknown };
-    await definirPerfil(pool, req.tenantContext.empresaId, b, ator(req));
+    await comEmpresa(pool, emp(req), (db) => definirPerfil(db, emp(req), b, ator(req)));
     res.json({ ok: true });
   } catch (e) { tratar(res, e); }
 });
 
 router.get("/paxmkt/acessos", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
-  const r = await pool.query(
+  const r = await comEmpresa(pool, emp(req), (db) => db.query(
     `SELECT id, tipo, professional_id AS "professionalId", client_id AS "clientId", concedido_em AS "concedidoEm", revogado_em AS "revogadoEm"
-       FROM paxmkt_acessos WHERE empresa_id=$1 ORDER BY id DESC LIMIT 500`, [req.tenantContext.empresaId]);
+       FROM paxmkt_acessos WHERE empresa_id=$1 ORDER BY id DESC LIMIT 500`, [emp(req)]));
   res.json(r.rows);
 });
 router.post("/paxmkt/acessos", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
   try {
     const b = (req.body ?? {}) as { tipo?: unknown; id?: unknown };
-    const r = await concederAcesso(pool, req.tenantContext.empresaId, { tipo: b.tipo, id: b.id }, ator(req));
+    const r = await comEmpresa(pool, emp(req), (db) => concederAcesso(db, emp(req), { tipo: b.tipo, id: b.id }, ator(req)));
     res.status(r.criado ? 201 : 200).json({ ok: true, ...r });
   } catch (e) { tratar(res, e); }
 });
 router.delete("/paxmkt/acessos/:id", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
   try {
-    await revogarAcesso(pool, req.tenantContext.empresaId, Number(req.params.id), ator(req));
+    await comEmpresa(pool, emp(req), (db) => revogarAcesso(db, emp(req), Number(req.params.id), ator(req)));
     res.json({ ok: true });
   } catch (e) { tratar(res, e); }
 });

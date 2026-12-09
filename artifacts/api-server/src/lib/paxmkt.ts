@@ -10,6 +10,28 @@ export class ErroPaxmkt extends Error {
 }
 type Db = Pick<Pool, "query">;
 
+/**
+ * Executa fn numa transação com o papel SEM privilégio (paxmkt_app) e a empresa informada: o RLS do banco passa a valer.
+ * Qualquer falha (papel ausente, banco fora) propaga o erro e desfaz tudo: falha fechada.
+ */
+export async function comEmpresa<T>(pool: Pick<Pool, "connect">, empresaId: number, fn: (db: Db) => Promise<T>): Promise<T> {
+  if (!Number.isSafeInteger(empresaId) || empresaId < 1) throw new ErroPaxmkt(400, "Empresa inválida.");
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("SET LOCAL ROLE paxmkt_app");
+    await c.query("SELECT set_config('app.paxmkt_empresa', $1, true)", [String(empresaId)]);
+    const r = await fn(c);
+    await c.query("COMMIT");
+    return r;
+  } catch (e) {
+    await c.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 /** Licença ativa? SEM linha = não contratado (bloqueado). Lê o banco a cada chamada: revogação vale na hora. */
 export async function licencaDaEmpresa(db: Db, empresaId: number): Promise<{ ativa: boolean; submodulos: string[] }> {
   const r = await db.query(`SELECT status, submodulos FROM paxmkt_licencas WHERE empresa_id=$1`, [empresaId]);
@@ -91,12 +113,12 @@ export async function temAcesso(db: Db, empresaId: number, tipo: "corporate" | "
  * Diferente do moduleGuard legado: vazio = bloqueado; dono da plataforma NÃO ganha atalho aqui (a licença vale para a empresa selecionada).
  * Falha ao ler = 503 (fail-closed).
  */
-export function paxmktGuard(db: Db, submodulo?: Submodulo) {
+export function paxmktGuard(pool: () => Pick<Pool, "connect">, submodulo?: Submodulo) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const ctx = req.tenantContext;
     if (!ctx?.authenticated || !ctx.empresaId) { res.status(401).json({ error: "Acesso restrito: faça login." }); return; }
     try {
-      const l = await licencaDaEmpresa(db, ctx.empresaId);
+      const l = await comEmpresa(pool(), ctx.empresaId, (db) => licencaDaEmpresa(db, ctx.empresaId));
       if (!l.ativa || (submodulo && !l.submodulos.includes(submodulo))) {
         res.status(403).json({ error: "PAXMKT não contratado para esta empresa.", modulo: submodulo ?? "paxmkt" }); return;
       }
