@@ -10,6 +10,7 @@ import { loadProtocolSlots } from "./protocol-slot-source";
 import { NURSING_PERIOD_MINUTES, sizeVisit } from "./protocol-visit-sizing";
 import { durationSecondsFromMinutes, substanceDurationMinutes } from "./substance-duration";
 import { legacyRecoverySnapshot, type LegacyRecoveryExpectation } from "./protocol-legacy-recovery";
+import { postSlackAlert } from "./slack-reporter";
 
 /**
  * Reserva atômica das visitas de um protocolo na agenda de enfermagem local
@@ -44,7 +45,7 @@ export type ReservationErrorCode =
   | "substancia_sem_duracao" | "participacao_medica_indefinida" | "medico_nao_habilitado"
   | "agenda_desatualizada" | "dia_sem_expediente" | "dia_com_excecao"
   | "horario_indisponivel" | "cliente_ja_tem_visita_no_dia" | "plano_mudou"
-  | "legacy_session_insegura";
+  | "legacy_session_insegura" | "duplicate_application";
 
 export interface ReservationVisitInput {
   date: string;
@@ -487,7 +488,7 @@ export async function reserveProtocolVisits(
           }).returning();
           sessionId = session.id;
           const inThisVisit = new Set(visit.applications.map(a => a.substanceId));
-          await tx.insert(substanceApplicationsTable).values([
+          const applicationsToInsert = [
             ...visit.applications.map(app => {
               const item = itemBySubstance.get(app.substanceId)!;
               return {
@@ -504,7 +505,36 @@ export async function reserveProtocolVisits(
                 sessionNumber: 0, totalSessions: item.totalSessions,
                 status: "pending", availability: "prox",
               })),
-          ]);
+          ];
+          try {
+            await tx.insert(substanceApplicationsTable).values(applicationsToInsert);
+          } catch (insertErr: any) {
+            // Drizzle wraps pg errors: check both err.code and err.cause.code
+            const pgErr = insertErr?.code === "23505"
+              ? insertErr
+              : insertErr?.cause?.code === "23505"
+                ? insertErr.cause
+                : null;
+            if (pgErr) {
+              const slackChannel = process.env.PADAXOR_SLACK_CHANNEL_ID ?? "C0BLW5S7GQL";
+              const substanceIds = [...new Set(applicationsToInsert.map(r => r.substanceId))].join(", ");
+              const detailLine = typeof pgErr.detail === "string" && pgErr.detail.trim()
+                ? `\nDetalhe do banco: ${pgErr.detail.trim()}`
+                : "";
+              void postSlackAlert(
+                slackChannel,
+                `⚠️ *Aplicação duplicada recusada pelo banco*\n` +
+                `Protocolo: *#${protocol.id}* | Sessão: *#${session.id}* (visita ${index + 1}) | Substância(s) ID: *${substanceIds}*${detailLine}\n` +
+                `O banco recusou a gravação de uma aplicação já existente. Nenhum dado foi corrompido — a transação foi revertida.`,
+              );
+              return refuse(
+                409,
+                "duplicate_application",
+                `Aplicação duplicada detectada na sessão ${session.id} (substância(s) ${substanceIds}). Nenhuma sessão desta confirmação foi gravada.`,
+              );
+            }
+            throw insertErr;
+          }
         }
         reserved.push({
           sessionId, date: visit.date, time: visit.time, nursingPeriods: periods,
