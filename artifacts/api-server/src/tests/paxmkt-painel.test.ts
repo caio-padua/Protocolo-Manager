@@ -37,7 +37,7 @@ beforeAll(async () => {
     CREATE TABLE professionals(id integer PRIMARY KEY, empresa_id integer, active boolean DEFAULT true);
     CREATE TABLE professional_empresas(id serial PRIMARY KEY, professional_id integer, empresa_id integer);
     CREATE TABLE clients(id integer PRIMARY KEY, empresa_id integer, nome text DEFAULT 'sintetico');`);
-  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql"]) await q(migracao(n));
+  for (const n of ["20261209-paxmkt-base.sql", "20261209-paxmkt-rls.sql", "20261209-paxmkt-v1.sql", "20261209-paxmkt-v11.sql", "20261209-paxmkt-credits.sql", "20261209-paxmkt-kaizen.sql"]) await q(migracao(n));
   // A e B com produto ativo; A com crm e brand ativos; B só com crm solicitado; C sem produto.
   await comEmpresa(state.pool, 1, async (db) => { await definirLicenca(db, 1, "ativa", [], 1); await gravarEstado(db, 1, "crm", "ativo", 1, "t"); await gravarEstado(db, 1, "brand", "ativo", 1, "t"); });
   await comEmpresa(state.pool, 2, async (db) => { await definirLicenca(db, 2, "ativa", [], 1); await gravarEstado(db, 2, "crm", "solicitado", 1, "t"); await gravarEstado(db, 2, "brand", "em_implantacao", 1, "t"); });
@@ -118,5 +118,29 @@ describe("painel PAXMKT (telas do PAXMED)", () => {
     expect((await chamar("GET", "traffic", A_ADMIN)).status).toBe(200); // passou a ter acesso
     const f = await chamar("GET", "fontes", A_ADMIN);
     expect(f.json.length).toBeGreaterThan(0); expect(f.json.every((x: any) => x.state === "desconectada")).toBe(true);
+  });
+
+  it("Kaizen: regras sobre dados reais, idempotente, decisão humana única e imutável, isolada", async () => {
+    // A: crm ativo (negócio novo, parado há 10 dias) e traffic ativo (campanhas semeadas pelo dono do banco, como um conector faria)
+    await q("UPDATE paxmkt_negocio SET estagio='novo', criado_em = now() - interval '10 days' WHERE empresa_id=1");
+    await q(`INSERT INTO paxmkt_campanha (empresa_id,nome,canal,investimento_centavos,cliques,leads,fonte) VALUES
+      (1,'Sem retorno','meta',50000,10,0,'t'),(1,'Barata1','meta',10000,10,10,'t'),(1,'Barata2','meta',10000,10,10,'t'),(1,'Cara','meta',100000,10,10,'t')`);
+    const g = await chamar("POST", "kaizen/gerar", A_ADMIN);
+    expect(g.status).toBe(200); expect(g.json.generated).toBe(3); // sem lead, CPL alto, negócios parados
+    expect((await chamar("POST", "kaizen/gerar", A_ADMIN)).json).toEqual({ generated: 0, alreadyExisting: 3 });
+    expect((await chamar("POST", "kaizen/gerar", A_MEDICO)).status).toBe(403);
+    const lista = (await chamar("GET", "kaizen", A_MEDICO)).json;
+    expect(lista.executes).toBe(false); expect(lista.items).toHaveLength(3);
+    const id = lista.items[0].id;
+    expect((await chamar("PUT", `kaizen/${id}/decisao`, A_MEDICO, { decision: "aprovada" })).status).toBe(403);
+    expect((await chamar("PUT", `kaizen/${id}/decisao`, A_ADMIN, { decision: "recusada" })).status).toBe(400); // recusa exige motivo
+    expect((await chamar("PUT", `kaizen/${id}/decisao`, A_ADMIN, { decision: "aprovada" })).json.status).toBe("aprovada");
+    expect((await chamar("PUT", `kaizen/${id}/decisao`, A_ADMIN, { decision: "recusada", reason: "x" })).status).toBe(409);
+    await expect(q("UPDATE paxmkt_proposta_kaizen SET status='proposta', decidido_em=NULL WHERE id=$1", [id])).rejects.toThrow(/imutavel/);
+    expect((await chamar("GET", "kaizen", B_ADMIN)).json.items).toEqual([]);
+    expect((await chamar("PUT", `kaizen/${id}/decisao`, B_ADMIN, { decision: "aprovada" })).status).toBe(404);
+    expect((await chamar("POST", "kaizen", A_ADMIN, { module: "lead", title: "t", action: "a", key: "chave-manual-1" })).status).toBe(403); // lead não ativo
+    expect((await chamar("POST", "kaizen", A_ADMIN, { module: "crm", title: "t", action: "a", key: "chave-manual-1" })).json.created).toBe(true);
+    expect((await chamar("POST", "kaizen", A_ADMIN, { module: "crm", title: "t", action: "a", key: "chave-manual-1" })).json.created).toBe(false);
   });
 });

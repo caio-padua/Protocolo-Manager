@@ -379,3 +379,59 @@ export function PainelFontes() {
     </Leitura>
   );
 }
+
+// ---- Melhoria contínua (Kaizen) ------------------------------------------------------------------------------
+type Proposta = { id: string; module: string; origin: string; title: string; evidence: string; action: string; status: "proposta" | "aprovada" | "recusada"; reason: string };
+export function PainelKaizen() {
+  return (
+    <Leitura<{ items: Proposta[]; note: string }> caminho="kaizen" vazio={(d) => (d.items.length === 0 ? "Nenhuma proposta. Elas surgem de dados reais de módulos ativos quando o administrador gera a análise." : null)}>
+      {(d, recarregar) => <Propostas itens={d.items} nota={d.note} recarregar={recarregar} />}
+    </Leitura>
+  );
+}
+function Propostas({ itens, nota, recarregar }: { itens: Proposta[]; nota: string; recarregar: () => void }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [motivo, setMotivo] = useState<Record<string, string>>({});
+  async function gerar() {
+    if (ocupado) return;
+    setOcupado(true); setAviso(null);
+    const r = await chamarPainel<{ generated: number }>("POST", "kaizen/gerar", {});
+    setOcupado(false);
+    if (!r.ok) { setAviso(r.mensagem); return; }
+    setAviso(r.dados.generated === 0 ? "Nenhuma proposta nova com os dados atuais." : `${r.dados.generated} proposta(s) nova(s).`);
+    recarregar();
+  }
+  async function decidir(p: Proposta, decision: "aprovada" | "recusada") {
+    if (ocupado) return;
+    setOcupado(true); setAviso(null);
+    const r = await chamarPainel("PUT", `kaizen/${p.id}/decisao`, { decision, reason: motivo[p.id] ?? "" });
+    setOcupado(false);
+    if (!r.ok) { setAviso(r.mensagem); return; }
+    recarregar();
+  }
+  return (
+    <div className="space-y-3" data-testid="paxmkt-kaizen">
+      <button type="button" onClick={() => void gerar()} disabled={ocupado} data-testid="paxmkt-kaizen-gerar" className="btn-3d inline-flex items-center gap-2 px-4 min-h-[44px] text-[11px] font-black uppercase tracking-widest"><RefreshCw className="w-4 h-4" />Gerar análise</button>
+      {aviso && <p role="status" data-testid="paxmkt-kaizen-aviso" className="paxter-alert paxter-alert-amber concave-3d rounded-lg p-3 text-xs">{aviso}</p>}
+      {itens.map((p) => (
+        <div key={p.id} className="panel-3d-sub rounded-lg p-3 space-y-2" data-testid={`paxmkt-kaizen-${p.id}`}>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm font-bold text-primary break-words">{p.title}</p>
+            <span className="concave-3d rounded-[4px] min-w-[6.5rem] px-2 py-1 text-center text-[9px] font-black uppercase tracking-widest shrink-0" style={{ color: p.status === "aprovada" ? "#2f7d4f" : p.status === "recusada" ? "#9b2c2c" : "#8a6d2f" }}>{p.status === "proposta" ? "Aguardando" : p.status === "aprovada" ? "Aprovada" : "Recusada"}</span>
+          </div>
+          {p.evidence && <p className="text-xs text-muted-foreground">{p.evidence}</p>}
+          <p className="text-xs text-primary">{p.action}</p>
+          {p.status === "proposta" ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex-1 min-w-[10rem] text-[9px] font-black uppercase tracking-widest text-muted-foreground">Motivo (obrigatório para recusar)
+                <input value={motivo[p.id] ?? ""} onChange={(e) => setMotivo({ ...motivo, [p.id]: e.target.value })} maxLength={300} className="field-engraved w-full min-h-[44px] px-2 text-sm normal-case tracking-normal text-primary" /></label>
+              <button type="button" onClick={() => void decidir(p, "aprovada")} disabled={ocupado} data-testid={`paxmkt-aprovar-kaizen-${p.id}`} className="bevel-3d inline-flex items-center gap-1 px-3 min-h-[44px] text-[10px] font-black uppercase tracking-widest"><Check className="w-4 h-4" />Aprovar</button>
+              <button type="button" onClick={() => void decidir(p, "recusada")} disabled={ocupado} data-testid={`paxmkt-recusar-kaizen-${p.id}`} className="bevel-3d px-3 min-h-[44px] text-[10px] font-black uppercase tracking-widest">Recusar</button>
+            </div>
+          ) : p.reason ? <p className="text-[10px] text-muted-foreground">Motivo: {p.reason}</p> : null}
+        </div>))}
+      <p className="text-[10px] text-muted-foreground">{nota}</p>
+    </div>
+  );
+}

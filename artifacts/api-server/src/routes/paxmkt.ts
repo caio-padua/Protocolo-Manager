@@ -6,7 +6,7 @@ import {
 } from "../lib/paxmkt";
 import { assinaturaDaEmpresa, ESTADOS_V1, FONTES, gravarEstado, licencasDaEmpresa, MODULOS_V1, pedirAtivacao, type EstadoV1, type ModuloV1 } from "../lib/paxmkt-v1";
 import {
-  aprovarCriativo, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
+  aprovarCriativo, decidirKaizen, gerarKaizen, proporKaizenManual, propostasKaizen, extratoCredits, lancarCredito, campanhas, criarCriativo, criarNegocio, criativos, exigirModuloAtivo, listarLeads, moverNegocio, negocios, paginasDeCaptura, periodo, serieTrafego, visaoGeral,
 } from "../lib/paxmkt-v11";
 
 const router = Router();
@@ -143,5 +143,19 @@ router.put("/paxmkt/painel/licenca/:modulo", requireCollaborator, paxmktGuard(bd
 });
 // Onda 5 (parte honesta): fontes. Nenhum conector é simulado; sem credencial homologada tudo consta desconectada.
 router.get("/paxmkt/painel/fontes", requireCollaborator, paxmktGuard(bd), (_req, res) => { res.json(FONTES); });
+
+// Onda 6: Kaizen. Ler = qualquer colaborador com licença; gerar/propor = administrador; decidir = administrador.
+router.get("/paxmkt/painel/kaizen", requireCollaborator, paxmktGuard(bd), async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => propostasKaizen(db, emp(req)))); } catch (e) { tratar(res, e); }
+});
+router.post("/paxmkt/painel/kaizen/gerar", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => gerarKaizen(db, emp(req), ator(req)))); } catch (e) { tratar(res, e); }
+});
+router.post("/paxmkt/painel/kaizen", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => proporKaizenManual(db, emp(req), (req.body ?? {}) as Record<string, unknown>, ator(req)))); } catch (e) { tratar(res, e); }
+});
+router.put("/paxmkt/painel/kaizen/:id/decisao", requireCollaborator, paxmktGuard(bd), soAdmin, async (req, res) => {
+  try { res.json(await comEmpresa(pool, emp(req), (db) => decidirKaizen(db, emp(req), String(req.params.id), req.body?.decision, req.body?.reason, ator(req)))); } catch (e) { tratar(res, e); }
+});
 
 export default router;

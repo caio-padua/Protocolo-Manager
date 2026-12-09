@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { ErroPaxmkt, evento } from "./paxmkt";
-import { licencasDaEmpresa, type ModuloV1 } from "./paxmkt-v1";
+import { licencasDaEmpresa, MODULOS_V1, type ModuloV1 } from "./paxmkt-v1";
 
 type Db = Pick<Pool, "query">;
 
@@ -198,4 +198,80 @@ export async function lancarCredito(db: Db, empresaId: number, b: Record<string,
     if ((e as { code?: string }).code === "23505") throw new ErroPaxmkt(409, "Este consumo já foi estornado ou a chave já existe.");
     throw e;
   }
+}
+
+// ---- Kaizen: propostas de melhoria com decisão humana obrigatória ------------------------------------------------
+// Regras determinísticas e explicáveis sobre dados reais (sem IA, sem inventar). "Aprovada" só autoriza: nada é executado em rede externa.
+export const LIMITES_KAIZEN = { semLeadMinReais: 100, cplVezes: 2, minCampanhasComLead: 3, paginaVisitasMin: 100, paginaConversaoMinPct: 2, negocioParadoDias: 7 } as const;
+const semana = (d = new Date()) => { // ISO-like: ano + semana, em UTC, só para dar cadência semanal à chave
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dia = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dia);
+  const ini = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return `${t.getUTCFullYear()}-S${String(Math.ceil(((t.getTime() - ini.getTime()) / 86400000 + 1) / 7)).padStart(2, "0")}`;
+};
+const kzJson = (x: any) => ({ id: String(x.id), module: x.modulo, origin: x.origem, title: x.titulo, evidence: x.evidencia, action: x.acao, status: x.status, reason: x.motivo, decidedAt: x.decidido_em ? new Date(x.decidido_em).toISOString() : null, createdAt: new Date(x.criado_em).toISOString() });
+export async function propostasKaizen(db: Db, empresaId: number) {
+  const r = await db.query(`SELECT * FROM paxmkt_proposta_kaizen WHERE empresa_id=$1 ORDER BY (status='proposta') DESC, id DESC LIMIT 200`, [empresaId]);
+  return { items: r.rows.map(kzJson), executes: false, note: "Aprovar autoriza. Nada é publicado ou alterado em rede externa: não há conector ativo." };
+}
+type Nova = { chave: string; modulo: ModuloV1; origem: "regra" | "manual"; titulo: string; evidencia: string; acao: string };
+async function inserir(db: Db, empresaId: number, n: Nova, ator: number | null): Promise<boolean> {
+  const r = await db.query(
+    `INSERT INTO paxmkt_proposta_kaizen (empresa_id, chave, modulo, origem, titulo, evidencia, acao, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (empresa_id, chave) DO NOTHING RETURNING id`,
+    [empresaId, n.chave, n.modulo, n.origem, n.titulo, n.evidencia, n.acao, ator]);
+  if (r.rowCount) await evento(db, empresaId, "kaizen_proposto", { id: r.rows[0].id, modulo: n.modulo, origem: n.origem }, ator);
+  return !!r.rowCount;
+}
+export async function gerarKaizen(db: Db, empresaId: number, ator: number | null) {
+  const lic = await licencasDaEmpresa(db, empresaId);
+  const sem = semana();
+  const novas: Nova[] = [];
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (lic.traffic === "ativo") {
+    const cs = await campanhas(db, empresaId);
+    for (const c of cs) if (c.leads === 0 && c.investimento >= LIMITES_KAIZEN.semLeadMinReais)
+      novas.push({ chave: `regra:sem-lead:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: `Revisar campanha sem interessados: ${c.name}`, evidencia: `Investimento de ${brl(c.investimento)} e nenhum interessado registrado.`, acao: "Revisar público, anúncio e página antes de manter o investimento." });
+    const cpls = cs.filter((c) => c.leads > 0).map((c) => c.investimento / c.leads).sort((a, b) => a - b);
+    if (cpls.length >= LIMITES_KAIZEN.minCampanhasComLead) {
+      const mediana = cpls[Math.floor(cpls.length / 2)];
+      for (const c of cs) if (c.leads > 0 && c.investimento / c.leads > mediana * LIMITES_KAIZEN.cplVezes)
+        novas.push({ chave: `regra:cpl-alto:${c.id}:${sem}`, modulo: "traffic", origem: "regra", titulo: `Reduzir investimento: ${c.name}`, evidencia: `Custo por interessado de ${brl(c.investimento / c.leads)}, mais de ${LIMITES_KAIZEN.cplVezes} vezes a mediana de ${brl(mediana)}.`, acao: "Reduzir o orçamento desta campanha ou reformular o anúncio." });
+    }
+  }
+  if (lic.lead === "ativo") {
+    for (const p of await paginasDeCaptura(db, empresaId)) if (p.visitas >= LIMITES_KAIZEN.paginaVisitasMin && (p.leads / p.visitas) * 100 < LIMITES_KAIZEN.paginaConversaoMinPct)
+      novas.push({ chave: `regra:pagina-baixa:${p.id}:${sem}`, modulo: "lead", origem: "regra", titulo: `Revisar página de captura: ${p.name}`, evidencia: `${p.visitas} visitas e ${p.leads} interessados (${((p.leads / p.visitas) * 100).toFixed(1).replace(".", ",")}%).`, acao: "Revisar título, formulário e chamada para ação da página." });
+  }
+  if (lic.crm === "ativo") {
+    const r = await db.query(`SELECT COUNT(*)::int AS n FROM paxmkt_negocio WHERE empresa_id=$1 AND estagio='novo' AND criado_em < now() - make_interval(days => $2)`, [empresaId, LIMITES_KAIZEN.negocioParadoDias]);
+    if (r.rows[0].n > 0) novas.push({ chave: `regra:negocios-parados:${sem}`, modulo: "crm", origem: "regra", titulo: "Retomar contato com negócios parados", evidencia: `${r.rows[0].n} negócio(s) em "Novo Lead" há mais de ${LIMITES_KAIZEN.negocioParadoDias} dias.`, acao: "Fazer o primeiro contato ou encerrar os negócios sem retorno." });
+  }
+  let criadas = 0;
+  for (const n of novas) if (await inserir(db, empresaId, n, ator)) criadas++;
+  return { generated: criadas, alreadyExisting: novas.length - criadas };
+}
+export async function proporKaizenManual(db: Db, empresaId: number, b: Record<string, unknown>, ator: number | null) {
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max + 1) : "");
+  const titulo = s(b.title, 200), acao = s(b.action, 500), evidencia = s(b.evidence, 500), chave = s(b.key, 160);
+  if (!MODULOS_V1.includes(b.module as never)) throw new ErroPaxmkt(400, "Módulo inválido.");
+  if (!titulo || titulo.length > 200 || !acao || acao.length > 500 || evidencia.length > 500 || chave.length < 8 || chave.length > 160) throw new ErroPaxmkt(400, "Informe título, ação e chave (8 a 160 caracteres); limites de tamanho excedidos.");
+  const lic = await licencasDaEmpresa(db, empresaId);
+  if (lic[b.module as ModuloV1] !== "ativo") throw new ErroPaxmkt(403, "O módulo não está ativo nesta empresa.");
+  const criou = await inserir(db, empresaId, { chave: `manual:${chave}`, modulo: b.module as ModuloV1, origem: "manual", titulo, evidencia, acao }, ator);
+  return { created: criou };
+}
+export async function decidirKaizen(db: Db, empresaId: number, rawId: string, decisao: unknown, motivo: unknown, ator: number | null) {
+  if (decisao !== "aprovada" && decisao !== "recusada") throw new ErroPaxmkt(400, "Decisão inválida.");
+  const m = typeof motivo === "string" ? motivo.trim() : "";
+  if (m.length > 300) throw new ErroPaxmkt(400, "Motivo até 300 caracteres.");
+  if (decisao === "recusada" && !m) throw new ErroPaxmkt(400, "Informe o motivo da recusa.");
+  const id = idNum(rawId);
+  const atual = await db.query(`SELECT * FROM paxmkt_proposta_kaizen WHERE id=$1 AND empresa_id=$2 FOR UPDATE`, [id, empresaId]);
+  if (!atual.rowCount) throw new ErroPaxmkt(404, "Proposta não encontrada.");
+  if (atual.rows[0].status !== "proposta") throw new ErroPaxmkt(409, "Esta proposta já foi decidida.");
+  const lic = await licencasDaEmpresa(db, empresaId);
+  if (lic[atual.rows[0].modulo as ModuloV1] !== "ativo") throw new ErroPaxmkt(403, "O módulo da proposta não está ativo.");
+  const r = await db.query(`UPDATE paxmkt_proposta_kaizen SET status=$3, motivo=$4, decidido_por=$5, decidido_em=now() WHERE id=$1 AND empresa_id=$2 RETURNING *`, [id, empresaId, decisao, m, ator]);
+  await evento(db, empresaId, "kaizen_decidido", { id, decisao }, ator);
+  return kzJson(r.rows[0]);
 }
