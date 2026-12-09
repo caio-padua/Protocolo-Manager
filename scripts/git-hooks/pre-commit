@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bloqueia arquivos >500 KB no commit (ver docs/PROPOSTA-ENCOLHER-HISTORICO-GIT.md).
+ROOT="$(git rev-parse --show-toplevel)"
+exec node "$ROOT/scripts/check-arquivos-grandes.mjs"

@@ -47,3 +47,15 @@ Tempo estimado: ~30 min de execução + validação.
 
 - [ ] CEO autoriza por escrito a reescrita do histórico (com backup do passo 0)
 - [ ] CEO prefere conviver com os ~980 MB históricos (opção válida: o crescimento já foi estancado)
+
+## Prevenção futura (hook de pre-commit)
+
+Regra: **nenhum arquivo acima de 500 KB entra em commit**, salvo se listado em
+`scripts/arquivos-grandes-permitidos.txt` (um caminho relativo por linha).
+
+- Verificação: `scripts/check-arquivos-grandes.mjs`, chamado por `scripts/git-hooks/pre-commit`.
+- Só olha arquivos adicionados/modificados no commit; arquivos grandes já versionados não bloqueiam.
+- Instalação: `pnpm run hooks:instalar` (copia o hook para `.git/hooks/pre-commit`). Também roda
+  automaticamente no `scripts/post-merge.sh`, para o hook voltar caso `.git/hooks` seja recriado.
+- Ao ser bloqueado: tire o arquivo do commit (`git reset HEAD <arquivo>`), guarde-o no Object Storage
+  ou em `generated-artifacts/` (ignorado), ou — se for indispensável — autorize na lista acima.

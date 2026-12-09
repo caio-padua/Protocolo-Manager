@@ -17,6 +17,7 @@
 #
 set -e
 
+sh scripts/instalar-git-hooks.sh || true
 pnpm install --frozen-lockfile
 
 if [ -z "$DATABASE_URL" ]; then

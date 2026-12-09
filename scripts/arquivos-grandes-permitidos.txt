@@ -1,0 +1,2 @@
+# Arquivos > 500 KB autorizados a entrar em commit (um caminho por linha, relativo a raiz).
+# Sempre prefira Object Storage / generated-artifacts/ (ignorado) a versionar binarios grandes.
