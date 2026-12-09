@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { sendWhatsapp } from "../lib/whatsapp.js";
+import { storeVerificationCode } from "../lib/device-throttle.js";
 
 // ── Mocks pesados do router ────────────────────────────────────────────────
 vi.mock("@workspace/db", () => ({
@@ -75,6 +76,7 @@ const mockVerifyDeviceCode = vi.fn<
 vi.mock("../lib/device-throttle.js", () => ({
   verifyDeviceCode:      (cpf: string, code: string, challengeId: number) =>
     mockVerifyDeviceCode(cpf, code, challengeId),
+  ensureVerificationsTable: vi.fn().mockResolvedValue(undefined),
   storeVerificationCode:   vi.fn().mockResolvedValue({ challengeId: 1 }),
   getOrCreateChallenge:    vi.fn().mockResolvedValue({ challengeId: 1, isNew: false }),
   isDeviceVerified:        vi.fn().mockResolvedValue(false),
@@ -127,8 +129,8 @@ describe("Reenvio de OTP — persistência canônica", () => {
     execute
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // cooldown
-      .mockResolvedValueOnce({ rows: [{ cnt: "0" }] })
-      .mockResolvedValueOnce({ rows: [{ id: 77 }] });
+      .mockResolvedValueOnce({ rows: [{ cnt: "0" }] });
+    vi.mocked(storeVerificationCode).mockResolvedValueOnce({ challengeId: 77 });
     mockVerifyDeviceCode.mockResolvedValue({ ok: true });
     const app = buildApp();
     const sent = await request(app)
@@ -144,7 +146,11 @@ describe("Reenvio de OTP — persistência canônica", () => {
     expect(sent.body).not.toHaveProperty("code");
     const queries = vi.mocked(sql).mock.calls.map(([parts]) =>
       Array.from(parts as TemplateStringsArray).join("?"));
-    expect(queries.some((query) => /INSERT INTO device_contact_verifications/.test(query))).toBe(true);
+    expect(queries.some((query) => /INSERT INTO/.test(query))).toBe(false);
+    expect(storeVerificationCode).toHaveBeenCalledWith(
+      expect.objectContaining({ cpf: VALID_CPF, code, sentVia: "whatsapp" }),
+      expect.anything(),
+    );
     expect(queries.join("\n")).not.toContain("device_verification_codes");
     await request(app)
       .post("/scheduling/verify-device")

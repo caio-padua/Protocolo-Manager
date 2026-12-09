@@ -33,7 +33,7 @@ import { finalizeConciergeBooking } from "../lib/concierge-finalize.js";
 import { getPenalidade, registrarFalha } from "../lib/concierge-penalidade.js";
 import { notifyConciergeBlocked } from "../lib/concierge-block-alert.js";
 import { checkDeviceThrottle, deriveFingerprint, isDeviceVerified } from "../lib/concierge-device-throttle.js";
-import { verifyDeviceCode, getOrCreateChallenge } from "../lib/device-throttle.js";
+import { verifyDeviceCode, getOrCreateChallenge, storeVerificationCode, ensureVerificationsTable } from "../lib/device-throttle.js";
 const router: IRouter = Router();
 
 // Valor padrao do sinal Concierge (R$). Configuravel por pay.conciergeValue.
@@ -1169,6 +1169,9 @@ router.post("/scheduling/send-verification-code", async (req, res): Promise<void
       | { blocked: "cooldown" | "daily" }
       | { blocked: null; code: string; challengeId: number };
 
+    // DDL lazy ANTES da transação (evita deadlock com os SELECTs dentro dela).
+    await ensureVerificationsTable();
+
     const lockKey = `otp:${fingerprint}:${rawCpf}`;
     const txResult = await db.transaction(async (tx): Promise<SendResult> => {
       // Lock exclusivo liberado automaticamente ao fim da transação.
@@ -1205,16 +1208,11 @@ router.post("/scheduling/send-verification-code", async (req, res): Promise<void
       // Gera código de 6 dígitos com entropia criptográfica (nunca Math.random).
       const code = String(randomInt(100000, 1000000));
 
-      // Insere novo desafio em device_contact_verifications (tabela canônica).
-      const inserted = await tx.execute<{ id: number }>(sql`
-        INSERT INTO device_contact_verifications
-          (cpf, device_fingerprint, code, expires_at, phone, sent_via)
-        VALUES
-          (${rawCpf}, ${fingerprint}, ${code},
-           NOW() + INTERVAL '10 minutes', ${phone}, 'whatsapp')
-        RETURNING id
-      `);
-      const challengeId = ((inserted.rows ?? inserted) as { id: number }[])[0]?.id ?? 0;
+      // Persiste via lib compartilhada, na mesma transação (lock mantido).
+      const { challengeId } = await storeVerificationCode(
+        { cpf: rawCpf, code, deviceFingerprint: fingerprint, phone, sentVia: "whatsapp" },
+        tx,
+      );
 
       return { blocked: null, code, challengeId };
     });

@@ -63,7 +63,7 @@ async function ensureVerifiedSessionsTable(): Promise<void> {
   return _verifiedSessionsReady;
 }
 
-async function ensureVerificationsTable(): Promise<void> {
+export async function ensureVerificationsTable(): Promise<void> {
   if (!_verificationsReady) {
     _verificationsReady = db
       .execute(sql`
@@ -214,6 +214,9 @@ export interface StoreVerificationCodeOpts {
   ttlMinutes?: number;
 }
 
+/** Executor de SQL (db ou tx) — permite inserir dentro de uma transação já com lock. */
+type SqlExecutor = Pick<typeof db, "execute">;
+
 /**
  * Persiste um código OTP recém-enviado ao canal do paciente.
  * Retorna o challengeId (PK do registro) para que o frontend possa enviá-lo
@@ -224,15 +227,19 @@ export interface StoreVerificationCodeOpts {
  */
 export async function storeVerificationCode(
   opts: StoreVerificationCodeOpts,
+  executor: SqlExecutor = db,
 ): Promise<{ challengeId: number }> {
-  await ensureVerificationsTable();
+  // Com executor de transação, o DDL NÃO pode rodar aqui (outra conexão do pool
+  // esperaria ACCESS EXCLUSIVE contra locks da tx = deadlock). O chamador deve
+  // chamar ensureVerificationsTable() antes de abrir a transação.
+  if (executor === db) await ensureVerificationsTable();
   const cpf = opts.cpf.replace(/\D/g, "");
   if (cpf.length < 11) throw new Error("CPF inválido para armazenar código OTP");
 
   const ttl = opts.ttlMinutes ?? 10;
   const expiresAt = new Date(Date.now() + ttl * 60 * 1000);
 
-  const result = await db.execute<{ id: number }>(sql`
+  const result = await executor.execute<{ id: number }>(sql`
     INSERT INTO device_contact_verifications
       (cpf, device_fingerprint, code, sent_via, phone, expires_at)
     VALUES (
