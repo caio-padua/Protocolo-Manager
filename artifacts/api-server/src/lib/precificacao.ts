@@ -119,7 +119,9 @@ async function registrar(db: Consulta, e: number, variante: number, alvo: "matri
  */
 async function publicarLinha(db: Consulta, empresaId: number, linha: LinhaMatriz, f: Formacao, origem: "auto" | "aplicar_agora" | "congelamento", ator: Ator): Promise<boolean> {
   const venda = Math.round(f.venda);
-  const atual = await db.query(`SELECT preco_centavos FROM preco_publicado WHERE empresa_id=$1 AND variante_id=$2`, [empresaId, linha.varianteId]);
+  const atual = await db.query(`SELECT preco_centavos, origem FROM preco_publicado WHERE empresa_id=$1 AND variante_id=$2`, [empresaId, linha.varianteId]);
+  // Preço-padrão fixo por aplicação (decisão comercial) nunca é recalculado pela matriz de custo.
+  if (atual.rows[0]?.origem === "padrao_comercial") return false;
   const antes: number | null = atual.rows[0]?.preco_centavos ?? null;
   if (antes === venda) return false;
   await db.query(

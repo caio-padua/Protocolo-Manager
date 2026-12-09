@@ -7,6 +7,7 @@ import { montarMatrizCompleta } from "../lib/matriz-completa";
 import { aplicarAgora, CATEGORIAS, ErroPrecificacao, salvarConfiguracao, validarConfiguracao, type Categoria } from "../lib/precificacao";
 import { gravarOferta, validarOferta } from "../lib/oferta-apresentacao";
 import { cadastrarBlend, ErroBlend, validarBlend } from "../lib/blend-cadastro";
+import { ErroPrecoPadrao, precoFixoNaTransacao } from "../lib/preco-padrao-aplicacao";
 import { liberarReservaProtocolo, saldosPorSubstancia } from "../lib/estoque-reserva";
 import multer from "multer";
 import { aplicarLista, lerPlanilha, montarPrevia, validarLinha, type Decisao } from "../lib/importar-lista-fornecedor";
@@ -24,7 +25,7 @@ async function estrutura(_req: Request, res: Response, next: NextFunction): Prom
 }
 
 function tratar(res: Response, e: unknown): void {
-  if (e instanceof ErroPrecificacao || e instanceof ErroBlend) { res.status(e.status).json({ error: e.message }); return; }
+  if (e instanceof ErroPrecificacao || e instanceof ErroBlend || e instanceof ErroPrecoPadrao) { res.status(e.status).json({ error: e.message }); return; }
   throw e;
 }
 
@@ -110,6 +111,18 @@ router.put("/precificacao", requireCollaborator, acesso, estrutura, async (req, 
   try {
     const cfg = validarConfiguracao(req.body);
     const r = await salvarConfiguracao(pool, req.tenantContext.empresaId, req.tenantContext.professionalId ?? null, cfg);
+    res.json({ ok: true, ...r });
+  } catch (e) { tratar(res, e); }
+});
+
+// Preço FIXO de venda por aplicação de uma apresentação da PRÓPRIA clínica (a clínica vem da sessão, nunca do corpo).
+// Não escreve em substances.price_per_unit nem em budget_catalog.
+router.put("/precificacao/preco-fixo/:varianteId", requireCollaborator, acesso, estrutura, async (req, res) => {
+  try {
+    const varianteId = Number(req.params.varianteId);
+    if (!Number.isSafeInteger(varianteId) || varianteId < 1) throw new ErroPrecoPadrao(400, "Apresentação inválida.");
+    const preco = (req.body as { precoCentavos?: unknown })?.precoCentavos;
+    const r = await precoFixoNaTransacao(pool, req.tenantContext.empresaId, varianteId, preco as number, req.tenantContext.professionalId ?? null);
     res.json({ ok: true, ...r });
   } catch (e) { tratar(res, e); }
 });
