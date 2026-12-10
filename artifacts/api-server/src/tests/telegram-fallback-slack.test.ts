@@ -294,6 +294,14 @@ describe("postTelegramReport — retry + fallback Slack após 3 falhas", () => {
 
     // O erro do Slack deve aparecer no contexto do log
     expect(ctx.err).toContain("ECONNREFUSED");
+
+    // Registro persistente (canal='nenhum') com detalhe do erro do Slack
+    const { db } = await import("@workspace/db");
+    const execCalls = (db.execute as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    const serial = execCalls.map((c) => JSON.stringify(c[0])).join("\n");
+    expect(serial).toContain("nenhum");
+    expect(serial).toContain("dupla_falha");
+    expect(serial).toContain("ECONNREFUSED");
   });
 
   // ── 6. Dupla falha: Slack responde ok: false (falha na API, não na rede) ───

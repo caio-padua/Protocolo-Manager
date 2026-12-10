@@ -1088,6 +1088,19 @@ export async function postTelegramReport(
           { err: (slackErr as Error).message, telegramFailed: true },
           "slack-reporter: dupla falha — Telegram offline E aviso no Slack também falhou",
         );
+        // Registro persistente visível ao CEO no painel de histórico (canal='nenhum')
+        await salvarHistorico(
+          report,
+          "nenhum",
+          false,
+          JSON.stringify({
+            tipo: "dupla_falha",
+            telegram: ultimoErro,
+            slack: (slackErr as Error).message,
+            chatId,
+            slackChannelId: fallbackSlackChannelId,
+          }),
+        );
       }
     }
 
