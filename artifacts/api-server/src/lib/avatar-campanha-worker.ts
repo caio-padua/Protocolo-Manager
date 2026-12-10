@@ -427,15 +427,10 @@ async function recalcularCampanha(campanhaId: string): Promise<void> {
       logger.warn({ err: e?.message }, "[campanha-worker] falha ao enviar alerta Slack de erros"),
     );
   } else {
-    // Campanha concluiu com 100% de sucesso — notificar somente se o toggle estiver ativo.
-    // Controlado por PADAXOR_ALERTA_CAMPANHA_SUCESSO (padrão = true).
-    // Para suprimir, defina PADAXOR_ALERTA_CAMPANHA_SUCESSO=false.
-    const alertaSucessoAtivo = process.env.PADAXOR_ALERTA_CAMPANHA_SUCESSO !== "false";
-    if (alertaSucessoAtivo) {
-      void notificarCampanhaSucesso(campanhaId, canal, total, enviados, concluidoAt).catch((e: any) =>
-        logger.warn({ err: e?.message }, "[campanha-worker] falha ao enviar alerta Slack de sucesso"),
-      );
-    }
+    // Campanha concluiu com 100% de sucesso — o notifier aplica o toggle.
+    void notificarCampanhaSucesso(campanhaId, canal, total, enviados, concluidoAt).catch((e: any) =>
+      logger.warn({ err: e?.message }, "[campanha-worker] falha ao enviar alerta Slack de sucesso"),
+    );
   }
 }
 
@@ -474,18 +469,33 @@ async function notificarCampanhaComErros(
  * Controlado por PADAXOR_ALERTA_CAMPANHA_SUCESSO (padrão = true).
  * Para suprimir: definir PADAXOR_ALERTA_CAMPANHA_SUCESSO=false.
  */
-async function notificarCampanhaSucesso(
+export interface CampanhaSucessoAlertaDeps {
+  postAlert: (channelId: string, text: string) => Promise<void>;
+  formatarBrt: (date: Date) => string;
+  log: (message: string, meta?: Record<string, unknown>) => void;
+}
+
+const prodCampanhaSucessoAlertaDeps: CampanhaSucessoAlertaDeps = {
+  postAlert: postSlackAlert,
+  formatarBrt: brtDateTime,
+  log: (message, meta) => logger.info(meta ?? {}, message),
+};
+
+export async function notificarCampanhaSucesso(
   campanhaId: string,
   canal: string,
   total: number,
   enviados: number,
   concluidoAt: Date,
+  deps: CampanhaSucessoAlertaDeps = prodCampanhaSucessoAlertaDeps,
 ): Promise<void> {
+  if (process.env.PADAXOR_ALERTA_CAMPANHA_SUCESSO === "false") return;
+
   const channelId = process.env.PADAXOR_SLACK_CHANNEL_ID ?? "C0BLW5S7GQL";
 
   // Formatar o timestamp de conclusão em BRT usando o helper centralizado
   // (America/Sao_Paulo, retorna "DD/MM/AAAA HH:MM")
-  const concluidoFmt = brtDateTime(concluidoAt);
+  const concluidoFmt = deps.formatarBrt(concluidoAt);
 
   const texto =
     `:white_check_mark: *Campanha Avatar concluída com sucesso*\n` +
@@ -493,8 +503,8 @@ async function notificarCampanhaSucesso(
     `*Total enviados:* ${enviados} de ${total}  ·  *Taxa de sucesso:* 100%\n` +
     `*Horário de conclusão:* ${concluidoFmt} (BRT)`;
 
-  await postSlackAlert(channelId, texto);
-  logger.info({ campanhaId, enviados }, "[campanha-worker] alerta Slack de campanha com sucesso enviado");
+  await deps.postAlert(channelId, texto);
+  deps.log("[campanha-worker] alerta Slack de campanha com sucesso enviado", { campanhaId, enviados });
 }
 export async function processarFilaCampanha(): Promise<{
   processadas:      number;

@@ -22,12 +22,15 @@
  * sem Slack real e com controle total do relógio via deps.nowMs.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   dispararAlertaSeCampanhaRecemConcluida,
+  notificarCampanhaSucesso,
   type CampanhaAlertaDeps,
   type CampanhaAlertaFalha,
+  type CampanhaSucessoAlertaDeps,
 } from "../lib/avatar-campanha-worker";
+import { brtDateTime } from "../lib/brt";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -36,6 +39,7 @@ import {
 const CAMPANHA_ID = "camp-abc-123";
 const CANAL       = "VOICE";
 const AGORA_MS    = 1_000_000_000_000; // timestamp fixo
+afterEach(() => vi.unstubAllEnvs());
 
 /** Monta um row de "campanha recém-concluída com erros". */
 function rowConcluida(overrides: Partial<{
@@ -68,6 +72,45 @@ function makeDeps(falhas: CampanhaAlertaFalha[] = []): CampanhaAlertaDeps {
   };
 }
 
+function makeSuccessDeps(): CampanhaSucessoAlertaDeps {
+  return {
+    postAlert: vi.fn().mockResolvedValue(undefined),
+    formatarBrt: brtDateTime,
+    log: vi.fn(),
+  };
+}
+
+describe("notificarCampanhaSucesso", () => {
+  const concluidoAt = new Date("2026-12-10T20:00:00.000Z");
+
+  it("envia uma mensagem de sucesso ao canal configurado com os dados e horário BRT", async () => {
+    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "true");
+    vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", "C-SANDBOX-TEST");
+    const deps = makeSuccessDeps();
+
+    await notificarCampanhaSucesso("camp-sandbox-505", "VOICE", 1, 1, concluidoAt, deps);
+
+    expect(deps.postAlert).toHaveBeenCalledOnce();
+    const [channel, text] = vi.mocked(deps.postAlert).mock.calls[0];
+    expect(channel).toBe("C-SANDBOX-TEST");
+    expect(text).toContain(":white_check_mark:");
+    expect(text).toContain("camp-sandbox-505");
+    expect(text).toContain("VOICE");
+    expect(text).toContain("1 de 1");
+    expect(text).toContain("10/12/2026 17:00 (BRT)");
+  });
+
+  it("não envia mensagem quando PADAXOR_ALERTA_CAMPANHA_SUCESSO=false", async () => {
+    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "false");
+    const deps = makeSuccessDeps();
+
+    await notificarCampanhaSucesso("camp-sandbox-disabled-505", "VIDEO", 1, 1, concluidoAt, deps);
+
+    expect(deps.postAlert).not.toHaveBeenCalled();
+    expect(deps.log).not.toHaveBeenCalled();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Bloco 1 — disparo na conclusão com erros (tick de fechamento)
 // ---------------------------------------------------------------------------
@@ -91,6 +134,12 @@ describe("dispararAlertaSeCampanhaRecemConcluida — conclusão com erros parcia
     await dispararAlertaSeCampanhaRecemConcluida(CAMPANHA_ID, rowConcluida(), deps);
     const text: string = (deps.postAlert as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(text).toContain(CAMPANHA_ID);
+  });
+
+  it("mantém o ícone de aviso no alerta de campanha com erros", async () => {
+    await dispararAlertaSeCampanhaRecemConcluida(CAMPANHA_ID, rowConcluida(), deps);
+    const text: string = (deps.postAlert as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(text).toContain(":warning:");
   });
 
   it("a mensagem contém o canal", async () => {

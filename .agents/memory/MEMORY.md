@@ -67,7 +67,7 @@
 - [Postgres upper() não remove acento](postgres-upper-nao-remove-acento.md) — match por nome entre rotas gêmeas exige normalização igual dos 2 lados (removeDiacritics em JS); upper() cru vs valor sem
 - [Governança por camada de tela](governanca-camada-de-tela.md) — matriz Ferramenta×Papel obedecida no front; item read-only NÃO entra no filtro de menu; rota legada fora do gate = brecha.
 - [Halo neon sem apagar relevo 3D](neon-halo-pseudoelemento.md) — box-shadow não é aditivo: brilho animado vai em ::after, nunca no elemento com bevel/btn-3d (Padrão 21).
-- [Telegram — índice de decisões](indice-telegram.md) — arquitetura, bot, chat, agendamento e lembretes.
+- [Telegram: índice, dedupe e outbox](indice-telegram.md) · [dedupe](telegram-dedupe-update-id.md) · [claim/outbox](telegram-webhook-claim-outbox.md) — arquitetura, bot e dedupe por (chat, update).
 - Auditoria walking-dead: rotas x menu — páginas registradas em App.tsx podem existir sem entrada no menu; auditar periodicamente cruzando arquivos em pages/ vs rotas vs sidebar.
 - [Lembrete de fórmula manipulada](lembrete-formula-manipulada.md) — nome canônico=TITL; parser+semAcento na lib @workspace/posologia; posologiaManual sobrevive a re-sync; 9 períodos JE..CE.
 - [Grade de horarios fabricados (slice de pool)](grade-horarios-fabricados.md) — pool que alimenta slice(0,2) e slice(0,3) precisa ter >=3 itens; fluxo Dr.Caio = horarios fabricados intencionais.
@@ -150,7 +150,6 @@
 - [Agenda — tela da consulta avulsa](agenda-consulta-avulsa-tela.md) — período do motor, resultado incerto nunca repete, campos separados; armadilhas do e2e (viewport, CDP) e do codegen (barrel api-zo
 - [Encaixe rápido interno (Quick Book)](agenda-encaixe-interno.md) — canal decidido no servidor (rota+Governança), antecedência em minutos no app_settings, mesma decisão no seletor e na confirmação, s
 - [Agenda — barra congelada e cartão rápido](agenda-barra-congelada.md) — sticky precisa de top negativo = padding do Layout; sem scroll-snap na faixa; e2e do filtro clica o + antes; goto lento no dev
-- **Telegram — webhook** — [dedupe por update_id](telegram-dedupe-update-id.md) · [claim, outbox, config única](telegram-webhook-claim-outbox.md) — chave (chat,update); gravar antes de repassar.
 - [Testes de auth x tenantContext](telegram-testes-mocks-tenantcontext.md) — falhas vieram de mocks defasados; nunca afrouxar a auth para passar teste.
 - [Avaliações corporais do Cockpit](avaliacoes-corporais-cockpit.md) — catálogo único; campos vazios; limites e cautelas da referência de índice de massa corporal.
 - [Avatar corporal híbrido](avatar-corporal-hibrido.md) — modelo único, quatro vistas, representação aproximada; licença e viabilidade primeiro.
