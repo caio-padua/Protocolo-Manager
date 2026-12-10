@@ -46,3 +46,10 @@ Reorganizar o seletor visual exclusivo do CEO para localizar clínicas e perfis 
 - Não tratar categoria/especialidade da empresa como profissão ou habilitação do profissional.
 - Não expor nomes de profissionais, documentos, dados fiscais ou informações clínicas neste seletor.
 - Não publicar em produção nem sincronizar com GitHub.
+
+## Revisão de desenho — vitrine em organograma (10/12/2026, pedido do Dr. Caio)
+
+1. Os quatro painéis paralelos foram substituídos por uma subtela interna (vitrine) com fundo côncavo simples, dentro do mesmo diálogo.
+2. A vitrine é um organograma horizontal: categorias em linha; um clique abre embaixo, ligado por uma chave lateral, as especialidades e depois as clínicas; novo clique fecha.
+3. Passar o mouse levanta o retângulo; o selecionado fica com contorno. No celular as linhas quebram em vez de rolar de lado.
+4. O Perfil visual continua como segunda subtela, independente da clínica de referência. Regras de segurança e de referência apenas visual permanecem inalteradas.

@@ -16,6 +16,7 @@ import {
   normalizarBuscaVisao,
   type ClinicaVisao,
 } from "@/lib/visoes-plataforma";
+import { VitrineVisoes } from "./VitrineVisoes";
 import { HOMOLOGACAO_PERMISSOES, PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
 type Props = { perfilId: string; compacto: boolean; sessaoKey: number };
@@ -203,149 +204,50 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
           {erro && (
             <div role="alert" className="panel-3d-sub space-y-2 p-3 text-sm">
               <p>{erro}</p>
-              <button type="button" className="btn-3d-soft min-h-10 px-3 text-sm" onClick={() => setAberto(false)}>Fechar</button>
+              <div className="flex gap-2">
+              <button type="button" className={`${focoVisivel} btn-3d-soft min-h-10 px-3 text-sm`} onClick={() => setAberto(false)}>Fechar</button>
               <button
                 type="button"
-                className="btn-3d min-h-10 px-3 text-sm"
+                className={`${focoVisivel} btn-3d min-h-10 px-3 text-sm`}
                 onClick={() => { setErro(null); setTentativas((n) => n + 1); }}
               >
                 Tentar novamente
               </button>
+              </div>
             </div>
           )}
 
           {!carregando && !erro && (
-            <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[0.9fr_1.1fr_1.45fr_1.55fr]">
-              <section className="panel-3d-sub min-w-0 space-y-2 p-2.5" aria-labelledby="visoes-categorias">
-                <h2 id="visoes-categorias" className="bevel-3d px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Categorias</h2>
-                <div className="max-h-40 space-y-2 overflow-y-auto xl:max-h-[19rem]">
-                  <button
-                    type="button"
-                    aria-pressed={categoriaSlug === null}
-                    onClick={() => { setCategoriaSlug(null); setEspecialidadeKey(null); }}
-                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === null ? "concave-3d border border-accent" : "bevel-3d"}`}
-                  >
-                    Todas as categorias
-                  </button>
-                  {categoriasVisiveis.map((categoria) => (
-                    <button
-                      key={categoria.slug}
-                      type="button"
-                      aria-pressed={categoriaSlug === categoria.slug}
-                      onClick={() => { setCategoriaSlug(categoria.slug); setEspecialidadeKey(null); }}
-                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === categoria.slug ? "concave-3d border border-accent" : "bevel-3d"}`}
-                    >
-                      {categoria.nome}
-                    </button>
-                  ))}
-                  {categoriasVisiveis.length === 0 && (
-                    <p className="px-2 py-1 text-xs text-muted-foreground">
-                      {categorias.length === 0 ? "Nenhuma categoria cadastrada." : "Nenhuma categoria corresponde à busca."}
-                    </p>
-                  )}
-                </div>
-              </section>
+            <div className="grid min-w-0 grid-cols-1 gap-3">
+              <VitrineVisoes
+                categorias={categoriasVisiveis}
+                categoriaSlug={categoriaSlug}
+                onCategoria={(slug) => { setCategoriaSlug(slug); setEspecialidadeKey(null); }}
+                especialidades={especialidadesVisiveis}
+                especialidadeKey={especialidadeKey}
+                onEspecialidade={(slugCategoria, key) => { setCategoriaSlug(slugCategoria); setEspecialidadeKey(key); }}
+                clinicasAtivas={clinicasAtivas}
+                clinicasInativas={clinicasInativas}
+                clinicaFocoId={clinicaFocoId}
+                onClinica={setClinicaFocoId}
+                mostrarClinicas={categoriaSlug !== null || busca.trim() !== ""}
+                totalCategoriasCadastradas={categorias.length}
+                totalClinicasCadastradas={clinicas.length}
+              />
 
-              <section className="panel-3d-sub min-w-0 space-y-2 p-2.5" aria-labelledby="visoes-especialidades">
-                <h2 id="visoes-especialidades" className="bevel-3d px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Especialidades</h2>
-                <div className="max-h-40 space-y-2 overflow-y-auto xl:max-h-[19rem]">
-                  <button
-                    type="button"
-                    aria-pressed={especialidadeKey === null}
-                    onClick={() => setEspecialidadeKey(null)}
-                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === null ? "concave-3d border border-accent" : "bevel-3d"}`}
-                  >
-                    Todas as especialidades
-                  </button>
-                  {especialidadesVisiveis.map((especialidade) => {
-                    const key = `${especialidade.categoriaSlug}:${especialidade.slug}`;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={especialidadeKey === key}
-                        onClick={() => { setCategoriaSlug(especialidade.categoriaSlug); setEspecialidadeKey(key); }}
-                        className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === key ? "concave-3d border border-accent" : "bevel-3d"}`}
-                      >
-                        <span className="block truncate">{especialidade.nome}</span>
-                        <span className="block truncate text-[10px] opacity-70">{especialidade.categoriaNome}</span>
-                      </button>
-                    );
-                  })}
-                  {especialidadesVisiveis.length === 0 && (
-                    <p className="px-2 py-1 text-xs text-muted-foreground">
-                      {especialidades.length === 0 ? "Nenhuma especialidade cadastrada." : "Nenhuma especialidade corresponde à busca."}
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              <section className="panel-3d-sub min-w-0 space-y-2 p-2.5" aria-labelledby="visoes-clinicas">
-                <h2 id="visoes-clinicas" className="bevel-3d px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Clínicas de referência</h2>
-                <div className="max-h-56 space-y-2 overflow-y-auto xl:max-h-[19rem]">
-                  <button
-                    type="button"
-                    aria-pressed={clinicaFocoId === null}
-                    onClick={() => setClinicaFocoId(null)}
-                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${clinicaFocoId === null ? "concave-3d border border-accent" : "bevel-3d"}`}
-                    data-testid="clinica-foco-todas"
-                  >
-                    Todas as clínicas
-                  </button>
-                  {clinicasAtivas.map((clinica) => (
-                    <button
-                      key={clinica.id}
-                      type="button"
-                      aria-pressed={clinicaFocoId === clinica.id}
-                      onClick={() => setClinicaFocoId(clinica.id)}
-                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent" : "bevel-3d"}`}
-                      data-testid={`clinica-foco-${clinica.id}`}
-                    >
-                      <span className="block truncate">{clinica.nome}</span>
-                      <span className="block truncate text-[10px] opacity-70">
-                        Ativa · {clinica.categorias.map((categoria) => categoria.nome).join(", ") || "Sem classificação"}
-                      </span>
-                    </button>
-                  ))}
-                  {clinicasInativas.length > 0 && (
-                    <h3 className="px-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Inativas · consulta</h3>
-                  )}
-                  {clinicasInativas.map((clinica) => (
-                    <button
-                      key={clinica.id}
-                      type="button"
-                      aria-pressed={clinicaFocoId === clinica.id}
-                      onClick={() => setClinicaFocoId(clinica.id)}
-                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent" : "bevel-3d text-muted-foreground"}`}
-                      data-testid={`clinica-foco-${clinica.id}`}
-                    >
-                      <span className="block truncate">{clinica.nome}</span>
-                      <span className="block truncate text-[10px]">
-                        Inativa · {clinica.status} · consulta somente
-                      </span>
-                    </button>
-                  ))}
-                  {clinicasAtivas.length === 0 && clinicasInativas.length === 0 && (
-                    <p className="px-2 py-1 text-xs text-muted-foreground">
-                      {clinicas.length === 0 ? "Nenhuma clínica disponível para esta conta." : "Nenhuma clínica corresponde aos filtros."}
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              <section className="panel-3d-sub min-w-0 space-y-2 p-2.5" aria-labelledby="visoes-perfis">
-                <h2 id="visoes-perfis" className="bevel-3d px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Perfil visual</h2>
-                <p className="px-1 text-[10px] leading-snug text-muted-foreground">
+              <section className="concave-3d min-w-0 space-y-2 p-3" aria-labelledby="visoes-perfis">
+                <h2 id="visoes-perfis" className="bevel-3d inline-flex px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Perfil visual</h2>
+                <p className="text-[11px] leading-snug text-muted-foreground">
                   A simulação altera apenas a apresentação do menu; o servidor mantém as permissões reais.
                 </p>
-                <div className="max-h-48 space-y-2 overflow-y-auto xl:max-h-[16rem]">
+                <div className="flex flex-wrap gap-2">
                   {perfisVisiveis.map((perfil) => (
                     <button
                       key={perfil.id}
                       type="button"
                       aria-pressed={perfilId === perfil.id}
                       onClick={() => trocarPerfil(perfil.id)}
-                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${perfilId === perfil.id ? "concave-3d border border-accent" : "bevel-3d"}`}
+                      className={`${focoVisivel} visoes-opcao min-h-10 px-3 py-1.5 text-left text-xs transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${perfilId === perfil.id ? "concave-3d ring-2 ring-accent" : "bevel-3d"}`}
                       data-testid={`perfil-visual-${perfil.id}`}
                     >
                       {perfil.rotulo}

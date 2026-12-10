@@ -129,22 +129,25 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await acionador.click();
   await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
-  const secoesDesktop = await Promise.all(
-    ["Categorias", "Especialidades", "Clínicas de referência", "Perfil visual"].map((nome) =>
-      page.getByRole("heading", { name: nome }).evaluate((element) => {
-        const caixa = element.getBoundingClientRect();
-        return { x: caixa.x, y: caixa.y };
-      }),
-    ),
-  );
-  expect(secoesDesktop[0].x).toBeLessThan(secoesDesktop[1].x);
-  expect(secoesDesktop[1].x).toBeLessThan(secoesDesktop[2].x);
-  expect(secoesDesktop[2].x).toBeLessThan(secoesDesktop[3].x);
-  expect(Math.max(...secoesDesktop.map((secao) => secao.y)) - Math.min(...secoesDesktop.map((secao) => secao.y))).toBeLessThan(4);
+  const vitrine = page.getByTestId("vitrine-visoes");
+  await expect(vitrine).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Perfil visual" })).toBeVisible();
+  await expect(page.getByTestId("clinica-foco-99001")).toHaveCount(0);
   const categoriaTeclado = page.getByRole("button", { name: "Medicina (teste visual)", exact: true });
   await categoriaTeclado.focus();
   await page.keyboard.press("Enter");
   await expect(categoriaTeclado).toHaveAttribute("aria-pressed", "true");
+  // Linha de categorias é horizontal no notebook e a de especialidades abre por baixo.
+  const especialidade = page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true });
+  await expect(especialidade).toBeVisible();
+  const caixaCategoria = await categoriaTeclado.boundingBox();
+  const caixaEspecialidade = await especialidade.boundingBox();
+  expect(caixaEspecialidade!.y).toBeGreaterThan(caixaCategoria!.y);
+  // Passar o mouse levanta o retângulo.
+  const antes = (await especialidade.boundingBox())!.y;
+  await especialidade.hover();
+  await page.waitForTimeout(300);
+  expect((await especialidade.boundingBox())!.y).toBeLessThan(antes);
   await page.getByTestId("clinica-foco-99001").focus();
   await page.keyboard.press("Space");
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
@@ -163,24 +166,34 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   const acionadorCelular = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
   await acionadorCelular.click();
   await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
-  const secoesCelular = await Promise.all(
-    ["Categorias", "Especialidades", "Clínicas de referência", "Perfil visual"].map((nome) =>
-      page.getByRole("heading", { name: nome }).evaluate((element) => {
-        const caixa = element.getBoundingClientRect();
-        return { x: caixa.x, y: caixa.y };
-      }),
-    ),
-  );
-  for (let indice = 0; indice < secoesCelular.length - 1; indice += 1) {
-    expect(Math.abs(secoesCelular[indice].x - secoesCelular[indice + 1].x)).toBeLessThan(8);
-    expect(secoesCelular[indice].y).toBeLessThan(secoesCelular[indice + 1].y);
-  }
+  await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
   const alvoToque = await page.getByTestId("clinica-foco-99001").boundingBox();
   expect(alvoToque?.height).toBeGreaterThanOrEqual(40);
   expect(await page.getByRole("dialog").evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-sintetico.png" });
   await page.getByRole("dialog").evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-perfis-sintetico.png" });
+});
+
+test("Visões da Plataforma marca clínica inativa como consulta e não persiste a escolha", async ({ page }) => {
+  await configurarRespostasVisuais(page);
+  const cabecalhos: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/api/")) cabecalhos.push(JSON.stringify(req.headers()) + req.url());
+  });
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await page.getByTestId("clinica-foco-99002").click();
+  await expect(page.getByTestId("aviso-referencia-clinica")).toContainText("Clínica inativa: consulta visual somente");
+  await page.getByTestId("clinica-foco-99002").click();
+  await expect(page.getByTestId("aviso-referencia-clinica")).not.toContainText("Clínica inativa");
+  await page.getByTestId("clinica-foco-99001").click();
+  const armazenado = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+  expect(armazenado).not.toContain("99001");
+  expect(cabecalhos.filter((c) => /x-empresa-id|empresaId=99001/i.test(c))).toHaveLength(0);
 });
 
 test("Visões da Plataforma permite nova tentativa após falha temporária", async ({ page }) => {
@@ -190,6 +203,7 @@ test("Visões da Plataforma permite nova tentativa após falha temporária", asy
   await expect(page.getByRole("alert")).toContainText("503");
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
   await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
   expect(chamadas.listaClinicas).toBe(2);
 });
@@ -200,6 +214,7 @@ test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", a
   const acionador = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
   await acionador.click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
   await page.getByTestId("clinica-foco-99001").click();
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => {
