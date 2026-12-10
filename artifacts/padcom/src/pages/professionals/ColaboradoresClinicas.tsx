@@ -1,8 +1,8 @@
 // Colaboradores × Clínicas: faixa de filtros recolhível + a lista principal agrupada por clínica e categoria.
 // O escopo (quais clínicas e pessoas) vem do servidor, pela sessão; o filtro só esconde linhas já autorizadas.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, Filter, Search, Users } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Building2, ChevronDown, Filter, Users, X } from "lucide-react";
+import { PaxterClientSelector, type PaxterClientOption } from "@/components/PaxterClientSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getCollabToken } from "@/lib/collab-auth";
 
@@ -50,6 +50,8 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   // Painéis e subpainéis que o usuário abriu/fechou à mão; o resto segue o padrão.
+  const [selecionado, setSelecionado] = useState<number | null>(null);
+  const [versaoBusca, setVersaoBusca] = useState(0);
   const [clinicasAbertas, setClinicasAbertas] = useState<Record<number, boolean>>({});
   const [subFechados, setSubFechados] = useState<Record<string, boolean>>({});
 
@@ -92,9 +94,10 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
     const ativo = p.active !== false;
     if (filtros.situacao === "ativos" && !ativo) return false;
     if (filtros.situacao === "inativos" && ativo) return false;
+    if (selecionado !== null) return p.id === selecionado;
     if (!termo) return true;
     return semAcento([p.name, p.role, p.areaName, p.specialtyName].filter((v): v is string => typeof v === "string" && v !== "").join(" ")).includes(termo);
-  }, [filtros.situacao, termo]);
+  }, [filtros.situacao, termo, selecionado]);
 
   const clinicasVisiveis = useMemo(() => {
     if (!dados) return [];
@@ -104,14 +107,42 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
   }, [dados, clinicaEscolhida, passa]);
 
   const filtrando = filtros.situacao !== "todos" || termo !== "";
+  const buscando = termo !== "" || selecionado !== null;
+  // Opções do seletor: pessoas únicas das clínicas autorizadas/escolhidas, com as clínicas onde aparecem.
+  const opcoesBusca = useMemo<PaxterClientOption[]>(() => {
+    const mapa = new Map<number, { p: P; clinicas: string[] }>();
+    for (const c of dados?.clinicas ?? []) {
+      if (clinicaEscolhida !== TODAS && String(c.id) !== clinicaEscolhida) continue;
+      for (const p of c.profissionais) {
+        if (filtros.situacao === "ativos" && p.active === false) continue;
+        if (filtros.situacao === "inativos" && p.active !== false) continue;
+        const e = mapa.get(p.id) ?? { p, clinicas: [] };
+        e.clinicas.push(c.nome);
+        mapa.set(p.id, e);
+      }
+    }
+    return [...mapa.values()].map(({ p, clinicas }) => ({
+      id: p.id,
+      name: String(p.name ?? ""),
+      detail: [typeof p.role === "string" ? p.role : null, typeof p.specialtyName === "string" ? p.specialtyName : null, clinicas.join(" · ")].filter(Boolean).join(" · "),
+    }));
+  }, [dados, clinicaEscolhida, filtros.situacao]);
+  const nomeSelecionado = opcoesBusca.find((o) => o.id === selecionado)?.name ?? null;
+  const encontrados = useMemo(() => {
+    const ids = new Set<number>();
+    let clinicasComResultado = 0;
+    for (const c of clinicasVisiveis) { if (c.filtrados.length) clinicasComResultado++; for (const p of c.filtrados) ids.add(p.id); }
+    return { pessoas: ids.size, clinicas: clinicasComResultado };
+  }, [clinicasVisiveis]);
+  const limparBusca = () => { setSelecionado(null); set({ busca: "" }); setVersaoBusca((v) => v + 1); };
   const resumo = [
     clinicaEscolhida === TODAS ? "Todas as clínicas" : dados?.clinicas.find((c) => String(c.id) === clinicaEscolhida)?.nome,
     filtros.situacao === "todos" ? null : filtros.situacao === "ativos" ? "Ativos" : "Inativos",
-    termo ? `Busca: ${filtros.busca.trim()}` : null,
+    nomeSelecionado ? `Colaborador: ${nomeSelecionado}` : termo ? `Busca: ${filtros.busca.trim()}` : null,
   ].filter(Boolean).join(" · ");
 
   const clinicaAberta = (id: number): boolean =>
-    clinicasAbertas[id] ?? (clinicaEscolhida !== TODAS || (dados?.clinicas.length ?? 0) === 1);
+    clinicasAbertas[id] ?? (buscando || clinicaEscolhida !== TODAS || (dados?.clinicas.length ?? 0) === 1);
 
   return (
     <section className="space-y-4" data-testid="colaboradores-clinicas" aria-label="Colaboradores por clínica">
@@ -150,15 +181,22 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
             </Select>
           </div>
 
-          <div className="relative w-full min-w-0 sm:min-w-[14rem] sm:flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="field-engraved pl-9"
-              placeholder="Buscar colaborador"
-              aria-label="Buscar colaborador"
-              value={filtros.busca}
-              onChange={(e) => set({ busca: e.target.value })}
-              data-testid="filtro-busca"
+          <div className="w-full min-w-0 sm:min-w-[14rem] sm:flex-1" data-testid="filtro-busca-seletor">
+            <PaxterClientSelector
+              key={versaoBusca}
+              variant="search"
+              hideInnerSearch
+              clientes={opcoesBusca}
+              value={selecionado}
+              onChange={(id) => {
+                setSelecionado(id);
+                const o = opcoesBusca.find((x) => x.id === id);
+                set({ busca: o ? o.name : "" });
+              }}
+              onSearchChange={(t) => { setSelecionado(null); set({ busca: t }); }}
+              placeholder="Buscar colaborador por nome, cargo ou clínica"
+              searchPlaceholder="Digite parte do nome (sem acento ou maiúscula)…"
+              emptyLabel="Nenhum colaborador encontrado."
             />
           </div>
 
@@ -195,6 +233,18 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
         </div>
       )}
 
+      {dados && buscando && (
+        <div className="concave-3d flex flex-wrap items-center justify-between gap-3 px-3 py-2" role="status" data-testid="resultado-busca">
+          <p className="text-[11px] font-bold uppercase tracking-widest">
+            {encontrados.pessoas === 0
+              ? `Nenhum colaborador encontrado para "${nomeSelecionado ?? filtros.busca.trim()}".`
+              : `${encontrados.pessoas} ${encontrados.pessoas === 1 ? "colaborador encontrado" : "colaboradores encontrados"} em ${encontrados.clinicas} ${encontrados.clinicas === 1 ? "clínica" : "clínicas"} — "${nomeSelecionado ?? filtros.busca.trim()}"`}
+          </p>
+          <button type="button" className="btn-3d-soft inline-flex items-center gap-1 px-3 py-1 text-[10px] font-black uppercase tracking-widest" onClick={limparBusca} data-testid="busca-limpar">
+            <X className="h-3 w-3" /> Limpar busca
+          </button>
+        </div>
+      )}
       {/* ─── Lista principal: um painel por clínica, subpainéis por categoria ─── */}
       {dados && clinicasVisiveis.length === 0 && (
         <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Nenhuma clínica encontrada.</p>
@@ -225,7 +275,7 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
                 <div className="space-y-4 px-4 pb-4">
                   {c.filtrados.length === 0 && (
                     <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground" data-testid={`vazia-${c.id}`}>
-                      {c.total === 0 ? "Nenhum colaborador vinculado a esta clínica." : "Nenhum colaborador com estes filtros."}
+                      {c.total === 0 ? "Nenhum colaborador vinculado a esta clínica." : buscando ? `Nenhum resultado nesta clínica para "${nomeSelecionado ?? filtros.busca.trim()}".` : "Nenhum colaborador com estes filtros."}
                     </p>
                   )}
                   {grupos.map(({ category, label, items }) => {

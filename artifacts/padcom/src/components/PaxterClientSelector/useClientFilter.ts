@@ -73,6 +73,7 @@ export function useClientFilter(
       const digits = busca.replace(/\D/g, "");
       pool = pool.filter((c) => {
         if (norm(c.name).includes(q)) return true;
+        if (c.detail && norm(c.detail).includes(q)) return true;
         if (digits.length >= 3) {
           if ((c.cpf ?? "").replace(/\D/g, "").includes(digits)) return true;
           if ((c.phone ?? "").replace(/\D/g, "").includes(digits)) return true;

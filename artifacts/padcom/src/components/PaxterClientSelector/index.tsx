@@ -67,6 +67,10 @@ export function PaxterClientSelector({
   variant = "popover",
   placeholder = "Selecionar cliente…",
   allOptionLabel,
+  searchPlaceholder = "Buscar por nome, CPF ou telefone…",
+  emptyLabel = "Nenhum cliente encontrado.",
+  onSearchChange,
+  hideInnerSearch = false,
   disabled = false,
   className,
 }: PaxterClientSelectorProps) {
@@ -88,7 +92,7 @@ export function PaxterClientSelector({
 
   // Nome de exibição no trigger/input
   const displayName = selected?.name ?? (serverSearch ? serverName : null);
-  const displayCpf  = selected?.cpf ? formatCpf(selected.cpf) : null;
+  const displayCpf  = selected?.detail ?? (selected?.cpf ? formatCpf(selected.cpf) : null);
 
   // Abre o popover e foca o input
   function handleOpen(v: boolean) {
@@ -118,15 +122,15 @@ export function PaxterClientSelector({
   const content = (
     <div className="flex flex-col gap-2 p-2">
       {/* Campo de busca */}
-      <div className="relative">
+      <div className={cn("relative", hideInnerSearch && "hidden")}>
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
         <input
           ref={inputRef}
           type="search"
           autoComplete="off"
-          placeholder={`Buscar por nome, CPF ou telefone…`}
+          placeholder={searchPlaceholder}
           value={filter.busca}
-          onChange={(e) => filter.setBusca(e.target.value)}
+          onChange={(e) => { filter.setBusca(e.target.value); onSearchChange?.(e.target.value); }}
           className="w-full rounded-md border border-input bg-background pl-7 pr-3 py-1.5 text-sm outline-none ring-0 focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground/60"
         />
         {filter.loading && (
@@ -167,7 +171,7 @@ export function PaxterClientSelector({
             filter.filtrados.length === 0 &&
             (!serverSearch || filter.busca.trim().length >= 2) && (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Nenhum cliente encontrado.
+                {emptyLabel}
               </p>
             )}
 
@@ -177,6 +181,7 @@ export function PaxterClientSelector({
               key={c.id}
               name={c.name}
               cpf={c.cpf}
+              detail={c.detail}
               photoUrl={c.photoUrl}
               selected={c.id === value}
               onClick={() => handleSelect(c)}
@@ -213,8 +218,10 @@ export function PaxterClientSelector({
             }
             value={filter.busca}
             onFocus={() => setOpen(true)}
+            onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setOpen(false); } }}
             onChange={(e) => {
               filter.setBusca(e.target.value);
+              onSearchChange?.(e.target.value);
               setOpen(true);
             }}
             className={cn(
@@ -332,17 +339,19 @@ export function PaxterClientSelector({
 function ClientRow({
   name,
   cpf,
+  detail,
   photoUrl,
   selected,
   onClick,
 }: {
   name: string;
   cpf?: string | null;
+  detail?: string | null;
   photoUrl?: string | null;
   selected: boolean;
   onClick: () => void;
 }) {
-  const cpfFormatado = cpf ? formatCpf(cpf) : null;
+  const cpfFormatado = detail ?? (cpf ? formatCpf(cpf) : null);
   const nomeTitulo = tituloProprio(name);
   return (
     <button

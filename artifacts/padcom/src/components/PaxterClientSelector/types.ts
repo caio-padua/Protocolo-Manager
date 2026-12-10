@@ -11,6 +11,11 @@ export interface PaxterClientOption {
   photoUrl?: string | null;
   status?: string | null;
   deletedAt?: string | null;
+  /**
+   * Linha de apoio opcional (ex.: categoria e clínicas de um colaborador). Quando presente, substitui o CPF na
+   * linha e no trigger, e também entra na busca por texto. Telas de cliente não usam: nada muda para elas.
+   */
+  detail?: string | null;
 }
 
 export interface PaxterClientSelectorProps {
@@ -40,6 +45,18 @@ export interface PaxterClientSelectorProps {
    * Útil para telas de filtro ("Todos os clientes").
    */
   allOptionLabel?: string;
+
+  /** Texto do campo de busca dentro da lista. Padrão: "Buscar por nome, CPF ou telefone…". */
+  searchPlaceholder?: string;
+
+  /** Texto quando a busca não encontra ninguém. Padrão: "Nenhum cliente encontrado.". */
+  emptyLabel?: string;
+
+  /** Avisa o texto digitado pelo usuário no campo de busca (opcional; permite filtrar também a lista da tela). */
+  onSearchChange?: (texto: string) => void;
+
+  /** Esconde o segundo campo de busca de dentro da lista (variante "search" já tem o campo no topo). */
+  hideInnerSearch?: boolean;
 
   /** Desabilita o seletor. */
   disabled?: boolean;

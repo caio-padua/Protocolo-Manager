@@ -24,6 +24,7 @@ const clinica = (id: number, profissionais: any[]) => ({
 const TODAS = { clinicas: [clinica(A, [X, Y, ADM]), clinica(B, [X]), clinica(C, [])], totalGlobalPessoas: 3, escopo: "todas" };
 const SO_A = { clinicas: [clinica(A, [X])], totalGlobalPessoas: 1, escopo: "propria" };
 
+const campoBusca = (page: Page) => page.getByTestId("filtro-busca-seletor").locator("input:visible");
 const escritas: string[] = [];
 async function abrir(page: Page, dados: unknown, dono: boolean, viewport = { width: 1365, height: 1000 }, inicio = "/professionals") {
   escritas.length = 0;
@@ -112,16 +113,17 @@ test("situação Ativos/Inativos e busca respondem na mesma lista; recolher filt
   await expect(page.getByTestId(`cartao-${A}-27`)).toBeVisible();
   await expect(page.getByTestId(`cartao-${A}-26`)).toHaveCount(0);
   await page.getByTestId("situacao-todos").click();
-  await page.getByTestId("filtro-busca").fill("pessoa x");
+  await campoBusca(page).fill("pessoa x");
+  await campoBusca(page).press("Escape");
   await expect(page.getByTestId(`cartao-${A}-26`)).toBeVisible();
   await expect(page.getByTestId(`cartao-${A}-27`)).toHaveCount(0);
   // Recolher: os campos somem, o resumo mostra a escolha, reabrir devolve os mesmos valores.
   await page.getByTestId("filtros-toggle").click();
-  await expect(page.getByTestId("filtro-busca")).toBeHidden();
+  await expect(campoBusca(page)).toBeHidden();
   await expect(page.getByTestId("filtros-resumo")).toContainText(NOMES[A]);
   await expect(page.getByTestId("filtros-resumo")).toContainText("pessoa x");
   await page.getByTestId("filtros-toggle").click();
-  await expect(page.getByTestId("filtro-busca")).toHaveValue("pessoa x");
+  await expect(campoBusca(page)).toHaveValue("pessoa x");
   await expect(page.getByTestId("filtro-clinica")).toContainText(NOMES[A]);
 });
 
@@ -187,7 +189,7 @@ test("celular: faixa de filtros quebra em linhas, sem rolagem lateral, e a lista
   const semRolagemLateral = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   expect(await semRolagemLateral()).toBe(true);
   const faixa = page.getByTestId("filtros-colaboradores");
-  const caixas = await Promise.all([page.getByTestId("filtro-clinica"), page.getByTestId("filtro-busca"), page.getByTestId("filtro-situacao")].map((l) => l.boundingBox()));
+  const caixas = await Promise.all([page.getByTestId("filtro-clinica"), page.getByTestId("filtro-busca-seletor"), page.getByTestId("filtro-situacao")].map((l) => l.boundingBox()));
   // Cada controle ocupa a sua linha (empilhados), todos dentro da faixa.
   expect(caixas[1]!.y).toBeGreaterThan(caixas[0]!.y + caixas[0]!.height - 1);
   expect(caixas[2]!.y).toBeGreaterThan(caixas[1]!.y + caixas[1]!.height - 1);
@@ -246,4 +248,67 @@ test("Equipe (Cadastro Interno): abre cartões, ficha e vínculos, mas nenhuma a
   await expect(vinc.getByRole("button", { name: /VINCULAR|DESVINCULAR/ }).first()).toBeDisabled();
   expect(escritas).toEqual([]);
   await page.screenshot({ path: "generated-artifacts/equipe-consulta.png" });
+});
+
+test("busca: parcial, sem acento e em maiúsculas abre as clínicas, mostra resultados e avisa onde não há", async ({ page }) => {
+  await abrir(page, TODAS, true);
+  // Sem busca, as clínicas começam fechadas.
+  await expect(page.getByTestId(`painel-clinica-${A}-toggle`)).toHaveAttribute("aria-expanded", "false");
+  await campoBusca(page).fill("SINTETICA");
+  await campoBusca(page).press("Escape");
+  // Pessoa X está em A e B: ambas abrem; C (sem ninguém) também abre e explica.
+  await expect(page.getByTestId("resultado-busca")).toContainText("colaborador");
+  for (const id of [A, B, C]) await expect(page.getByTestId(`painel-clinica-${id}-toggle`)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId(`cartao-${A}-26`)).toBeVisible();
+  await expect(page.getByTestId(`cartao-${B}-26`)).toBeVisible();
+  await expect(page.getByTestId(`vazia-${C}`)).toBeVisible();
+  // Parcial curto.
+  await campoBusca(page).fill("pess");
+  await expect(page.getByRole("button", { name: /Pessoa X/ }).first()).toBeVisible();
+  // Lista suspensa do seletor mostra a pessoa uma vez, com as clínicas onde atua.
+  const lista = page.getByRole("button", { name: /Pessoa X/ });
+  await expect(lista.first()).toContainText(NOMES[A]);
+  await expect(lista.first()).toContainText(NOMES[B]);
+  await page.screenshot({ path: "generated-artifacts/busca-colaboradores.png" });
+  // Escolher na lista filtra exatamente aquela pessoa.
+  await lista.first().click();
+  await expect(page.getByTestId("resultado-busca")).toContainText("Pessoa X");
+  await expect(page.getByTestId(`cartao-${A}-27`)).toHaveCount(0);
+  // Zero resultado.
+  await page.getByTestId("busca-limpar").click();
+  await campoBusca(page).fill("zzzz");
+  await campoBusca(page).press("Escape");
+  await expect(page.getByTestId("resultado-busca")).toContainText("Nenhum colaborador encontrado");
+  await expect(page.getByTestId(`vazia-${A}`)).toContainText("Nenhum resultado nesta clínica");
+  // Limpar devolve tudo e fecha de novo as clínicas.
+  await page.getByTestId("busca-limpar").click();
+  await expect(page.getByTestId("resultado-busca")).toHaveCount(0);
+  await expect(campoBusca(page)).toHaveValue("");
+  await expect(page.getByTestId(`painel-clinica-${A}-toggle`)).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId(`contagem-${A}`)).toHaveText("3 pessoas");
+});
+
+test("busca respeita filtros de clínica e situação e o acesso da clínica própria", async ({ page }) => {
+  await abrir(page, TODAS, true);
+  await page.getByTestId("situacao-inativos").click();
+  await campoBusca(page).fill("pessoa");
+  await campoBusca(page).press("Escape");
+  await expect(page.getByTestId(`cartao-${A}-27`)).toBeVisible();
+  await expect(page.getByTestId(`cartao-${A}-26`)).toHaveCount(0);
+  await page.getByTestId("situacao-todos").click();
+  await page.getByTestId("filtro-clinica").click();
+  await page.getByRole("option", { name: NOMES[B] }).click();
+  await campoBusca(page).fill("pessoa");
+  await campoBusca(page).press("Escape");
+  await expect(page.getByTestId(`cartao-${B}-26`)).toBeVisible();
+  await expect(page.getByTestId(`painel-clinica-${A}`)).toHaveCount(0);
+});
+
+test("administrador de clínica: a busca só enxerga o que o servidor autorizou", async ({ page }) => {
+  await abrir(page, SO_A, false);
+  await campoBusca(page).fill("pessoa");
+  await expect(page.getByTestId(`cartao-${A}-26`)).toBeVisible();
+  await expect(page.getByTestId(`painel-clinica-${B}`)).toHaveCount(0);
+  await campoBusca(page).focus();
+  await expect(page.getByRole("button", { name: /Pessoa Y/ })).toHaveCount(0);
 });
