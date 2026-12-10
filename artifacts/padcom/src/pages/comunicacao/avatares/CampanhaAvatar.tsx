@@ -68,6 +68,7 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   const [enviando,        setEnviando]        = useState(false);
   const [campaignId,      setCampaignId]      = useState<string | null>(null);
   const [erro,            setErro]            = useState<string | null>(null);
+  const [erroReenvio,     setErroReenvio]     = useState<string | null>(null);
   const [reenviando,      setReenviando]      = useState(false);
   const [historicoAberto, setHistoricoAberto] = useState(false);
   const [configErro, setConfigErro] = useState<string | null>(null);
@@ -221,18 +222,19 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   async function reenviarFalhos(srcCampaignId: string) {
     setReenviando(true);
     setErro(null);
+    setErroReenvio(null);
     try {
       const r = await fetch(`${apiBase}/api/avatares/campanha/${srcCampaignId}/reenviar-erros`, {
         method:      "POST",
         credentials: "include",
         headers:     collabAuthHeaders(),
       });
-      const d = await r.json();
-      if (!r.ok) { setErro(d.error ?? "Erro ao reenviar falhas"); return; }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErroReenvio(d.error ?? "Erro ao reenviar falhas"); return; }
       // Aponta o painel de progresso para a nova campanha
       setCampaignId(d.campaignId);
     } catch (e: any) {
-      setErro(e?.message ?? "Erro de rede");
+      setErroReenvio(e?.message ?? "Erro de rede");
     } finally {
       setReenviando(false);
     }
@@ -587,6 +589,13 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
                         : <><RotateCcw className="w-3.5 h-3.5" /> Reenviar falhos ({progresso.erros})</>
                       }
                     </button>
+                  )}
+                  {erroReenvio && (
+                    <div role="alert" data-testid="alert-reenvio-erro"
+                         className="flex items-start gap-2 p-3 rounded-lg text-xs bg-red-500/10 border border-red-500/20 text-red-300">
+                      <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                      {erroReenvio}
+                    </div>
                   )}
                 </div>
               )}
