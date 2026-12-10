@@ -557,7 +557,7 @@ router.post("/api/avatares/campanha/:campaignId/reenviar-erros", async (req, res
 
     // Busca a campanha original verificando ownership
     const campanhaRows = await db.execute(sql`
-      SELECT id, empresa_id, avatar_id, canal, texto, status
+      SELECT id, empresa_id, avatar_id, canal, texto, status, lote_por_tick
       FROM avatar_campanhas
       WHERE id = ${campaignId}
         AND empresa_id = ${empresaId}
@@ -604,6 +604,7 @@ router.post("/api/avatares/campanha/:campaignId/reenviar-erros", async (req, res
       texto:          String(orig.texto),
       clientes,
       campanhaPaiId:  campaignId,
+      lotePorTick:    Number(orig.lote_por_tick) > 0 ? Number(orig.lote_por_tick) : VELOCIDADE_LOTE.normal,
     });
 
     logger.info(
