@@ -65,6 +65,7 @@ const CadastroListas = lazy(() => import("@/pages/cadastros/listas"));
 const CadastroClinicas = lazy(() => import("@/pages/cadastros/clinicas"));
 const CadastroEmpresas = lazy(() => import("@/pages/cadastros/empresas"));
 const CadastroAgendasGoogle = lazy(() => import("@/pages/cadastros/agendas-google"));
+const EQUIPE_CADASTRO_INTERNO_HABILITADA = false;
 const CadastroEquipe = lazy(() => import("@/pages/cadastros/equipe"));
 const CadastroTextos = lazy(() => import("@/pages/cadastros/textos"));
 const CadastroAuditoria = lazy(() => import("@/pages/cadastros/auditoria"));
@@ -364,7 +365,8 @@ function Router() {
                   <Route path="/cadastros/notas-fiscais-nacional" component={NotasFiscaisNacional} />
                   <Route path="/cadastros/empresas-licenciadas" component={EmpresasLicenciadas} />
                   <Route path="/cadastros/agendas-google" component={CadastroAgendasGoogle} />
-                  <Route path="/cadastros/equipe" component={CadastroEquipe} />
+                  {/* Equipe (Cadastro Interno) desabilitada: a rota direta não abre a tela; o código segue no repositório. */}
+                  <Route path="/cadastros/equipe">{EQUIPE_CADASTRO_INTERNO_HABILITADA ? <CadastroEquipe /> : <Redirect to="/professionals" replace />}</Route>
                   <Route path="/cadastros/textos" component={CadastroTextos} />
                   <Route path="/cadastros/auditoria" component={CadastroAuditoria} />
                   <Route path="/cadastros/central-erros" component={CentralErros} />

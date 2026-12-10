@@ -14,6 +14,7 @@ import {
   requireCollaborator,
 } from "./collaborator.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
+import { vinculosPorClinica } from "../lib/equipe-por-clinica.js";
 import { REDES, RedesInvalidas, lerRedesDaTabela, normalizarRedes, salvarRedesNaTabela } from "../lib/redes-sociais.js";
 import { resolveClerkEnvironmentForRequest } from "../lib/clerk-environment.js";
 import { HEALTH_CATEGORY_SLUGS, includeRequiredWorkAreas, normalizedCatalogName, professionalCategoryIdentity, saveWorkAreaLinks, WorkAreaError, workAreaIdsSchema } from "../lib/professional-work-areas.js";
@@ -333,6 +334,47 @@ router.patch(
 );
 
 // GET /api/professionals/:id — busca um profissional por ID
+/**
+ * Tela Colaboradores x Clínicas: a MESMA lista de cartões do Corpo Clínico, agrupada por clínica.
+ * O escopo é decidido aqui, no servidor, pela sessão: o dono da plataforma recebe todas as clínicas
+ * (a organização da plataforma e o modelo Genesis ficam fora); qualquer outro perfil recebe SOMENTE a clínica da
+ * própria sessão. O filtro da tela só esconde linhas já autorizadas, nunca concede acesso.
+ * Regra de vínculo = a de GET /professionals (origem, adicional e local de atendimento).
+ */
+router.get("/professionals/por-clinica", requireCollaborator, async (req, res): Promise<void> => {
+  const dono = req.tenantContext?.isPlatformOwner === true;
+  const empresaId = req.tenantContext?.empresaId;
+  if (!dono && (!Number.isInteger(empresaId) || empresaId <= 0)) {
+    res.status(403).json({ error: "Acesso à clínica não autorizado" });
+    return;
+  }
+  const { clinicasRows, porClinica, globais } = await vinculosPorClinica(dono ? null : empresaId);
+  const ids = [...globais];
+  const rows: (typeof professionalsTable.$inferSelect)[] = ids.length
+    ? await db.select().from(professionalsTable).where(inArray(professionalsTable.id, ids))
+    : [];
+  const visiveis = dono ? rows : rows.filter((p) => p.active);
+  const names = await loadTaxonomyNames();
+  const vinculos = dono ? await vinculosEmLote(visiveis) : null;
+  const cartao = new Map(visiveis.map((p) => [p.id, {
+    ...formatProfessional(p, names.areas, names.specialties, dono),
+    ...(vinculos ? resumoDeVinculos(vinculos.get(p.id)) : {}),
+  }]));
+  const clinicas = clinicasRows.map((c) => {
+    const pessoas = porClinica.get(c.id) ?? new Map();
+    const profissionais = [...pessoas.entries()]
+      .filter(([pid]) => cartao.has(pid))
+      .map(([pid, tipos]) => ({ ...cartao.get(pid)!, vinculosNaClinica: [...tipos] }));
+    return {
+      id: c.id, nome: c.nome, status: c.status, ativa: c.ativa,
+      total: profissionais.length,
+      ativos: profissionais.filter((p) => (p as { active?: boolean }).active !== false).length,
+      profissionais,
+    };
+  });
+  res.json({ clinicas, totalGlobalPessoas: cartao.size, escopo: dono ? "todas" : "propria" });
+});
+
 router.get("/professionals/:id", requireCollaborator, async (req, res): Promise<void> => {
   const id = parseRouteId(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }

@@ -107,7 +107,7 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-type NavLeaf = { name: string; href: string; icon: typeof LayoutDashboard; external?: boolean };
+type NavLeaf = { name: string; href: string; icon: typeof LayoutDashboard; external?: boolean; /** Motivo exibido quando o item está visível, porém desabilitado. */ desabilitado?: string };
 type NavGroup = { name: string; icon: typeof LayoutDashboard; children: NavLeaf[]; moduloBloqueado?: string };
 type NavEntry = NavLeaf | NavGroup;
 
@@ -276,7 +276,7 @@ const navigation: NavEntry[] = [
       { name: "Empresa & Clínicas", href: "/configuracoes/empresa", icon: Building2 },
       { name: "Locais de Atendimento", href: "/cadastros/clinicas", icon: Building2 },
       { name: "Colaboradores", href: "/professionals", icon: Stethoscope },
-      { name: "Equipe (Cadastro Interno)", href: "/cadastros/equipe", icon: Users },
+      { name: "Equipe (Cadastro Interno)", href: "/cadastros/equipe", icon: Users, desabilitado: "Desabilitada: a equipe agora é gerida em Colaboradores" },
       { name: "Agendas Google", href: "/cadastros/agendas-google", icon: CalendarDays },
       { name: "Listas (Categorias/Tipos)", href: "/cadastros/listas", icon: Library },
       { name: "Textos & Vídeos", href: "/cadastros/textos", icon: MessageSquareText },
@@ -601,7 +601,7 @@ export function Layout({ children }: LayoutProps) {
   for (const e of navFiltrada) {
     for (const l of isGroup(e) ? e.children : [e]) {
       if (isGroup(e) && e.moduloBloqueado) continue;
-      if (itemVisivel(l.href) && !bloqueadoSim(l.href)) itensBuscaveis.push({ name: l.name, href: l.href, group: isGroup(e) ? e.name : "Menu", icon: l.icon, external: l.external });
+      if (itemVisivel(l.href) && !bloqueadoSim(l.href) && !l.desabilitado) itensBuscaveis.push({ name: l.name, href: l.href, group: isGroup(e) ? e.name : "Menu", icon: l.icon, external: l.external });
     }
   }
 
@@ -759,6 +759,9 @@ export function Layout({ children }: LayoutProps) {
                               )}
                             </div>
                           );
+                          if (child.desabilitado) {
+                            return <ItemTravado key={child.name} nome={child.name} Icon={ChildIcon} compacto motivo={child.desabilitado} />;
+                          }
                           if (bloqueadoSim(child.href)) {
                             return <ItemTravado key={child.name} nome={child.name} Icon={ChildIcon} compacto />;
                           }
@@ -830,6 +833,9 @@ export function Layout({ children }: LayoutProps) {
                             )}
                           </div>
                         );
+                        if (child.desabilitado) {
+                          return <ItemTravado key={child.name} nome={child.name} Icon={ChildIcon} compacto={false} motivo={child.desabilitado} />;
+                        }
                         if (bloqueadoSim(child.href)) {
                           return <ItemTravado key={child.name} nome={child.name} Icon={ChildIcon} compacto={false} />;
                         }

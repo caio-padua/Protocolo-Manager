@@ -45,12 +45,12 @@ export function SeletorTransmutacao({ perfilId, compacto }: { perfilId: string; 
 }
 
 /** Item de menu bloqueado na simulação: acinzentado, riscado, com cadeado e sem clique. */
-export function ItemTravado({ nome, Icon, compacto }: { nome: string; Icon: React.ComponentType<{ className?: string }>; compacto: boolean }) {
+export function ItemTravado({ nome, Icon, compacto, motivo }: { nome: string; Icon: React.ComponentType<{ className?: string }>; compacto: boolean; motivo?: string }) {
   return (
     <div
       aria-disabled="true"
-      data-testid="item-travado"
-      title={`${nome} — acesso restrito neste perfil`}
+      data-testid={motivo ? "item-desabilitado" : "item-travado"}
+      title={`${nome} — ${motivo ?? "acesso restrito neste perfil"}`}
       className={`flex items-center ${compacto ? "justify-center" : "gap-3"} px-3 py-2 rounded-[5px] border border-transparent opacity-45 cursor-not-allowed select-none text-sidebar-foreground/70`}
     >
       <Icon className="w-[18px] h-[18px] shrink-0" />

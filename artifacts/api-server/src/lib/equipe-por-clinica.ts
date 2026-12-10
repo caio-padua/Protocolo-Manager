@@ -45,11 +45,23 @@ export interface EquipePorClinica {
 
 type Linha = { pid: number; eid: number; tipo: TipoVinculo };
 
-export async function equipePorClinica(clinicaId: number | null): Promise<EquipePorClinica> {
-  const clinicasRows = (await db.execute(sql`
+export interface VinculosPorClinica {
+  clinicasRows: Array<{ id: number; nome: string; status: string; ativa: boolean }>;
+  porClinica: Map<number, Map<number, Set<TipoVinculo>>>;
+  /** Pessoas distintas em pelo menos uma das clínicas consideradas. */
+  globais: Set<number>;
+}
+
+/**
+ * Lê as três origens de vínculo e agrupa por clínica.
+ * `somenteClinica` restringe ao escopo de uma única clínica (administrador de clínica); null = todas as clínicas.
+ */
+export async function vinculosPorClinica(somenteClinica: number | null = null): Promise<VinculosPorClinica> {
+  const clinicasRows = ((await db.execute(sql`
     SELECT id, nome, status, ativa FROM empresas
     WHERE tipo = 'clinic' AND is_platform_owner = FALSE
-    ORDER BY nome`)).rows as Array<{ id: number; nome: string; status: string; ativa: boolean }>;
+    ORDER BY nome`)).rows as Array<{ id: number; nome: string; status: string; ativa: boolean }>)
+    .filter((c) => somenteClinica === null || c.id === somenteClinica);
   const idsClinicas = new Set(clinicasRows.map((c) => c.id));
 
   const vinculos = (await db.execute(sql`
@@ -72,6 +84,11 @@ export async function equipePorClinica(clinicaId: number | null): Promise<Equipe
     tipos.add(v.tipo);
     pessoas.set(v.pid, tipos);
   }
+  return { clinicasRows, porClinica, globais };
+}
+
+export async function equipePorClinica(clinicaId: number | null): Promise<EquipePorClinica> {
+  const { clinicasRows, porClinica, globais } = await vinculosPorClinica(null);
 
   const todosIds = [...globais];
   const profs = todosIds.length

@@ -72,7 +72,8 @@ import { AgendasSemLocal, agendasSemLocalDaEmpresa, nomeDaAgendaDoLocal } from "
 import { vinculoDoLocal, type VinculoDoLocal } from "./vinculo-do-local";
 import { formatCpfInput } from "@/lib/cpf";
 import AccountAccessPanel from "./AccountAccessPanel";
-import EquipePorClinicaPanel from "./EquipePorClinicaPanel";
+import ColaboradoresClinicas, { type GrupoCategoria } from "./ColaboradoresClinicas";
+import { definirClinicaDoCadastro } from "@/lib/contexto-clinica-fetch";
 import ProfessionalHistoryPanel from "./ProfessionalHistoryPanel";
 import { AreasAtuacao, type EstadoAreas } from "./AreasAtuacao";
 import { NovaCategoria } from "./NovaCategoria";
@@ -844,6 +845,24 @@ function initials(name: string): string {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
+// A categoria profissional é independente do perfil de acesso legado.
+function agruparPorCategoria<P extends Professional>(professionals: P[]): GrupoCategoria<P>[] {
+  const map = new Map<string, GrupoCategoria<P>>();
+  // Divisão própria: administradores de clínica (entidade empresarial) nunca se misturam às categorias profissionais.
+  const ehAdmin = (p: P) => (p as { category?: string }).category === "administrador_clinica";
+  for (const p of professionals) {
+    const key = ehAdmin(p) ? "administradores-clinica" : p.areaId ? String(p.areaId) : "nao-informada";
+    if (!map.has(key)) map.set(key, {
+      category: key,
+      label: ehAdmin(p) ? "Administradores de clínica" : p.areaName ? nomeDaProfissao(p.areaName) : (p.areaId ? "Categoria indisponível" : "Categoria não informada"),
+      items: [],
+    });
+    map.get(key)!.items.push(p);
+  }
+  return [...map.values()].sort((x, y) =>
+    (x.category === "administradores-clinica" ? -1 : 0) - (y.category === "administradores-clinica" ? -1 : 0) || x.label.localeCompare(y.label, "pt-BR"));
+}
+
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function Professionals() {
   const [location, navigate] = useLocation();
@@ -852,6 +871,9 @@ export default function Professionals() {
   const { toast } = useToast();
 
   const [open, setOpen] = useState(false);
+  // Muda a cada gravação para a lista principal (por clínica) reler o servidor.
+  const [chaveLista, setChaveLista] = useState(0);
+  const recarregarTudo = useCallback(() => { void refetch(); setChaveLista((k) => k + 1); }, [refetch]);
   const [estadoAreas, setEstadoAreas] = useState<EstadoAreas>({ ids: [], disponivel: false, alterado: false });
   const [editingId, setEditingId] = useState<number | null>(null);
   const [sessionProfessionalId, setSessionProfessionalId] = useState<number | null>(null);
@@ -902,7 +924,7 @@ export default function Professionals() {
             : undefined,
         });
         closeDialog();
-        refetch();
+        recarregarTudo();
       },
       onError: (error) => {
         const erro = lerErroDoServidor(error, "Não foi possível cadastrar o profissional.");
@@ -916,7 +938,7 @@ export default function Professionals() {
       onSuccess: () => {
         toast({ title: "Alterações salvas!" });
         closeDialog();
-        refetch();
+        recarregarTudo();
       },
       onError: (error) => {
         const erro = lerErroDoServidor(error, "Não foi possível salvar as alterações.");
@@ -926,6 +948,7 @@ export default function Professionals() {
   });
 
   const closeDialog = () => {
+    definirClinicaDoCadastro(null);
     setOpen(false);
     setEditingId(null);
     setEditingSignatureUrl(null);
@@ -936,6 +959,7 @@ export default function Professionals() {
   };
 
   const openCreate = () => {
+    definirClinicaDoCadastro(null);
     setEstadoAreas({ ids: [], disponivel: false, alterado: false });
     setEditingId(null);
     setActiveTab("dados");
@@ -944,10 +968,13 @@ export default function Professionals() {
     setOpen(true);
   };
 
-  const openEdit = (pro: Professional) => {
+  // `clinicaId`: clínica do painel de onde o cartão foi aberto; `aba`: atalho direto (ex.: "vinculos").
+  const openEdit = (pro: Professional, opcoes: { aba?: string; clinicaId?: number } = {}) => {
+    // Só o dono da plataforma trabalha em outra clínica; os demais perfis ficam sempre na clínica da sessão.
+    definirClinicaDoCadastro(sessionIsPlatformOwner ? opcoes.clinicaId ?? null : null);
     setEstadoAreas({ ids: [], disponivel: false, alterado: false });
     setEditingId(pro.id);
-    setActiveTab("dados");
+    setActiveTab(opcoes.aba ?? "dados");
     const comEmpresas = pro as ProfissionalComEmpresas;
     const originariaId = comEmpresas.empresaOriginariaId != null ? String(comEmpresas.empresaOriginariaId) : "";
     setOriginariaGravada({ id: originariaId, nome: comEmpresas.empresaOriginariaNome ?? null });
@@ -1154,24 +1181,144 @@ export default function Professionals() {
   const ehAdmin = form.category === "administrador_clinica";
   const councilPlaceholder = form.professionalType === "medico" ? "CRM" : "COREN / CRP / CRN";
 
-  // A categoria profissional é independente do perfil de acesso legado.
-  const grouped = useMemo(() => {
-    if (!professionals) return [];
-    const map = new Map<string, { category: string; label: string; items: typeof professionals }>();
-    // Divisão própria: administradores de clínica (entidade empresarial) nunca se misturam às categorias profissionais.
-    const ehAdmin = (p: (typeof professionals)[number]) => (p as { category?: string }).category === "administrador_clinica";
-    for (const p of professionals) {
-      const key = ehAdmin(p) ? "administradores-clinica" : p.areaId ? String(p.areaId) : "nao-informada";
-      if (!map.has(key)) map.set(key, {
-        category: key,
-        label: ehAdmin(p) ? "Administradores de clínica" : p.areaName ? nomeDaProfissao(p.areaName) : (p.areaId ? "Categoria indisponível" : "Categoria não informada"),
-        items: [],
-      });
-      map.get(key)!.items.push(p);
-    }
-    return [...map.values()].sort((a, b) =>
-      (a.category === "administradores-clinica" ? -1 : 0) - (b.category === "administradores-clinica" ? -1 : 0) || a.label.localeCompare(b.label, "pt-BR"));
-  }, [professionals]);
+  const renderCartao = (pro: Professional, clinica: { id: number; nome: string }) => {
+      const p = pro as typeof pro & {
+        nurseType?: string | null;
+        photoUrl?: string | null;
+      };
+      const specialtyLabel = pro.specialtyName ?? pro.specialty ?? "";
+      const registro = [pro.registrationCouncil, pro.registrationNumber].filter(Boolean).join(" ") || pro.crm || "";
+      const isActive = pro.active ?? true;
+      const ini = initials(pro.name ?? "?");
+      const hasPhoto = !!p.photoUrl;
+      const hasContact = !!(pro.unit || pro.phone || pro.email);
+      const empresasDoPro = pro as ProfissionalComEmpresas;
+      const empresaOrigem = empresasDoPro.empresaOriginariaNome ?? null;
+      const outrasEmpresas = (empresasDoPro.empresasVinculadas ?? []).filter((v) => v.papel === "adicional");
+
+      return (
+        <Card key={pro.id} className="panel-3d-sub overflow-hidden neon-hover transition-all">
+          <CardContent className="p-3 space-y-2.5">
+
+            {/* ── TOP BAR: foto + nome + LED + editar ── */}
+            <div className="flex items-center gap-2.5">
+
+              {/* Foto quadrada — padrão ClientPhotoCard */}
+              <div className="concave-3d rounded-[6px] p-1 shrink-0">
+                <div className="w-10 h-10 rounded-[4px] overflow-hidden bg-muted flex items-center justify-center">
+                  {hasPhoto ? (
+                    <img
+                      src={`${BASE}${p.photoUrl}`}
+                      alt={pro.name ?? ""}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[12px] font-black uppercase text-muted-foreground">
+                      {ini}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Nome + especialidade */}
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-bold leading-tight text-primary tracking-tight line-clamp-1">
+                  {tituloProprio(pro.name ?? "")}
+                </h3>
+                {specialtyLabel && (
+                  <p className="text-[10px] font-semibold text-muted-foreground truncate">
+                    {specialtyLabel}
+                  </p>
+                )}
+              </div>
+
+              {/* LED respiratório de status — quadrado 9×9px */}
+              <div
+                className={`paxter-led paxter-led-breathe shrink-0 ${isActive ? "paxter-led-green" : "paxter-led-amber"}`}
+                title={isActive ? "Ativo" : "Inativo"}
+              />
+
+                          {/* Atalho: abre o MESMO cadastro direto na aba Vínculos (aba indisponível para administrador de clínica). */}
+                          {(pro as { category?: string }).category !== "administrador_clinica" && (
+                            <button
+                              type="button"
+                              onClick={() => openEdit(pro, { aba: "vinculos", clinicaId: clinica.id })}
+                              className="bevel-3d shrink-0 p-1.5 text-muted-foreground hover:text-primary transition-colors active:scale-95"
+                              aria-label={`Vínculos de ${pro.name}`}
+                              title="Vínculos com clínicas, locais e agendas"
+                              data-testid={`vinculos-${clinica.id}-${pro.id}`}
+                            >
+                              <Link2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+              {/* Botão editar — bevel-3d (saliente, como botão físico) */}
+              <button
+                type="button"
+                onClick={() => openEdit(pro, { clinicaId: clinica.id })}
+                className="bevel-3d shrink-0 p-1.5 text-muted-foreground hover:text-primary transition-colors active:scale-95"
+                aria-label={`Editar ${pro.name}`}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* ── IDENTIDADE: registro + HOME NURSE ── */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {registro && (
+                <div className="concave-3d px-2 py-0.5 flex items-center gap-1 text-[10px] font-bold text-foreground">
+                  <BadgeCheck className="h-3 w-3 text-primary shrink-0" />
+                  {registro}
+                </div>
+              )}
+              {p.nurseType === "home" && (
+                <div className="bevel-3d px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-accent">
+                  HOME NURSE
+                </div>
+              )}
+            </div>
+
+            {/* ── EMPRESAS: originária + "+N" adicionais — slots fixos, vazio = "—" / "+0" ── */}
+            <div className="flex items-center gap-1.5">
+              <div
+                className="concave-3d flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1"
+                title="Clínica vinculada"
+              >
+                <Landmark className="h-3 w-3 shrink-0 text-primary" />
+                <span className="truncate text-[10px] font-black uppercase tracking-wide text-foreground">
+                  {empresaOrigem ?? "—"}
+                </span>
+              </div>
+              <div
+                className="bevel-3d shrink-0 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-primary tabular-nums"
+                title={outrasEmpresas.length
+                  ? `Também presta serviço em: ${outrasEmpresas.map((v) => v.nome).join(" · ")}`
+                  : "Sem empresas adicionais"}
+                aria-label={`Empresas adicionais: ${outrasEmpresas.length}`}
+              >
+                +{outrasEmpresas.length}
+              </div>
+            </div>
+
+            {/* ── CAMPOS DE CONTATO em concave-3d — sempre visível (slot vazio = "—") ── */}
+            <div className="concave-3d px-3 py-2 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                <Building2 className="h-3 w-3 text-primary shrink-0" />
+                <span className="truncate">{pro.unit || "—"}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                <Phone className="h-3 w-3 shrink-0" />
+                <span className="truncate">{pro.phone || "—"}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                <Mail className="h-3 w-3 shrink-0" />
+                <span className="truncate">{pro.email || "—"}</span>
+              </div>
+            </div>
+
+          </CardContent>
+        </Card>
+      );
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -1606,7 +1753,7 @@ export default function Professionals() {
                       empresas={empresas}
                       empresasErro={empresasErro}
                       canEdit={sessionIdentityLoaded && sessionIsPlatformOwner}
-                      onEmpresasChanged={() => { void refetch(); }}
+                      onEmpresasChanged={recarregarTudo}
                       onOriginariaMudou={(id, nome) => { setOriginariaGravada({ id: String(id), nome }); set("empresaOriginariaId", String(id)); }}
                     />
                   : <div className="concave-3d px-4 py-6 text-center">
@@ -1630,12 +1777,12 @@ export default function Professionals() {
                     <PhotoUpload
                       professionalId={editingId}
                       currentUrl={editingPhotoUrl}
-                      onUploaded={(url) => { setEditingPhotoUrl(url); refetch(); }}
+                      onUploaded={(url) => { setEditingPhotoUrl(url); recarregarTudo(); }}
                     />
                     <SignatureUpload
                       professionalId={editingId}
                       currentUrl={editingSignatureUrl}
-                      onUploaded={() => refetch()}
+                      onUploaded={recarregarTudo}
                     />
                     <DocumentosProfissional professionalId={editingId} />
                   </>
@@ -1660,170 +1807,12 @@ export default function Professionals() {
         </Dialog>
       </div>
 
-      {/* Só o dono da plataforma (o servidor confirma de novo na rota): equipe por clínica, em leitura. */}
-      {sessionIdentityLoaded && sessionIsPlatformOwner && <EquipePorClinicaPanel />}
-
-      {/* ─── Grid de profissionais agrupados por categoria ─── */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-44 panel-3d-sub" />)}
-        </div>
-      ) : !professionals?.length ? (
-        <Card className="panel-3d">
-          <CardContent className="flex flex-col items-center justify-center py-16 gap-4">
-            <div className="concave-3d p-6">
-              <User className="h-10 w-10 text-muted-foreground opacity-30" />
-            </div>
-            <p className="text-base font-black uppercase tracking-tight text-primary">Nenhum profissional cadastrado</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {grouped.map(({ category, label, items }) => (
-            /* ── Cada categoria num painel bevel-3d elevado ── */
-            <div key={category} className="bevel-3d p-5 space-y-4">
-
-              {/* Cabeçalho dentro do painel */}
-              <div className="flex items-center gap-3">
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-foreground">
-                  {label}
-                </p>
-                <span className="concave-3d px-2 py-0.5 text-[9px] font-black text-muted-foreground tabular-nums">
-                  {items.length}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {items.map((pro) => {
-                  const p = pro as typeof pro & {
-                    nurseType?: string | null;
-                    photoUrl?: string | null;
-                  };
-                  const specialtyLabel = pro.specialtyName ?? pro.specialty ?? "";
-                  const registro = [pro.registrationCouncil, pro.registrationNumber].filter(Boolean).join(" ") || pro.crm || "";
-                  const isActive = pro.active ?? true;
-                  const ini = initials(pro.name ?? "?");
-                  const hasPhoto = !!p.photoUrl;
-                  const hasContact = !!(pro.unit || pro.phone || pro.email);
-                  const empresasDoPro = pro as ProfissionalComEmpresas;
-                  const empresaOrigem = empresasDoPro.empresaOriginariaNome ?? null;
-                  const outrasEmpresas = (empresasDoPro.empresasVinculadas ?? []).filter((v) => v.papel === "adicional");
-
-                  return (
-                    <Card key={pro.id} className="panel-3d-sub overflow-hidden neon-hover transition-all">
-                      <CardContent className="p-3 space-y-2.5">
-
-                        {/* ── TOP BAR: foto + nome + LED + editar ── */}
-                        <div className="flex items-center gap-2.5">
-
-                          {/* Foto quadrada — padrão ClientPhotoCard */}
-                          <div className="concave-3d rounded-[6px] p-1 shrink-0">
-                            <div className="w-10 h-10 rounded-[4px] overflow-hidden bg-muted flex items-center justify-center">
-                              {hasPhoto ? (
-                                <img
-                                  src={`${BASE}${p.photoUrl}`}
-                                  alt={pro.name ?? ""}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span className="text-[12px] font-black uppercase text-muted-foreground">
-                                  {ini}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Nome + especialidade */}
-                          <div className="flex-1 min-w-0">
-                            <h3 className="text-base font-bold leading-tight text-primary tracking-tight line-clamp-1">
-                              {tituloProprio(pro.name ?? "")}
-                            </h3>
-                            {specialtyLabel && (
-                              <p className="text-[10px] font-semibold text-muted-foreground truncate">
-                                {specialtyLabel}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* LED respiratório de status — quadrado 9×9px */}
-                          <div
-                            className={`paxter-led paxter-led-breathe shrink-0 ${isActive ? "paxter-led-green" : "paxter-led-amber"}`}
-                            title={isActive ? "Ativo" : "Inativo"}
-                          />
-
-                          {/* Botão editar — bevel-3d (saliente, como botão físico) */}
-                          <button
-                            type="button"
-                            onClick={() => openEdit(pro)}
-                            className="bevel-3d shrink-0 p-1.5 text-muted-foreground hover:text-primary transition-colors active:scale-95"
-                            aria-label={`Editar ${pro.name}`}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        {/* ── IDENTIDADE: registro + HOME NURSE ── */}
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {registro && (
-                            <div className="concave-3d px-2 py-0.5 flex items-center gap-1 text-[10px] font-bold text-foreground">
-                              <BadgeCheck className="h-3 w-3 text-primary shrink-0" />
-                              {registro}
-                            </div>
-                          )}
-                          {p.nurseType === "home" && (
-                            <div className="bevel-3d px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-accent">
-                              HOME NURSE
-                            </div>
-                          )}
-                        </div>
-
-                        {/* ── EMPRESAS: originária + "+N" adicionais — slots fixos, vazio = "—" / "+0" ── */}
-                        <div className="flex items-center gap-1.5">
-                          <div
-                            className="concave-3d flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1"
-                            title="Clínica vinculada"
-                          >
-                            <Landmark className="h-3 w-3 shrink-0 text-primary" />
-                            <span className="truncate text-[10px] font-black uppercase tracking-wide text-foreground">
-                              {empresaOrigem ?? "—"}
-                            </span>
-                          </div>
-                          <div
-                            className="bevel-3d shrink-0 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-primary tabular-nums"
-                            title={outrasEmpresas.length
-                              ? `Também presta serviço em: ${outrasEmpresas.map((v) => v.nome).join(" · ")}`
-                              : "Sem empresas adicionais"}
-                            aria-label={`Empresas adicionais: ${outrasEmpresas.length}`}
-                          >
-                            +{outrasEmpresas.length}
-                          </div>
-                        </div>
-
-                        {/* ── CAMPOS DE CONTATO em concave-3d — sempre visível (slot vazio = "—") ── */}
-                        <div className="concave-3d px-3 py-2 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
-                            <Building2 className="h-3 w-3 text-primary shrink-0" />
-                            <span className="truncate">{pro.unit || "—"}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
-                            <Phone className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{pro.phone || "—"}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
-                            <Mail className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{pro.email || "—"}</span>
-                          </div>
-                        </div>
-
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Lista principal única: filtros + clínicas + categorias. O servidor decide o escopo pela sessão. */}
+      <ColaboradoresClinicas<Professional>
+        chave={chaveLista}
+        agrupar={agruparPorCategoria}
+        renderCartao={renderCartao}
+      />
     </div>
   );
 }

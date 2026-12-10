@@ -149,3 +149,45 @@ describe("administrador de clínica continua vendo só a própria equipe (rota e
     expect(r.body).toEqual([]);
   });
 });
+
+describe("tela Colaboradores x Clínicas: mesma lista agrupada por clínica, escopo decidido pelo servidor", () => {
+  it("dono: A=2, B=1, C=0 (C preservada, vazia); a pessoa ligada a A e B aparece nas duas e não se duplica dentro de B", async () => {
+    const r = await dono(request(app).get("/api/professionals/por-clinica"));
+    expect(r.status).toBe(200);
+    const por = Object.fromEntries(r.body.clinicas.map((c: any) => [c.id, c.profissionais.map((p: any) => p.id).sort()]));
+    expect(por).toEqual({ [A]: [1, 2], [B]: [1], [C]: [] });
+    expect(r.body.clinicas.map((c: any) => c.total)).toEqual([2, 1, 0]);
+    expect(r.body.totalGlobalPessoas).toBe(2);
+    const emB = r.body.clinicas.find((c: any) => c.id === B).profissionais[0];
+    expect(emB.vinculosNaClinica.sort()).toEqual(["adicional", "local"]);
+    expect(r.body.escopo).toBe("todas");
+  });
+  it("organização da plataforma e Genesis ficam fora", async () => {
+    const r = await dono(request(app).get("/api/professionals/por-clinica"));
+    const ids = r.body.clinicas.map((c: any) => c.id);
+    expect(ids).not.toContain(PLAT);
+    expect(ids).not.toContain(GEN);
+  });
+  it.each([[A, [A], [1, 2]], [B, [B], [1]], [C, [C], []]])("administrador da clínica %i vê só a própria clínica, mesmo pedindo outra", async (empresa, so, pessoas) => {
+    for (const pedida of [A, B, C]) {
+      const r = await admin(request(app).get(`/api/professionals/por-clinica?clinicaId=${pedida}&empresaId=${pedida === empresa ? empresa : pedida}`), empresa);
+      expect(r.status).toBe(200);
+      expect(r.body.escopo).toBe("propria");
+      expect(r.body.clinicas.map((c: any) => c.id)).toEqual(so);
+      expect(r.body.clinicas[0].profissionais.map((p: any) => p.id).sort()).toEqual(pessoas);
+    }
+  });
+  it("administrador não recebe cadastro inativo nem contato de outra clínica", async () => {
+    await q(`UPDATE professionals SET active=false WHERE id=2`);
+    const r = await admin(request(app).get("/api/professionals/por-clinica"), A);
+    expect(r.body.clinicas[0].profissionais.map((p: any) => p.id)).toEqual([1]);
+    const d = await dono(request(app).get("/api/professionals/por-clinica"));
+    const a = d.body.clinicas.find((c: any) => c.id === A);
+    expect(a.total).toBe(2);
+    expect(a.ativos).toBe(1);
+    await q(`UPDATE professionals SET active=true WHERE id=2`);
+  });
+  it("anônimo -> 401", async () => {
+    expect((await request(app).get("/api/professionals/por-clinica").set("x-anon", "1")).status).toBe(401);
+  });
+});
