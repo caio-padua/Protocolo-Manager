@@ -434,14 +434,15 @@ export function Layout({ children }: LayoutProps) {
   const simulando = ehCeo && perfilSimId !== "ceo";
   const [mapaPerfis, setMapaPerfis] = useState<PerfilMapaFront[] | null>(null);
   useEffect(() => {
+    setMapaPerfis(null);
     if (!ehCeo) return;
     let vivo = true;
-    fetch("/api/ceo/permissoes/mapa", { headers: collabAuthHeaders() })
+    fetch("/api/ceo/permissoes/mapa", { headers: collabAuthHeaders(), cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { perfis?: PerfilMapaFront[] } | null) => { if (vivo) setMapaPerfis(d?.perfis ?? null); })
       .catch(() => { if (vivo) setMapaPerfis(null); });
     return () => { vivo = false; };
-  }, [ehCeo]);
+  }, [ehCeo, me?.id]);
   const perfilAtual = PERFIS_SIMULADOS.find((p) => p.id === perfilSimId) ?? PERFIS_SIMULADOS[0];
   const perfilMapa = mapaPerfis?.find((m) => m.id === perfilAtual.mapaId) ?? null;
   const bloqueadoSim = (href: string): boolean => simulando && !simulaPodeVer(perfilMapa, href);
@@ -698,7 +699,7 @@ export function Layout({ children }: LayoutProps) {
 
           {ehCeo && (
             <div className="shrink-0">
-              <SeletorTransmutacao perfilId={perfilSimId} compacto={compactMenu} />
+              <SeletorTransmutacao key={me!.id} perfilId={perfilSimId} compacto={compactMenu} sessaoKey={me!.id} />
             </div>
           )}
 

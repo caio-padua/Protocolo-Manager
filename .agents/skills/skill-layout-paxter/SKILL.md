@@ -1106,6 +1106,24 @@ não revisadas ao funcionamento clínico.
 visualmente dados ativos de propostas e manter a condução clínica bloqueada até
 aprovação explícita.
 
+### Padrão 49 — Visões da Plataforma: perfil visual e clínica de referência
+
+1. O acionador exclusivo do CEO usa a mesma largura útil, altura de 32 px e margens do campo de busca da barra lateral. No menu recolhido, mantém alvo de 32 px e nome acessível por tecnologia assistiva.
+2. Abre um diálogo pesquisável com quatro eixos separados: categoria oficial da empresa, especialidade oficial, clínica e perfil visual. No monitor, os eixos ficam lado a lado; no celular, empilham sem rolagem horizontal.
+3. Categoria, especialidade e clínica vêm de dados reais autorizados. Uma empresa em várias categorias aparece nos grupos correspondentes, mas cada empresa aparece uma vez no resultado filtrado.
+4. Clínicas ativas aparecem antes das inativas. Inativas ficam em grupo próprio, com situação escrita e indicação de consulta; clínicas arquivadas e a organização proprietária não entram na lista.
+5. O perfil visual continua usando a simulação já existente: muda apenas a apresentação do menu; a autorização real continua no servidor. A categoria/especialidade da empresa nunca vira profissão ou cargo do profissional.
+6. A clínica escolhida fica identificada como **referência visual**, em memória da sessão do CEO. Ela não troca `tenantContext`, não altera dados, não muda permissões e não alimenta consultas de outros módulos. “Todas as clínicas” limpa somente a referência.
+7. A rota do diretório exige autoridade global do CEO, retorna só identificador, nome, situação e classificação oficial, e envia `Cache-Control: no-store`. A interface consulta com `cache: no-store`, cancela resposta atrasada e limpa a seleção quando muda a sessão.
+8. Carregamento, erro, nova tentativa e ausência de resultados são estados distintos. Não apresentar lista fixa de clínicas nem reaproveitar resultado antigo após falha ou troca de sessão.
+9. A escolha usa botões semânticos com estado pressionado visual Concavo e foco visível. O diálogo aceita Tab, Enter/Espaço e Escape; alvos de toque no celular têm no mínimo 40 px.
+
+**Base de acessibilidade consultada:** W3C Web Accessibility Initiative, Authoring Practices Guide — padrão Combobox e listas agrupadas: https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ e https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-grouped/.
+
+**Why:** a barra lateral precisa permitir comparação visual rápida sem sugerir que uma escolha de interface alterou a identidade, a autorização ou o isolamento de dados.
+
+**How to apply:** reutilizar este padrão para qualquer seletor de contexto visual exclusivo de administradores; uma troca operacional de clínica exige autorização e contexto reais no servidor, fora deste padrão.
+
 ## Gráfico de linha com faixas
 Antes de criar ou mexer em qualquer gráfico de linha (Pulso, antropometria, exames), ler `references/grafico-linha-faixas.md`: espessura, faixas, quadradinho preto vazado e setas vêm de `graficoPadrao.ts`.
 

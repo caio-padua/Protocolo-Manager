@@ -8,10 +8,11 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { requirePlatformOwner } from "../middleware/tenantContext";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { DOMINIOS_NOMES, montarMapaPermissoes } from "../lib/perfis-permissoes.js";
+import { categoriasDasEmpresas } from "../lib/empresa-segmentos.js";
 
 const router = Router();
 const storage = new ObjectStorageService();
@@ -126,6 +127,32 @@ router.post("/ceo/documentos/:id/arquivar", requirePlatformOwner, async (req: Re
 
 router.get("/ceo/permissoes/mapa", requirePlatformOwner, (_req: Request, res: Response): void => {
   res.set("Cache-Control", "no-store").json({ perfis: montarMapaPermissoes(), dominios: DOMINIOS_NOMES });
+});
+
+/**
+ * Diretório mínimo para a visão do CEO. A clínica escolhida no seletor é apenas uma
+ * referência visual; nenhuma rota operacional recebe ou usa esse identificador.
+ */
+router.get("/ceo/visoes/clinicas", requirePlatformOwner, async (_req: Request, res: Response): Promise<void> => {
+  const result = await db.execute(sql`
+    SELECT id, nome, status, ativa
+      FROM empresas
+     WHERE tipo = 'clinic'
+       AND is_platform_owner = FALSE
+       AND status <> 'ARQUIVADA'
+     ORDER BY ativa DESC, nome ASC
+  `);
+  const rows = result.rows as Array<{ id: number | string; nome: string; status: string; ativa: boolean }>;
+  const categorias = await categoriasDasEmpresas(pool, rows.map((row) => Number(row.id)));
+  res.set("Cache-Control", "no-store").json({
+    clinicas: rows.map((row) => ({
+      id: Number(row.id),
+      nome: row.nome,
+      status: row.status,
+      ativa: row.ativa,
+      categorias: categorias.get(Number(row.id)) ?? [],
+    })),
+  });
 });
 
 // ── Documentação de referência (arquivos .md em docs/permissoes) ────────────
