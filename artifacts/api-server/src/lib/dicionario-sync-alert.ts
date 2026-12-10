@@ -5,7 +5,7 @@
  * DICIONARIO.md no GitHub. Se houver divergência, posta um alerta no Slack
  * (#padaxor-projeto) com a lista de termos ausentes.
  *
- * Chamado no boot do api-server (fire-and-forget, não bloqueia o listen).
+ * Chamado no boot do api-server (fire-and-forget) e diariamente às 08h BRT via cron.ts.
  * Falhas de rede ou da API do GitHub são absorvidas — nunca derrubam o boot.
  */
 
@@ -179,7 +179,7 @@ export async function checkDicionarioAndAlert(): Promise<void> {
     // Monta mensagem de alerta para o Slack
     const linhas = divergencias.map((d) => `• ${d.descricao}`).join("\n");
     const mensagem =
-      `:books: *DICIONARIO.md desatualizado* — ${divergencias.length} divergência(s) detectada(s) no boot:\n\n` +
+      `:books: *DICIONARIO.md desatualizado* — ${divergencias.length} divergência(s) detectada(s):\n\n` +
       linhas +
       `\n\n_Adicione os termos faltantes ao DICIONARIO.md no repositório \`${OWNER}/${REPO}\` e atualize ambos em sincronia._`;
 
@@ -193,7 +193,7 @@ export async function checkDicionarioAndAlert(): Promise<void> {
     // Fail-open: erros de rede ou parse não devem comprometer o boot
     logger.warn(
       { err: (err as Error).message },
-      "[dicionario-sync] Falha ao verificar DICIONARIO.md (ignorada no boot).",
+      "[dicionario-sync] Falha ao verificar DICIONARIO.md (ignorada).",
     );
   }
 }

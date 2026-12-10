@@ -723,6 +723,27 @@ export function startWorkerJobs(
     { timezone: "America/Sao_Paulo" }
   );
 
+  // Cron diário às 08:00 BRT — reverifica GLOSSARIO x DICIONARIO.md (além do boot
+  // do api-server). checkDicionarioAndAlert nunca lança (fail-open).
+  scheduler.schedule(
+    "0 8 * * *",
+    async () => {
+      logger.info("Worker: cron DICIONARIO.md 08:00 BRT — verificando sincronismo");
+      try {
+        const { checkDicionarioAndAlert } = await import(
+          "../../api-server/src/lib/dicionario-sync-alert.js" as string
+        );
+        await checkDicionarioAndAlert();
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          "Worker: falha na verificação diária do DICIONARIO.md"
+        );
+      }
+    },
+    { timezone: "America/Sao_Paulo" }
+  );
+
   // ─── Job 10: Confirmação do cliente por visita (K8) — a cada 10 min ───────
   // Envia os lembretes vencidos: até 3 e-mails ao cliente (no ato, +24 h, +48 h)
   // e o aviso final à gestão (24 h após o 3º). Cada envio é reservado por UPDATE
