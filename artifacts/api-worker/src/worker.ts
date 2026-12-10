@@ -622,6 +622,23 @@ export function startWorkerJobs(
       );
     });
 
+  // ─── Conferidor da planilha (Task 504) — a cada hora, :05, só na instância CEO.
+  // Silencioso quando coerente; alerta o Slack só com divergência nova.
+  scheduler.schedule(
+    "5 * * * *",
+    async () => {
+      if (process.env.PADAXOR_AI_BYPASS !== "true") return;
+      try {
+        const { executarConferidor } = await import("../../api-server/src/lib/conferidor-planilha.js" as string);
+        const r = await executarConferidor(process.env.PADAXOR_SLACK_CHANNEL_ID ?? "C0BLW5S7GQL");
+        if (r.divergencias > 0) logger.warn(r, "Worker: conferidor da planilha achou divergências");
+      } catch (err) {
+        logger.error({ err: err instanceof Error ? err.message : String(err) }, "Worker: conferidor da planilha falhou");
+      }
+    },
+    { timezone: "America/Sao_Paulo" }
+  );
+
   // ─── Job 7: Limpeza de device_offer_limits — diária às 03h BRT ────────────
   // O corte usa o calendário BRT no SQL da purga; falhas alertam o CEO.
   iniciarJobLimpezaDeviceOfferLimits(logger, scheduler);
