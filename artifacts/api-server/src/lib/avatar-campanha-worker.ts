@@ -177,6 +177,7 @@ export interface CampanhaProgresso {
   status:       string;
   criadoAt:     string;
   concluidoAt:  string | null;
+  lote_por_tick: number;
 }
 
 /**
@@ -191,7 +192,7 @@ export async function buscarProgressoCampanha(
   const rows = await db.execute(sql.raw(`
     SELECT
       c.id, c.canal, c.total, c.status,
-      c.criado_at, c.concluido_at,
+      c.criado_at, c.concluido_at, c.lote_por_tick,
       COUNT(i.id) FILTER (WHERE i.status = 'enviado')      AS enviados,
       COUNT(i.id) FILTER (WHERE i.status = 'erro')         AS erros,
       COUNT(i.id) FILTER (WHERE i.status IN ('pendente','processando')) AS pendentes
@@ -213,6 +214,7 @@ export async function buscarProgressoCampanha(
     status:      String(r.status),
     criadoAt:    String(r.criado_at),
     concluidoAt: r.concluido_at ? String(r.concluido_at) : null,
+    lote_por_tick: Number(r.lote_por_tick ?? VELOCIDADE_LOTE.normal),
   };
 }
 

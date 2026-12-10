@@ -29,7 +29,12 @@ interface CampanhaProgresso {
   status:      string;
   criadoAt:    string;
   concluidoAt: string | null;
+  lote_por_tick?: number;
 }
+
+const ROTULO_VELOCIDADE: Record<number, string> = {
+  5: "Lenta 5/min", 10: "Normal 10/min", 25: "Rápida 25/min",
+};
 
 interface CampanhaHistorico {
   id:            string;
@@ -388,6 +393,11 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
               <BarChart3 className="w-4 h-4 text-sky-400" />
               Progresso da Campanha
               <span className="text-white/30 font-mono">{campaignId}</span>
+              {progresso?.lote_por_tick != null && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-gold/40 text-gold/80">
+                  {ROTULO_VELOCIDADE[progresso.lote_por_tick] ?? `${progresso.lote_por_tick}/min`}
+                </span>
+              )}
             </div>
             <button
               onClick={() => refetchProgresso()}
