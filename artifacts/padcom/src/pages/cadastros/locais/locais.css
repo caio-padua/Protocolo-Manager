@@ -49,3 +49,6 @@
 @media (min-width: 768px) { .pax-resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .pax-resumo-slot { white-space: normal; overflow-wrap: anywhere; }
 .pax-resumo-slot[data-zero="true"] { opacity: 0.55; }
+
+/* Janela de cadastro da empresa: usa toda a altura disponivel (uma unica rolagem, no miolo da aba). */
+.pax-dialogo-fixo.pax-dialogo-cheio { height: calc(100dvh - 1rem); }

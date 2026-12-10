@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import SemanticCodeManager from "./SemanticCodeManager";
 import { LocaisDaEmpresa } from "./LocaisDaEmpresa";
 import { ClassificacaoEmpresa, ResumoClassificacao } from "./ClassificacaoEmpresa";
-import { SegmentosEmpresa, gravarSegmentos, type ItemSegmento } from "./SegmentosEmpresa";
+import { gravarSegmentos, type ItemSegmento } from "./SegmentosEmpresa";
 import { ChaveOuro } from "@/components/ui/chave-ouro";
 import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
@@ -1377,7 +1377,7 @@ export default function CadastroEmpresas() {
 
       {/* Dialog — Formulário criar/editar com abas */}
       <Dialog open={formOpen} onOpenChange={handleFormOpen}>
-        <DialogContent className="pax-dialogo-fixo top-2 translate-y-0 w-[calc(100vw-1rem)] max-w-[88rem] p-0 gap-0" data-testid="empresa-dialogo">
+        <DialogContent className="pax-dialogo-fixo pax-dialogo-cheio top-2 translate-y-0 w-[calc(100vw-1rem)] max-w-[96rem] p-0 gap-0" data-testid="empresa-dialogo">
           <DialogHeader className="px-6 py-3 pr-12 border-b border-border/40 shrink-0 flex-row items-center gap-3 space-y-0">
             <DialogTitle className="bevel-3d inline-flex h-7 shrink-0 items-center px-3 text-[11px] font-black uppercase tracking-[0.18em] text-primary">
               {editingId ? "Editar empresa" : "Nova empresa"}
@@ -1418,23 +1418,18 @@ export default function CadastroEmpresas() {
                 </TabsContent>
 
                 {/* ── ABA: CLASSIFICAÇÃO (Padrão 38): escolher clicando, nunca digitar ─────────── */}
-                <TabsContent value="classificacao" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
+                <TabsContent value="classificacao" className="flex-1 overflow-y-auto px-4 py-3 mt-0">
                   <ClassificacaoEmpresa
                     control={form.control}
                     espelho={selectedEmpresa?.tipo === "genesis_seed"}
+                    empresaId={editingId}
+                    segmentos={segmentosAlterados}
+                    onSegmentos={setSegmentosAlterados}
                     onEscolher={(campo, valor, extras) => {
                       form.setValue(campo, valor, { shouldDirty: true });
                       if (extras?.cnaeDescricao) form.setValue("cnaeDescricao", extras.cnaeDescricao, { shouldDirty: true });
                     }}
                   />
-                  <div className="mt-6">
-                    <SegmentosEmpresa
-                      key={editingId ?? "nova"}
-                      empresaId={editingId}
-                      desabilitado={selectedEmpresa?.tipo === "genesis_seed"}
-                      onAlterar={setSegmentosAlterados}
-                    />
-                  </div>
                 </TabsContent>
 
                 {/* ── ABA: DADOS ────────────────────────────────────────────────── */}

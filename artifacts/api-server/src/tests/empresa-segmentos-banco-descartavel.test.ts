@@ -43,12 +43,36 @@ afterAll(async () => {
 const idSeg = async (slug: string) => (await listarCatalogo(pool)).find((s) => s.slug === slug)!;
 
 describe("catálogo", () => {
-  it("semeia 12 segmentos e as duas especialidades, sem duplicar ao repetir", async () => {
+  it("semeia 12 categorias e 63 especialidades com a contagem exata do CEO, sem duplicar ao repetir", async () => {
     const c = await listarCatalogo(pool);
     expect(c).toHaveLength(12);
-    expect((await idSeg("medicina")).especialidades.map((e) => e.nome)).toEqual(["Medicina Integrativa"]);
-    expect((await idSeg("odontologia")).especialidades.map((e) => e.nome)).toEqual(["Estética Dental"]);
-    expect((await idSeg("psicologia")).especialidades).toEqual([]);
+    const contagem = Object.fromEntries(c.map((s) => [s.slug, s.especialidades.length]));
+    expect(contagem).toEqual({
+      medicina: 12, odontologia: 9, "educacao-fisica": 4, nutricao: 5, fisioterapia: 6, "biomedicina-estetica": 6,
+      psicologia: 5, fonoaudiologia: 4, enfermagem: 4, farmacia: 2, "terapia-ocupacional": 2, "terapias-integrativas": 4,
+    });
+    expect(c.flatMap((s) => s.especialidades)).toHaveLength(63);
+    expect((await pool.query("SELECT count(*)::int n FROM segmentos_especialidades")).rows[0].n).toBe(63);
+  });
+  it("mantém nomes, conselho de referência e tela planejada como metadado", async () => {
+    const med = await idSeg("medicina");
+    expect(med.conselho).toBe("CRM");
+    expect(med.especialidades.find((e) => e.nome === "Medicina Integrativa")?.telaPlanejada).toBe("Anamnese Metabólica e Exames");
+    expect(med.especialidades.find((e) => e.nome === "Dermatologia")?.telaPlanejada).toBe("Mapa Facial e Estética");
+    const odo = await idSeg("odontologia");
+    expect(odo.especialidades.find((e) => e.nome === "Estética Dental")?.descricao).toBe("Lentes e facetas.");
+    expect(odo.especialidades.find((e) => e.nome === "Harmonização Orofacial (HOF)")?.telaPlanejada).toBe("Mapa Facial e Estética");
+    expect((await idSeg("psicologia")).observacao).toMatch(/Sigilo Absoluto/);
+    expect((await idSeg("terapias-integrativas")).conselho).toBeNull();
+    expect((await idSeg("farmacia")).nome).toBe("Farmácia Clínica e Estética");
+  });
+  it("preserva edição do CEO ao repetir a semeadura", async () => {
+    await pool.query("UPDATE segmentos_catalogo SET nome = 'Medicina Editada' WHERE slug = 'medicina'");
+    await pool.query("UPDATE segmentos_especialidades SET tela_planejada = 'Outra' WHERE slug = 'dermatologia'");
+    await criarTabelasSegmentos(pool);
+    expect((await idSeg("medicina")).nome).toBe("Medicina Editada");
+    expect((await idSeg("medicina")).especialidades.find((e) => e.slug === "dermatologia")?.telaPlanejada).toBe("Outra");
+    await pool.query("UPDATE segmentos_catalogo SET nome = 'Medicina' WHERE slug = 'medicina'");
   });
 });
 

@@ -5,25 +5,62 @@
  */
 import type { Pool } from "pg";
 
-/** Segmentos propostos pelo CEO. Especialidades: só as duas ordenadas até agora; o restante o CEO cadastra pela tela. */
-export const SEGMENTOS_INICIAIS: { slug: string; nome: string }[] = [
-  { slug: "medicina", nome: "Medicina" },
-  { slug: "odontologia", nome: "Odontologia" },
-  { slug: "educacao-fisica", nome: "Educação Física" },
-  { slug: "nutricao", nome: "Nutrição" },
-  { slug: "fisioterapia", nome: "Fisioterapia" },
-  { slug: "biomedicina-estetica", nome: "Biomedicina e Estética" },
-  { slug: "psicologia", nome: "Psicologia" },
-  { slug: "fonoaudiologia", nome: "Fonoaudiologia" },
-  { slug: "enfermagem", nome: "Enfermagem" },
-  { slug: "farmacia", nome: "Farmácia" },
-  { slug: "terapia-ocupacional", nome: "Terapia Ocupacional" },
-  { slug: "terapias-integrativas", nome: "Terapias Integrativas" },
+const CP = "Consulta Clínica Padrão";
+const AM = "Anamnese Metabólica e Exames";
+const MF = "Mapa Facial e Estética";
+const AF = "Avaliação Física e Biomecânica";
+const OD = "Odontograma Clínico";
+
+interface EspSeed { nome: string; tela: string; descricao?: string }
+interface SegSeed { slug: string; nome: string; conselho: string | null; observacao?: string; esp: EspSeed[] }
+
+/**
+ * Catálogo do CEO (especificação de 11/2026). `conselho` é só o conselho de REFERÊNCIA do segmento: a habilitação de cada
+ * profissional é individual e não é deduzida daqui. `tela` é METADADO DE PLANEJAMENTO: não cria nem ativa anamnese,
+ * odontograma ou qualquer tela, e não declara sigilo implementado.
+ */
+export const CATALOGO_INICIAL: SegSeed[] = [
+  { slug: "medicina", nome: "Medicina", conselho: "CRM", esp: [
+    { nome: "Medicina Integrativa", tela: AM }, { nome: "Endocrinologia", tela: AM }, { nome: "Cardiologia", tela: AM },
+    { nome: "Ginecologia", tela: AM }, { nome: "Clínica Geral", tela: AM },
+    { nome: "Ortopedia", tela: AF }, { nome: "Medicina do Esporte", tela: AF },
+    { nome: "Oftalmologia", tela: CP }, { nome: "Cirurgia Plástica", tela: CP }, { nome: "Psiquiatria", tela: CP }, { nome: "Neurologia", tela: CP },
+    { nome: "Dermatologia", tela: MF } ] },
+  { slug: "odontologia", nome: "Odontologia", conselho: "CRO", esp: [
+    { nome: "Estética Dental", tela: OD, descricao: "Lentes e facetas." }, { nome: "Implantodontia", tela: OD }, { nome: "Ortodontia", tela: OD },
+    { nome: "Endodontia", tela: OD }, { nome: "Periodontia", tela: OD }, { nome: "Odontopediatria", tela: OD },
+    { nome: "Cirurgia Bucomaxilofacial", tela: OD }, { nome: "Clínica Geral", tela: OD },
+    { nome: "Harmonização Orofacial (HOF)", tela: MF } ] },
+  { slug: "educacao-fisica", nome: "Educação Física", conselho: "CREF", esp: [
+    { nome: "Personal Trainer", tela: "Avaliação Física e Treinos" }, { nome: "Pilates", tela: "Avaliação Física e Treinos" },
+    { nome: "Performance Esportiva", tela: "Avaliação Física e Treinos" }, { nome: "Reabilitação Física", tela: "Avaliação Física e Treinos" } ] },
+  { slug: "nutricao", nome: "Nutrição", conselho: "CRN", esp: [
+    { nome: "Nutrição Esportiva", tela: AM }, { nome: "Emagrecimento", tela: AM }, { nome: "Nutrição Funcional", tela: AM },
+    { nome: "Clínica Geral", tela: AM }, { nome: "Materno-Infantil", tela: CP } ] },
+  { slug: "fisioterapia", nome: "Fisioterapia", conselho: "CREFITO", esp: [
+    { nome: "Ortopédica & Esportiva", tela: "Avaliação Física e Reabilitação" }, { nome: "Pilates Clínico", tela: "Avaliação Física e Reabilitação" },
+    { nome: "Quiropraxia & Osteopatia", tela: "Avaliação Física e Reabilitação" },
+    { nome: "Dermatofuncional", tela: CP }, { nome: "Saúde Pélvica", tela: CP }, { nome: "Neurológica & Respiratória", tela: CP } ] },
+  { slug: "biomedicina-estetica", nome: "Biomedicina e Estética", conselho: "CRBM", esp: [
+    { nome: "Estética Avançada (Injetáveis)", tela: MF }, { nome: "Estética Facial", tela: CP }, { nome: "Estética Corporal", tela: CP },
+    { nome: "Tricologia (Capilar)", tela: CP }, { nome: "Laser & Tecnologias", tela: CP }, { nome: "Análises Clínicas", tela: CP } ] },
+  { slug: "psicologia", nome: "Psicologia", conselho: "CRP", observacao: "Sigilo Absoluto é requisito futuro; ainda não está implementado.", esp: [
+    { nome: "Terapia Cognitiva (TCC)", tela: CP }, { nome: "Psicanálise", tela: CP }, { nome: "Neuropsicologia", tela: CP },
+    { nome: "Infantil & Adolescente", tela: CP }, { nome: "Casal & Família", tela: CP } ] },
+  { slug: "fonoaudiologia", nome: "Fonoaudiologia", conselho: "CRFa", esp: [
+    { nome: "Motricidade Orofacial", tela: CP }, { nome: "Linguagem & Fala", tela: CP }, { nome: "Audiologia", tela: CP }, { nome: "Voz", tela: CP } ] },
+  { slug: "enfermagem", nome: "Enfermagem", conselho: "COREN", esp: [
+    { nome: "Enfermagem Estética", tela: MF }, { nome: "Terapia Injetável & Soroterapia", tela: CP },
+    { nome: "Curativos & Pós-Operatório", tela: CP }, { nome: "Enfermagem Assistencial", tela: CP } ] },
+  { slug: "farmacia", nome: "Farmácia Clínica e Estética", conselho: "CRF", esp: [
+    { nome: "Farmácia Estética", tela: MF }, { nome: "Farmácia Clínica & Suplementação", tela: CP } ] },
+  { slug: "terapia-ocupacional", nome: "Terapia Ocupacional", conselho: "CREFITO", esp: [
+    { nome: "Integração Sensorial & Neuro", tela: CP }, { nome: "Reabilitação Funcional", tela: CP } ] },
+  { slug: "terapias-integrativas", nome: "Terapias Integrativas e Bem-Estar", conselho: null, observacao: "Registro profissional livre ou opcional.", esp: [
+    { nome: "Acupuntura", tela: CP }, { nome: "Massoterapia", tela: CP }, { nome: "Podologia", tela: CP }, { nome: "Ozonioterapia", tela: CP } ] },
 ];
-export const ESPECIALIDADES_INICIAIS: { segmento: string; slug: string; nome: string }[] = [
-  { segmento: "medicina", slug: "medicina-integrativa", nome: "Medicina Integrativa" },
-  { segmento: "odontologia", slug: "estetica-dental", nome: "Estética Dental" },
-];
+
+export const slugify = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export class ErroSegmentos extends Error {
   constructor(public codigo: string, mensagem: string) { super(mensagem); }
@@ -45,27 +82,44 @@ export async function criarTabelasSegmentos(pool: Pool): Promise<void> {
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS empresa_segmentos_uk
     ON empresa_segmentos (empresa_id, segmento_id, COALESCE(especialidade_id, 0))`);
   await pool.query(`CREATE INDEX IF NOT EXISTS empresa_segmentos_empresa_idx ON empresa_segmentos (empresa_id)`);
-  // Catálogo inicial: só insere o que falta; nunca altera nem apaga o que o CEO já mudou.
-  for (const [i, s] of SEGMENTOS_INICIAIS.entries()) {
-    await pool.query("INSERT INTO segmentos_catalogo (slug, nome, ordem) VALUES ($1,$2,$3) ON CONFLICT (slug) DO NOTHING", [s.slug, s.nome, i + 1]);
-  }
-  for (const e of ESPECIALIDADES_INICIAIS) {
+  await pool.query("ALTER TABLE segmentos_catalogo ADD COLUMN IF NOT EXISTS conselho TEXT");
+  await pool.query("ALTER TABLE segmentos_catalogo ADD COLUMN IF NOT EXISTS observacao TEXT");
+  await pool.query("ALTER TABLE segmentos_especialidades ADD COLUMN IF NOT EXISTS tela_planejada TEXT");
+  await pool.query("ALTER TABLE segmentos_especialidades ADD COLUMN IF NOT EXISTS descricao TEXT");
+  // Catálogo inicial: só insere o que falta; nunca apaga nem sobrescreve o que o CEO já mudou (metadado só preenche vazio).
+  for (const [i, s] of CATALOGO_INICIAL.entries()) {
     await pool.query(
-      `INSERT INTO segmentos_especialidades (segmento_id, slug, nome, ordem)
-       SELECT id, $2, $3, 1 FROM segmentos_catalogo WHERE slug = $1 ON CONFLICT (segmento_id, slug) DO NOTHING`,
-      [e.segmento, e.slug, e.nome],
+      `INSERT INTO segmentos_catalogo (slug, nome, ordem, conselho, observacao) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (slug) DO UPDATE SET conselho = COALESCE(segmentos_catalogo.conselho, EXCLUDED.conselho),
+         observacao = COALESCE(segmentos_catalogo.observacao, EXCLUDED.observacao)`,
+      [s.slug, s.nome, i + 1, s.conselho, s.observacao ?? null],
     );
+    for (const [j, e] of s.esp.entries()) {
+      await pool.query(
+        `INSERT INTO segmentos_especialidades (segmento_id, slug, nome, ordem, tela_planejada, descricao)
+         SELECT id, $2, $3, $4, $5, $6 FROM segmentos_catalogo WHERE slug = $1
+         ON CONFLICT (segmento_id, slug) DO UPDATE SET tela_planejada = COALESCE(segmentos_especialidades.tela_planejada, EXCLUDED.tela_planejada),
+           descricao = COALESCE(segmentos_especialidades.descricao, EXCLUDED.descricao)`,
+        [s.slug, slugify(e.nome), e.nome, j + 1, e.tela, e.descricao ?? null],
+      );
+    }
   }
+  // Nomes provisórios da primeira versão (ainda não editados) passam ao nome do catálogo do CEO.
+  await pool.query("UPDATE segmentos_catalogo SET nome = 'Farmácia Clínica e Estética' WHERE slug = 'farmacia' AND nome = 'Farmácia'");
+  await pool.query("UPDATE segmentos_catalogo SET nome = 'Terapias Integrativas e Bem-Estar' WHERE slug = 'terapias-integrativas' AND nome = 'Terapias Integrativas'");
 }
 
-export interface CatalogoSegmento { id: number; slug: string; nome: string; especialidades: { id: number; slug: string; nome: string }[] }
+export interface CatalogoSegmento {
+  id: number; slug: string; nome: string; conselho: string | null; observacao: string | null;
+  especialidades: { id: number; slug: string; nome: string; telaPlanejada: string | null; descricao: string | null }[];
+}
 
 export async function listarCatalogo(pool: Pool): Promise<CatalogoSegmento[]> {
-  const seg = await pool.query("SELECT id, slug, nome FROM segmentos_catalogo WHERE ativo ORDER BY ordem, id");
-  const esp = await pool.query("SELECT id, segmento_id, slug, nome FROM segmentos_especialidades WHERE ativo ORDER BY ordem, nome");
+  const seg = await pool.query("SELECT id, slug, nome, conselho, observacao FROM segmentos_catalogo WHERE ativo ORDER BY ordem, id");
+  const esp = await pool.query("SELECT id, segmento_id, slug, nome, tela_planejada, descricao FROM segmentos_especialidades WHERE ativo ORDER BY ordem, nome");
   return seg.rows.map((s) => ({
-    id: s.id, slug: s.slug, nome: s.nome,
-    especialidades: esp.rows.filter((e) => e.segmento_id === s.id).map((e) => ({ id: e.id, slug: e.slug, nome: e.nome })),
+    id: s.id, slug: s.slug, nome: s.nome, conselho: s.conselho, observacao: s.observacao,
+    especialidades: esp.rows.filter((e) => e.segmento_id === s.id).map((e) => ({ id: e.id, slug: e.slug, nome: e.nome, telaPlanejada: e.tela_planejada, descricao: e.descricao })),
   }));
 }
 

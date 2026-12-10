@@ -1,6 +1,8 @@
 import { useWatch, type Control } from "react-hook-form";
 import { PlacaSecao } from "@/components/ui/placa-secao";
 import { PlacaTitulo } from "@/components/ui/placa-titulo";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CategoriaEspecialidades, type ItemSegmento } from "./SegmentosEmpresa";
 
 /**
  * Aba "Classificação" do cadastro da empresa (Padrão 38 da skill-layout-paxter).
@@ -9,7 +11,7 @@ import { PlacaTitulo } from "@/components/ui/placa-titulo";
  * 1) fiscal/CNAE, 2) assistencial (CNES/Anvisa), 3) grau de complexidade (Anvisa).
  * Os valores de `classificacaoAssistencial` e `grauComplexidade` são espelhados no servidor (routes/empresas.ts).
  */
-export type CampoClassificacao = "tipoUnidade" | "areaAtuacao" | "classificacaoAssistencial" | "grauComplexidade" | "cnae";
+export type CampoClassificacao = "tipoUnidade" | "classificacaoAssistencial" | "grauComplexidade" | "cnae";
 
 export interface OpcaoClassificacao {
   valor: string;
@@ -29,23 +31,11 @@ export interface EixoClassificacao {
 
 export const EIXOS_CLASSIFICACAO: EixoClassificacao[] = [
   {
-    campo: "tipoUnidade", titulo: "Categoria", dica: "o que a empresa é", obrigatorio: false,
+    campo: "tipoUnidade", titulo: "Tipo de estabelecimento", dica: "o que a empresa é", obrigatorio: false,
     opcoes: [
       { valor: "CLINICA", rotulo: "Clínica", explicacao: "Atende pessoas: consultas, procedimentos e acompanhamento." },
       { valor: "LABORATORIO", rotulo: "Laboratório", explicacao: "Coleta e analisa exames. Pode ter posto de coleta que só recolhe o material e envia para análise." },
       { valor: "OUTRO", rotulo: "Outro", explicacao: "Empresa clínica que não se encaixa nas duas anteriores. Escolha só se tiver certeza." },
-    ],
-  },
-  {
-    campo: "areaAtuacao", titulo: "Área de atuação", dica: "decide o conselho profissional (CRM, CRO, CREFITO...)", obrigatorio: false,
-    opcoes: [
-      { valor: "medicina", rotulo: "Medicina", explicacao: "Conselho: CRM. Consultas, procedimentos e protocolos médicos." },
-      { valor: "odontologia", rotulo: "Odontologia", explicacao: "Conselho: CRO. Tratamentos dentários e da boca." },
-      { valor: "fisioterapia", rotulo: "Fisioterapia", explicacao: "Conselho: CREFITO. Reabilitação e movimento." },
-      { valor: "nutricao", rotulo: "Nutrição", explicacao: "Conselho: CRN. Dieta e acompanhamento alimentar." },
-      { valor: "psicologia", rotulo: "Psicologia", explicacao: "Conselho: CRP. Atendimento psicológico." },
-      { valor: "enfermagem", rotulo: "Enfermagem", explicacao: "Conselho: COREN. Cuidados e aplicações de enfermagem." },
-      { valor: "outra", rotulo: "Outra", explicacao: "Área que não se encaixa nas anteriores. Escolha só se tiver certeza." },
     ],
   },
   {
@@ -99,15 +89,15 @@ type ControlQualquer = Control<any>;
 /** Faixa de papel: Gênesis é o espelho do Instituto Pádua, nunca um tipo de clínica. */
 function FaixaPapel({ espelho }: { espelho: boolean }) {
   return (
-    <div className="concave-3d flex items-center gap-3 p-2.5" data-testid="classificacao-papel" data-espelho={espelho ? "sim" : "nao"}>
+    <div className="concave-3d flex flex-wrap items-center gap-x-3 gap-y-1 p-2.5" data-testid="classificacao-papel" data-espelho={espelho ? "sim" : "nao"}>
       <PlacaTitulo titulo="Papel no sistema" />
       {espelho ? (
-        <p className="text-[12px] leading-snug">
+        <p className="min-w-0 flex-1 basis-60 text-[12px] leading-snug">
           <strong className="uppercase">Espelho do Instituto Pádua (Gênesis).</strong>{" "}
           Não é um tipo de clínica e não recebe classificação própria: acompanha o Pádua. Nada aqui é alterado.
         </p>
       ) : (
-        <p className="text-[12px] leading-snug">
+        <p className="min-w-0 flex-1 basis-60 text-[12px] leading-snug">
           <strong className="uppercase">Empresa clínica independente.</strong> Recebe classificação própria, escolhida abaixo.
         </p>
       )}
@@ -115,73 +105,71 @@ function FaixaPapel({ espelho }: { espelho: boolean }) {
   );
 }
 
-export function ClassificacaoEmpresa({ control, onEscolher, espelho }: {
+function EixoCompacto({ eixo, atual, espelho, onEscolher }: {
+  eixo: EixoClassificacao; atual: string | null | undefined; espelho: boolean;
+  onEscolher: (campo: CampoClassificacao, valor: string, extras?: Record<string, string>) => void;
+}) {
+  const escolhida = eixo.opcoes.find((o) => igual(eixo.campo, atual, o.valor));
+  const temOutro = !!atual && !escolhida;
+  return (
+    <section className="space-y-1.5" data-testid={`classificacao-eixo-${eixo.campo}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="bevel-3d inline-flex h-8 w-full sm:w-52 shrink-0 items-center px-3 text-[10px] font-black uppercase tracking-widest" title={eixo.dica}>{eixo.titulo}</span>
+        {eixo.campo === "cnae" ? (
+          <Select disabled={espelho} value={escolhida?.valor ?? ""} onValueChange={(v) => {
+            const op = eixo.opcoes.find((o) => o.valor === v);
+            if (op) onEscolher(eixo.campo, op.valor, op.descricao ? { cnaeDescricao: op.descricao } : undefined);
+          }}>
+            <SelectTrigger className="field-engraved h-9 w-full max-w-md text-[11px] font-bold" data-testid="classificacao-cnae-select">
+              <SelectValue placeholder={temOutro ? `Outro: ${atual}` : "Escolher atividade"} />
+            </SelectTrigger>
+            <SelectContent>
+              {eixo.opcoes.map((o) => (<SelectItem key={o.valor} value={o.valor}>{o.valor} · {o.rotulo}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-wrap gap-2" role="group" aria-label={eixo.titulo}>
+            {eixo.opcoes.map((op) => {
+              const marcada = igual(eixo.campo, atual, op.valor);
+              return (
+                <button key={op.valor} type="button" disabled={espelho} aria-pressed={marcada}
+                  data-testid={`classificacao-${eixo.campo}-${op.valor}`}
+                  onClick={() => { if (marcada) { if (!eixo.obrigatorio) onEscolher(eixo.campo, ""); return; } onEscolher(eixo.campo, op.valor); }}
+                  className="bevel-3d pax-escolha min-h-9 px-3 py-1 text-[10px] font-black uppercase leading-tight tracking-wide">
+                  {op.rotulo}
+                </button>
+              );
+            })}
+            {temOutro && <span className="bevel-3d pax-escolha px-3 py-1 text-[10px] font-black uppercase" aria-pressed>Outro: {atual}</span>}
+          </div>
+        )}
+      </div>
+      <p className="concave-3d flex min-h-9 items-center px-3 py-1 text-[12px] leading-snug" data-testid={`classificacao-explicacao-${eixo.campo}`}>
+        {escolhida ? escolhida.explicacao : temOutro ? "Valor anterior fora desta lista. Escolha um item da lista para trocar." : eixo.dica}
+      </p>
+    </section>
+  );
+}
+
+export function ClassificacaoEmpresa({ control, onEscolher, espelho, empresaId, segmentos, onSegmentos }: {
   control: ControlQualquer;
   onEscolher: (campo: CampoClassificacao, valor: string, extras?: Record<string, string>) => void;
   espelho: boolean;
+  empresaId: number | null;
+  segmentos: ItemSegmento[] | null;
+  onSegmentos: (itens: ItemSegmento[]) => void;
 }) {
-  const valores = useWatch({ control }) as ValoresClassificacao;
+  const valores = useWatch({ control }) as ValoresClassificacao & { areaAtuacao?: string };
+  const eixo = (c: CampoClassificacao) => EIXOS_CLASSIFICACAO.find((e) => e.campo === c)!;
   return (
-    <div className="space-y-4" data-testid="classificacao-aba">
-      <div className="sticky top-0 z-10 bg-background pb-2 pt-0.5">
-        <FaixaPapel espelho={espelho} />
-      </div>
-
-      {EIXOS_CLASSIFICACAO.map((eixo) => {
-        const atual = espelho ? null : valores[eixo.campo];
-        const conhecido = eixo.opcoes.some((o) => igual(eixo.campo, atual, o.valor));
-        const temOutro = !!atual && !conhecido;
-        return (
-          <section key={eixo.campo} className="space-y-2" data-testid={`classificacao-eixo-${eixo.campo}`}>
-            <PlacaSecao titulo={eixo.titulo} dica={eixo.dica} />
-            <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-[15.5rem_minmax(0,1fr)]">
-              {eixo.opcoes.map((op) => {
-                const escolhida = igual(eixo.campo, atual, op.valor);
-                return (
-                  <div key={op.valor} className="contents">
-                    <button
-                      type="button"
-                      disabled={espelho}
-                      aria-pressed={escolhida}
-                      data-testid={`classificacao-${eixo.campo}-${op.valor}`}
-                      onClick={() => {
-                        if (escolhida) {
-                          if (!eixo.obrigatorio) onEscolher(eixo.campo, "");
-                          return;
-                        }
-                        onEscolher(eixo.campo, op.valor, op.descricao ? { cnaeDescricao: op.descricao } : undefined);
-                      }}
-                      className="bevel-3d pax-escolha flex min-h-12 w-full items-center gap-2 px-3 py-1.5 text-left text-[10px] font-black uppercase leading-tight tracking-wide disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <span className="min-w-0 flex-1">{op.rotulo}</span>
-                      {eixo.campo === "cnae" && <span className="shrink-0 font-mono text-[9px] font-bold normal-case opacity-70">{op.valor}</span>}
-                    </button>
-                    <p
-                      className={`concave-3d flex min-h-12 items-center border-l-4 px-3 py-1.5 text-[12px] leading-snug ${
-                        escolhida ? "border-l-[#b8892b] font-semibold text-foreground" : "border-l-transparent text-muted-foreground"
-                      }`}
-                    >
-                      {op.explicacao}
-                    </p>
-                  </div>
-                );
-              })}
-              {temOutro && (
-                <div className="contents">
-                  <div className="bevel-3d pax-escolha flex min-h-12 items-center gap-2 px-3 py-1.5 text-[10px] font-black uppercase tracking-wide" aria-pressed data-testid={`classificacao-${eixo.campo}-outro`}>
-                    <span className="min-w-0 flex-1 break-all">Outro: {atual}</span>
-                  </div>
-                  <p className="concave-3d flex min-h-12 items-center border-l-4 border-l-[#b8892b] px-3 py-1.5 text-[12px] font-semibold leading-snug">
-                    {eixo.campo === "cnae"
-                      ? "Código informado antes, fora desta lista. Escolha um item da lista para trocar."
-                      : "Valor anterior fora desta lista. Escolha um item da lista para trocar."}
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      })}
+    <div className="space-y-3" data-testid="classificacao-aba">
+      <FaixaPapel espelho={espelho} />
+      <EixoCompacto eixo={eixo("tipoUnidade")} atual={espelho ? null : valores.tipoUnidade} espelho={espelho} onEscolher={onEscolher} />
+      <CategoriaEspecialidades empresaId={empresaId} areaLegada={espelho ? null : valores.areaAtuacao} escolha={segmentos}
+        desabilitado={espelho} onEscolha={onSegmentos} />
+      {(["classificacaoAssistencial", "grauComplexidade", "cnae"] as const).map((c) => (
+        <EixoCompacto key={c} eixo={eixo(c)} atual={espelho ? null : valores[c]} espelho={espelho} onEscolher={onEscolher} />
+      ))}
       <p className="text-[10px] text-muted-foreground">
         As escolhas só valem depois de clicar em SALVAR EMPRESA. Clique de novo num botão escolhido para desmarcar (o CNAE não desmarca).
       </p>
