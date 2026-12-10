@@ -3,7 +3,8 @@ import { senhaProvisoriaProfissional } from "@workspace/password-policy";
 import { hashPassword } from "../lib/collaborator-auth";
 import multer, { MulterError } from "multer";
 import { randomUUID } from "node:crypto";
-import { db, professionalsTable, locationProfessionalsTable, locationsTable, agendaCalendarsTable, professionalAreasTable, professionalSpecialtiesTable, professionalEmpresasTable, empresasTable, professionalWorkAreasTable, professionalCategoryHistoryTable } from "@workspace/db";
+import { db, pool, professionalsTable, locationProfessionalsTable, locationsTable, agendaCalendarsTable, professionalAreasTable, professionalSpecialtiesTable, professionalEmpresasTable, empresasTable, professionalWorkAreasTable, professionalCategoryHistoryTable } from "@workspace/db";
+import { categoriasDasEmpresas, listarCatalogo } from "../lib/empresa-segmentos.js";
 import { CreateProfessionalBody, CreateProfessionalAreaBody, CreateProfessionalWorkAreaBody } from "@workspace/api-zod";
 import { eq, and, inArray, isNull, or, sql } from "drizzle-orm";
 import {
@@ -360,6 +361,8 @@ router.get("/professionals/por-clinica", requireCollaborator, async (req, res): 
     ...formatProfessional(p, names.areas, names.specialties, dono),
     ...(vinculos ? resumoDeVinculos(vinculos.get(p.id)) : {}),
   }]));
+  // Classificação OFICIAL da empresa (categorias + especialidades). Só das clínicas já autorizadas pela sessão.
+  const categoriasPorClinica = await categoriasDasEmpresas(pool, clinicasRows.map((c) => c.id));
   const clinicas = clinicasRows.map((c) => {
     const pessoas = porClinica.get(c.id) ?? new Map();
     const profissionais = [...pessoas.entries()]
@@ -367,12 +370,13 @@ router.get("/professionals/por-clinica", requireCollaborator, async (req, res): 
       .map(([pid, tipos]) => ({ ...cartao.get(pid)!, vinculosNaClinica: [...tipos] }));
     return {
       id: c.id, nome: c.nome, status: c.status, ativa: c.ativa,
+      categorias: categoriasPorClinica.get(c.id) ?? [],
       total: profissionais.length,
       ativos: profissionais.filter((p) => (p as { active?: boolean }).active !== false).length,
       profissionais,
     };
   });
-  res.json({ clinicas, totalGlobalPessoas: cartao.size, escopo: dono ? "todas" : "propria" });
+  res.json({ clinicas, totalGlobalPessoas: cartao.size, escopo: dono ? "todas" : "propria", catalogo: await listarCatalogo(pool) });
 });
 
 router.get("/professionals/:id", requireCollaborator, async (req, res): Promise<void> => {

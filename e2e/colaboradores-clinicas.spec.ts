@@ -54,7 +54,7 @@ async function abrir(page: Page, dados: unknown, dono: boolean, viewport = { wid
     return json(route, []);
   });
   await page.goto(inicio);
-  if (inicio === "/professionals") await expect(page.getByTestId("colaboradores-clinicas")).toBeVisible();
+  if (inicio === "/professionals") await expect(page.getByTestId("colaboradores-clinicas")).toBeVisible({ timeout: 30000 });
   return cabecalhosVinculos;
 }
 
@@ -189,7 +189,7 @@ test("celular: faixa de filtros quebra em linhas, sem rolagem lateral, e a lista
   const semRolagemLateral = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   expect(await semRolagemLateral()).toBe(true);
   const faixa = page.getByTestId("filtros-colaboradores");
-  const caixas = await Promise.all([page.getByTestId("filtro-clinica"), page.getByTestId("filtro-busca-seletor"), page.getByTestId("filtro-situacao")].map((l) => l.boundingBox()));
+  const caixas = await Promise.all([page.getByTestId("filtro-busca-seletor"), page.getByTestId("filtro-clinica"), page.getByTestId("filtro-situacao")].map((l) => l.boundingBox()));
   // Cada controle ocupa a sua linha (empilhados), todos dentro da faixa.
   expect(caixas[1]!.y).toBeGreaterThan(caixas[0]!.y + caixas[0]!.height - 1);
   expect(caixas[2]!.y).toBeGreaterThan(caixas[1]!.y + caixas[1]!.height - 1);

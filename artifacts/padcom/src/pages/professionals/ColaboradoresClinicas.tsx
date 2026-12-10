@@ -1,24 +1,28 @@
 // Colaboradores × Clínicas: faixa de filtros recolhível + a lista principal agrupada por clínica e categoria.
 // O escopo (quais clínicas e pessoas) vem do servidor, pela sessão; o filtro só esconde linhas já autorizadas.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, Filter, Users, X } from "lucide-react";
+import { Building2, ChevronDown, Filter, HelpCircle, Users, X } from "lucide-react";
 import { PaxterClientSelector, type PaxterClientOption } from "@/components/PaxterClientSelector";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getCollabToken } from "@/lib/collab-auth";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const TODAS = "todas";
+const SEM_CATEGORIA = "__sem_categoria";
 const CHAVE_FILTROS = "padcom_colaboradores_filtros";
 
 export type Situacao = "todos" | "ativos" | "inativos";
+/** Classificação OFICIAL da empresa (tabelas empresa_segmentos / segmentos_catalogo). Nada aqui é habilitação do colaborador. */
+export interface CategoriaEmpresa { slug: string; nome: string; especialidades: { slug: string; nome: string }[] }
+interface CatalogoCategoria { id: number; slug: string; nome: string; especialidades: { id: number; slug: string; nome: string }[] }
 export interface ClinicaComColaboradores<P> {
-  id: number; nome: string; status: string; ativa: boolean; total: number; ativos: number; profissionais: P[];
+  id: number; nome: string; status: string; ativa: boolean; total: number; ativos: number; profissionais: P[]; categorias?: CategoriaEmpresa[];
 }
-interface Resposta<P> { clinicas: ClinicaComColaboradores<P>[]; totalGlobalPessoas: number; escopo: "todas" | "propria" }
+interface Resposta<P> { clinicas: ClinicaComColaboradores<P>[]; totalGlobalPessoas: number; escopo: "todas" | "propria"; catalogo?: CatalogoCategoria[] }
 export interface GrupoCategoria<P> { category: string; label: string; items: P[] }
 
-interface Filtros { aberta: boolean; clinica: string; busca: string; situacao: Situacao }
-const PADRAO: Filtros = { aberta: true, clinica: TODAS, busca: "", situacao: "todos" };
+interface Filtros { aberta: boolean; clinica: string; categoria: string; especialidade: string; busca: string; situacao: Situacao }
+const PADRAO: Filtros = { aberta: true, clinica: TODAS, categoria: TODAS, especialidade: TODAS, busca: "", situacao: "todos" };
 
 function lerFiltros(): Filtros {
   try {
@@ -28,6 +32,8 @@ function lerFiltros(): Filtros {
     return {
       aberta: f.aberta !== false,
       clinica: typeof f.clinica === "string" ? f.clinica : TODAS,
+      categoria: typeof f.categoria === "string" ? f.categoria : TODAS,
+      especialidade: typeof f.especialidade === "string" ? f.especialidade : TODAS,
       busca: typeof f.busca === "string" ? f.busca : "",
       situacao: f.situacao === "ativos" || f.situacao === "inativos" ? f.situacao : "todos",
     };
@@ -35,7 +41,20 @@ function lerFiltros(): Filtros {
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
-type Minimo = { id: number; name?: unknown; role?: unknown; areaName?: unknown; specialtyName?: unknown; active?: unknown };
+type Minimo = { id: number; photoUrl?: unknown; name?: unknown; role?: unknown; areaName?: unknown; specialtyName?: unknown; active?: unknown };
+
+/** Rótulo pequeno em cima do controle; o "?" explica de onde vêm os dados do filtro. */
+function Campo({ rotulo, ajuda, children, span }: { rotulo: string; ajuda: string; children: ReactNode; span: string }) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 ${span}`}>
+      <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground" title={ajuda}>
+        {rotulo}
+        <HelpCircle className="h-3 w-3 opacity-60" aria-label={ajuda} />
+      </span>
+      {children}
+    </div>
+  );
+}
 
 interface Props<P extends Minimo> {
   /** Muda quando a lista precisa ser relida (depois de salvar um cadastro). */
@@ -85,9 +104,46 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
   const set = (parte: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...parte }));
   const todas = dados?.escopo === "todas";
   // Clínica escolhida que não existe mais (ou que a sessão não enxerga) volta a "Todas".
-  const clinicaEscolhida = !dados ? TODAS
+  const clinicaEscolhidaBruta = !dados ? TODAS
     : filtros.clinica !== TODAS && dados.clinicas.some((c) => String(c.id) === filtros.clinica) ? filtros.clinica
     : todas || dados.clinicas.length === 0 ? TODAS : String(dados.clinicas[0].id);
+
+  // ── Categoria > Especialidade da EMPRESA (classificação oficial). Filtra as clínicas; nunca a habilitação da pessoa. ──
+  const catalogo = dados?.catalogo ?? [];
+  const categoriasEmUso = useMemo(() => {
+    const emUso = new Set<string>();
+    for (const c of dados?.clinicas ?? []) for (const k of c.categorias ?? []) emUso.add(k.slug);
+    return catalogo.filter((k) => emUso.has(k.slug));
+  }, [dados, catalogo]);
+  const haSemCategoria = (dados?.clinicas ?? []).some((c) => (c.categorias ?? []).length === 0);
+  const categoriaEscolhida = filtros.categoria === TODAS || filtros.categoria === SEM_CATEGORIA || categoriasEmUso.some((k) => k.slug === filtros.categoria) ? filtros.categoria : TODAS;
+  const especialidadesDaCategoria = useMemo(
+    () => catalogo.find((k) => k.slug === categoriaEscolhida)?.especialidades ?? [], [catalogo, categoriaEscolhida]);
+  const especialidadeEscolhida = especialidadesDaCategoria.some((e) => e.slug === filtros.especialidade) ? filtros.especialidade : TODAS;
+  const passaTaxonomia = useCallback((c: ClinicaComColaboradores<P>): boolean => {
+    const cats = c.categorias ?? [];
+    if (categoriaEscolhida === TODAS) return true;
+    if (categoriaEscolhida === SEM_CATEGORIA) return cats.length === 0;
+    const k = cats.find((x) => x.slug === categoriaEscolhida);
+    if (!k) return false;
+    return especialidadeEscolhida === TODAS || k.especialidades.some((e) => e.slug === especialidadeEscolhida);
+  }, [categoriaEscolhida, especialidadeEscolhida]);
+  const clinicasDaTaxonomia = useMemo(() => (dados?.clinicas ?? []).filter(passaTaxonomia), [dados, passaTaxonomia]);
+  const contaEspecialidade = (slug: string) => (dados?.clinicas ?? []).filter((c) => (c.categorias ?? []).some((k) => k.slug === categoriaEscolhida && k.especialidades.some((e) => e.slug === slug))).length;
+  // Dropdown de clínicas: grupos por categoria REAL. Empresa multicategoria aparece em cada grupo; o resultado final não duplica (por id).
+  const gruposClinica = useMemo(() => {
+    const grupos: { chave: string; rotulo: string; clinicas: ClinicaComColaboradores<P>[] }[] = [];
+    for (const k of catalogo) {
+      const lista = clinicasDaTaxonomia.filter((c) => (c.categorias ?? []).some((x) => x.slug === k.slug));
+      if (lista.length) grupos.push({ chave: k.slug, rotulo: k.nome, clinicas: lista });
+    }
+    const sem = clinicasDaTaxonomia.filter((c) => (c.categorias ?? []).length === 0);
+    if (sem.length) grupos.push({ chave: SEM_CATEGORIA, rotulo: "Sem categoria cadastrada", clinicas: sem });
+    return grupos;
+  }, [catalogo, clinicasDaTaxonomia]);
+
+  // Clínica escolhida que saiu da categoria/especialidade filtrada volta a "Todas".
+  const clinicaEscolhida = clinicaEscolhidaBruta !== TODAS && !clinicasDaTaxonomia.some((c) => String(c.id) === clinicaEscolhidaBruta) ? TODAS : clinicaEscolhidaBruta;
 
   const termo = semAcento(filtros.busca.trim());
   const passa = useCallback((p: P): boolean => {
@@ -101,17 +157,17 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
 
   const clinicasVisiveis = useMemo(() => {
     if (!dados) return [];
-    return dados.clinicas
+    return clinicasDaTaxonomia
       .filter((c) => clinicaEscolhida === TODAS || String(c.id) === clinicaEscolhida)
       .map((c) => ({ ...c, filtrados: c.profissionais.filter(passa) }));
-  }, [dados, clinicaEscolhida, passa]);
+  }, [dados, clinicasDaTaxonomia, clinicaEscolhida, passa]);
 
   const filtrando = filtros.situacao !== "todos" || termo !== "";
   const buscando = termo !== "" || selecionado !== null;
   // Opções do seletor: pessoas únicas das clínicas autorizadas/escolhidas, com as clínicas onde aparecem.
   const opcoesBusca = useMemo<PaxterClientOption[]>(() => {
     const mapa = new Map<number, { p: P; clinicas: string[] }>();
-    for (const c of dados?.clinicas ?? []) {
+    for (const c of clinicasDaTaxonomia) {
       if (clinicaEscolhida !== TODAS && String(c.id) !== clinicaEscolhida) continue;
       for (const p of c.profissionais) {
         if (filtros.situacao === "ativos" && p.active === false) continue;
@@ -124,9 +180,10 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
     return [...mapa.values()].map(({ p, clinicas }) => ({
       id: p.id,
       name: String(p.name ?? ""),
+      photoUrl: typeof p.photoUrl === "string" && p.photoUrl ? `${BASE}${p.photoUrl}` : null,
       detail: [typeof p.role === "string" ? p.role : null, typeof p.specialtyName === "string" ? p.specialtyName : null, clinicas.join(" · ")].filter(Boolean).join(" · "),
     }));
-  }, [dados, clinicaEscolhida, filtros.situacao]);
+  }, [clinicasDaTaxonomia, clinicaEscolhida, filtros.situacao]);
   const nomeSelecionado = opcoesBusca.find((o) => o.id === selecionado)?.name ?? null;
   const encontrados = useMemo(() => {
     const ids = new Set<number>();
@@ -134,9 +191,13 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
     for (const c of clinicasVisiveis) { if (c.filtrados.length) clinicasComResultado++; for (const p of c.filtrados) ids.add(p.id); }
     return { pessoas: ids.size, clinicas: clinicasComResultado };
   }, [clinicasVisiveis]);
+  const temFiltro = filtros.clinica !== TODAS || filtros.categoria !== TODAS || filtros.especialidade !== TODAS || filtros.situacao !== "todos" || filtros.busca !== "" || selecionado !== null;
+  const limparTudo = () => { setSelecionado(null); setFiltros((f) => ({ ...PADRAO, aberta: f.aberta })); setVersaoBusca((v) => v + 1); };
   const limparBusca = () => { setSelecionado(null); set({ busca: "" }); setVersaoBusca((v) => v + 1); };
   const resumo = [
     clinicaEscolhida === TODAS ? "Todas as clínicas" : dados?.clinicas.find((c) => String(c.id) === clinicaEscolhida)?.nome,
+    categoriaEscolhida === TODAS ? null : `Categoria: ${categoriaEscolhida === SEM_CATEGORIA ? "Sem categoria" : catalogo.find((k) => k.slug === categoriaEscolhida)?.nome}`,
+    especialidadeEscolhida === TODAS ? null : `Especialidade: ${especialidadesDaCategoria.find((e) => e.slug === especialidadeEscolhida)?.nome}`,
     filtros.situacao === "todos" ? null : filtros.situacao === "ativos" ? "Ativos" : "Inativos",
     nomeSelecionado ? `Colaborador: ${nomeSelecionado}` : termo ? `Busca: ${filtros.busca.trim()}` : null,
   ].filter(Boolean).join(" · ");
@@ -166,61 +227,105 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
           </p>
         )}
 
-        <div id="faixa-filtros-colaboradores" hidden={!filtros.aberta} className="flex flex-wrap items-center gap-2">
-          <div className="w-full min-w-0 sm:w-64">
-            <Select value={clinicaEscolhida} onValueChange={(v) => set({ clinica: v })} disabled={!dados || (!todas && dados.clinicas.length <= 1)}>
-              <SelectTrigger className="field-engraved" aria-label="Clínica" data-testid="filtro-clinica">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {todas && <SelectItem value={TODAS}>Todas as clínicas</SelectItem>}
-                {(dados?.clinicas ?? []).map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>
+        <div id="faixa-filtros-colaboradores" hidden={!filtros.aberta} className="space-y-3">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-6" data-testid="grade-filtros">
+            <Campo span="sm:col-span-3" rotulo="Colaborador" ajuda="Busca nas pessoas das clínicas já autorizadas pela sua sessão (nome, cargo, área, especialidade profissional e clínicas).">
+              <div className="min-w-0" data-testid="filtro-busca-seletor">
+                <PaxterClientSelector
+                  key={versaoBusca}
+                  variant="search"
+                  hideInnerSearch
+                  inputClassName="field-engraved h-10 text-foreground placeholder:text-muted-foreground"
+                  clientes={opcoesBusca}
+                  value={selecionado}
+                  onChange={(id) => {
+                    setSelecionado(id);
+                    const o = opcoesBusca.find((x) => x.id === id);
+                    set({ busca: o ? o.name : "" });
+                  }}
+                  onSearchChange={(t) => { setSelecionado(null); set({ busca: t }); }}
+                  placeholder="Buscar colaborador"
+                  searchPlaceholder="Digite parte do nome (sem acento ou maiúscula)…"
+                  emptyLabel="Nenhum colaborador encontrado."
+                />
+              </div>
+            </Campo>
+
+            <Campo span="sm:col-span-3" rotulo="Clínica" ajuda="Empresas agrupadas pela categoria cadastrada na classificação oficial da empresa. Empresa com várias categorias aparece em cada uma; o resultado conta cada clínica uma vez.">
+              <Select value={clinicaEscolhida} onValueChange={(v) => set({ clinica: v })} disabled={!dados || (!todas && dados.clinicas.length <= 1)}>
+                <SelectTrigger className="field-engraved h-10" aria-label="Clínica" data-testid="filtro-clinica">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {todas && <SelectItem value={TODAS}>Todas as clínicas</SelectItem>}
+                  {gruposClinica.map((g) => (
+                    <SelectGroup key={g.chave} data-testid={`grupo-clinica-${g.chave}`}>
+                      <SelectLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{g.rotulo}</SelectLabel>
+                      {g.clinicas.map((c) => (
+                        <SelectItem key={`${g.chave}:${c.id}`} value={String(c.id)}>{c.nome}</SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Campo>
+
+            <Campo span="sm:col-span-2" rotulo="Categoria" ajuda="Categoria da EMPRESA (Medicina, Odontologia…), do cadastro oficial. Não é a profissão do colaborador nem o tipo de estabelecimento.">
+              <Select value={categoriaEscolhida} onValueChange={(v) => set({ categoria: v, especialidade: TODAS })} disabled={!dados}>
+                <SelectTrigger className="field-engraved h-10" aria-label="Categoria" data-testid="filtro-categoria">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Todas as categorias</SelectItem>
+                  {categoriasEmUso.map((k) => <SelectItem key={k.slug} value={k.slug}>{k.nome}</SelectItem>)}
+                  {haSemCategoria && <SelectItem value={SEM_CATEGORIA}>Sem categoria cadastrada</SelectItem>}
+                </SelectContent>
+              </Select>
+            </Campo>
+
+            <Campo span="sm:col-span-2" rotulo="Especialidade" ajuda="Especialidade da EMPRESA dentro da categoria escolhida. Não indica que o colaborador tenha essa habilitação.">
+              <Select value={especialidadeEscolhida} onValueChange={(v) => set({ especialidade: v })} disabled={!dados || especialidadesDaCategoria.length === 0}>
+                <SelectTrigger className="field-engraved h-10" aria-label="Especialidade" data-testid="filtro-especialidade">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Todas as especialidades</SelectItem>
+                  {especialidadesDaCategoria.map((e) => (
+                    <SelectItem key={e.slug} value={e.slug}>{e.nome} ({contaEspecialidade(e.slug)})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Campo>
+
+            <Campo span="sm:col-span-2" rotulo="Situação" ajuda="Estado do colaborador no cadastro: ativo ou inativo.">
+              <div className="flex gap-1.5" role="group" aria-label="Situação" data-testid="filtro-situacao">
+                {(["todos", "ativos", "inativos"] as const).map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    aria-pressed={filtros.situacao === x}
+                    data-testid={`situacao-${x}`}
+                    onClick={() => set({ situacao: x })}
+                    className={`${filtros.situacao === x ? "btn-3d" : "btn-3d-soft"} h-10 flex-1 px-2 text-[10px] font-black uppercase tracking-widest`}
+                  >
+                    {x === "todos" ? "Todos" : x === "ativos" ? "Ativos" : "Inativos"}
+                  </button>
                 ))}
-              </SelectContent>
-            </Select>
+              </div>
+            </Campo>
           </div>
 
-          <div className="w-full min-w-0 sm:min-w-[14rem] sm:flex-1" data-testid="filtro-busca-seletor">
-            <PaxterClientSelector
-              key={versaoBusca}
-              variant="search"
-              hideInnerSearch
-              inputClassName="field-engraved text-foreground placeholder:text-muted-foreground"
-              clientes={opcoesBusca}
-              value={selecionado}
-              onChange={(id) => {
-                setSelecionado(id);
-                const o = opcoesBusca.find((x) => x.id === id);
-                set({ busca: o ? o.name : "" });
-              }}
-              onSearchChange={(t) => { setSelecionado(null); set({ busca: t }); }}
-              placeholder="Buscar colaborador por nome, cargo ou clínica"
-              searchPlaceholder="Digite parte do nome (sem acento ou maiúscula)…"
-              emptyLabel="Nenhum colaborador encontrado."
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={limparTudo} disabled={!temFiltro} data-testid="filtros-limpar"
+              className="btn-3d-soft inline-flex h-9 items-center gap-1 px-3 text-[10px] font-black uppercase tracking-widest disabled:opacity-40">
+              <X className="h-3 w-3" /> Limpar filtros
+            </button>
+            {dados && todas && (
+              <div className="concave-3d shrink-0 px-3 py-2 text-[10px] font-black uppercase tracking-widest" data-testid="total-global-pessoas">
+                <Users className="mr-1 inline h-3 w-3" /> {dados.totalGlobalPessoas} pessoa{dados.totalGlobalPessoas === 1 ? "" : "s"} no total
+              </div>
+            )}
           </div>
-
-          <div className="flex w-full min-w-0 gap-1.5 sm:w-auto" role="group" aria-label="Situação" data-testid="filtro-situacao">
-            {(["todos", "ativos", "inativos"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={filtros.situacao === s}
-                data-testid={`situacao-${s}`}
-                onClick={() => set({ situacao: s })}
-                className={`${filtros.situacao === s ? "btn-3d" : "btn-3d-soft"} flex-1 px-3 py-2 text-[10px] font-black uppercase tracking-widest sm:flex-none`}
-              >
-                {s === "todos" ? "Todos" : s === "ativos" ? "Ativos" : "Inativos"}
-              </button>
-            ))}
-          </div>
-
-          {dados && todas && (
-            <div className="concave-3d shrink-0 px-3 py-2 text-[10px] font-black uppercase tracking-widest" data-testid="total-global-pessoas">
-              <Users className="mr-1 inline h-3 w-3" /> {dados.totalGlobalPessoas} pessoa{dados.totalGlobalPessoas === 1 ? "" : "s"} no total
-            </div>
-          )}
         </div>
       </div>
 

@@ -206,17 +206,36 @@ export function PaxterClientSelector({
     return (
       <div className={cn("relative", className)}>
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          {/* Selecionado: foto (ou iniciais) + nome ficam visíveis; sem seleção, ícone de lupa. */}
+          {displayName && value !== null ? (
+            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 pointer-events-none" data-testid="seletor-selecionado-avatar">
+              <ClientAvatar name={tituloProprio(displayName)} photoUrl={selected?.photoUrl} size="sm" />
+            </span>
+          ) : (
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          )}
+          {displayName && value !== null && !filter.busca && (
+            <span className="absolute left-9 right-8 top-1/2 -translate-y-1/2 truncate text-sm font-medium pointer-events-none" data-testid="seletor-selecionado-nome">
+              {tituloProprio(displayName)}
+            </span>
+          )}
+          {value !== null && (
+            <button
+              type="button"
+              aria-label="Limpar seleção"
+              data-testid="seletor-limpar"
+              onClick={() => { onChange(null); setServerName(null); filter.setBusca(""); onSearchChange?.(""); }}
+              className="absolute right-1.5 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
           <input
             ref={inputRef}
             type="text"
             autoComplete="off"
             disabled={disabled}
-            placeholder={
-              displayName
-                ? `Trocar: ${displayName.split(" ")[0]}…`
-                : placeholder
-            }
+            placeholder={displayName && value !== null ? "" : placeholder}
             value={filter.busca}
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setOpen(false); } }}
@@ -226,7 +245,7 @@ export function PaxterClientSelector({
               setOpen(true);
             }}
             className={cn(
-              "w-full rounded-md border pl-7 pr-3 py-1.5 text-sm outline-none transition-colors",
+              "w-full rounded-md border py-1.5 pr-3 text-sm outline-none transition-colors", displayName && value !== null ? "pl-9 pr-8" : "pl-7",
               inputClassName ?? "border-input/60 bg-navy/30 text-white/80 placeholder:text-white/40 focus:border-[rgba(231,205,143,0.5)] focus:bg-navy/50",
               disabled && "cursor-not-allowed opacity-50",
             )}
