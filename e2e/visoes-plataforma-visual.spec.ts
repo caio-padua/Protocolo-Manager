@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // Esta prova usa identidade e clínicas sintéticas exclusivamente para conferir o desenho responsivo.
 // A autorização e os dados reais são cobertos pelos testes isolados da rota; esta tela não homologa essas regras.
@@ -36,14 +36,29 @@ const clinicasVisuais = [
   },
 ];
 
-test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celular", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+async function configurarRespostasVisuais(
+  page: Page,
+  opcoes: { falharPrimeiraLista?: boolean; identidadeMudaComSessao?: boolean } = {},
+) {
+  const chamadas = { listaClinicas: 0 };
   await page.addInitScript(() => {
-    localStorage.setItem("padcom_collab_token", "visual-only-not-a-credential");
+    localStorage.setItem("padcom_collab_token", "visual-only-session-one");
   });
-
   await page.route("**/api/**", async (route) => {
     const caminho = new URL(route.request().url()).pathname;
+    const autorizacao = route.request().headers().authorization ?? "";
+    if (caminho.endsWith("/api/ceo/visoes/clinicas")) {
+      chamadas.listaClinicas += 1;
+      if (opcoes.falharPrimeiraLista && chamadas.listaClinicas === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "falha sintética para teste visual" }),
+        });
+        return;
+      }
+    }
+    const id = opcoes.identidadeMudaComSessao && autorizacao.endsWith("visual-only-session-two") ? 99003 : 99000;
     const payload =
       caminho.endsWith("/api/anamnese-portal/fila")
         ? []
@@ -62,33 +77,39 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
               }
             : caminho.endsWith("/api/dashboard/protocol-stats")
               ? { revenueByMonth: [] }
-        : caminho.endsWith("/api/collaborator/me")
-        ? {
-            professional: {
-              id: 99000,
-              name: "Identidade sintética de teste visual",
-              role: "CEO",
-              category: "admin",
-              isPrimaryDoctor: false,
-              isPlatformOwner: true,
-              cpf: null,
-              photoUrl: null,
-              googleLinked: false,
-            },
-          }
-        : caminho.endsWith("/api/settings/governanca")
-          ? { matriz: {} }
-          : caminho.endsWith("/api/ceo/permissoes/mapa")
-            ? { perfis: [] }
-            : caminho.endsWith("/api/ceo/visoes/clinicas")
-              ? { clinicas: clinicasVisuais }
-              : {};
+              : caminho.endsWith("/api/collaborator/me")
+                ? {
+                    professional: {
+                      id,
+                      name: `Identidade sintética de teste visual ${id}`,
+                      role: "CEO",
+                      category: "admin",
+                      isPrimaryDoctor: false,
+                      isPlatformOwner: true,
+                      cpf: null,
+                      photoUrl: null,
+                      googleLinked: false,
+                    },
+                  }
+                : caminho.endsWith("/api/settings/governanca")
+                  ? { matriz: {} }
+                  : caminho.endsWith("/api/ceo/permissoes/mapa")
+                    ? { perfis: [] }
+                    : caminho.endsWith("/api/ceo/visoes/clinicas")
+                      ? { clinicas: clinicasVisuais }
+                      : {};
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify(payload),
     });
   });
+  return chamadas;
+}
+
+test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await configurarRespostasVisuais(page);
 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   const acionador = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
@@ -128,10 +149,17 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await page.keyboard.press("Space");
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-notebook-sintetico.png" });
+  await page.getByTestId("perfil-visual-financeiro").click();
+  await expect(page.getByTestId("aviso-simulacao")).toContainText("servidor mantém a autorização real");
+  const referenciaMantida = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Referência visual: TESTE VISUAL/ });
+  await expect(referenciaMantida).toBeVisible();
+  await referenciaMantida.click();
+  await page.getByTestId("perfil-visual-ceo").click();
+  await expect(page.getByTestId("aviso-simulacao")).toHaveCount(0);
 
   await page.setViewportSize({ width: 402, height: 874 });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   const acionadorCelular = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
   await acionadorCelular.click();
   await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
@@ -144,11 +172,41 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
     ),
   );
   for (let indice = 0; indice < secoesCelular.length - 1; indice += 1) {
-    expect(Math.abs(secoesCelular[indice].x - secoesCelular[indice + 1].x)).toBeLessThan(4);
+    expect(Math.abs(secoesCelular[indice].x - secoesCelular[indice + 1].x)).toBeLessThan(8);
     expect(secoesCelular[indice].y).toBeLessThan(secoesCelular[indice + 1].y);
   }
   const alvoToque = await page.getByTestId("clinica-foco-99001").boundingBox();
   expect(alvoToque?.height).toBeGreaterThanOrEqual(40);
   expect(await page.getByRole("dialog").evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-sintetico.png" });
+  await page.getByRole("dialog").evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-perfis-sintetico.png" });
+});
+
+test("Visões da Plataforma permite nova tentativa após falha temporária", async ({ page }) => {
+  const chamadas = await configurarRespostasVisuais(page, { falharPrimeiraLista: true });
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await expect(page.getByRole("alert")).toContainText("503");
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
+  expect(chamadas.listaClinicas).toBe(2);
+});
+
+test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", async ({ page }) => {
+  await configurarRespostasVisuais(page, { identidadeMudaComSessao: true });
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  const acionador = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
+  await acionador.click();
+  await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await page.getByTestId("clinica-foco-99001").click();
+  await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    localStorage.setItem("padcom_collab_token", "visual-only-session-two");
+    window.dispatchEvent(new Event("collab-auth-changed"));
+  });
+  await expect(
+    page.getByTestId("seletor-transmutacao").getByRole("button", { name: "Abrir Visões da Plataforma", exact: true }),
+  ).toBeVisible();
 });

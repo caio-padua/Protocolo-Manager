@@ -1116,7 +1116,7 @@ aprovação explícita.
 6. A clínica escolhida fica identificada como **referência visual**, em memória da sessão do CEO. Ela não troca `tenantContext`, não altera dados, não muda permissões e não alimenta consultas de outros módulos. “Todas as clínicas” limpa somente a referência.
 7. A rota do diretório exige autoridade global do CEO, retorna só identificador, nome, situação e classificação oficial, e envia `Cache-Control: no-store`. A interface consulta com `cache: no-store`, cancela resposta atrasada e limpa a seleção quando muda a sessão.
 8. Carregamento, erro, nova tentativa e ausência de resultados são estados distintos. Não apresentar lista fixa de clínicas nem reaproveitar resultado antigo após falha ou troca de sessão.
-9. A escolha usa botões semânticos com estado pressionado visual Concavo e foco visível. O diálogo aceita Tab, Enter/Espaço e Escape; alvos de toque no celular têm no mínimo 40 px.
+9. A escolha usa botões semânticos com estado pressionado visual Concavo e foco visível. O texto selecionado permanece legível: navy no tema claro e ouro no escuro. O diálogo aceita Tab, Enter/Espaço e Escape; alvos de toque no celular têm no mínimo 40 px.
 
 **Base de acessibilidade consultada:** W3C Web Accessibility Initiative, Authoring Practices Guide — padrão Combobox e listas agrupadas: https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ e https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-grouped/.
 

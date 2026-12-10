@@ -223,7 +223,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                     type="button"
                     aria-pressed={categoriaSlug === null}
                     onClick={() => { setCategoriaSlug(null); setEspecialidadeKey(null); }}
-                    className={`${focoVisivel} min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === null ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === null ? "concave-3d border border-accent" : "bevel-3d"}`}
                   >
                     Todas as categorias
                   </button>
@@ -233,7 +233,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                       type="button"
                       aria-pressed={categoriaSlug === categoria.slug}
                       onClick={() => { setCategoriaSlug(categoria.slug); setEspecialidadeKey(null); }}
-                      className={`${focoVisivel} min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === categoria.slug ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${categoriaSlug === categoria.slug ? "concave-3d border border-accent" : "bevel-3d"}`}
                     >
                       {categoria.nome}
                     </button>
@@ -253,7 +253,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                     type="button"
                     aria-pressed={especialidadeKey === null}
                     onClick={() => setEspecialidadeKey(null)}
-                    className={`${focoVisivel} min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === null ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === null ? "concave-3d border border-accent" : "bevel-3d"}`}
                   >
                     Todas as especialidades
                   </button>
@@ -265,7 +265,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                         type="button"
                         aria-pressed={especialidadeKey === key}
                         onClick={() => { setCategoriaSlug(especialidade.categoriaSlug); setEspecialidadeKey(key); }}
-                        className={`${focoVisivel} min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === key ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                        className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${especialidadeKey === key ? "concave-3d border border-accent" : "bevel-3d"}`}
                       >
                         <span className="block truncate">{especialidade.nome}</span>
                         <span className="block truncate text-[10px] opacity-70">{especialidade.categoriaNome}</span>
@@ -287,7 +287,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                     type="button"
                     aria-pressed={clinicaFocoId === null}
                     onClick={() => setClinicaFocoId(null)}
-                    className={`${focoVisivel} min-h-10 w-full px-2 text-left text-xs ${clinicaFocoId === null ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                    className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 text-left text-xs ${clinicaFocoId === null ? "concave-3d border border-accent" : "bevel-3d"}`}
                     data-testid="clinica-foco-todas"
                   >
                     Todas as clínicas
@@ -298,7 +298,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                       type="button"
                       aria-pressed={clinicaFocoId === clinica.id}
                       onClick={() => setClinicaFocoId(clinica.id)}
-                      className={`${focoVisivel} min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent" : "bevel-3d"}`}
                       data-testid={`clinica-foco-${clinica.id}`}
                     >
                       <span className="block truncate">{clinica.nome}</span>
@@ -316,7 +316,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                       type="button"
                       aria-pressed={clinicaFocoId === clinica.id}
                       onClick={() => setClinicaFocoId(clinica.id)}
-                      className={`${focoVisivel} min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent text-accent" : "bevel-3d text-muted-foreground"}`}
+                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${clinicaFocoId === clinica.id ? "concave-3d border border-accent" : "bevel-3d text-muted-foreground"}`}
                       data-testid={`clinica-foco-${clinica.id}`}
                     >
                       <span className="block truncate">{clinica.nome}</span>
@@ -345,7 +345,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                       type="button"
                       aria-pressed={perfilId === perfil.id}
                       onClick={() => trocarPerfil(perfil.id)}
-                      className={`${focoVisivel} min-h-10 w-full px-2 py-1.5 text-left text-xs ${perfilId === perfil.id ? "concave-3d border border-accent text-accent" : "bevel-3d"}`}
+                      className={`${focoVisivel} visoes-opcao min-h-10 w-full px-2 py-1.5 text-left text-xs ${perfilId === perfil.id ? "concave-3d border border-accent" : "bevel-3d"}`}
                       data-testid={`perfil-visual-${perfil.id}`}
                     >
                       {perfil.rotulo}

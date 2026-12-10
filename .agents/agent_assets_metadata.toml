@@ -2174,3 +2174,45 @@ mtime_ms = 1796851536536
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/72fc82cd-616b-4ea0-893a-0f0b9e7159fb/2924e047-72ee-4798-9367-3a07e94cd89f"
 storage_version_token = "1796851540340175"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "BnBjZXKDvkklQTzkl8vjb"
+uri = "file://generated-artifacts/visoes-plataforma-notebook-sintetico.png"
+type = "image"
+title = "Visões da Plataforma — notebook"
+description = "Captura visual de 1.440 pixels de largura. Usa apenas clínicas sintéticas identificadas como teste visual."
+logical_id = "b049f714-66a7-4af4-9f1b-9dbaaa564443"
+content_hash = "sha256:6c49c953d10f5d893c56e00b015e557c44fce48966cfc866df9ad7ba323ec801"
+size = 528112
+mtime_ms = 1796918773978
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b049f714-66a7-4af4-9f1b-9dbaaa564443/7494e315-873f-4ea6-8d63-0e79bbbd819b"
+storage_version_token = "1796918839962304"
+content_type = "image/png"
+
+[[outputs]]
+id = "6DdlmXHVrtt3kEm6pQlji"
+uri = "file://generated-artifacts/visoes-plataforma-celular-sintetico.png"
+type = "image"
+title = "Visões da Plataforma — celular"
+description = "Captura do primeiro trecho em 402 pixels de largura. Dados sintéticos, apenas para conferir o layout responsivo."
+logical_id = "35e865d0-798c-4e9f-81d2-31105688ff53"
+content_hash = "sha256:24af09d0c5eace884a97263c125856797b159b4235b3a775254c21591daa377a"
+size = 194132
+mtime_ms = 1796918776915
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/35e865d0-798c-4e9f-81d2-31105688ff53/fa7f77c0-4e74-4aac-96b7-86bf48b8946d"
+storage_version_token = "1796918840404180"
+content_type = "image/png"
+
+[[outputs]]
+id = "g3WvcvAQzspap-gL9Jmng"
+uri = "file://generated-artifacts/visoes-plataforma-celular-perfis-sintetico.png"
+type = "image"
+title = "Visões da Plataforma — celular, continuação"
+description = "Captura após rolar até os perfis visuais. Dados sintéticos, apenas para conferir o layout responsivo."
+logical_id = "6159c58d-8130-46d8-a196-65f8d5bd7fc6"
+content_hash = "sha256:1ab8c0a704e49691cfcbab0265305e9800114bfd93dc08979d1db289f1638cec"
+size = 206489
+mtime_ms = 1796918777123
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/6159c58d-8130-46d8-a196-65f8d5bd7fc6/2b6438e9-5e38-4290-aa7a-a2e454468083"
+storage_version_token = "1796918840880030"
+content_type = "image/png"
