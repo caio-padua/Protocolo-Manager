@@ -559,13 +559,25 @@ router.get("/padaxor/dicionario/verificar", async (_req: Request, res: Response)
 // ---------------------------------------------------------------------------
 // GET /api/padaxor/slack/historico?dias=7
 // Consulta o histórico de relatórios de LLMs gravados no banco.
+// Filtro opcional ?canal=slack|telegram|ambos. Cada disparo grava até 3 linhas
+// (slack, telegram, ambos); use ?canal=ambos para ver só os resumos
+// consolidados (1 linha por disparo). Sem filtro retorna todas as linhas.
 // Retorna: registros cronológicos + totais agregados por provedor de IA.
 // ---------------------------------------------------------------------------
 router.get("/padaxor/slack/historico", async (req: Request, res: Response): Promise<void> => {
   try {
     const dias = Math.min(Number(req.query.dias ?? 7), 90); // máx 90 dias
+    const canalRaw = req.query.canal;
+    let canal: "slack" | "telegram" | "ambos" | undefined;
+    if (canalRaw !== undefined && canalRaw !== "") {
+      if (canalRaw !== "slack" && canalRaw !== "telegram" && canalRaw !== "ambos") {
+        res.status(400).json({ error: "canal inválido: use slack, telegram ou ambos" });
+        return;
+      }
+      canal = canalRaw;
+    }
     const { registros, totalChamadas, totalCustoUsd, porProvedor } =
-      await consultarHistorico(dias);
+      await consultarHistorico(dias, canal);
 
     // Formatar resumo por provedor para exibição leiga
     const LABEL: Record<string, string> = {
@@ -584,6 +596,7 @@ router.get("/padaxor/slack/historico", async (req: Request, res: Response): Prom
     res.json({
       consulta: {
         dias,
+        canal:            canal ?? null,
         totalRegistros:   registros.length,
         totalChamadas,
         totalCustoUsd:    Number(totalCustoUsd.toFixed(6)),

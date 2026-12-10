@@ -2706,15 +2706,16 @@ function AbaIntegracoes() {
   const [llmHist,      setLlmHist]      = useState<LlmHistReg[]>([]);
   const [llmHistLoad,  setLlmHistLoad]  = useState(true);
   const [llmHistDias,  setLlmHistDias]  = useState(7);
+  const [llmHistCanal, setLlmHistCanal] = useState<"" | "slack" | "telegram" | "ambos">("ambos");
 
   const carregarDash = useCallback(async () => {
     const r = await apiFetch("/agentes-integracoes/dashboard");
     setDash(r);
   }, []);
 
-  const carregarLlmHist = useCallback(async (dias: number) => {
+  const carregarLlmHist = useCallback(async (dias: number, canal: string) => {
     setLlmHistLoad(true);
-    const r = await apiFetch(`/padaxor/slack/historico?dias=${dias}`);
+    const r = await apiFetch(`/padaxor/slack/historico?dias=${dias}${canal ? `&canal=${canal}` : ""}`);
     setLlmHist(r?.registros ?? []);
     setLlmHistLoad(false);
   }, []);
@@ -2763,7 +2764,7 @@ function AbaIntegracoes() {
   useEffect(() => { carregarDash(); }, [dashTick, carregarDash]);
 
   // Carregar histórico de LLMs ao montar e quando o filtro de dias muda
-  useEffect(() => { carregarLlmHist(llmHistDias); }, [llmHistDias, carregarLlmHist, dashTick]);
+  useEffect(() => { carregarLlmHist(llmHistDias, llmHistCanal); }, [llmHistDias, llmHistCanal, carregarLlmHist, dashTick]);
 
   function copiar(texto: string, chave: string) {
     navigator.clipboard.writeText(texto);
@@ -3188,6 +3189,14 @@ function AbaIntegracoes() {
             <Activity className="w-3.5 h-3.5" /> Histórico — Monitor de LLMs
           </span>
           <div className="flex items-center gap-2">
+            <select value={llmHistCanal} onChange={e => setLlmHistCanal(e.target.value as typeof llmHistCanal)}
+              className="text-[10px] bg-muted/40 border border-border rounded px-1.5 py-0.5"
+              data-testid="select-llm-hist-canal">
+              <option value="ambos">Resumo (1 por disparo)</option>
+              <option value="slack">Somente Slack</option>
+              <option value="telegram">Somente Telegram</option>
+              <option value="">Todos os registros</option>
+            </select>
             <select value={llmHistDias} onChange={e => setLlmHistDias(Number(e.target.value))}
               className="text-[10px] bg-muted/40 border border-border rounded px-1.5 py-0.5">
               <option value={1}>Último dia</option>
@@ -3195,7 +3204,7 @@ function AbaIntegracoes() {
               <option value={30}>30 dias</option>
               <option value={90}>90 dias</option>
             </select>
-            <button onClick={() => carregarLlmHist(llmHistDias)}
+            <button onClick={() => carregarLlmHist(llmHistDias, llmHistCanal)}
               className="btn-3d-soft px-2 py-0.5 text-[10px] flex items-center gap-1">
               <RefreshCw className="w-2.5 h-2.5" /> Atualizar
             </button>
@@ -3225,7 +3234,7 @@ function AbaIntegracoes() {
             </div>
           ) : llmHist.length === 0 ? (
             <div className="text-center py-6 text-[11px] text-muted-foreground concave-3d rounded-[4px]">
-              Nenhum relatório gravado nos últimos {llmHistDias} dias.
+              Nenhum relatório gravado nos últimos {llmHistDias} dias{llmHistCanal ? ` para o filtro "${llmHistCanal}"` : ""}.
             </div>
           ) : (
             <div className="overflow-x-auto">

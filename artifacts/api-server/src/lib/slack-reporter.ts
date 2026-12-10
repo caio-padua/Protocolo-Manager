@@ -782,7 +782,9 @@ export async function salvarHistorico(
 // ---------------------------------------------------------------------------
 // Consulta de histórico para a rota GET /historico
 // ---------------------------------------------------------------------------
-export async function consultarHistorico(dias = 7): Promise<{
+export type CanalHistorico = "slack" | "telegram" | "ambos";
+
+export async function consultarHistorico(dias = 7, canal?: CanalHistorico): Promise<{
   registros: object[];
   totalChamadas: number;
   totalCustoUsd: number;
@@ -794,6 +796,7 @@ export async function consultarHistorico(dias = 7): Promise<{
            stats_json, canal, enviado_ok, erro
     FROM llm_reports_history
     WHERE gerado_em >= NOW() - (${dias} || ' days')::interval
+    ${canal ? sql`AND canal = ${canal}` : sql``}
     ORDER BY gerado_em DESC
     LIMIT 500
   `);

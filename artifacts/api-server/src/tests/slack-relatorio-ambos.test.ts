@@ -269,3 +269,33 @@ describe("POST /api/padaxor/slack/relatorio — 3 registros por disparo", () => 
     expect(reporter.postTelegramReport).not.toHaveBeenCalled();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("GET /api/padaxor/slack/historico — filtro ?canal=", () => {
+  const vazio = { registros: [], totalChamadas: 0, totalCustoUsd: 0, porProvedor: {} };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(reporter.consultarHistorico).mockResolvedValue(vazio);
+  });
+
+  it.each(["slack", "telegram", "ambos"] as const)("repassa canal=%s à consulta", async (canal) => {
+    const res = await request(buildApp()).get(`/api/padaxor/slack/historico?canal=${canal}`);
+    expect(res.status).toBe(200);
+    expect(res.body.consulta.canal).toBe(canal);
+    expect(reporter.consultarHistorico).toHaveBeenCalledWith(7, canal);
+  });
+
+  it("sem filtro retorna todas as linhas (canal indefinido)", async () => {
+    const res = await request(buildApp()).get("/api/padaxor/slack/historico");
+    expect(res.status).toBe(200);
+    expect(res.body.consulta.canal).toBeNull();
+    expect(reporter.consultarHistorico).toHaveBeenCalledWith(7, undefined);
+  });
+
+  it("rejeita canal inválido com 400 sem consultar o banco", async () => {
+    const res = await request(buildApp()).get("/api/padaxor/slack/historico?canal=whatsapp");
+    expect(res.status).toBe(400);
+    expect(reporter.consultarHistorico).not.toHaveBeenCalled();
+  });
+});
