@@ -236,6 +236,29 @@ describe("postTelegramReport — retry + fallback Slack após 3 falhas", () => {
     expect(hadTelegramFailedLog()).toBe(false);
   });
 
+  // ── 4b. MOCK: log distingue de envio real ─────────────────────────────────
+  it("loga claramente 'MOCK' (com chatId) e não aciona retry nem fallback quando sendTelegram retorna mock", async () => {
+    sendTelegramMock.mockResolvedValue({ sent: false, mock: true });
+
+    const resolvePromise = expect(
+      postTelegramReport("CHAT_123", makeReport(), "C_SLACK_FALLBACK"),
+    ).resolves.toBeUndefined();
+    await vi.runAllTimersAsync();
+    await resolvePromise;
+
+    expect(sendTelegramMock).toHaveBeenCalledTimes(1);
+    expect(mockProxy).not.toHaveBeenCalled();
+    expect(mockLogInfo).toHaveBeenCalledWith(
+      { chatId: "CHAT_123" },
+      expect.stringContaining("MOCK"),
+    );
+    // Não deve parecer envio real
+    const falsoEnvio = (mockLogInfo.mock.calls as unknown[][]).some(
+      (args) => typeof args[1] === "string" && (args[1] as string).includes("postado no Telegram com sucesso"),
+    );
+    expect(falsoEnvio).toBe(false);
+  });
+
   // ── 5. Dupla falha: Telegram offline E fallback Slack lança erro de rede ────
   it("loga 'dupla falha' e ainda rejeita quando o Slack de fallback também lança erro de rede", async () => {
     // Telegram falha nas 3 tentativas
