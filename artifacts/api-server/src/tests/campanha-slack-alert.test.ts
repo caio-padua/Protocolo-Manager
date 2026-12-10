@@ -72,11 +72,12 @@ function makeDeps(falhas: CampanhaAlertaFalha[] = []): CampanhaAlertaDeps {
   };
 }
 
-function makeSuccessDeps(): CampanhaSucessoAlertaDeps {
+function makeSuccessDeps(alertaAtivo = true): CampanhaSucessoAlertaDeps {
   return {
     postAlert: vi.fn().mockResolvedValue(undefined),
     formatarBrt: brtDateTime,
     log: vi.fn(),
+    alertaAtivo: vi.fn().mockResolvedValue(alertaAtivo),
   };
 }
 
@@ -84,7 +85,6 @@ describe("notificarCampanhaSucesso", () => {
   const concluidoAt = new Date("2026-12-10T20:00:00.000Z");
 
   it("envia uma mensagem de sucesso ao canal configurado com os dados e horário BRT", async () => {
-    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "true");
     vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", "C-SANDBOX-TEST");
     const deps = makeSuccessDeps();
 
@@ -100,12 +100,12 @@ describe("notificarCampanhaSucesso", () => {
     expect(text).toContain("10/12/2026 17:00 (BRT)");
   });
 
-  it("não envia mensagem quando PADAXOR_ALERTA_CAMPANHA_SUCESSO=false", async () => {
-    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "false");
-    const deps = makeSuccessDeps();
+  it("não envia mensagem quando a configuração persistida está desligada", async () => {
+    const deps = makeSuccessDeps(false);
 
     await notificarCampanhaSucesso("camp-sandbox-disabled-505", "VIDEO", 1, 1, concluidoAt, deps);
 
+    expect(deps.alertaAtivo).toHaveBeenCalledOnce();
     expect(deps.postAlert).not.toHaveBeenCalled();
     expect(deps.log).not.toHaveBeenCalled();
   });

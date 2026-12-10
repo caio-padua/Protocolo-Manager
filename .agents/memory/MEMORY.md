@@ -193,7 +193,6 @@
 - [Autorização e montagem de rotas](middleware-montagem-e-autorizacao.md) — testar a composição real do roteador; uma guarda isolada pode passar e não proteger o caminho montado.
 - [Kit de insumos e preço de teste](kit-insumos-preco-teste.md) — kit por via herdado no procedimento; x4 + insumos ao custo; 31 substâncias sem oferta não recebem preço inventado.
 - [Cliente em várias clínicas](cliente-varias-clinicas.md) — vínculo extra só reconhece; empresa protetora fixa; cada clínica entrega o que emitiu; WhatsApp/Telegram ainda não.
-- [PAXMKT base — licença própria](paxmkt-base-licenca-propria.md) — módulo bloqueado por padrão, guarda estrita sem atalho de dono; docs em docs/paxmkt/.
-- [PAXMKT painel v1.1](paxmkt-painel-v11-decisoes.md) — Credits próprio append-only; Kaizen sem execução; agenda por função segura.
-- [PAXMKT licença canônica](paxmkt-licenca-canonica.md) — geral+módulo+submódulo sob cadeado por empresa; ids bigint como texto; centavos inteiros.
+- **PAXMKT** — [base](paxmkt-base-licenca-propria.md) · [painel](paxmkt-painel-v11-decisoes.md) · [licença](paxmkt-licenca-canonica.md) — licença própria, Credits append-only e Kaizen sem execução.
 - [Classificação da empresa — fonte única](classificacao-empresa-fonte-unica.md) — empresa_segmentos manda; area_atuacao legado derivado; atendimento deriva dela.
+- [Alerta de sucesso das campanhas de avatar](avatar-campanha-alerta-config.md) — banco é fonte da verdade; variável de ambiente só inicializa registro ainda ausente.

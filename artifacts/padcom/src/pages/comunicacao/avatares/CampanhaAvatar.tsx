@@ -9,7 +9,9 @@
 import { useState, useEffect, useRef } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { tituloProprio } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import { ToggleWell } from "@/pages/comunicacao/_shared";
 import {
   Users, Search, Send, Loader2, CheckCircle2, XCircle,
   Mic, Video, BarChart3, RefreshCw, User, X, RotateCcw, Gauge,
@@ -55,6 +57,7 @@ interface Props {
 }
 
 export function CampanhaAvatar({ avatares, apiBase }: Props) {
+  const queryClient = useQueryClient();
   const [avatarId,    setAvatarId]    = useState<number | null>(null);
   const [canal,       setCanal]       = useState<"VOICE" | "VIDEO">("VOICE");
   const [velocidade,  setVelocidade]  = useState<"lenta" | "normal" | "rapida">("normal");
@@ -67,8 +70,56 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   const [erro,            setErro]            = useState<string | null>(null);
   const [reenviando,      setReenviando]      = useState(false);
   const [historicoAberto, setHistoricoAberto] = useState(false);
+  const [configErro, setConfigErro] = useState<string | null>(null);
+  const [configSalva, setConfigSalva] = useState(false);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const {
+    data: configAlerta,
+    isLoading: carregandoConfig,
+    isError: erroCarregarConfig,
+    refetch: recarregarConfig,
+  } = useQuery<{ alertaSucesso: boolean }>({
+    queryKey: ["campanha-alerta-sucesso-config"],
+    queryFn: async () => {
+      const response = await fetch(`${apiBase}/api/avatares/campanhas/configuracao`, {
+        credentials: "include",
+        headers: collabAuthHeaders(),
+      });
+      const payload = await response.json();
+      if (!response.ok || typeof payload.alertaSucesso !== "boolean") {
+        throw new Error(payload.error ?? "Não foi possível carregar a configuração.");
+      }
+      return payload;
+    },
+    retry: false,
+  });
+
+  const salvarConfigAlerta = useMutation({
+    mutationFn: async (alertaSucesso: boolean) => {
+      const response = await fetch(`${apiBase}/api/avatares/campanhas/configuracao`, {
+        method: "PUT",
+        credentials: "include",
+        headers: collabAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ alertaSucesso }),
+      });
+      const payload = await response.json();
+      if (!response.ok || typeof payload.alertaSucesso !== "boolean") {
+        throw new Error(payload.error ?? "Não foi possível salvar a configuração.");
+      }
+      return payload as { alertaSucesso: boolean };
+    },
+    onSuccess: (payload) => {
+      queryClient.setQueryData(["campanha-alerta-sucesso-config"], payload);
+      setConfigErro(null);
+      setConfigSalva(true);
+    },
+    onError: (error: Error) => {
+      setConfigErro(error.message);
+      setConfigSalva(false);
+    },
+  });
 
   // Busca de clientes com debounce
   useEffect(() => {
@@ -196,6 +247,64 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
 
   return (
     <div className="panel-3d-sub rounded-xl p-5 space-y-5">
+      <section className="panel-3d p-4 space-y-3" aria-labelledby="campanha-alerta-config-title">
+        <h2 id="campanha-alerta-config-title" className="bevel-3d inline-flex px-3 py-1.5 text-xs font-semibold uppercase tracking-wide">
+          Configurações de campanha
+        </h2>
+        {erroCarregarConfig ? (
+          <div className="concave-3d flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+            <p role="alert" className="text-xs text-red-600 dark:text-red-300">
+              Não foi possível carregar a configuração do alerta.
+            </p>
+            <button
+              type="button"
+              data-testid="button-retry-campaign-alert-config"
+              className="btn-3d-soft min-h-10 px-3 text-xs"
+              onClick={() => {
+                setConfigErro(null);
+                void recarregarConfig();
+              }}
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : (
+          <ToggleWell
+            label="Alerta Slack ao concluir campanha com sucesso"
+            hint={carregandoConfig
+              ? "Carregando configuração…"
+              : "Envia uma mensagem ao Slack quando todos os envios da campanha têm sucesso."}
+          >
+            <Switch
+              data-testid="switch-campaign-success-slack-alert"
+              aria-label="Alerta Slack ao concluir campanha com sucesso"
+              checked={configAlerta?.alertaSucesso ?? false}
+              disabled={carregandoConfig || salvarConfigAlerta.isPending || !configAlerta}
+              onCheckedChange={(checked) => {
+                setConfigSalva(false);
+                setConfigErro(null);
+                salvarConfigAlerta.mutate(checked);
+              }}
+            />
+          </ToggleWell>
+        )}
+        {salvarConfigAlerta.isPending && (
+          <p role="status" data-testid="status-campaign-alert-saving" className="text-xs text-muted-foreground">
+            Salvando configuração…
+          </p>
+        )}
+        {configSalva && (
+          <p role="status" data-testid="status-campaign-alert-saved" className="text-xs text-emerald-700 dark:text-emerald-300">
+            Configuração salva.
+          </p>
+        )}
+        {configErro && (
+          <p role="alert" data-testid="status-campaign-alert-error" className="text-xs text-red-600 dark:text-red-300">
+            {configErro}
+          </p>
+        )}
+      </section>
+
       <h3 className="text-sm font-semibold text-gold uppercase tracking-widest flex items-center gap-2">
         <Users className="w-4 h-4" />
         Campanha em Massa

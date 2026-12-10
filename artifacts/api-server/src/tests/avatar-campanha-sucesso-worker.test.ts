@@ -22,13 +22,25 @@ vi.mock("../lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { processarFilaCampanha } from "../lib/avatar-campanha-worker";
+import {
+  lerAlertaCampanhaSucessoAtivo,
+  processarFilaCampanha,
+  salvarAlertaCampanhaSucessoAtivo,
+} from "../lib/avatar-campanha-worker";
 
 const campaignId = "camp-worker-success-505";
 const completedAt = new Date("2026-12-10T20:00:00.000Z").toISOString();
+let campaignAlertEnabled = true;
 
 function setupSingleSuccessfulItem() {
   mocks.execute.mockImplementation(async (query: string) => {
+    if (query.includes("SELECT alerta_sucesso_ativo")) {
+      return { rows: [{ alerta_sucesso_ativo: campaignAlertEnabled }] };
+    }
+    if (query.includes("UPDATE avatar_campanhas_config")) {
+      campaignAlertEnabled = query.includes("alerta_sucesso_ativo = TRUE");
+      return { rows: [{ alerta_sucesso_ativo: campaignAlertEnabled }] };
+    }
     if (query.includes("SELECT id, lote_por_tick")) {
       return { rows: [{ id: campaignId, lote_por_tick: 10 }] };
     }
@@ -71,7 +83,7 @@ function setupSingleSuccessfulItem() {
 
 describe("processarFilaCampanha — alerta de conclusão com sucesso", () => {
   beforeEach(() => {
-    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "true");
+    campaignAlertEnabled = true;
     vi.stubEnv("PADAXOR_SLACK_CHANNEL_ID", "C-SANDBOX-TEST");
     mocks.execute.mockReset();
     mocks.sendMessage.mockReset();
@@ -95,8 +107,8 @@ describe("processarFilaCampanha — alerta de conclusão com sucesso", () => {
     expect(text).toContain("10/12/2026 17:00 (BRT)");
   });
 
-  it("processa o item, mas não envia Slack quando o toggle está desligado", async () => {
-    vi.stubEnv("PADAXOR_ALERTA_CAMPANHA_SUCESSO", "false");
+  it("processa o item, mas não envia Slack quando a configuração persistida está desligada", async () => {
+    campaignAlertEnabled = false;
 
     const result = await processarFilaCampanha();
 
@@ -104,5 +116,11 @@ describe("processarFilaCampanha — alerta de conclusão com sucesso", () => {
     expect(mocks.sendMessage).toHaveBeenCalledOnce();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mocks.postSlackAlert).not.toHaveBeenCalled();
+  });
+
+  it("lê e persiste o estado global do alerta no banco", async () => {
+    expect(await lerAlertaCampanhaSucessoAtivo()).toBe(true);
+    expect(await salvarAlertaCampanhaSucessoAtivo(false)).toBe(false);
+    expect(await lerAlertaCampanhaSucessoAtivo()).toBe(false);
   });
 });

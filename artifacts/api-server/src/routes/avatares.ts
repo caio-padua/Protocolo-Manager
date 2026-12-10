@@ -12,7 +12,7 @@
  *   GET  /api/avatares/video/:videoId/status → polling do status do vídeo HeyGen
  */
 
-import { Router }              from "express";
+import { Router, type RequestHandler } from "express";
 import { db, clinicAvatarsTable, clientsTable } from "@workspace/db";
 import { eq, and }             from "drizzle-orm";
 import { sql }                 from "drizzle-orm";
@@ -23,21 +23,31 @@ import { getAudioTemp, enviarVozManual } from "../lib/avatar-messenger";
 import { resumoUsoMes } from "../lib/avatar-metering";
 import { buscarHistoricoAvatar } from "../lib/avatar-envios";
 import { enviarMensagemPaxter } from "../lib/messaging/engine";
-import { criarCampanha, buscarProgressoCampanha, ensureCampanhaSchema, VELOCIDADE_LOTE } from "../lib/avatar-campanha-worker";
+import {
+  criarCampanha,
+  buscarProgressoCampanha,
+  ensureCampanhaSchema,
+  lerAlertaCampanhaSucessoAtivo,
+  salvarAlertaCampanhaSucessoAtivo,
+  VELOCIDADE_LOTE,
+} from "../lib/avatar-campanha-worker";
 import { logger }              from "../lib/logger";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
 
 const router = Router();
 
-router.use("/api/avatares", (req, res, next) => {
+const protegerRotasAvatares: RequestHandler = (req, res, next) => {
   // O provedor de mensagens busca o áudio por uma chave aleatória de curta duração.
-  if (req.method === "GET" && /^\/api\/avatares\/audio-temp\/[^/]+$/.test(req.path)) {
+  if (req.method === "GET" && /(?:^|\/)audio-temp\/[^/]+$/.test(req.path)) {
     next();
-    return;
+  } else {
+    requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
   }
-  requireCollaborator(req, res, () => requirePlatformOwner(req, res, next));
-});
+};
+router.use("/api/avatares", protegerRotasAvatares);
+// O app monta o roteador dentro de /api; as novas rotas usam caminhos internos sem esse prefixo.
+router.use("/avatares", protegerRotasAvatares);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -685,6 +695,35 @@ router.get("/api/avatares/campanhas", async (req, res) => {
   } catch (e: any) {
     logger.error({ err: e?.message }, "avatares: erro ao listar campanhas");
     return res.status(500).json({ error: e?.message ?? "Erro interno" });
+  }
+});
+
+const atualizarConfigCampanhaSchema = z.object({
+  alertaSucesso: z.boolean(),
+});
+
+router.get("/avatares/campanhas/configuracao", async (_req, res): Promise<void> => {
+  try {
+    const alertaSucesso = await lerAlertaCampanhaSucessoAtivo();
+    res.json({ alertaSucesso });
+  } catch (e: any) {
+    logger.error({ err: e?.message }, "avatares: erro ao ler configuração de campanhas");
+    res.status(500).json({ error: "Não foi possível carregar a configuração de campanhas" });
+  }
+});
+
+router.put("/avatares/campanhas/configuracao", async (req, res): Promise<void> => {
+  const parsed = atualizarConfigCampanhaSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Informe um valor booleano para alertaSucesso" });
+    return;
+  }
+  try {
+    const alertaSucesso = await salvarAlertaCampanhaSucessoAtivo(parsed.data.alertaSucesso);
+    res.json({ alertaSucesso });
+  } catch (e: any) {
+    logger.error({ err: e?.message }, "avatares: erro ao salvar configuração de campanhas");
+    res.status(500).json({ error: "Não foi possível salvar a configuração de campanhas" });
   }
 });
 

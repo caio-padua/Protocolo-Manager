@@ -88,6 +88,21 @@ export async function ensureCampanhaSchema(): Promise<void> {
     ADD COLUMN IF NOT EXISTS alerta_enviado BOOLEAN NOT NULL DEFAULT FALSE
   `));
   await db.execute(sql.raw(`
+    CREATE TABLE IF NOT EXISTS avatar_campanhas_config (
+      id TEXT PRIMARY KEY CHECK (id = 'global'),
+      alerta_sucesso_ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      atualizado_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `));
+  const alertaSucessoInicial = process.env.PADAXOR_ALERTA_CAMPANHA_SUCESSO === "false"
+    ? "FALSE"
+    : "TRUE";
+  await db.execute(sql.raw(`
+    INSERT INTO avatar_campanhas_config (id, alerta_sucesso_ativo)
+    VALUES ('global', ${alertaSucessoInicial})
+    ON CONFLICT (id) DO NOTHING
+  `));
+  await db.execute(sql.raw(`
     CREATE TABLE IF NOT EXISTS avatar_campanha_itens (
       id            SERIAL PRIMARY KEY,
       campanha_id   TEXT NOT NULL REFERENCES avatar_campanhas(id) ON DELETE CASCADE,
@@ -113,6 +128,36 @@ export async function ensureCampanhaSchema(): Promise<void> {
     ON avatar_campanha_itens (campanha_id, status)
   `));
   schemaOk = true;
+}
+
+export async function lerAlertaCampanhaSucessoAtivo(): Promise<boolean> {
+  await ensureCampanhaSchema();
+  const result = await db.execute(sql.raw(`
+    SELECT alerta_sucesso_ativo
+    FROM avatar_campanhas_config
+    WHERE id = 'global'
+  `));
+  const row = result.rows[0] as { alerta_sucesso_ativo?: boolean } | undefined;
+  if (!row || typeof row.alerta_sucesso_ativo !== "boolean") {
+    throw new Error("Configuração global do alerta de campanha não encontrada");
+  }
+  return row.alerta_sucesso_ativo;
+}
+
+export async function salvarAlertaCampanhaSucessoAtivo(ativo: boolean): Promise<boolean> {
+  await ensureCampanhaSchema();
+  const value = ativo ? "TRUE" : "FALSE";
+  const result = await db.execute(sql.raw(`
+    UPDATE avatar_campanhas_config
+    SET alerta_sucesso_ativo = ${value}, atualizado_at = NOW()
+    WHERE id = 'global'
+    RETURNING alerta_sucesso_ativo
+  `));
+  const row = result.rows[0] as { alerta_sucesso_ativo?: boolean } | undefined;
+  if (!row || typeof row.alerta_sucesso_ativo !== "boolean") {
+    throw new Error("Não foi possível atualizar a configuração do alerta de campanha");
+  }
+  return row.alerta_sucesso_ativo;
 }
 
 // ─── Criar campanha + itens no DB ────────────────────────────────────────────
@@ -466,19 +511,21 @@ async function notificarCampanhaComErros(
  * Envia alerta Slack ao CEO quando uma campanha termina com 100% de sucesso (zero erros).
  * Inclui: ID da campanha, canal, total enviados e horário de conclusão (BRT).
  *
- * Controlado por PADAXOR_ALERTA_CAMPANHA_SUCESSO (padrão = true).
- * Para suprimir: definir PADAXOR_ALERTA_CAMPANHA_SUCESSO=false.
+ * A decisão vem da configuração persistida em avatar_campanhas_config.
+ * A variável PADAXOR_ALERTA_CAMPANHA_SUCESSO só inicializa o registro legado.
  */
 export interface CampanhaSucessoAlertaDeps {
   postAlert: (channelId: string, text: string) => Promise<void>;
   formatarBrt: (date: Date) => string;
   log: (message: string, meta?: Record<string, unknown>) => void;
+  alertaAtivo: () => Promise<boolean>;
 }
 
 const prodCampanhaSucessoAlertaDeps: CampanhaSucessoAlertaDeps = {
   postAlert: postSlackAlert,
   formatarBrt: brtDateTime,
   log: (message, meta) => logger.info(meta ?? {}, message),
+  alertaAtivo: lerAlertaCampanhaSucessoAtivo,
 };
 
 export async function notificarCampanhaSucesso(
@@ -489,7 +536,7 @@ export async function notificarCampanhaSucesso(
   concluidoAt: Date,
   deps: CampanhaSucessoAlertaDeps = prodCampanhaSucessoAlertaDeps,
 ): Promise<void> {
-  if (process.env.PADAXOR_ALERTA_CAMPANHA_SUCESSO === "false") return;
+  if (!(await deps.alertaAtivo())) return;
 
   const channelId = process.env.PADAXOR_SLACK_CHANNEL_ID ?? "C0BLW5S7GQL";
 
