@@ -69,7 +69,6 @@
 - [Halo neon sem apagar relevo 3D](neon-halo-pseudoelemento.md) — box-shadow não é aditivo: brilho animado vai em ::after, nunca no elemento com bevel/btn-3d (Padrão 21).
 - [Telegram — índice de decisões](indice-telegram.md) — arquitetura, bot, chat, agendamento e lembretes.
 - Auditoria walking-dead: rotas x menu — páginas registradas em App.tsx podem existir sem entrada no menu; auditar periodicamente cruzando arquivos em pages/ vs rotas vs sidebar.
-- [Cockpit lembrete deriva da anamnese, não do protocolo](cockpit-lembrete-deriva-anamnese.md) — /cockpit/:id/emitir monta períodos do motor de anamnese (item_doenca), não dos protocol_items.
 - [Lembrete de fórmula manipulada](lembrete-formula-manipulada.md) — nome canônico=TITL; parser+semAcento na lib @workspace/posologia; posologiaManual sobrevive a re-sync; 9 períodos JE..CE.
 - [Grade de horarios fabricados (slice de pool)](grade-horarios-fabricados.md) — pool que alimenta slice(0,2) e slice(0,3) precisa ter >=3 itens; fluxo Dr.Caio = horarios fabricados intencionais.
 - [Mensageria PAXMED (compositor editavel)](mensageria-paxmed-compositor.md) — composicao rica do WhatsApp existe DUAS vezes (montarMensagemPaxmed server + previa da tela): mexeu no blueprint, mexa no
@@ -102,7 +101,6 @@
 - [Motor de Avatar — Tier system + metering](avatar-motor-tiers.md) — 3 tiers (texto/voz/video) com módulos contratados; avatar_uso_log mede chars+segundos; audio-temp cache serve MP3 p/ Twilio.
 - [Órgão Dieta — 2 motores + gaps](dieta-dois-motores-e-gaps.md) — manual=TS determinístico, PDF=IA/Claude; Cockpit/Prontuário NÃO mostram Dieta/Treino; sem receitas/lista de compras.
 - **Git e sincronização** — [transporte gerenciado](git-http-auth-fallback.md) · [rebase travada](git-panel-rebase-travada.md) · [conflito semântico](rebase-limpo-conflito-semantico.md).
-- [Cache Vite após alinhar React](vite-cache-react-peer.md) — após atualizar React/React DOM, erro de versão pode persistir no otimizador Vite; confirmar a origem resolvida e limpar apenas o cache do
 - ["Tipo de dieta" reaproveita protocolo existente](tipo-dieta-reutiliza-protocolo.md) — antes de criar tabela nova p/ conceito de negócio, checar se uma tabela existente já É esse conceito com outro
 - [unidadeCompraEquivalenteG — dual propósito](unidade-compra-equivalente-g.md) — 1 campo cobre conversão de embalagem E rendimento de cocção, na mesma base que kcal100g já usa; robô de preços deve pr
 - [tsc --build ignora .ts editado sem rebuild da lib](tsc-build-dist-projeto-referencias.md) — project references resolvem contra dist/ compilado; rodar `typecheck:libs` após mudar lib/db/src/schema a
@@ -198,5 +196,5 @@
 - [Cliente em várias clínicas](cliente-varias-clinicas.md) — vínculo extra só reconhece; empresa protetora fixa; cada clínica entrega o que emitiu; WhatsApp/Telegram ainda não.
 - [PAXMKT base — licença própria](paxmkt-base-licenca-propria.md) — módulo bloqueado por padrão, guarda estrita sem atalho de dono; docs em docs/paxmkt/.
 - [PAXMKT painel v1.1](paxmkt-painel-v11-decisoes.md) — Credits próprio append-only; Kaizen sem execução; agenda por função segura.
-
 - [PAXMKT licença canônica](paxmkt-licenca-canonica.md) — geral+módulo+submódulo sob cadeado por empresa; ids bigint como texto; centavos inteiros.
+- [Classificação da empresa — fonte única](classificacao-empresa-fonte-unica.md) — empresa_segmentos manda; area_atuacao legado derivado; atendimento deriva dela.
