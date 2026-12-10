@@ -62,7 +62,8 @@ beforeAll(async () => {
     (2,'Clínica Boreal sintética','clinic','SUSPENSO',false,false),
     (3,'Clínica Arquivada sintética','clinic','ARQUIVADA',false,false),
     (4,'Organização da plataforma sintética','clinic','ATIVO',true,true),
-    (5,'Modelo Genesis sintético','genesis_seed','ATIVO',true,false)`);
+    (5,'Modelo Genesis sintético','genesis_seed','ATIVO',true,false),
+    (6,'Clínica Divergente sintética','clinic','SUSPENSO',true,false)`);
   await q(`INSERT INTO segmentos_catalogo (id,slug,nome,ordem) VALUES
     (11,'medicina','Medicina',1),(12,'nutricao','Nutrição',2)`);
   await q(`INSERT INTO segmentos_especialidades (id,segmento_id,slug,nome,ordem) VALUES
@@ -84,7 +85,7 @@ describe("GET /api/ceo/visoes/clinicas", () => {
       .set("x-owner", "1").set("x-session", "1");
     expect(resposta.status).toBe(200);
     expect(resposta.headers["cache-control"]).toContain("no-store");
-    expect(resposta.body.clinicas.map((clinica: any) => clinica.id)).toEqual([1, 2]);
+    expect(resposta.body.clinicas.map((clinica: any) => clinica.id)).toEqual([1, 2, 6]);
     expect(resposta.body.clinicas[0]).toMatchObject({
       nome: "Clínica Aurora sintética",
       ativa: true,
@@ -94,7 +95,9 @@ describe("GET /api/ceo/visoes/clinicas", () => {
       ],
     });
     expect(resposta.body.clinicas[1]).toMatchObject({ nome: "Clínica Boreal sintética", ativa: false, status: "SUSPENSO" });
-    expect(resposta.body.clinicas).toHaveLength(2);
+    // ativa=true com situação SUSPENSO não é operacional (mesmo critério do contexto de clínica).
+    expect(resposta.body.clinicas[2]).toMatchObject({ id: 6, ativa: false, status: "SUSPENSO" });
+    expect(resposta.body.clinicas).toHaveLength(3);
     for (const clinica of resposta.body.clinicas) {
       expect(Object.keys(clinica).sort()).toEqual(["ativa", "categorias", "id", "nome", "status"]);
     }

@@ -140,7 +140,7 @@ router.get("/ceo/visoes/clinicas", requirePlatformOwner, async (_req: Request, r
      WHERE tipo = 'clinic'
        AND is_platform_owner = FALSE
        AND status <> 'ARQUIVADA'
-     ORDER BY ativa DESC, nome ASC
+     ORDER BY (ativa AND status = 'ATIVO') DESC, nome ASC
   `);
   const rows = result.rows as Array<{ id: number | string; nome: string; status: string; ativa: boolean }>;
   const categorias = await categoriasDasEmpresas(pool, rows.map((row) => Number(row.id)));
@@ -149,7 +149,8 @@ router.get("/ceo/visoes/clinicas", requirePlatformOwner, async (_req: Request, r
       id: Number(row.id),
       nome: row.nome,
       status: row.status,
-      ativa: row.ativa,
+      // Mesmo critério do contexto de clínica: ativa e com situação ATIVO.
+      ativa: row.ativa === true && row.status === "ATIVO",
       categorias: categorias.get(Number(row.id)) ?? [],
     })),
   });

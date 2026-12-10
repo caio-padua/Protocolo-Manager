@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { collabAuthHeaders } from "@/lib/collab-auth";
+import { COLLAB_EVENT, collabAuthHeaders, getCollabToken } from "@/lib/collab-auth";
 import {
   categoriasDaVisao,
   especialidadesDaVisao,
@@ -51,6 +51,14 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
   const [especialidadeKey, setEspecialidadeKey] = useState<string | null>(null);
   const [tentativas, setTentativas] = useState(0);
 
+  // Renovação de sessão do mesmo usuário também descarta a referência anterior.
+  const [tokenSessao, setTokenSessao] = useState<string | null>(() => getCollabToken());
+  useEffect(() => {
+    const atualizar = () => setTokenSessao(getCollabToken());
+    window.addEventListener(COLLAB_EVENT, atualizar);
+    return () => window.removeEventListener(COLLAB_EVENT, atualizar);
+  }, []);
+
   useEffect(() => {
     setClinicas([]);
     setErro(null);
@@ -58,7 +66,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
     setCategoriaSlug(null);
     setEspecialidadeKey(null);
     setBusca("");
-  }, [sessaoKey]);
+  }, [sessaoKey, tokenSessao]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -91,7 +99,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
         if (!controller.signal.aborted) setCarregando(false);
       });
     return () => controller.abort();
-  }, [aberto, sessaoKey, tentativas]);
+  }, [aberto, sessaoKey, tokenSessao, tentativas]);
 
   const categorias = useMemo(() => categoriasDaVisao(clinicas), [clinicas]);
   const especialidades = useMemo(
@@ -261,9 +269,11 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
 
           <div className="concave-3d space-y-1 px-3 py-2 text-xs" role="status" data-testid="aviso-referencia-clinica">
             <p>
-              {clinicaFoco
-                ? `Clínica de referência: ${clinicaFoco.nome}.`
-                : "Nenhuma clínica de referência selecionada."}
+              {carregando
+                ? "Carregando clínicas…"
+                : clinicaFoco
+                  ? `Clínica de referência: ${clinicaFoco.nome}.`
+                  : "Nenhuma clínica de referência selecionada."}
               {" "}Isso não troca a clínica operacional da sessão nem altera dados de outros módulos.
             </p>
             {clinicaFoco && !clinicaFoco.ativa && (
