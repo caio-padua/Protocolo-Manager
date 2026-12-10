@@ -2763,7 +2763,7 @@ function AbaIntegracoes() {
   useEffect(() => { carregarDash(); }, [dashTick, carregarDash]);
 
   // Carregar histórico de LLMs ao montar e quando o filtro de dias muda
-  useEffect(() => { carregarLlmHist(llmHistDias); }, [llmHistDias, carregarLlmHist]);
+  useEffect(() => { carregarLlmHist(llmHistDias); }, [llmHistDias, carregarLlmHist, dashTick]);
 
   function copiar(texto: string, chave: string) {
     navigator.clipboard.writeText(texto);
@@ -3201,6 +3201,23 @@ function AbaIntegracoes() {
             </button>
           </div>
         </div>
+        {(() => {
+          const ultimo = llmHist.length ? llmHist.reduce((a, b) => (b.id > a.id ? b : a)) : null;
+          if (!ultimo || (ultimo.canal !== "nenhum" && ultimo.enviadoOk)) return null;
+          return (
+            <div role="alert" data-testid="llm-monitor-falha-banner"
+              className="m-4 mb-0 rounded-[4px] border border-red-500/50 bg-red-500/15 px-3 py-2 flex items-start gap-2 text-red-400">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <div className="text-xs leading-relaxed">
+                <p className="font-black uppercase tracking-wider text-[10px]">
+                  Último ciclo do Monitor de LLMs não chegou a nenhum canal
+                </p>
+                <p>Falha em {ultimo.geradoEmBrt}</p>
+                <p className="break-words">Erro: {ultimo.erro ?? "erro não informado"}</p>
+              </div>
+            </div>
+          );
+        })()}
         <div className="p-4">
           {llmHistLoad ? (
             <div className="flex items-center gap-2 text-muted-foreground text-sm justify-center py-6">
