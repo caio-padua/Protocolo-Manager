@@ -1109,7 +1109,8 @@ export async function postTelegramReport(
       `Telegram sendMessage falhou após ${TELEGRAM_MAX_TENTATIVAS} tentativas: ${ultimoErro}`,
     );
   } finally {
-    // Grava histórico independente de sucesso ou falha (espelha postSlackReport)
-    await salvarHistorico(report, "telegram", telegramOk, ultimoErro);
+    // Sem salvarHistorico aqui: o orquestrador (runLlmMonitorJob) grava UMA linha por ciclo.
+    void telegramOk;
   }
 }
+
