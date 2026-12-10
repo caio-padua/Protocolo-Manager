@@ -24,7 +24,9 @@ const clinica = (id: number, profissionais: any[]) => ({
 const TODAS = { clinicas: [clinica(A, [X, Y, ADM]), clinica(B, [X]), clinica(C, [])], totalGlobalPessoas: 3, escopo: "todas" };
 const SO_A = { clinicas: [clinica(A, [X])], totalGlobalPessoas: 1, escopo: "propria" };
 
-async function abrir(page: Page, dados: unknown, dono: boolean, viewport = { width: 1365, height: 1000 }) {
+const escritas: string[] = [];
+async function abrir(page: Page, dados: unknown, dono: boolean, viewport = { width: 1365, height: 1000 }, inicio = "/professionals") {
+  escritas.length = 0;
   const cabecalhosVinculos: (string | undefined)[] = [];
   await page.setViewportSize(viewport);
   await page.addInitScript(() => {
@@ -35,20 +37,23 @@ async function abrir(page: Page, dados: unknown, dono: boolean, viewport = { wid
     const req = route.request();
     const p = new URL(req.url()).pathname;
     const m = req.method();
+    if (m !== "GET") { escritas.push(`${m} ${p}`); return json(route, { ok: true }); }
     if (p === "/api/collaborator/me") return json(route, { professional: { id: 6, name: "Sessão sintética", isPlatformOwner: dono } });
     if (p === "/api/professionals/por-clinica") return json(route, dados);
-    if (p === "/api/professionals" && m === "GET") return json(route, [X]);
+    if (p === "/api/professionals" && m === "GET") return json(route, [X, Y]);
+    if (p === "/api/locations" ) return json(route, [{ id: 1, name: "Local Sintético A", empresaId: A, active: true }, { id: 2, name: "Local Sintético B", empresaId: B, active: true }]);
+    if (p === "/api/agenda-calendars") return json(route, { calendars: [] });
     if (p === "/api/professional-areas") return json(route, [{ id: 2, name: "Enfermagem", professionalType: "nao_medico" }]);
     if (p === "/api/professional-specialties") return json(route, [{ id: 1, name: "Enfermagem geral", areaId: 2 }]);
     if (p === "/api/empresas") return json(route, [{ id: B, nome: NOMES[B], ativa: true }]);
-    if (p === "/api/locations") return json(route, []);
     if (p === "/api/professionals/26/locations") { cabecalhosVinculos.push(req.headers()["x-empresa-id"]); return json(route, []); }
-    if (p === "/api/professionals/26/empresas") { cabecalhosVinculos.push(req.headers()["x-empresa-id"]); return json(route, { professionalId: 26, limite: 5, vinculos: [{ ordem: 1, empresaId: A, nome: NOMES[A], papel: "originario" }] }); }
+    if (p === "/api/professionals/27/empresas") return json(route, { professionalId: 27, limite: 5, vinculos: [{ ordem: 1, empresaId: A, nome: NOMES[A], papel: "originario" }] });
+    if (p === "/api/professionals/26/empresas") { cabecalhosVinculos.push(req.headers()["x-empresa-id"]); return json(route, { professionalId: 26, limite: 5, vinculos: [{ ordem: 1, empresaId: A, nome: NOMES[A], papel: "originario" }, { ordem: 2, empresaId: B, nome: NOMES[B], papel: "adicional" }] }); }
     if (p === "/api/professionals/26/agendas") return json(route, { agendas: [] });
     return json(route, []);
   });
-  await page.goto("/professionals");
-  await expect(page.getByTestId("colaboradores-clinicas")).toBeVisible();
+  await page.goto(inicio);
+  if (inicio === "/professionals") await expect(page.getByTestId("colaboradores-clinicas")).toBeVisible();
   return cabecalhosVinculos;
 }
 
@@ -195,4 +200,50 @@ test("celular: faixa de filtros quebra em linhas, sem rolagem lateral, e a lista
   await expect(page.getByTestId("filtros-resumo")).toContainText(NOMES[B]);
   expect(await semRolagemLateral()).toBe(true);
   await page.screenshot({ path: "generated-artifacts/colaboradores-celular.png" });
+});
+
+test("título, menu e cartões: nome 'Colaboradores × Clínicas', situação como indicador e vínculos em duas clínicas ou uma só", async ({ page }) => {
+  await abrir(page, { ...TODAS, clinicas: [clinica(A, [{ ...X, empresasVinculadas: [{ ordem: 1, empresaId: A, nome: NOMES[A], papel: "originario" }, { ordem: 2, empresaId: B, nome: NOMES[B], papel: "adicional" }] }, Y])] }, true);
+  await expect(page.locator("h1", { hasText: "Colaboradores × Clínicas" })).toBeVisible();
+  await expect(page.locator('a[href$="/professionals"]', { hasText: "Colaboradores × Clínicas" }).first()).toBeVisible();
+  const ativo = page.getByTestId("situacao-101-26");
+  await expect(ativo).toHaveText("Ativo");
+  await expect(page.getByTestId("situacao-101-27")).toHaveText("Inativo");
+  // Indicador: não é botão (nenhum clique o transforma em ação).
+  expect(await ativo.evaluate((el) => el.tagName)).toBe("SPAN");
+  await expect(ativo).toHaveAttribute("title", /somente leitura/);
+  // Duas clínicas: o botão informa a empresa de origem mais uma clínica; uma só: sem "e mais".
+  await expect(page.getByTestId("vinculos-101-26")).toHaveAttribute("title", /e mais 1 clínica/);
+  await expect(page.getByTestId("vinculos-101-27")).not.toHaveAttribute("title", /e mais/);
+  await page.getByTestId("vinculos-101-26").click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("tab", { name: "VÍNCULOS" })).toHaveAttribute("aria-selected", "true");
+  await expect(dialogo.getByText(NOMES[B]).first()).toBeVisible();
+  expect(escritas).toEqual([]);
+  await page.screenshot({ path: "generated-artifacts/colaboradores-cartoes.png" });
+});
+
+test("Equipe (Cadastro Interno): abre cartões, ficha e vínculos, mas nenhuma ação grava", async ({ page }) => {
+  await abrir(page, TODAS, true, { width: 1365, height: 1000 }, "/cadastros/equipe");
+  await expect(page.getByTestId("equipe-aviso-consulta")).toBeVisible();
+  await expect(page.getByRole("button", { name: /NOVO PROFISSIONAL/ })).toBeDisabled();
+  await expect(page.getByText("Pessoa X Sintética")).toBeVisible();
+  // Ativar/desativar bloqueado.
+  const chaves = page.locator('[data-testid^="profissional-ativo-"]');
+  expect(await chaves.count()).toBeGreaterThan(0);
+  for (let i = 0; i < await chaves.count(); i++) await expect(chaves.nth(i)).toBeDisabled();
+  // Ficha abre, campos travados, salvar bloqueado.
+  await page.getByRole("button", { name: /CONSULTAR/ }).first().click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByText("CONSULTAR PROFISSIONAL")).toBeVisible();
+  await expect(dialogo.getByPlaceholder("Nome completo")).toBeDisabled();
+  await expect(dialogo.getByRole("button", { name: /SALVAR|CADASTRAR/ })).toBeDisabled();
+  await dialogo.getByRole("button", { name: "FECHAR" }).click();
+  // Vínculos abrem, ações bloqueadas.
+  await page.getByTitle("Vínculos com clínicas e agendas").first().click();
+  const vinc = page.getByRole("dialog");
+  await expect(vinc.getByText(/VÍNCULOS —/)).toBeVisible();
+  await expect(vinc.getByRole("button", { name: /VINCULAR|DESVINCULAR/ }).first()).toBeDisabled();
+  expect(escritas).toEqual([]);
+  await page.screenshot({ path: "generated-artifacts/equipe-consulta.png" });
 });

@@ -1237,6 +1237,15 @@ export default function Professionals() {
                 className={`paxter-led paxter-led-breathe shrink-0 ${isActive ? "paxter-led-green" : "paxter-led-amber"}`}
                 title={isActive ? "Ativo" : "Inativo"}
               />
+              {/* Indicador de situação: SÓ mostra. Não é botão e não altera nada; a situação muda no cadastro (campo Ativo, aba Dados). */}
+              <span
+                role="status"
+                data-testid={`situacao-${clinica.id}-${pro.id}`}
+                title="Indicador de situação (somente leitura). Para alterar, edite o cadastro."
+                className={`concave-3d shrink-0 cursor-default select-none px-2 py-0.5 text-[9px] font-black uppercase tracking-widest ${isActive ? "text-emerald-600" : "text-amber-600"}`}
+              >
+                {isActive ? "Ativo" : "Inativo"}
+              </span>
 
                           {/* Atalho: abre o MESMO cadastro direto na aba Vínculos (aba indisponível para administrador de clínica). */}
                           {(pro as { category?: string }).category !== "administrador_clinica" && (
@@ -1245,7 +1254,7 @@ export default function Professionals() {
                               onClick={() => openEdit(pro, { aba: "vinculos", clinicaId: clinica.id })}
                               className="bevel-3d shrink-0 p-1.5 text-muted-foreground hover:text-primary transition-colors active:scale-95"
                               aria-label={`Vínculos de ${pro.name}`}
-                              title="Vínculos com clínicas, locais e agendas"
+                              title={`Consultar vínculos: empresa de origem${outrasEmpresas.length ? ` e mais ${outrasEmpresas.length} clínica${outrasEmpresas.length === 1 ? "" : "s"}` : ""}, locais e agendas`}
                               data-testid={`vinculos-${clinica.id}-${pro.id}`}
                             >
                               <Link2 className="h-3.5 w-3.5" />
@@ -1326,7 +1335,7 @@ export default function Professionals() {
       {/* ─── Cabeçalho ─── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black tracking-tight uppercase">Colaboradores</h1>
+          <h1 className="text-3xl font-black tracking-tight uppercase">Colaboradores × Clínicas</h1>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mt-1">
             Profissionais · Vínculos · Agendas
           </p>

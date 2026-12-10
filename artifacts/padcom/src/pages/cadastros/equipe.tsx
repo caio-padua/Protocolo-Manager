@@ -60,6 +60,14 @@ const EMPTY: FormState = {
   name: "", crm: "", specialty: "", phone: "", email: "", unit: "", category: "outro", active: true,
 };
 
+/**
+ * Tela antiga mantida só para CONSULTA (decisão do Dr. Caio): abre cartões, ficha e vínculos, mas não cria, edita,
+ * ativa/desativa nem altera vínculos. A edição autorizada acontece em Colaboradores × Clínicas (/professionals).
+ * Nenhuma rota, dado ou código foi removido; para voltar a editar aqui basta mudar esta constante.
+ */
+const SOMENTE_CONSULTA = true;
+const AVISO_CONSULTA = "Tela de consulta: para alterar, use Colaboradores × Clínicas.";
+
 export default function CadastroEquipe() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -76,6 +84,7 @@ export default function CadastroEquipe() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (SOMENTE_CONSULTA) throw new Error(AVISO_CONSULTA);
       const body = {
         name: form.name,
         crm: form.crm || null,
@@ -112,6 +121,7 @@ export default function CadastroEquipe() {
   const eu = getCollabProfessional()?.id ?? null;
   const ativoMutation = useMutation({
     mutationFn: async ({ p, ativo }: { p: Professional; ativo: boolean }) => {
+      if (SOMENTE_CONSULTA) throw new Error(AVISO_CONSULTA);
       const res = await fetch(`${apiBase}/professionals/${p.id}`, {
         method: "PUT",
         headers: collabAuthHeaders({ "Content-Type": "application/json" }),
@@ -128,7 +138,7 @@ export default function CadastroEquipe() {
     onError: (e: Error) => aviso({ title: e.message, variant: "destructive" }),
   });
 
-  const openNew = () => { setEditingId(null); setForm(EMPTY); setDialogOpen(true); };
+  const openNew = () => { if (SOMENTE_CONSULTA) return; setEditingId(null); setForm(EMPTY); setDialogOpen(true); };
   const openEdit = (p: Professional) => {
     setEditingId(p.id);
     setForm({
@@ -153,9 +163,12 @@ export default function CadastroEquipe() {
             <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest mt-1">
               Profissionais por categoria, vínculos e agendas
             </p>
+            {SOMENTE_CONSULTA && (
+              <p className="text-[10px] font-bold text-primary mt-1" data-testid="equipe-aviso-consulta">{AVISO_CONSULTA}</p>
+            )}
           </div>
         </div>
-        <Button onClick={openNew} className="btn-3d px-5 shrink-0">
+        <Button onClick={openNew} disabled={SOMENTE_CONSULTA} title={SOMENTE_CONSULTA ? AVISO_CONSULTA : undefined} className="btn-3d px-5 shrink-0">
           <Plus className="w-4 h-4 mr-2" /> NOVO PROFISSIONAL
         </Button>
       </div>
@@ -219,7 +232,7 @@ export default function CadastroEquipe() {
                       </div>
                       <div className="flex gap-2 pt-1">
                         <Button size="sm" className="btn-3d-soft flex-1" onClick={() => openEdit(p)}>
-                          <Pencil className="w-3.5 h-3.5 mr-1.5" /> EDITAR
+                          <Pencil className="w-3.5 h-3.5 mr-1.5" /> {SOMENTE_CONSULTA ? "CONSULTAR" : "EDITAR"}
                         </Button>
                         <Button size="sm" variant="outline" className="btn-3d-soft" title="Vínculos com clínicas e agendas" onClick={() => setVinculoTarget(p)}>
                           <Link2 className="w-3.5 h-3.5" />
@@ -227,7 +240,7 @@ export default function CadastroEquipe() {
                         {p.id !== eu && (
                           <label className="bevel-3d px-2.5 flex items-center gap-2 text-[10px] font-black uppercase cursor-pointer">
                             {p.active ? "Ativo" : "Inativo"}
-                            <Switch checked={p.active} disabled={ativoMutation.isPending} data-testid={`profissional-ativo-${p.id}`}
+                            <Switch checked={p.active} disabled={SOMENTE_CONSULTA || ativoMutation.isPending} title={SOMENTE_CONSULTA ? AVISO_CONSULTA : undefined} data-testid={`profissional-ativo-${p.id}`}
                               aria-label={`${p.active ? "Desativar" : "Ativar"} ${p.name}`}
                               onCheckedChange={(v) => ativoMutation.mutate({ p, ativo: v })} />
                           </label>
@@ -246,9 +259,9 @@ export default function CadastroEquipe() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-wide">{editingId ? "EDITAR PROFISSIONAL" : "NOVO PROFISSIONAL"}</DialogTitle>
+            <DialogTitle className="uppercase tracking-wide">{SOMENTE_CONSULTA ? "CONSULTAR PROFISSIONAL" : editingId ? "EDITAR PROFISSIONAL" : "NOVO PROFISSIONAL"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <fieldset disabled={SOMENTE_CONSULTA} className="space-y-4 py-2 border-0 p-0 m-0 min-w-0" data-testid="equipe-ficha">
             <div className="space-y-1.5">
               <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nome *</Label>
               <Input value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="Nome completo" className="field-engraved" />
@@ -302,10 +315,10 @@ export default function CadastroEquipe() {
               <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Unidade (texto livre)</Label>
               <Input value={form.unit} onChange={(e) => setField("unit", e.target.value)} placeholder="Clínica Principal" className="field-engraved" />
             </div>
-          </div>
+          </fieldset>
           <DialogFooter>
-            <Button type="button" className="btn-3d-soft" onClick={() => setDialogOpen(false)}>CANCELAR</Button>
-            <Button type="button" className="btn-3d px-6" disabled={saveMutation.isPending || !form.name.trim()} onClick={() => saveMutation.mutate()}>
+            <Button type="button" className="btn-3d-soft" onClick={() => setDialogOpen(false)}>{SOMENTE_CONSULTA ? "FECHAR" : "CANCELAR"}</Button>
+            <Button type="button" className="btn-3d px-6" disabled={SOMENTE_CONSULTA || saveMutation.isPending || !form.name.trim()} title={SOMENTE_CONSULTA ? AVISO_CONSULTA : undefined} onClick={() => saveMutation.mutate()}>
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
               {editingId ? "SALVAR" : "CADASTRAR"}
             </Button>
@@ -363,6 +376,7 @@ function VinculosDialog({ professional, onClose }: { professional: Professional 
 
   const upsertMutation = useMutation({
     mutationFn: async ({ locationId, agendaCalendarId }: { locationId: number; agendaCalendarId: number | null }) => {
+      if (SOMENTE_CONSULTA) throw new Error(AVISO_CONSULTA);
       const res = await fetch(`${apiBase}/professionals/${professional!.id}/locations`, {
         method: "POST",
         headers: collabAuthHeaders({ "Content-Type": "application/json" }),
@@ -383,6 +397,7 @@ function VinculosDialog({ professional, onClose }: { professional: Professional 
 
   const removeMutation = useMutation({
     mutationFn: async (locationId: number) => {
+      if (SOMENTE_CONSULTA) throw new Error(AVISO_CONSULTA);
       const res = await fetch(`${apiBase}/professionals/${professional!.id}/locations/${locationId}`, {
         method: "DELETE",
         headers: collabAuthHeaders(),
@@ -431,11 +446,11 @@ function VinculosDialog({ professional, onClose }: { professional: Professional 
                       <span className="font-bold text-sm truncate">{c.name}</span>
                     </div>
                     {linked ? (
-                      <Button size="sm" variant="outline" className="btn-3d-soft shrink-0" onClick={() => removeMutation.mutate(c.id)} disabled={removeMutation.isPending}>
+                      <Button size="sm" variant="outline" className="btn-3d-soft shrink-0" onClick={() => removeMutation.mutate(c.id)} disabled={SOMENTE_CONSULTA || removeMutation.isPending} title={SOMENTE_CONSULTA ? AVISO_CONSULTA : undefined}>
                         <X className="w-3.5 h-3.5 mr-1" /> DESVINCULAR
                       </Button>
                     ) : (
-                      <Button size="sm" className="btn-3d-soft shrink-0" onClick={() => upsertMutation.mutate({ locationId: c.id, agendaCalendarId: null })} disabled={upsertMutation.isPending}>
+                      <Button size="sm" className="btn-3d-soft shrink-0" onClick={() => upsertMutation.mutate({ locationId: c.id, agendaCalendarId: null })} disabled={SOMENTE_CONSULTA || upsertMutation.isPending} title={SOMENTE_CONSULTA ? AVISO_CONSULTA : undefined}>
                         <Plus className="w-3.5 h-3.5 mr-1" /> VINCULAR
                       </Button>
                     )}
@@ -445,6 +460,7 @@ function VinculosDialog({ professional, onClose }: { professional: Professional 
                       <CalendarDays className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       <div className="concave-3d p-1 flex-1">
                         <Select
+                          disabled={SOMENTE_CONSULTA}
                           value={v?.agendaCalendarId ? String(v.agendaCalendarId) : "none"}
                           onValueChange={(val) => upsertMutation.mutate({ locationId: c.id, agendaCalendarId: val === "none" ? null : Number(val) })}
                         >
