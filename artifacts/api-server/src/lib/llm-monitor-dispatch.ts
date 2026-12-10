@@ -25,7 +25,7 @@ export interface LlmMonitorDeps {
   buildLlmReport:     BuildReportFn;
   postSlackReport:    PostSlackFn;
   postTelegramReport: PostTelegramFn;
-  /** Opcional — quando presente, grava um registro "ambos" ao final do ciclo */
+  /** Opcional — quando presente, grava registros slack, telegram e "ambos" ao final do ciclo */
   salvarHistorico?:   SalvarHistoricoFn;
 }
 
@@ -121,15 +121,6 @@ export async function runLlmMonitorJob(
   // ── 4. Registro do ciclo — canal reflete quais canais de fato entregaram ──
   // Só grava se o relatório foi construído e a função foi injetada.
   if (result.reportBuilt && deps.salvarHistorico) {
-    // Derivar o canal a partir dos resultados REAIS de entrega.
-    // telegramSkipped (chatId vazio) = sem configuração; não conta como entrega.
-    const canal: "slack" | "telegram" | "ambos" | "nenhum" = (() => {
-      if (result.slackOk && result.telegramOk)  return "ambos";
-      if (result.slackOk)                        return "slack";   // telegram falhou ou não configurado
-      if (result.telegramOk)                     return "telegram";
-      return "nenhum";
-    })();
-
     // ok=true quando todos os canais configurados entregaram
     const cicloOk = result.slackOk && (result.telegramOk || result.telegramSkipped);
 
@@ -146,15 +137,24 @@ export async function runLlmMonitorJob(
     // Só grava o campo erro quando houve falha real (não quando é só "não configurado")
     const erroStr = cicloOk ? undefined : `${descSlack} | ${descTelegram}`;
 
-    try {
-      await deps.salvarHistorico(report, canal, cicloOk, erroStr);
-    } catch (saveErr) {
-      // salvarHistorico já loga internamente; aqui só garantimos que o ciclo não derruba
-      logger?.warn(
-        { err: saveErr instanceof Error ? saveErr.message : String(saveErr) },
-        "llm-monitor: falha ao gravar histórico do ciclo — ciclo já entregou",
-      );
+    // Mesmo padrão do disparo manual: slack, telegram (se configurado) e "ambos".
+    // Cada gravação é independente — falha numa não impede as demais.
+    const gravar = async (canal: "slack" | "telegram" | "ambos", ok: boolean, erro?: string) => {
+      try {
+        await deps.salvarHistorico!(report, canal, ok, erro);
+      } catch (saveErr) {
+        logger?.warn(
+          { canal, err: saveErr instanceof Error ? saveErr.message : String(saveErr) },
+          "llm-monitor: falha ao gravar histórico do ciclo",
+        );
+      }
+    };
+    await gravar("slack", result.slackOk, result.slackOk ? undefined : result.slackError ?? "erro desconhecido");
+    if (!result.telegramSkipped) {
+      await gravar("telegram", result.telegramOk, result.telegramOk ? undefined : result.telegramError ?? "erro desconhecido");
     }
+    await gravar("ambos", cicloOk, erroStr);
+    const canal = "ambos";
     logger?.info(
       { slackOk: result.slackOk, telegramOk: result.telegramOk, telegramSkipped: result.telegramSkipped, canal, cicloOk },
       "llm-monitor: histórico do ciclo gravado",

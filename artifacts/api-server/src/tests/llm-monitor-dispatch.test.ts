@@ -226,101 +226,84 @@ describe("runLlmMonitorJob — dual-canal fail-safe", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Testes do canal gravado em salvarHistorico — as 4 combinações possíveis
+// Testes dos registros gravados em salvarHistorico: slack + telegram + ambos
 // ---------------------------------------------------------------------------
-describe("runLlmMonitorJob — canal gravado no salvarHistorico", () => {
+describe("runLlmMonitorJob — registros por canal no salvarHistorico", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  // Combinação 1: ambos entregaram → canal = "ambos"
-  it("grava canal='ambos' quando Slack e Telegram entregam", async () => {
+  const canais = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => c[1]);
+
+  it("grava 3 registros (slack, telegram, ambos) quando ambos entregam", async () => {
     const salvarHistorico = vi.fn().mockResolvedValue(undefined);
-    const deps = makeDeps({ salvarHistorico });
+    await runLlmMonitorJob(CONFIG_PADRAO, makeDeps({ salvarHistorico }), LOGGER_MUDO);
 
-    await runLlmMonitorJob(CONFIG_PADRAO, deps, LOGGER_MUDO);
-
-    expect(salvarHistorico).toHaveBeenCalledOnce();
-    expect(salvarHistorico).toHaveBeenCalledWith(
-      expect.anything(),
-      "ambos",
-      true,
-      undefined,
-    );
+    expect(canais(salvarHistorico)).toEqual(["slack", "telegram", "ambos"]);
+    expect(salvarHistorico.mock.calls.map((c) => c[2])).toEqual([true, true, true]);
+    expect(salvarHistorico.mock.calls[2][3]).toBeUndefined();
   });
 
-  // Combinação 2: só Slack entregou → canal = "slack"
-  it("grava canal='slack' quando apenas Slack entrega (Telegram falha)", async () => {
+  it("Telegram falha: slack ok, telegram com erro, ambos falho", async () => {
     const salvarHistorico = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({
       postTelegramReport: vi.fn().mockRejectedValue(new Error("Telegram bot blocked")),
       salvarHistorico,
     });
-
     await runLlmMonitorJob(CONFIG_PADRAO, deps, LOGGER_MUDO);
 
-    expect(salvarHistorico).toHaveBeenCalledOnce();
-    expect(salvarHistorico).toHaveBeenCalledWith(
-      expect.anything(),
-      "slack",
-      false,
-      expect.stringContaining("Slack: OK"),
-    );
+    expect(canais(salvarHistorico)).toEqual(["slack", "telegram", "ambos"]);
+    expect(salvarHistorico.mock.calls[0].slice(2)).toEqual([true, undefined]);
+    expect(salvarHistorico.mock.calls[1][2]).toBe(false);
+    expect(salvarHistorico.mock.calls[1][3]).toContain("Telegram bot blocked");
+    expect(salvarHistorico.mock.calls[2][2]).toBe(false);
+    expect(salvarHistorico.mock.calls[2][3]).toContain("Slack: OK");
   });
 
-  // Combinação 3: só Telegram entregou → canal = "telegram"
-  it("grava canal='telegram' quando apenas Telegram entrega (Slack falha)", async () => {
+  it("Slack falha: slack com erro, telegram ok, ambos falho", async () => {
     const salvarHistorico = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({
       postSlackReport: vi.fn().mockRejectedValue(new Error("Slack API down")),
       salvarHistorico,
     });
-
     await runLlmMonitorJob(CONFIG_PADRAO, deps, LOGGER_MUDO);
 
-    expect(salvarHistorico).toHaveBeenCalledOnce();
-    expect(salvarHistorico).toHaveBeenCalledWith(
-      expect.anything(),
-      "telegram",
-      false,
-      expect.stringContaining("Telegram: OK"),
-    );
+    expect(canais(salvarHistorico)).toEqual(["slack", "telegram", "ambos"]);
+    expect(salvarHistorico.mock.calls[0][2]).toBe(false);
+    expect(salvarHistorico.mock.calls[0][3]).toContain("Slack API down");
+    expect(salvarHistorico.mock.calls[1].slice(2)).toEqual([true, undefined]);
+    expect(salvarHistorico.mock.calls[2][2]).toBe(false);
+    expect(salvarHistorico.mock.calls[2][3]).toContain("Telegram: OK");
   });
 
-  // Combinação 4: nenhum entregou → canal = "nenhum"
-  it("grava canal='nenhum' quando ambos os canais falham", async () => {
+  it("ambos falham: 3 registros, todos com ok=false", async () => {
     const salvarHistorico = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({
       postSlackReport:    vi.fn().mockRejectedValue(new Error("Slack down")),
       postTelegramReport: vi.fn().mockRejectedValue(new Error("Telegram down")),
       salvarHistorico,
     });
-
     await runLlmMonitorJob(CONFIG_PADRAO, deps, LOGGER_MUDO);
 
-    expect(salvarHistorico).toHaveBeenCalledOnce();
-    expect(salvarHistorico).toHaveBeenCalledWith(
-      expect.anything(),
-      "nenhum",
-      false,
-      expect.stringContaining("Slack: falhou"),
-    );
+    expect(canais(salvarHistorico)).toEqual(["slack", "telegram", "ambos"]);
+    expect(salvarHistorico.mock.calls.map((c) => c[2])).toEqual([false, false, false]);
   });
 
-  // Bônus: Telegram não configurado → canal = "slack" (não "ambos")
-  it("grava canal='slack' quando Telegram não está configurado", async () => {
+  it("Telegram não configurado: só slack + ambos (sem registro telegram)", async () => {
     const salvarHistorico = vi.fn().mockResolvedValue(undefined);
-    const deps = makeDeps({ salvarHistorico });
     const config: LlmMonitorConfig = { ...CONFIG_PADRAO, telegramChatId: "" };
+    await runLlmMonitorJob(config, makeDeps({ salvarHistorico }), LOGGER_MUDO);
 
-    await runLlmMonitorJob(config, deps, LOGGER_MUDO);
+    expect(canais(salvarHistorico)).toEqual(["slack", "ambos"]);
+    expect(salvarHistorico.mock.calls.map((c) => c[2])).toEqual([true, true]);
+  });
 
-    expect(salvarHistorico).toHaveBeenCalledOnce();
-    expect(salvarHistorico).toHaveBeenCalledWith(
-      expect.anything(),
-      "slack",
-      true,
-      undefined,
-    );
+  it("falha ao gravar um registro não impede os demais", async () => {
+    const salvarHistorico = vi.fn()
+      .mockRejectedValueOnce(new Error("db"))
+      .mockResolvedValue(undefined);
+    await runLlmMonitorJob(CONFIG_PADRAO, makeDeps({ salvarHistorico }), LOGGER_MUDO);
+
+    expect(canais(salvarHistorico)).toEqual(["slack", "telegram", "ambos"]);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Ciclo real do monitor (postSlackReport + postTelegramReport + salvarHistorico reais)
- * contra Postgres isolado: exatamente UMA linha em llm_reports_history por ciclo.
+ * contra Postgres isolado: exatamente 3 linhas (slack, telegram, ambos) em llm_reports_history por ciclo.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -38,7 +38,7 @@ const report: LlmReport = {
 const silent = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 let isolated: Awaited<ReturnType<typeof startIsolatedPostgres>>;
-const linhas = async () => (await isolated.pool.query("SELECT canal, enviado_ok FROM llm_reports_history")).rows;
+const linhas = async () => (await isolated.pool.query("SELECT canal, enviado_ok FROM llm_reports_history ORDER BY id")).rows;
 const ciclo = () => runLlmMonitorJob(
   { channelId: "C_TESTE", telegramChatId: "123" },
   { buildLlmReport: async () => report, postSlackReport, postTelegramReport, salvarHistorico },
@@ -56,15 +56,23 @@ beforeAll(async () => {
 afterAll(async () => { await isolated?.stop(); });
 beforeEach(async () => { await isolated.pool.query("TRUNCATE llm_reports_history"); state.telegramOk = true; });
 
-describe("histórico: uma linha por ciclo do monitor", () => {
-  it("Slack + Telegram entregam → 1 linha canal='ambos'", async () => {
+describe("histórico: três linhas por ciclo do monitor", () => {
+  it("Slack + Telegram entregam → slack, telegram e ambos ok", async () => {
     await ciclo();
-    expect(await linhas()).toEqual([{ canal: "ambos", enviado_ok: true }]);
+    expect(await linhas()).toEqual([
+      { canal: "slack", enviado_ok: true },
+      { canal: "telegram", enviado_ok: true },
+      { canal: "ambos", enviado_ok: true },
+    ]);
   });
 
-  it("só o Slack entrega (Telegram falha) → 1 linha canal='slack'", async () => {
+  it("Telegram falha → slack ok, telegram falho, ambos falho", async () => {
     state.telegramOk = false;
     await ciclo();
-    expect(await linhas()).toEqual([{ canal: "slack", enviado_ok: false }]);
+    expect(await linhas()).toEqual([
+      { canal: "slack", enviado_ok: true },
+      { canal: "telegram", enviado_ok: false },
+      { canal: "ambos", enviado_ok: false },
+    ]);
   }, 20_000);
 });
