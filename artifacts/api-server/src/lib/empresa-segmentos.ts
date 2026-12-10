@@ -205,3 +205,94 @@ export async function proporClassificacaoMedicina(pool: Pool): Promise<PropostaC
   }
   return { candidatas, excluidas };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// FONTE ÚNICA da classificação da empresa: empresa_segmentos (CATEGORIA + ESPECIALIDADES).
+// Tudo abaixo DERIVA dela. `empresas.area_atuacao` é legado: não é mais lida nem gravada pelo sistema.
+// REMOÇÃO DO LEGADO (a executar só com ordem do CEO, depois de homologar): DROP da coluna `area_atuacao` e do campo
+// `areaAtuacao` do schema Drizzle; a resposta HTTP `areaAtuacao` (derivada) sai junto quando nenhum cliente a ler.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface CategoriaDaEmpresa { slug: string; nome: string; especialidades: { slug: string; nome: string }[] }
+
+/** Valores do campo legado `area_atuacao` que têm categoria equivalente EXATA no catálogo. */
+export const AREA_LEGADA_EXATA = ["medicina", "odontologia", "fisioterapia", "nutricao", "psicologia", "enfermagem"] as const;
+
+/** Valor legado DERIVADO da nova fonte (primeira categoria equivalente; "outra" se só houver categorias sem equivalente; null sem categoria). */
+export function areaLegadaDerivada(categorias: { slug: string }[]): string | null {
+  if (!categorias.length) return null;
+  const achada = categorias.find((c) => (AREA_LEGADA_EXATA as readonly string[]).includes(c.slug));
+  return achada ? achada.slug : "outra";
+}
+
+/** Categorias e especialidades de várias empresas (uma consulta). Empresa sem registro devolve lista vazia. */
+export async function categoriasDasEmpresas(pool: Pool, ids: number[]): Promise<Map<number, CategoriaDaEmpresa[]>> {
+  const mapa = new Map<number, CategoriaDaEmpresa[]>(ids.map((i) => [i, []]));
+  if (!ids.length) return mapa;
+  const r = await pool.query(
+    `SELECT es.empresa_id, s.slug AS seg_slug, s.nome AS seg_nome, s.ordem AS seg_ordem, e.slug AS esp_slug, e.nome AS esp_nome, e.ordem AS esp_ordem
+       FROM empresa_segmentos es
+       JOIN segmentos_catalogo s ON s.id = es.segmento_id
+       LEFT JOIN segmentos_especialidades e ON e.id = es.especialidade_id
+      WHERE es.empresa_id = ANY($1::int[])
+      ORDER BY es.empresa_id, s.ordem, e.ordem NULLS FIRST`, [ids]);
+  for (const x of r.rows) {
+    const lista = mapa.get(x.empresa_id)!;
+    let c = lista.find((k) => k.slug === x.seg_slug);
+    if (!c) { c = { slug: x.seg_slug, nome: x.seg_nome, especialidades: [] }; lista.push(c); }
+    if (x.esp_slug) c.especialidades.push({ slug: x.esp_slug, nome: x.esp_nome });
+  }
+  return mapa;
+}
+
+/**
+ * Habilitação do ATENDIMENTO (menu de ações) derivada da classificação da empresa. Mapeamento só onde o nome coincide ou é literal:
+ * medicina, odontologia, fisioterapia e nutrição = mesmo nome; Biomedicina e Estética = estética; Educação Física só pelas
+ * especialidades Personal Trainer e Pilates. Categoria sem módulo de atendimento (ex.: Psicologia) não habilita ação específica:
+ * a empresa recebe apenas as ações gerais. Isto NÃO concede acesso a nada: é só o catálogo de ações do menu.
+ */
+export function habilitacaoAtendimentoDe(categorias: CategoriaDaEmpresa[]): { segmentos: string[]; especialidades: string[] } {
+  const segmentos = new Set<string>();
+  const especialidades: string[] = [];
+  for (const c of categorias) {
+    const direto = ({ medicina: "medicina", odontologia: "odontologia", fisioterapia: "fisioterapia", nutricao: "nutricao", "biomedicina-estetica": "estetica" } as Record<string, string>)[c.slug];
+    if (direto) { segmentos.add(direto); for (const e of c.especialidades) especialidades.push(`${direto}/${e.slug}`); }
+    if (c.slug === "educacao-fisica") {
+      for (const e of c.especialidades) {
+        if (e.slug === "personal-trainer") segmentos.add("personal_trainer");
+        if (e.slug === "pilates") segmentos.add("pilates");
+      }
+    }
+  }
+  return { segmentos: [...segmentos], especialidades };
+}
+
+export async function habilitacaoAtendimentoDaEmpresa(pool: Pool, empresaId: number) {
+  const cats = (await categoriasDasEmpresas(pool, [empresaId])).get(empresaId) ?? [];
+  return { ...habilitacaoAtendimentoDe(cats), categorias: cats };
+}
+
+export interface RelatorioMigracaoLegada {
+  migradas: { id: number; nome: string; areaLegada: string; categoria: string }[];
+  semEquivalente: { id: number; nome: string; areaLegada: string | null; motivo: string }[];
+  jaClassificadas: number;
+}
+
+/**
+ * Migra `area_atuacao` -> classificação SÓ quando a empresa NÃO tem nenhuma categoria e o valor legado tem equivalente EXATO.
+ * Grava a categoria sem especialidade (nada de especialidade inventada). Idempotente; nunca apaga nem sobrescreve; `aplicar=false` só relata.
+ */
+export async function migrarAreaLegadaParaCategoria(pool: Pool, aplicar: boolean): Promise<RelatorioMigracaoLegada> {
+  const emp = await pool.query(`SELECT e.id, e.nome, e.area_atuacao,
+      EXISTS (SELECT 1 FROM empresa_segmentos s WHERE s.empresa_id = e.id) AS ja FROM empresas e ORDER BY e.id`);
+  const cat = await listarCatalogo(pool);
+  const rel: RelatorioMigracaoLegada = { migradas: [], semEquivalente: [], jaClassificadas: 0 };
+  for (const e of emp.rows) {
+    if (e.ja) { rel.jaClassificadas++; continue; }
+    const seg = cat.find((s) => s.slug === e.area_atuacao && (AREA_LEGADA_EXATA as readonly string[]).includes(s.slug));
+    if (!seg) { rel.semEquivalente.push({ id: e.id, nome: e.nome, areaLegada: e.area_atuacao ?? null, motivo: e.area_atuacao ? "valor legado sem categoria equivalente exata" : "sem área legada e sem categoria (nada a migrar)" }); continue; }
+    if (aplicar) await pool.query("INSERT INTO empresa_segmentos (empresa_id, segmento_id, especialidade_id) SELECT $1,$2,NULL WHERE NOT EXISTS (SELECT 1 FROM empresa_segmentos WHERE empresa_id=$1)", [e.id, seg.id]);
+    rel.migradas.push({ id: e.id, nome: e.nome, areaLegada: e.area_atuacao, categoria: seg.nome });
+  }
+  return rel;
+}

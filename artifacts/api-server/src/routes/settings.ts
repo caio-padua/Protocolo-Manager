@@ -6,7 +6,8 @@ import {
   UpdatePaymentGatewaySettingsBody,
   UpdateESignatureSettingsBody,
 } from "@workspace/api-zod";
-import { db, professionalsTable } from "@workspace/db";
+import { db, pool, professionalsTable } from "@workspace/db";
+import { categoriasDasEmpresas } from "../lib/empresa-segmentos.js";
 import { eq, sql } from "drizzle-orm";
 import {
   normalizeMatriz,
@@ -325,7 +326,7 @@ router.get("/settings/certificates-overview", requireCollaborator, async (req, r
   const dono = Boolean(req.tenantContext?.isPlatformOwner);
   if (!dono && !empresaSessao) { res.status(403).json({ error: "Empresa da sessão não identificada." }); return; }
   const filtro = dono ? sql`` : sql`WHERE e.id = ${empresaSessao}`;
-  const emp = await db.execute(sql`SELECT e.id, e.nome, e.cnpj, e.area_atuacao, e.cert_tipo, e.cert_status, e.cert_validade, e.cert_file_name
+  const emp = await db.execute(sql`SELECT e.id, e.nome, e.cnpj, e.cert_tipo, e.cert_status, e.cert_validade, e.cert_file_name
     FROM empresas e ${filtro} ORDER BY e.nome`);
   const vinc = await db.execute(sql`SELECT p.id, p.name, p.cpf, p.professional_type, x.empresa_id
     FROM professionals p
@@ -346,10 +347,11 @@ router.get("/settings/certificates-overview", requireCollaborator, async (req, r
   const globalCert = g
     ? { existe: true, titular: g.assinante, cpf: g.cpf, validTo: g.validTo, estado: Number.isFinite(gFim) && gFim < Date.now() ? "expired" : "valid" }
     : { existe: false, titular: null, cpf: null, validTo: null, estado: "missing" };
+  const categoriasPorEmpresa = await categoriasDasEmpresas(pool, (emp.rows as Array<{ id: number }>).map((e) => Number(e.id)));
   res.json({
     global: globalCert,
     empresas: (emp.rows as Array<Record<string, unknown>>).map((e) => ({
-      id: e.id, nome: e.nome, cnpj: e.cnpj, areaAtuacao: e.area_atuacao,
+      id: e.id, nome: e.nome, cnpj: e.cnpj, categorias: categoriasPorEmpresa.get(Number(e.id)) ?? [],
       ecnpj: { cadastrado: Boolean(e.cert_file_name), arquivo: e.cert_file_name ?? null, validade: e.cert_validade ?? null, status: e.cert_status ?? null },
       profissionais: (vinc.rows as Array<{ id: number; name: string; cpf: string | null; professional_type: string; empresa_id: number }>)
         .filter((v) => v.empresa_id === e.id && (v.professional_type === "medico" || (porProf.get(v.id)?.state ?? "missing") !== "missing"))

@@ -8,7 +8,7 @@ import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
 import { requireMessageClinic } from "../middleware/messageClinic.js";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
-import { menuDaClinica, salvarAcao, montarMenuNumerado, montarTecladoTelegram, habilitacaoDaClinica, definirHabilitacao, SEGMENTOS, INTEGRACAO_SEGMENTO, ROTULO_SEGMENTO, ROTULO_MODULO, type EscopoAcao, type TipoAcao } from "../lib/atendimento-acoes.js";
+import { menuDaClinica, salvarAcao, montarMenuNumerado, montarTecladoTelegram, habilitacaoDaClinica, SEGMENTOS, INTEGRACAO_SEGMENTO, ROTULO_SEGMENTO, ROTULO_MODULO, type EscopoAcao, type TipoAcao } from "../lib/atendimento-acoes.js";
 import { listarCatalogo } from "../lib/atendimento-catalogo-documental.js";
 import { descobrirParticipante, painel, proximaRodada, garantirHomologacao, type Canal } from "../lib/atendimento-homologacao.js";
 import { emitirPlanoDaPrescricao, assinarPlanoEmitido, type TipoPlano } from "../lib/plano-prescricao-pdf.js";
@@ -69,13 +69,9 @@ router.get("/central-atendimento/segmentos", requireCollaborator, requireMessage
   res.json({ ...hab, disponiveis: SEGMENTOS.map((c) => { const i = INTEGRACAO_SEGMENTO[c]; return { codigo: c, rotulo: ROTULO_SEGMENTO[c], integracao: i ? { ...i, rotulo: ROTULO_MODULO[i.modulo] ?? i.modulo } : null }; }) });
 });
 
-router.put("/central-atendimento/segmentos", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
-  const itens = Array.isArray(req.body?.itens) ? req.body.itens as Array<{ segmento?: unknown; especialidade?: unknown }> : [];
-  try {
-    await definirHabilitacao(req.messageEmpresaId!, itens.filter((i) => typeof i.segmento === "string").map((i) => ({
-      segmento: String(i.segmento), especialidade: typeof i.especialidade === "string" ? i.especialidade : "" })), req.collaborator?.professionalId ?? null);
-    res.json(await habilitacaoDaClinica(req.messageEmpresaId!));
-  } catch { res.status(400).json({ error: "Informe ao menos um segmento válido." }); }
+// Descontinuada: a habilitação do atendimento é DERIVADA da classificação da empresa (Cadastros > Empresas > Classificação).
+router.put("/central-atendimento/segmentos", requireCollaborator, requireMessageClinic, async (_req, res): Promise<void> => {
+  res.status(409).json({ error: "As categorias do atendimento vêm da classificação da empresa. Altere em Cadastros > Empresas > Classificação.", codigo: "habilitacao_vem_da_classificacao" });
 });
 
 router.get("/central-atendimento/metricas", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {

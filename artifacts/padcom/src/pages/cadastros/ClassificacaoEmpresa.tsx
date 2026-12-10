@@ -159,13 +159,13 @@ export function ClassificacaoEmpresa({ control, onEscolher, espelho, empresaId, 
   segmentos: ItemSegmento[] | null;
   onSegmentos: (itens: ItemSegmento[]) => void;
 }) {
-  const valores = useWatch({ control }) as ValoresClassificacao & { areaAtuacao?: string };
+  const valores = useWatch({ control }) as ValoresClassificacao;
   const eixo = (c: CampoClassificacao) => EIXOS_CLASSIFICACAO.find((e) => e.campo === c)!;
   return (
     <div className="space-y-3" data-testid="classificacao-aba">
       <FaixaPapel espelho={espelho} />
       <EixoCompacto eixo={eixo("tipoUnidade")} atual={espelho ? null : valores.tipoUnidade} espelho={espelho} onEscolher={onEscolher} />
-      <CategoriaEspecialidades empresaId={empresaId} areaLegada={espelho ? null : valores.areaAtuacao} escolha={segmentos}
+      <CategoriaEspecialidades empresaId={empresaId} escolha={segmentos}
         desabilitado={espelho} onEscolha={onSegmentos} />
       {(["classificacaoAssistencial", "grauComplexidade", "cnae"] as const).map((c) => (
         <EixoCompacto key={c} eixo={eixo(c)} atual={espelho ? null : valores[c]} espelho={espelho} onEscolher={onEscolher} />

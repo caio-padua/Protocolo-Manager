@@ -10,7 +10,7 @@ import { requireAiTenant, logAiUsage } from "../lib/ai-central";
 import { brtDateStr, brtNow } from "../lib/brt";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
-import { ErroSegmentos, listarCatalogo, listarSegmentosDaEmpresa, proporClassificacaoMedicina, salvarSegmentosDaEmpresa } from "../lib/empresa-segmentos.js";
+import { ErroSegmentos, areaLegadaDerivada, categoriasDasEmpresas, listarCatalogo, listarSegmentosDaEmpresa, proporClassificacaoMedicina, salvarSegmentosDaEmpresa } from "../lib/empresa-segmentos.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
@@ -51,7 +51,8 @@ function sanitizarEmpresa(row: EmpresaRow) {
       k === "tipoLicenciamento" ||
       k === "tipoRelacionamento" ||
       k === "podeSublicenciar" ||
-      k === "isPlatformOwner"
+      k === "isPlatformOwner" ||
+      k === "areaAtuacao"
     ) {
       // Classificação e base são expostas somente pelas rotas protegidas do módulo semântico.
       continue;
@@ -68,9 +69,18 @@ function sanitizarEmpresa(row: EmpresaRow) {
   return out;
 }
 
+/** Acrescenta a classificação OFICIAL (categorias + especialidades) e o valor legado `areaAtuacao` DERIVADO dela (somente leitura). */
+export async function anexarClassificacao<T extends Record<string, unknown>>(empresas: T[]) {
+  const mapa = await categoriasDasEmpresas(pool, empresas.map((e) => Number(e.id)));
+  return empresas.map((e) => {
+    const categorias = mapa.get(Number(e.id)) ?? [];
+    return { ...e, categorias, areaAtuacao: areaLegadaDerivada(categorias) };
+  });
+}
+
 // Todos os campos editáveis da tabela empresas (exceto credenciais — essas têm rota própria)
 const CAMPOS_EMPRESA = [
-  "nome","nomeFantasia","razaoSocial","nick","cnpj","tipo","tipoUnidade","classificacaoAssistencial","grauComplexidade","areaAtuacao","status","ativa","donoNome","slug","areaUrl","timezone",
+  "nome","nomeFantasia","razaoSocial","nick","cnpj","tipo","tipoUnidade","classificacaoAssistencial","grauComplexidade","status","ativa","donoNome","slug","areaUrl","timezone",
   // Fiscal/Jurídico
   "cnae","cnaeDescricao","cnaesSecundarios","naturezaJuridica","regimeTributario",
   "inscricaoEstadual","inscricaoMunicipal","nire","dataAbertura","capitalSocial",
@@ -333,13 +343,14 @@ router.get("/empresas/hierarquia", async (_req, res): Promise<void> => {
 
 router.get("/empresas", async (req, res): Promise<void> => {
   const rows = await db.select().from(empresasTable).orderBy(empresasTable.id);
-  res.json(rows
+  const visiveis = rows
     .filter((company) =>
       (company.tipo === "clinic" || company.tipo === "genesis_seed") &&
       company.status !== "ARQUIVADA" &&
       !company.isPlatformOwner
     )
-    .map(sanitizarEmpresa));
+    .map(sanitizarEmpresa);
+  res.json(await anexarClassificacao(visiveis));
 });
 
 router.get("/empresas/:id", async (req, res): Promise<void> => {
@@ -356,7 +367,8 @@ router.get("/empresas/:id", async (req, res): Promise<void> => {
     .select().from(colaboradoresTable).where(eq(colaboradoresTable.empresaId, id))
     .then(rows => rows.map(c => ({ ...c, cpf: mascaraCpf(c.cpf) })));
 
-  res.json({ ...sanitizarEmpresa(row), cargos, colaboradores });
+  const [comClass] = await anexarClassificacao([sanitizarEmpresa(row)]);
+  res.json({ ...comClass, cargos, colaboradores });
 });
 
 // ── Rota de credenciais — exclusiva para o CEO (protegida) ───────────────────
@@ -450,14 +462,13 @@ const REGIMES_TRIBUTARIOS_VALIDOS = new Set([
 // Classificacao (estudo do CEO): valores aceitos. Lista espelhada em pages/cadastros/empresas.tsx (mexeu num, mexa no outro).
 const CLASSIFICACAO_ASSISTENCIAL = new Set(["consultorio_isolado", "clinica_especializada", "policlinica"]);
 const GRAU_COMPLEXIDADE = new Set(["I", "II", "III_IV"]);
-const AREA_ATUACAO = new Set(["medicina", "odontologia", "fisioterapia", "nutricao", "psicologia", "enfermagem", "outra"]);
 
 /** Valida e normaliza ("" vira null) os dois campos de classificacao. Devolve a mensagem de erro, se houver. */
 function validarClassificacao(body: Record<string, unknown>): string | null {
+  if ("areaAtuacao" in body) return "A área de atuação foi descontinuada. Use CATEGORIA e ESPECIALIDADES (aba Classificação).";
   for (const [campo, aceitos, nome] of [
     ["classificacaoAssistencial", CLASSIFICACAO_ASSISTENCIAL, "classificação assistencial"],
     ["grauComplexidade", GRAU_COMPLEXIDADE, "grau de complexidade"],
-    ["areaAtuacao", AREA_ATUACAO, "área de atuação"],
   ] as const) {
     const v = body[campo];
     if (v === undefined) continue;
@@ -551,7 +562,7 @@ router.post("/empresas", async (req, res): Promise<void> => {
 
   try {
     const [inserted] = await db.insert(empresasTable).values(payload as never).returning();
-    res.status(201).json(sanitizarEmpresa(inserted));
+    res.status(201).json((await anexarClassificacao([sanitizarEmpresa(inserted)]))[0]);
   } catch (e: any) {
     if (e?.code === "23505" && e?.constraint?.includes("slug")) {
       res.status(409).json({ error: "Slug já está em uso por outra empresa." });
@@ -677,7 +688,7 @@ router.put("/empresas/:id", async (req, res): Promise<void> => {
       res.status(outcome.status).json({ error: outcome.error });
       return;
     }
-    res.json(outcome.data);
+    res.json((await anexarClassificacao([outcome.data]))[0]);
   } catch (e: any) {
     if (e?.code === "23505" && e?.constraint?.includes("slug")) {
       res.status(409).json({ error: "Slug já está em uso por outra empresa." });
@@ -746,7 +757,7 @@ router.delete("/empresas/:id", async (req, res): Promise<void> => {
     res.status(outcome.status).json({ error: outcome.error });
     return;
   }
-  res.json(outcome.data);
+  res.json((await anexarClassificacao([outcome.data]))[0]);
 });
 
 // ── POST /empresas/:id/setup-drive — cria pasta raiz no Drive por empresa ────
@@ -1150,7 +1161,7 @@ router.post("/empresas/:id/auto-fill", async (req, res): Promise<void> => {
     .where(eq(empresasTable.id, id))
     .returning();
 
-  res.json({ ok: true, empresa: updated, extraido: extracted, camposAtualizados: Object.keys(updates) });
+  res.json({ ok: true, empresa: (await anexarClassificacao([{ ...updated, areaAtuacao: undefined }]))[0], extraido: extracted, camposAtualizados: Object.keys(updates) });
 });
 
 export default router;

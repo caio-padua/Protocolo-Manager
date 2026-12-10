@@ -5,7 +5,8 @@
  * Nenhum botão nativo é presumido na Evolution. O adaptador oficial da Meta recebe a mesma lista pronta.
  */
 import { sql, type SQL } from "drizzle-orm";
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
+import { criarTabelasSegmentos, habilitacaoAtendimentoDaEmpresa } from "./empresa-segmentos";
 
 export type EscopoAcao = "global" | "segmento" | "especialidade" | "clinica";
 export type TipoAcao = "documento" | "orientacao" | "humano" | "texto" | "modulo";
@@ -145,37 +146,18 @@ export async function migrarAcoes(exec: Exec): Promise<void> {
 }
 
 let pronto: Promise<void> | null = null;
-export const garantirAcoes = () => (pronto ??= migrarAcoes(db).catch((e) => { pronto = null; throw e; }));
+export const garantirAcoes = () => (pronto ??= migrarAcoes(db).then(() => criarTabelasSegmentos(pool)).catch((e) => { pronto = null; throw e; }));
 
-export interface Habilitacao { segmentos: string[]; especialidades: string[]; origem: "configurada" | "derivada_do_cadastro" }
+export interface Habilitacao { segmentos: string[]; especialidades: string[]; origem: "classificacao_da_empresa"; categorias: { slug: string; nome: string }[] }
 
-/** Categorias habilitadas da clínica. Sem configuração, deriva de empresas.area_atuacao (medicina por padrão). */
+/**
+ * Categorias habilitadas da clínica = DERIVADAS da classificação oficial da empresa (CATEGORIA + ESPECIALIDADES, tabela empresa_segmentos).
+ * Não há mais fonte concorrente: nem `empresas.area_atuacao` nem configuração manual. Sem categoria = só as ações gerais (sem padrão "medicina").
+ */
 export async function habilitacaoDaClinica(empresaId: number): Promise<Habilitacao> {
   await garantirAcoes();
-  const r = await db.execute(sql`SELECT segmento,especialidade FROM empresa_atendimento_segmentos WHERE empresa_id=${empresaId}`);
-  const linhas = r.rows as Array<{ segmento: string; especialidade: string }>;
-  if (linhas.length) {
-    return {
-      segmentos: [...new Set(linhas.map((x) => x.segmento))],
-      especialidades: linhas.filter((x) => x.especialidade).map((x) => `${x.segmento}/${x.especialidade}`), origem: "configurada",
-    };
-  }
-  const a = await db.execute(sql`SELECT area_atuacao FROM empresas WHERE id=${empresaId}`);
-  const area = norm(String((a.rows[0] as { area_atuacao?: string | null } | undefined)?.area_atuacao ?? "")).replace(/ /g, "_");
-  const seg = (SEGMENTOS as readonly string[]).includes(area) ? area : "medicina";
-  return { segmentos: [seg], especialidades: [], origem: "derivada_do_cadastro" };
-}
-
-export async function definirHabilitacao(empresaId: number, itens: Array<{ segmento: string; especialidade?: string }>, por: number | null): Promise<void> {
-  await garantirAcoes();
-  const validos = itens.filter((i) => (SEGMENTOS as readonly string[]).includes(i.segmento));
-  if (!validos.length) throw new Error("segmento_invalido");
-  // Reescreve apenas a configuração da clínica (nenhum dado de paciente ou ação é tocado).
-  await db.execute(sql`DELETE FROM empresa_atendimento_segmentos WHERE empresa_id=${empresaId}`);
-  for (const i of validos) {
-    await db.execute(sql`INSERT INTO empresa_atendimento_segmentos (empresa_id,segmento,especialidade,atualizado_por)
-      VALUES (${empresaId},${i.segmento},${(i.especialidade ?? "").trim().slice(0, 60)},${por}) ON CONFLICT DO NOTHING`);
-  }
+  const h = await habilitacaoAtendimentoDaEmpresa(pool, empresaId);
+  return { segmentos: h.segmentos, especialidades: h.especialidades, origem: "classificacao_da_empresa", categorias: h.categorias.map((c) => ({ slug: c.slug, nome: c.nome })) };
 }
 
 export async function segmentoDaClinica(empresaId: number): Promise<string> {

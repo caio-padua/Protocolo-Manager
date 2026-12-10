@@ -10,22 +10,10 @@ type Ecpf = { state: string; validTo: string | null; arquivo: string | null; cpf
 type Prof = { id: number; nome: string; cpf: string | null; tipo: string; ecpf: Ecpf };
 type Glob = { existe: boolean; titular: string | null; cpf: string | null; validTo: string | null; estado: string };
 type Emp = {
-  id: number; nome: string; cnpj: string | null; areaAtuacao: string | null;
+  id: number; nome: string; cnpj: string | null; categorias: Array<{ slug: string; nome: string }>;
   ecnpj: { cadastrado: boolean; arquivo: string | null; validade: string | null; status: string | null };
   profissionais: Prof[];
 };
-
-const AREAS: Array<{ valor: string; rotulo: string }> = [
-  { valor: "todas", rotulo: "Todas" },
-  { valor: "medicina", rotulo: "Medicina" },
-  { valor: "odontologia", rotulo: "Odontologia" },
-  { valor: "fisioterapia", rotulo: "Fisioterapia" },
-  { valor: "nutricao", rotulo: "Nutrição" },
-  { valor: "psicologia", rotulo: "Psicologia" },
-  { valor: "enfermagem", rotulo: "Enfermagem" },
-  { valor: "outra", rotulo: "Outra" },
-  { valor: "sem", rotulo: "Sem área definida" },
-];
 
 const ESTADO: Record<string, { texto: string; ok: boolean }> = {
   valid: { texto: "Válido", ok: true },
@@ -134,15 +122,23 @@ export default function CertificadosEspelho() {
 
   const contagem = useMemo(() => {
     const c: Record<string, number> = { todas: empresas?.length ?? 0 };
-    for (const e of empresas ?? []) { const k = e.areaAtuacao || "sem"; c[k] = (c[k] ?? 0) + 1; }
+    for (const e of empresas ?? []) for (const k of e.categorias.length ? e.categorias.map((x) => x.slug) : ["sem"]) c[k] = (c[k] ?? 0) + 1;
     return c;
+  }, [empresas]);
+
+  const opcoesCategoria = useMemo(() => {
+    const nomes = new Map<string, string>();
+    for (const e of empresas ?? []) for (const k of e.categorias) nomes.set(k.slug, k.nome);
+    const lista = [{ valor: "todas", rotulo: "Todas" }, ...[...nomes].map(([valor, rotulo]) => ({ valor, rotulo })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"))];
+    if ((empresas ?? []).some((e) => e.categorias.length === 0)) lista.push({ valor: "sem", rotulo: "Sem categoria" });
+    return lista;
   }, [empresas]);
 
   const ativo = (p: Prof) => p.ecpf.state === "valid";
   const nAtivos = (e: Emp) => (e.ecnpj.cadastrado ? 1 : 0) + e.profissionais.filter(ativo).length;
   // Quem tem mais certificados ativos fica em cima; dentro da empresa, profissionais ativos em cima.
   const visiveis = (empresas ?? [])
-    .filter((e) => area === "todas" || (e.areaAtuacao || "sem") === area)
+    .filter((e) => area === "todas" || (e.categorias.length ? e.categorias.some((x) => x.slug === area) : area === "sem"))
     .filter((e) => filtro === "todas" || (filtro === "ativas" ? nAtivos(e) > 0 : nAtivos(e) === 0))
     .map((e) => ({ ...e, profissionais: [...e.profissionais].sort((a, b) => Number(ativo(b)) - Number(ativo(a)) || a.nome.localeCompare(b.nome, "pt-BR")) }))
     .sort((a, b) => nAtivos(b) - nAtivos(a) || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -174,8 +170,8 @@ export default function CertificadosEspelho() {
       title="Certificados Digitais por Empresa"
       subtitle="Somente leitura. O e-CNPJ é cadastrado no cadastro da empresa e o e-CPF no cadastro do profissional. Cada faixa é uma empresa: clique para abrir ou fechar."
     >
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Área de atuação">
-        {AREAS.filter((a) => a.valor === "todas" || (contagem[a.valor] ?? 0) > 0).map((a) => (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Categoria da empresa">
+        {opcoesCategoria.map((a) => (
           <button key={a.valor} type="button" aria-pressed={area === a.valor} onClick={() => setArea(a.valor)} className={botao(area === a.valor)} style={{ borderRadius: 10 }}>
             {a.rotulo} ({contagem[a.valor] ?? 0})
           </button>

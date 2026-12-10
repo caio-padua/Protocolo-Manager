@@ -45,7 +45,7 @@ interface Empresa {
   id: number; iheId: number | null;
   nome: string; nomeFantasia: string | null; razaoSocial: string | null;
   nick: string | null; cnpj: string | null;
-  tipo: string; tipoUnidade: string | null; classificacaoAssistencial: string | null; grauComplexidade: string | null; areaAtuacao: string | null; status: string; ativa: boolean;
+  tipo: string; tipoUnidade: string | null; classificacaoAssistencial: string | null; grauComplexidade: string | null; status: string; ativa: boolean;
   donoNome: string | null; slug: string | null; areaUrl: string | null; timezone: string | null;
   endereco: string | null; numero: string | null; complemento: string | null;
   cep: string | null; bairro: string | null;
@@ -112,7 +112,6 @@ const formSchema = z.object({
   tipoUnidade:     z.string().optional(),
   classificacaoAssistencial: z.string().optional(),
   grauComplexidade: z.string().optional(),
-  areaAtuacao: z.string().optional(),
   status:          z.string(),
   ativa:           z.boolean(),
   donoNome:        z.string().optional(),
@@ -200,7 +199,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 const EMPTY: FormValues = {
   nome: "", nomeFantasia: "", razaoSocial: "", nick: "", cnpj: "", tipo: "clinic",
-  tipoUnidade: "", classificacaoAssistencial: "", grauComplexidade: "", areaAtuacao: "", status: "ATIVO", ativa: true,
+  tipoUnidade: "", classificacaoAssistencial: "", grauComplexidade: "", status: "ATIVO", ativa: true,
   donoNome: "", slug: "", areaUrl: "", timezone: "America/Sao_Paulo",
   cnae: "", cnaeDescricao: "", naturezaJuridica: "Ltda",
   regimeTributario: "", inscricaoEstadual: "",
@@ -1188,7 +1187,7 @@ export default function CadastroEmpresas() {
       nome: e.nome, nomeFantasia: e.nomeFantasia || "", razaoSocial: e.razaoSocial || "",
       nick: e.nick || "", cnpj: e.cnpj || "",
       tipo: e.tipo, tipoUnidade: normalizarTipoUnidade(e.tipoUnidade),
-      classificacaoAssistencial: e.classificacaoAssistencial || "", grauComplexidade: e.grauComplexidade || "", areaAtuacao: e.areaAtuacao || "",
+      classificacaoAssistencial: e.classificacaoAssistencial || "", grauComplexidade: e.grauComplexidade || "",
       status: e.status, ativa: e.ativa,
       donoNome: e.donoNome || "", slug: e.slug || "", areaUrl: e.areaUrl || "", timezone: e.timezone || "America/Sao_Paulo",
       cnae: e.cnae ? formatarCnaeExistente(e.cnae) : "", cnaeDescricao: e.cnaeDescricao || "",

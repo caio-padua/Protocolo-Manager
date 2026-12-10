@@ -26,11 +26,6 @@ export const paraItens = (m: Marcados): ItemSegmento[] =>
     ? esps.map((e) => ({ segmentoId: Number(seg), especialidadeId: e }))
     : [{ segmentoId: Number(seg), especialidadeId: null }]);
 
-/** Compatibilidade com o antigo `empresas.area_atuacao` (conselho): valor antigo -> slug da categoria equivalente. */
-export const AREA_LEGADA_PARA_CATEGORIA: Record<string, string> = {
-  medicina: "medicina", odontologia: "odontologia", fisioterapia: "fisioterapia", nutricao: "nutricao", psicologia: "psicologia", enfermagem: "enfermagem",
-};
-
 export async function gravarSegmentos(empresaId: number, itens: ItemSegmento[]): Promise<void> {
   const r = await fetch(`${apiBase}/empresas/${empresaId}/segmentos`, {
     method: "PUT", headers: collabAuthHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ segmentos: itens }),
@@ -96,10 +91,10 @@ function MultiSeletor({ testid, rotulo, vazio, opcoes, marcados, desabilitado, o
  * CATEGORIA (Medicina, Odontologia...) e, recuados à direita (L invertido), SEGMENTOS / ESPECIALIDADES da categoria.
  * Taxonomia da EMPRESA: não altera profissão, especialização nem cargo de nenhum colaborador, e o conselho exibido é só
  * referência da categoria (a habilitação é individual). Componente controlado: `escolha` null = nada mudou ainda.
- * Sem escolha salva e com `areaLegada`, mostra a categoria equivalente do cadastro antigo (só vira registro ao salvar).
+ * A classificação oficial é a ÚNICA fonte: não existe mais área de atuação concorrente.
  */
-export function CategoriaEspecialidades({ empresaId, areaLegada, escolha, desabilitado, onEscolha }: {
-  empresaId: number | null; areaLegada: string | null | undefined; escolha: ItemSegmento[] | null; desabilitado: boolean;
+export function CategoriaEspecialidades({ empresaId, escolha, desabilitado, onEscolha }: {
+  empresaId: number | null; escolha: ItemSegmento[] | null; desabilitado: boolean;
   onEscolha: (itens: ItemSegmento[]) => void;
 }) {
   const { data: catalogo = [], isError: catalogoFalhou } = useQuery<CatalogoSegmento[]>({
@@ -120,13 +115,7 @@ export function CategoriaEspecialidades({ empresaId, areaLegada, escolha, desabi
   });
   const [explica, setExplica] = useState<string | null>(null);
 
-  const legado = useMemo(() => {
-    const slug = areaLegada ? AREA_LEGADA_PARA_CATEGORIA[areaLegada] : undefined;
-    const seg = slug ? catalogo.find((s) => s.slug === slug) : undefined;
-    return seg ? [{ segmentoId: seg.id, especialidadeId: null as number | null }] : [];
-  }, [areaLegada, catalogo]);
-  const doLegado = escolha === null && (salvos?.length ?? 0) === 0 && legado.length > 0;
-  const atual = escolha ?? (salvos && salvos.length ? salvos : legado);
+  const atual = escolha ?? salvos ?? [];
   const marcados = useMemo(() => paraMarcados(atual), [atual]);
   const carregando = empresaId !== null && salvos === undefined && !salvosFalhou;
 
@@ -159,12 +148,6 @@ export function CategoriaEspecialidades({ empresaId, areaLegada, escolha, desabi
             desabilitado={desabilitado || carregando} onAlternar={alternarCategoria} />
         </div>
       </div>
-      {doLegado && (
-        <p className="text-[11px] text-muted-foreground" data-testid="categoria-legado">
-          Categoria sugerida pela área de atuação do cadastro antigo. Só vira registro se você alterar e salvar a empresa.
-        </p>
-      )}
-
       {escolhidas.length > 0 && (
         <div className="ml-6 space-y-2 border-b-2 border-l-2 border-[#b8892b]/60 pb-3 pl-4" data-testid="segmentos-especialidades-bloco">
           <p className="text-[10px] font-black uppercase tracking-widest">Segmentos / Especialidades</p>

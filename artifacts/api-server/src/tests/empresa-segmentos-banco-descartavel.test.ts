@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
-import { criarTabelasSegmentos, ErroSegmentos, listarCatalogo, listarSegmentosDaEmpresa, proporClassificacaoMedicina, salvarSegmentosDaEmpresa } from "../lib/empresa-segmentos";
+import { areaLegadaDerivada, categoriasDasEmpresas, habilitacaoAtendimentoDaEmpresa, migrarAreaLegadaParaCategoria, criarTabelasSegmentos, ErroSegmentos, listarCatalogo, listarSegmentosDaEmpresa, proporClassificacaoMedicina, salvarSegmentosDaEmpresa } from "../lib/empresa-segmentos";
 
 const PG_BIN = process.env.PG_BIN_DIR ?? "/nix/store/bgwr5i8jf8jpg75rr53rz3fqv5k8yrwp-postgresql-16.10/bin";
 let dir = "";
@@ -131,5 +131,66 @@ describe("proposta de classificação (somente leitura)", () => {
     expect(motivo(7)).toMatch(/psicologia/);
     expect(motivo(8)).toMatch(/já tem classificação/);
     expect((await pool.query("SELECT count(*)::int n FROM empresa_segmentos")).rows[0].n).toBe(antes);
+  });
+});
+
+describe("fonte única: categorias derivadas, atendimento e migração do legado", () => {
+  const limpar = () => pool.query("DELETE FROM empresa_segmentos");
+  it("múltiplas categorias com especialidades por categoria; ausência de categoria devolve vazio (sem padrão medicina)", async () => {
+    await limpar();
+    const med = await idSeg("medicina"); const odo = await idSeg("odontologia"); const ef = await idSeg("educacao-fisica"); const psi = await idSeg("psicologia");
+    const esp = (s: typeof med, nome: string) => s.especialidades.find((e) => e.nome === nome)!.id;
+    await salvarSegmentosDaEmpresa(pool, 1, [
+      { segmentoId: med.id, especialidadeId: esp(med, "Medicina Integrativa") }, { segmentoId: med.id, especialidadeId: esp(med, "Dermatologia") },
+      { segmentoId: odo.id, especialidadeId: esp(odo, "Estética Dental") },
+    ]);
+    await salvarSegmentosDaEmpresa(pool, 2, [{ segmentoId: ef.id, especialidadeId: esp(ef, "Pilates") }, { segmentoId: psi.id, especialidadeId: null }]);
+    const mapa = await categoriasDasEmpresas(pool, [1, 2, 3]);
+    expect(mapa.get(1)!.map((c) => [c.slug, c.especialidades.map((e) => e.nome)])).toEqual([["medicina", ["Medicina Integrativa", "Dermatologia"]], ["odontologia", ["Estética Dental"]]]);
+    expect(mapa.get(3)).toEqual([]);
+    const h1 = await habilitacaoAtendimentoDaEmpresa(pool, 1);
+    expect(h1.segmentos.sort()).toEqual(["medicina", "odontologia"]);
+    expect(h1.especialidades).toEqual(["medicina/medicina-integrativa", "medicina/dermatologia", "odontologia/estetica-dental"]);
+    const h2 = await habilitacaoAtendimentoDaEmpresa(pool, 2);
+    expect(h2.segmentos).toEqual(["pilates"]); // Psicologia ainda não tem módulo de atendimento: não inventa segmento
+    const h3 = await habilitacaoAtendimentoDaEmpresa(pool, 3);
+    expect(h3.segmentos).toEqual([]);
+    expect(h3.especialidades).toEqual([]);
+  });
+  it("isolamento: classificar uma empresa não altera a habilitação de outra", async () => {
+    await limpar();
+    const odo = await idSeg("odontologia"); const med = await idSeg("medicina");
+    await salvarSegmentosDaEmpresa(pool, 3, [{ segmentoId: odo.id, especialidadeId: odo.especialidades[0].id }]);
+    await salvarSegmentosDaEmpresa(pool, 1, [{ segmentoId: med.id, especialidadeId: null }]);
+    expect((await habilitacaoAtendimentoDaEmpresa(pool, 3)).segmentos).toEqual(["odontologia"]);
+    expect((await habilitacaoAtendimentoDaEmpresa(pool, 1)).segmentos).toEqual(["medicina"]);
+    await salvarSegmentosDaEmpresa(pool, 1, []);
+    expect((await habilitacaoAtendimentoDaEmpresa(pool, 3)).segmentos).toEqual(["odontologia"]);
+    expect((await habilitacaoAtendimentoDaEmpresa(pool, 1)).segmentos).toEqual([]);
+  });
+  it("valor legado derivado da nova fonte, nunca independente", () => {
+    expect(areaLegadaDerivada([])).toBeNull();
+    expect(areaLegadaDerivada([{ slug: "odontologia" }, { slug: "medicina" }])).toBe("odontologia");
+    expect(areaLegadaDerivada([{ slug: "farmacia" }])).toBe("outra");
+  });
+  it("migração do legado: só empresa SEM categoria e com valor exato; idempotente; relatório não grava", async () => {
+    await limpar();
+    const med = await idSeg("medicina");
+    await salvarSegmentosDaEmpresa(pool, 8, [{ segmentoId: med.id, especialidadeId: med.especialidades[0].id }]); // já classificada: preservada
+    const seco = await migrarAreaLegadaParaCategoria(pool, false);
+    expect((await pool.query("SELECT count(*)::int n FROM empresa_segmentos")).rows[0].n).toBe(1);
+    expect(seco.migradas.map((m) => m.id)).toEqual([1, 2, 4, 5, 6, 7]);
+    const r = await migrarAreaLegadaParaCategoria(pool, true);
+    expect(r.migradas.map((m) => m.id)).toEqual([1, 2, 4, 5, 6, 7]);
+    expect(r.semEquivalente.map((m) => m.id)).toEqual([3]); // sem área legada / sem valor: nada inventado
+    expect(r.jaClassificadas).toBe(1);
+    const depois = await pool.query("SELECT empresa_id, especialidade_id FROM empresa_segmentos ORDER BY empresa_id");
+    expect(depois.rows.find((x) => x.empresa_id === 8)!.especialidade_id).toBe(med.especialidades[0].id);
+    expect(depois.rows.filter((x) => x.empresa_id !== 8).every((x) => x.especialidade_id === null)).toBe(true);
+    const de_novo = await migrarAreaLegadaParaCategoria(pool, true);
+    expect(de_novo.migradas).toEqual([]);
+    expect((await pool.query("SELECT count(*)::int n FROM empresa_segmentos")).rows[0].n).toBe(7);
+    // o campo legado não foi tocado
+    expect((await pool.query("SELECT area_atuacao FROM empresas WHERE id=7")).rows[0].area_atuacao).toBe("psicologia");
   });
 });

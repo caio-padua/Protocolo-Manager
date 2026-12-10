@@ -1,6 +1,6 @@
 /**
  * Aba Classificação da empresa: Categoria + Especialidades. Rotas simuladas, dados 100% sintéticos; nada é gravado em banco real.
- * Cenários: empresa legada (área de atuação antiga), várias categorias, troca de abas sem perder escolhas, salvar e reabrir.
+ * Cenários: empresa sem categoria (nenhuma sugestão), várias categorias, troca de abas sem perder escolhas, salvar e reabrir.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -57,13 +57,12 @@ const escolherOpcao = async (page: Page, testid: string, nome: string) => {
   await page.keyboard.press("Escape");
 };
 
-test("legado: mostra categoria do cadastro antigo, sem duplicar a área de atuação, e nada grava sem alterar", async ({ page }) => {
+test("sem categoria: nada é sugerido nem inventado, sem área de atuação, e nada grava sem alterar", async ({ page }) => {
   await abrir(page);
   await abrirClassificacao(page, 901);
   await expect(page.getByTestId("classificacao-eixo-areaAtuacao")).toHaveCount(0);
-  await expect(page.getByTestId("categoria-fichas")).toContainText("Medicina");
-  await expect(page.getByTestId("categoria-legado")).toBeVisible();
-  await expect(page.getByTestId("especialidades-medicina")).toBeVisible();
+  await expect(page.getByTestId("categoria-legado")).toHaveCount(0);
+  await expect(page.getByTestId("categoria-fichas")).not.toContainText("Medicina");
   expect(escritas).toEqual([]);
 });
 
