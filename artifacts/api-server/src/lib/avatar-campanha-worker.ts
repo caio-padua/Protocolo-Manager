@@ -40,6 +40,14 @@ export const VELOCIDADE_LOTE: Record<"lenta" | "normal" | "rapida", number> = {
   rapida: 25,
 };
 
+/**
+ * Teto global de itens reivindicados por tick, somando todas as campanhas ativas.
+ * Configurável via env AVATAR_CAMPANHA_MAX_TOTAL_POR_TICK (padrão 100).
+ */
+const _maxTotalEnv = Number(process.env.AVATAR_CAMPANHA_MAX_TOTAL_POR_TICK);
+export const MAX_TOTAL_POR_TICK: number =
+  Number.isInteger(_maxTotalEnv) && _maxTotalEnv > 0 ? _maxTotalEnv : 100;
+
 // ─── Garantia de schema ───────────────────────────────────────────────────────
 
 let schemaOk = false;
@@ -274,6 +282,7 @@ async function reivindicarItens(): Promise<ItemReivindicado[]> {
     SELECT id, lote_por_tick
     FROM avatar_campanhas
     WHERE status = 'em_andamento'
+    ORDER BY criado_at ASC
   `));
 
   if (campanhasAtivas.rows.length === 0) return [];
@@ -283,7 +292,12 @@ async function reivindicarItens(): Promise<ItemReivindicado[]> {
 
   for (const camp of campanhasAtivas.rows as any[]) {
     const campanhaId  = String(camp.id);
-    const lotePorTick = Number(camp.lote_por_tick ?? VELOCIDADE_LOTE.normal);
+    const restanteGlobal = MAX_TOTAL_POR_TICK - todosItens.length;
+    if (restanteGlobal <= 0) break;
+    const lotePorTick = Math.min(
+      Number(camp.lote_por_tick ?? VELOCIDADE_LOTE.normal),
+      restanteGlobal,
+    );
 
     const result = await db.execute(sql.raw(`
       WITH claimed AS (
