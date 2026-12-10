@@ -58,6 +58,9 @@ export interface PaxterClientSelectorProps {
   /** Esconde o segundo campo de busca de dentro da lista (variante "search" já tem o campo no topo). */
   hideInnerSearch?: boolean;
 
+  /** Visual do campo na variante "search" para fundo claro (o padrão é para cabeçalhos escuros). */
+  inputClassName?: string;
+
   /** Desabilita o seletor. */
   disabled?: boolean;
 

@@ -186,6 +186,7 @@ export default function ColaboradoresClinicas<P extends Minimo>({ chave, agrupar
               key={versaoBusca}
               variant="search"
               hideInnerSearch
+              inputClassName="field-engraved text-foreground placeholder:text-muted-foreground"
               clientes={opcoesBusca}
               value={selecionado}
               onChange={(id) => {

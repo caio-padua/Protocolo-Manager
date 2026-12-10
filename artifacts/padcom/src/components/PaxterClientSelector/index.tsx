@@ -71,6 +71,7 @@ export function PaxterClientSelector({
   emptyLabel = "Nenhum cliente encontrado.",
   onSearchChange,
   hideInnerSearch = false,
+  inputClassName,
   disabled = false,
   className,
 }: PaxterClientSelectorProps) {
@@ -225,9 +226,8 @@ export function PaxterClientSelector({
               setOpen(true);
             }}
             className={cn(
-              "w-full rounded-md border border-input/60 bg-navy/30 pl-7 pr-3 py-1.5 text-sm text-white/80",
-              "placeholder:text-white/40 outline-none focus:border-[rgba(231,205,143,0.5)] focus:bg-navy/50",
-              "transition-colors",
+              "w-full rounded-md border pl-7 pr-3 py-1.5 text-sm outline-none transition-colors",
+              inputClassName ?? "border-input/60 bg-navy/30 text-white/80 placeholder:text-white/40 focus:border-[rgba(231,205,143,0.5)] focus:bg-navy/50",
               disabled && "cursor-not-allowed opacity-50",
             )}
           />

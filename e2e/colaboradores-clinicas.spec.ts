@@ -269,6 +269,7 @@ test("busca: parcial, sem acento e em maiúsculas abre as clínicas, mostra resu
   const lista = page.getByRole("button", { name: /Pessoa X/ });
   await expect(lista.first()).toContainText(NOMES[A]);
   await expect(lista.first()).toContainText(NOMES[B]);
+  await expect(campoBusca(page)).toHaveCSS("color", /rgb\((?!255, 255, 255)/);
   await page.screenshot({ path: "generated-artifacts/busca-colaboradores.png" });
   // Escolher na lista filtra exatamente aquela pessoa.
   await lista.first().click();
