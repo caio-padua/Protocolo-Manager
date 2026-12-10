@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import SemanticCodeManager from "./SemanticCodeManager";
 import { LocaisDaEmpresa } from "./LocaisDaEmpresa";
 import { ClassificacaoEmpresa, ResumoClassificacao } from "./ClassificacaoEmpresa";
+import { SegmentosEmpresa, gravarSegmentos, type ItemSegmento } from "./SegmentosEmpresa";
 import { ChaveOuro } from "@/components/ui/chave-ouro";
 import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
@@ -1118,6 +1119,8 @@ export default function CadastroEmpresas() {
 
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: EMPTY });
 
+  // Segmentos da empresa: null = não mexeu (nada é enviado); lista = enviar ao salvar a empresa.
+  const [segmentosAlterados, setSegmentosAlterados] = useState<ItemSegmento[] | null>(null);
   const saveMutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const url = editingId ? `${apiBase}/empresas/${editingId}` : `${apiBase}/empresas`;
@@ -1128,9 +1131,17 @@ export default function CadastroEmpresas() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Erro ao salvar empresa.");
+      if (segmentosAlterados) {
+        const idSalvo = editingId ?? (d as { id?: number }).id;
+        if (!idSalvo) throw new Error("Empresa salva, mas não foi possível identificar o cadastro para gravar os segmentos.");
+        try { await gravarSegmentos(idSalvo, segmentosAlterados); }
+        catch (e) { throw new Error(`Empresa salva, mas os segmentos não foram gravados: ${(e as Error).message}`); }
+        queryClient.invalidateQueries({ queryKey: ["empresa-segmentos", idSalvo] });
+      }
       return d;
     },
     onSuccess: () => {
+      setSegmentosAlterados(null);
       queryClient.invalidateQueries({ queryKey: ["empresas"] });
       toast.success(editingId ? "Empresa atualizada!" : "Empresa cadastrada!");
       setFormOpen(false);
@@ -1167,6 +1178,7 @@ export default function CadastroEmpresas() {
     setIdentidadeAlterada(false);
     form.reset(EMPTY);
     setActiveFormTab("ident");
+    setSegmentosAlterados(null);
     setFormOpen(true);
   };
   const openEdit = (e: Empresa) => {
@@ -1214,6 +1226,7 @@ export default function CadastroEmpresas() {
       googleCalendarId: e.googleCalendarId || "", googleDriveFolderId: e.googleDriveFolderId || "",
     });
     setActiveFormTab("ident");
+    setSegmentosAlterados(null);
     setFormOpen(true);
   };
   const handleFormOpen = (open: boolean) => {
@@ -1414,6 +1427,14 @@ export default function CadastroEmpresas() {
                       if (extras?.cnaeDescricao) form.setValue("cnaeDescricao", extras.cnaeDescricao, { shouldDirty: true });
                     }}
                   />
+                  <div className="mt-6">
+                    <SegmentosEmpresa
+                      key={editingId ?? "nova"}
+                      empresaId={editingId}
+                      desabilitado={selectedEmpresa?.tipo === "genesis_seed"}
+                      onAlterar={setSegmentosAlterados}
+                    />
+                  </div>
                 </TabsContent>
 
                 {/* ── ABA: DADOS ────────────────────────────────────────────────── */}

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { empresasTable, arvoreLicenciamentoTable, cargosTable, colaboradoresTable, locationsTable, empresaContratosTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { isDriveConnected, uploadFileToDrive, driveListChildren, removeDiacritics, driveDownloadFile } from "../lib/google-drive";
@@ -10,6 +10,7 @@ import { requireAiTenant, logAiUsage } from "../lib/ai-central";
 import { brtDateStr, brtNow } from "../lib/brt";
 import { requirePlatformOwner } from "../middleware/tenantContext.js";
 import { requireCollaborator } from "./collaborator.js";
+import { ErroSegmentos, listarCatalogo, listarSegmentosDaEmpresa, proporClassificacaoMedicina, salvarSegmentosDaEmpresa } from "../lib/empresa-segmentos.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
@@ -268,6 +269,33 @@ router.post("/empresas/drive-import", async (req, res): Promise<void> => {
 });
 
 // ── GET /empresas/hierarquia — rota legada, resposta plana sem hierarquia ───────
+// ── Segmentos e especialidades da empresa (taxonomia própria; não mexe em profissão de colaborador nem em cargo) ──
+router.get("/empresas/segmentos/catalogo", async (_req, res): Promise<void> => {
+  res.json(await listarCatalogo(pool));
+});
+
+// Somente leitura: mostra quais empresas receberiam Medicina > Medicina Integrativa. Não grava nada.
+router.get("/empresas/segmentos/proposta-classificacao", async (_req, res): Promise<void> => {
+  res.json(await proporClassificacaoMedicina(pool));
+});
+
+router.get("/empresas/:id/segmentos", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
+  res.json(await listarSegmentosDaEmpresa(pool, id));
+});
+
+router.put("/empresas/:id/segmentos", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID inválido" }); return; }
+  try {
+    res.json(await salvarSegmentosDaEmpresa(pool, id, req.body?.segmentos));
+  } catch (e) {
+    if (e instanceof ErroSegmentos) { res.status(e.codigo === "empresa_inexistente" ? 404 : 422).json({ error: e.message, codigo: e.codigo }); return; }
+    throw e;
+  }
+});
+
 router.get("/empresas/hierarquia", async (_req, res): Promise<void> => {
   const [companies, locations] = await Promise.all([
     db.select().from(empresasTable).orderBy(empresasTable.id),

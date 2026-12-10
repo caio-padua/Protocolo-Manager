@@ -5,6 +5,7 @@ import { criarTabelaTomadas } from "./cliente-medicacao-adesao.js";
 import { criarTabelaSessoes } from "./area-paciente-sessao.js";
 import { criarTabelaContasExcluidas } from "./area-paciente-conta.js";
 import { criarTabelaNotasFiscais } from "./notas-fiscais.js";
+import { criarTabelasSegmentos } from "./empresa-segmentos.js";
 
 let _ready: Promise<void> | null = null;
 
@@ -17,6 +18,7 @@ export function ensureClienteMedicacoes(): Promise<void> {
       await criarTabelaContasExcluidas(pool);
       await criarTabelaNotasFiscais(pool);
       await pool.query("ALTER TABLE empresas ADD COLUMN IF NOT EXISTS area_atuacao TEXT");
+      await criarTabelasSegmentos(pool);
     })().catch((err) => {
       _ready = null;
       throw err;
