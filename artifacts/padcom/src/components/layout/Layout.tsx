@@ -276,7 +276,7 @@ const navigation: NavEntry[] = [
       { name: "Empresa & Clínicas", href: "/configuracoes/empresa", icon: Building2 },
       { name: "Locais de Atendimento", href: "/cadastros/clinicas", icon: Building2 },
       { name: "Colaboradores", href: "/professionals", icon: Stethoscope },
-      { name: "Equipe (Cadastro Interno)", href: "/cadastros/equipe", icon: Users, desabilitado: "Desabilitada: a equipe agora é gerida em Colaboradores" },
+      { name: "Equipe (Cadastro Interno)", href: "/cadastros/equipe", icon: Users },
       { name: "Agendas Google", href: "/cadastros/agendas-google", icon: CalendarDays },
       { name: "Listas (Categorias/Tipos)", href: "/cadastros/listas", icon: Library },
       { name: "Textos & Vídeos", href: "/cadastros/textos", icon: MessageSquareText },

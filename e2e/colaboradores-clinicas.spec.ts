@@ -167,16 +167,14 @@ test("administrador de clínica: só a própria clínica, sem 'Todas as clínica
   await expect(page.getByTestId(`cartao-${A}-26`)).toBeVisible();
 });
 
-test("Equipe (Cadastro Interno) fica visível e desabilitada no menu; a rota direta não abre a tela", async ({ page }) => {
+test("Equipe (Cadastro Interno) está ativa no menu e a rota abre a tela original", async ({ page }) => {
   await abrir(page, TODAS, true);
-  const item = page.getByTestId("item-desabilitado");
-  await expect(item).toBeVisible();
-  await expect(item).toHaveAttribute("aria-disabled", "true");
-  await expect(item).toContainText("Equipe (Cadastro Interno)");
-  await expect(page.locator('a[href="/cadastros/equipe"]')).toHaveCount(0);
-  await page.goto("/cadastros/equipe");
-  await expect(page).toHaveURL(/\/professionals$/);
-  await expect(page.getByTestId("colaboradores-clinicas")).toBeVisible();
+  await expect(page.getByTestId("item-desabilitado")).toHaveCount(0);
+  const link = page.locator('a[href$="/cadastros/equipe"]').first();
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/cadastros\/equipe$/);
+  await expect(page.getByTestId("colaboradores-clinicas")).toHaveCount(0);
 });
 
 test("celular: faixa de filtros quebra em linhas, sem rolagem lateral, e a lista responde", async ({ page }) => {
