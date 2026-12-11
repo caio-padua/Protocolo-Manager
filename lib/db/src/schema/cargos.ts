@@ -24,6 +24,8 @@ export const cargosTable = pgTable("cargos", {
   podeAuditarCards: boolean("pode_auditar_cards").default(false),
   podeVerOuvidoria: boolean("pode_ver_ouvidoria").default(false),
   podeSupervisionar: boolean("pode_supervisionar_outros").default(false),
+  // Transversal = vale para todas as categorias (ex.: Recepção). Falso = específico da categoria da empresa.
+  transversal: boolean("transversal").notNull().default(false),
   ativa: boolean("ativa").default(true),
   criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow(),
 });

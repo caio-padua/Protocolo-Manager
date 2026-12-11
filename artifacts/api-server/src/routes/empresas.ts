@@ -834,10 +834,13 @@ router.post("/empresas/:id/cargos", async (req, res): Promise<void> => {
   const empresaId = parseInt(req.params.id);
   const { cargo, indice, codigoCompleto, modalidade, slaDefault, descricaoFuncao,
     podeAcessarFinanceiro, podeEditarProtocolos, podeAprovarDespesas,
-    podeAuditarCards, podeVerOuvidoria, podeSupervisionar } = req.body;
-  if (!cargo) { res.status(400).json({ error: "cargo é obrigatório" }); return; }
+    podeAuditarCards, podeVerOuvidoria, podeSupervisionar, transversal } = req.body;
+  if (isNaN(empresaId)) { res.status(400).json({ error: "ID inválido" }); return; }
+  if (typeof cargo !== "string" || !cargo.trim()) { res.status(400).json({ error: "cargo é obrigatório" }); return; }
+  if (transversal !== undefined && typeof transversal !== "boolean") { res.status(400).json({ error: "transversal deve ser verdadeiro ou falso" }); return; }
   const [inserted] = await db.insert(cargosTable).values({
-    empresaId, cargo, indice, codigoCompleto, modalidade, slaDefault, descricaoFuncao,
+    empresaId, cargo: cargo.trim(), indice, codigoCompleto, modalidade, slaDefault, descricaoFuncao,
+    transversal: transversal ?? false,
     podeAcessarFinanceiro: podeAcessarFinanceiro ?? false,
     podeEditarProtocolos: podeEditarProtocolos ?? false,
     podeAprovarDespesas: podeAprovarDespesas ?? false,
@@ -853,10 +856,16 @@ router.put("/empresas/:id/cargos/:cargoId", async (req, res): Promise<void> => {
   if (isNaN(cargoId)) { res.status(400).json({ error: "ID inválido" }); return; }
   const fields = ["cargo","indice","codigoCompleto","modalidade","slaDefault","descricaoFuncao",
     "podeAcessarFinanceiro","podeEditarProtocolos","podeAprovarDespesas",
-    "podeAuditarCards","podeVerOuvidoria","podeSupervisionar","ativa"];
+    "podeAuditarCards","podeVerOuvidoria","podeSupervisionar","ativa","transversal"];
   const updates: Record<string, unknown> = {};
   for (const f of fields) { if (req.body[f] !== undefined) updates[f] = req.body[f]; }
-  const [updated] = await db.update(cargosTable).set(updates).where(eq(cargosTable.id, cargoId)).returning();
+  if ("cargo" in updates && (typeof updates.cargo !== "string" || !(updates.cargo as string).trim())) { res.status(400).json({ error: "cargo não pode ficar vazio" }); return; }
+  if ("cargo" in updates) updates.cargo = (updates.cargo as string).trim();
+  if ("transversal" in updates && typeof updates.transversal !== "boolean") { res.status(400).json({ error: "transversal deve ser verdadeiro ou falso" }); return; }
+  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "Nada para atualizar" }); return; }
+  const empresaIdRota = parseInt(req.params.id);
+  if (isNaN(empresaIdRota)) { res.status(400).json({ error: "ID inválido" }); return; }
+  const [updated] = await db.update(cargosTable).set(updates).where(and(eq(cargosTable.id, cargoId), eq(cargosTable.empresaId, empresaIdRota))).returning();
   if (!updated) { res.status(404).json({ error: "Cargo não encontrado" }); return; }
   res.json(updated);
 });

@@ -23,6 +23,7 @@ import { getCollabToken } from "@/lib/collab-auth";
 import { usePermissoes } from "@/lib/permissoes";
 import { ClinicalAccessConsole } from "./governanca/ClinicalAccessConsole";
 import { FaixaEmpresa } from "./governanca/FaixaEmpresa";
+import { FaixaCargos } from "./governanca/FaixaCargos";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -112,6 +113,7 @@ export default function Governanca() {
   const [paxcareAberto, setPaxcareAberto] = useState(false);
   // Só seleção visual da faixa "Empresa a configurar"; ainda não altera a matriz.
   const [empresaEscolhida, setEmpresaEscolhida] = useState<number | null>(null);
+  const [empresaNome, setEmpresaNome] = useState<string | null>(null);
 
   // So o CEO edita. Sem sessao de colaborador (acesso total), tambem liberamos
   // a edicao — o back ainda valida (403 se nao for CEO), entao e seguro.
@@ -246,7 +248,8 @@ export default function Governanca() {
           <ExternalLink className="h-4 w-4" /> Catálogo comercial PAXMED
         </Link>
       </section>
-      <FaixaEmpresa empresaId={empresaEscolhida} onEscolher={(e) => setEmpresaEscolhida(e?.id ?? null)} />
+      <FaixaEmpresa empresaId={empresaEscolhida} onEscolher={(e) => { setEmpresaEscolhida(e?.id ?? null); setEmpresaNome(e?.nome ?? null); }} />
+      <FaixaCargos empresaId={empresaEscolhida} empresaNome={empresaNome} podeEditar={podeEditar} />
       {erroCarga && (
         <div role="alert" className="paxter-alert paxter-alert-amber flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span>{erroCarga}</span>
