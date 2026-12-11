@@ -547,7 +547,7 @@ export default function RadarClinico() {
     return `${API_BASE}/api/radar-clinico?${params.toString()}`;
   }, [pagina, ordenacao, protocoloStatus, tempoAtivo, faltaDias, substancia, silencioDias, debouncedSearch]);
 
-  const { data, isLoading, isError, refetch } = useQuery<RadarResponse>({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery<RadarResponse>({
     queryKey: ["radar-clinico", pagina, ordenacao, protocoloStatus, tempoAtivo, faltaDias, substancia, silencioDias, debouncedSearch],
     queryFn: async () => {
       const r = await fetch(buildUrl());
@@ -613,7 +613,7 @@ export default function RadarClinico() {
 
             {/* Busca por nome */}
             <div className="concave-3d flex items-center gap-2 px-3 py-1.5 min-w-[220px]">
-              {search !== debouncedSearch ? (
+              {search !== debouncedSearch || (isFetching && debouncedSearch.trim() !== "") ? (
                 <Loader2 className="w-3.5 h-3.5 shrink-0 text-muted-foreground animate-spin" />
               ) : (
                 <Search className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
