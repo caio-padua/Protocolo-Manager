@@ -45,7 +45,6 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
     }
     await page.getByTestId(`clinica-foco-${primeiraAtiva.id}`).click();
     await expect(page.getByTestId(`clinica-foco-${primeiraAtiva.id}`)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("aviso-referencia-clinica")).toContainText("não troca a clínica operacional");
     await page.getByTestId("clinica-foco-todas").click();
     await expect(page.getByTestId("clinica-foco-todas")).toHaveAttribute("aria-pressed", "true");
   }
@@ -54,7 +53,6 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
   await page.getByTestId("visoes-busca").click();
   await expect(page.getByTestId("visoes-lingueta")).toBeVisible();
   await page.getByTestId("perfil-visual-financeiro").click();
-  await expect(page.getByTestId("aviso-simulacao")).toBeVisible();
   const travados = page.getByTestId("item-travado");
   await expect(travados.first()).toBeVisible({ timeout: 20000 });
   expect(await travados.count()).toBeGreaterThan(5);

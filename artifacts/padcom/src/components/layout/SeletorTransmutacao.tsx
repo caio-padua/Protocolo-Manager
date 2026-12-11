@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, Repeat } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { COLLAB_EVENT, collabAuthHeaders, getCollabToken } from "@/lib/collab-auth";
-import { normalizarBuscaVisao, type ClinicaVisao } from "@/lib/visoes-plataforma";
+import { filtrarClinicasDaVisao, normalizarBuscaVisao, type ClinicaVisao } from "@/lib/visoes-plataforma";
 import { VitrineVisoes } from "./VitrineVisoes";
-import { HOMOLOGACAO_PERMISSOES, PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
+import { PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
 type Props = { perfilId: string; compacto: boolean; sessaoKey: number };
 
@@ -153,13 +153,11 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
             ))}
             {perfisVisiveis.length === 0 && <p className="px-2 py-1 text-[11px] text-sidebar-foreground/50">Nenhum perfil corresponde à busca.</p>}
           </div>
-          <div className="px-2.5 pb-1 pt-1 text-[10px] leading-snug text-sidebar-foreground/55" role="status" data-testid="aviso-referencia-clinica">
-            {clinicaFoco ? `Clínica de referência: ${clinicaFoco.nome}.` : "Nenhuma clínica de referência selecionada."}
-            {" "}Não troca a clínica operacional da sessão.
-            {clinicaFoco && !clinicaFoco.ativa && (
-              <span className="mt-0.5 block font-semibold text-amber-300">Clínica inativa: consulta visual somente; não representa contexto operacional.</span>
-            )}
-          </div>
+          {clinicaFoco && !clinicaFoco.ativa && (
+            <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold leading-snug text-amber-300" role="status" data-testid="aviso-referencia-clinica">
+              Clínica inativa: consulta visual somente.
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -190,7 +188,13 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
             onChange={(e) => { setBusca(e.target.value); abrir(); }}
             onFocus={abrir}
             onClick={abrir}
-            onKeyDown={(e) => { if (e.key === "Escape") { setBusca(""); setAberto(false); campo.current?.blur(); } }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && busca.trim() !== "") {
+                const achada = filtrarClinicasDaVisao(clinicas, busca, null, null)[0];
+                if (achada) { e.preventDefault(); setClinicaFocoId(achada.id); setBusca(""); setAberto(false); campo.current?.blur(); }
+                return;
+              }
+              if (e.key === "Escape") { setBusca(""); setAberto(false); campo.current?.blur(); } }}
             placeholder={rotuloCampo}
             aria-label={rotuloAria}
             role="combobox"
@@ -203,15 +207,6 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
         </div>
       )}
       {lingueta}
-      {simulando && !compacto && (
-        <p role="status" data-testid="aviso-simulacao" className="mt-1 flex gap-1 text-[10px] leading-snug text-amber-300">
-          <Lock className="mt-px h-3 w-3 shrink-0" />
-          <span>
-            Simulação visual; o servidor mantém a autorização real.
-            {HOMOLOGACAO_PERMISSOES ? " Telas fora do perfil ficam marcadas para homologação." : ""}
-          </span>
-        </p>
-      )}
     </div>
   );
 }

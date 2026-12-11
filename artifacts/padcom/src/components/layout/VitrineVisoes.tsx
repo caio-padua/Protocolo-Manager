@@ -74,7 +74,7 @@ function Ramo(p: { chave: string; nome: string; aberto: boolean; onAlternar: (ch
   );
 }
 
-function Folha({ clinica, ativo, onClinica, onConfirmar }: { clinica: ClinicaVisao; ativo: boolean; onClinica: (id: number | null) => void; onConfirmar?: () => void }) {
+function Folha({ clinica, ativo, cursor, onClinica, onConfirmar }: { clinica: ClinicaVisao; ativo: boolean; cursor?: boolean; onClinica: (id: number | null) => void; onConfirmar?: () => void }) {
   return (
     <button
       type="button"
@@ -89,7 +89,7 @@ function Folha({ clinica, ativo, onClinica, onConfirmar }: { clinica: ClinicaVis
       data-testid={`clinica-foco-${clinica.id}`}
       title={clinica.ativa ? clinica.nome : `${clinica.nome} — inativa (${clinica.status}), consulta somente`}
       className={`${foco} flex min-h-10 sm:min-h-8 w-full items-center gap-2 rounded-sm px-2 py-0.5 text-left text-[12.5px] hover:bg-white/5 ${
-        ativo ? marcado : clinica.ativa ? "text-[#e6ebf7]" : "italic text-[#8fa0c4]"
+        ativo || cursor ? marcado : clinica.ativa ? "text-[#e6ebf7]" : "italic text-[#8fa0c4]"
       }`}
     >
       <span className="truncate">{clinica.nome}</span>
@@ -108,6 +108,7 @@ export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica, onCon
     [clinicas, busca, buscando],
   );
   const arvore = useMemo(() => montarArvore(visiveis), [visiveis]);
+  const destaqueId = buscando ? (visiveis[0]?.id ?? null) : null;
 
   const estaAberto = (chave: string) => buscando || !!abertos[chave];
   const alternar = (chave: string) => setAbertos((atual) => ({ ...atual, [chave]: !atual[chave] }));
@@ -144,12 +145,12 @@ export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica, onCon
                 onAlternar={alternar}
               >
                 {esp.clinicas.map((c) => (
-                  <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
+                  <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} cursor={destaqueId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
                 ))}
               </Ramo>
             ))}
             {categoria.diretas.map((c) => (
-              <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
+              <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} cursor={destaqueId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
             ))}
           </Ramo>
         ))}

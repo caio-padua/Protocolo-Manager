@@ -149,7 +149,6 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-notebook-sintetico.png" });
   await page.getByTestId("perfil-visual-financeiro").click();
-  await expect(page.getByTestId("aviso-simulacao")).toContainText("servidor mantém a autorização real");
   const referenciaMantida = page.getByLabel(/Referência visual: TESTE VISUAL/);
   await expect(referenciaMantida).toBeVisible();
   await referenciaMantida.click();
@@ -185,9 +184,9 @@ test("Visões da Plataforma marca clínica inativa como consulta e não persiste
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
   await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await page.getByTestId("clinica-foco-99002").click();
-  await expect(page.getByTestId("aviso-referencia-clinica")).toContainText("Clínica inativa: consulta visual somente");
+  await expect(page.getByTestId("aviso-referencia-clinica")).toContainText("Clínica inativa");
   await page.getByTestId("clinica-foco-99002").click();
-  await expect(page.getByTestId("aviso-referencia-clinica")).not.toContainText("Clínica inativa");
+  await expect(page.getByTestId("aviso-referencia-clinica")).toHaveCount(0);
   await page.getByTestId("clinica-foco-99001").click();
   const armazenado = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   expect(armazenado).not.toContain("99001");
@@ -224,4 +223,19 @@ test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", a
   await expect(
     page.getByLabel("Visões da Plataforma", { exact: true }),
   ).toBeVisible();
+});
+
+test("Visões da Plataforma abre os ramos ao digitar e Enter escolhe a clínica", async ({ page }) => {
+  await configurarRespostasVisuais(page);
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  const campo = page.getByTestId("visoes-busca");
+  await campo.click();
+  await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
+  await expect(page.getByTestId("clinica-foco-99001")).toHaveCount(0);
+  await campo.fill("aurora");
+  await expect(page.getByTestId("clinica-foco-99001").first()).toBeVisible();
+  await campo.press("Enter");
+  await expect(page.getByTestId("visoes-lingueta")).toBeHidden();
+  await expect(page.getByLabel(/Referência visual: TESTE VISUAL — Clínica Aurora/)).toBeVisible();
+  await expect(page.getByTestId("aviso-simulacao")).toHaveCount(0);
 });
