@@ -2230,3 +2230,17 @@ mtime_ms = 1796962430051
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/590793f8-e654-40a3-9db1-636cb40fbc55/0f3ad112-0b42-4a67-8e9a-6315c4cbbc2c"
 storage_version_token = "1796962434228360"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "r8d6CPVkHsH1yY8a93m9x"
+uri = "file://generated-artifacts/blueprint-cargos-precos-v2.pdf"
+type = "pdf"
+title = "Blueprint v2: cargos, vagas, telas e preços"
+description = "Três telas em cadeia, os seis cargos com preço simulado, preços e módulos que já existem no sistema e modelos de venda."
+logical_id = "038478fd-3cef-4825-b667-0319a3edf292"
+content_hash = "sha256:035313f38d579ce88f4163c7a44799ff3d86cbd1406133fa40e9f5ff07188049"
+size = 119484
+mtime_ms = 1796963020502
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/038478fd-3cef-4825-b667-0319a3edf292/57fda066-5be4-494e-a1b1-2eb0ea55e564"
+storage_version_token = "1796963025870116"
+content_type = "application/pdf"
