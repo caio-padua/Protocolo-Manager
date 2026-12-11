@@ -30,10 +30,13 @@ import { PDFParse } from "pdf-parse";
 import QRCode from "qrcode";
 import {
   buildProtocolDocumentLayout,
+  DEFAULT_PREMIUM_COVER_LAYOUT,
   drawPadconMark,
   drawPremiumFooter,
   drawPremiumCover,
   drawSubstanceSummaryPages,
+  validatePremiumCoverGeometry,
+  type CoverGeometryBlock,
 } from "../lib/pdf-signer.js";
 import {
   buildCartaTratamentoDto,
@@ -965,5 +968,287 @@ describe("regressão visual da página-resumo (12 cards com textos extremos)", (
     const comparison = compareSummaryPageToBaseline(png, baseline);
 
     expect(comparison.zones.rodape.diffRatio).toBeGreaterThan(MAX_ZONE_DIFF_RATIO);
+  });
+});
+
+// ─── Regressão geométrica da capa (Task 526) ────────────────────────────────────
+// Garante que título, foto, paciente, médico, início e indicadores permaneçam
+// dentro de suas áreas sem sobreposição (título/nomes longos, com e sem foto)
+// e que qualquer violação falhe antes da emissão/envio do PDF.
+
+type DrawnTextCall = { page: PDFPage; text: string; x: number; y: number; size: number; font: any };
+type DrawnImageCall = { page: PDFPage; x: number; y: number; width: number; height: number };
+type DrawnRectCall = { page: PDFPage; x: number; y: number; width: number; height: number; borderWidth?: number };
+
+function captureCoverDrawCalls() {
+  const texts: DrawnTextCall[] = [];
+  const images: DrawnImageCall[] = [];
+  const rects: DrawnRectCall[] = [];
+
+  const origText = PDFPage.prototype.drawText;
+  const origImage = PDFPage.prototype.drawImage;
+  const origRect = PDFPage.prototype.drawRectangle;
+
+  vi.spyOn(PDFPage.prototype, "drawText").mockImplementation(function (this: PDFPage, text: string, opts: any) {
+    texts.push({ page: this, text: String(text), x: opts?.x ?? 0, y: opts?.y ?? 0, size: opts?.size ?? 0, font: opts?.font });
+    return origText.call(this, text, opts);
+  });
+  vi.spyOn(PDFPage.prototype, "drawImage").mockImplementation(function (this: PDFPage, image: any, opts: any) {
+    images.push({ page: this, x: opts?.x ?? 0, y: opts?.y ?? 0, width: opts?.width ?? 0, height: opts?.height ?? 0 });
+    return origImage.call(this, image, opts);
+  });
+  vi.spyOn(PDFPage.prototype, "drawRectangle").mockImplementation(function (this: PDFPage, opts: any) {
+    rects.push({
+      page: this,
+      x: opts?.x ?? 0,
+      y: opts?.y ?? 0,
+      width: opts?.width ?? 0,
+      height: opts?.height ?? 0,
+      borderWidth: opts?.borderWidth,
+    });
+    return origRect.call(this, opts);
+  });
+
+  return { texts, images, rects };
+}
+
+function makeSolidPngBuffer(width: number, height: number): Buffer {
+  const png = new PNG({ width, height });
+  for (let i = 0; i < png.data.length; i += 4) {
+    png.data[i] = 30;
+    png.data[i + 1] = 45;
+    png.data[i + 2] = 75;
+    png.data[i + 3] = 255;
+  }
+  return PNG.sync.write(png);
+}
+
+const LONG_TITLE =
+  "PROTOCOLO CLINICO AVANCADO DE OTIMIZACAO METABOLICA CELULAR E LONGEVIDADE FUNCIONAL INTEGRADA PARA REPOSICAO ENDOVENOSA CONTINUA";
+const UNBROKEN_LONG_TITLE = "PROTOCOLOEXTREMAMENTELONGOSEMESPACOSPARATESTARQUEBRAAUTOMATICADACOLUNA";
+const LONG_PATIENT_NAME =
+  "MARIA CONCEICAO ALBUQUERQUE VASCONCELOS DE MENDONCA FERREIRA CAVALCANTI";
+const LONG_DOCTOR_NAME =
+  "Dr. Caio Henrique Fernandes Padua Albuquerque de Vasconcelos Neto";
+const LONG_DOCTOR_CRM =
+  "CRM/SP 123456-7890 — RQE 99887766 — Especialista em Medicina Integrativa e Longevidade";
+
+describe("capa premium — regressão geométrica de colisão e extravasamento", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fotoMock.foto = null;
+  });
+
+  it("mantém título, foto, paciente, médico, início e indicadores sem colisão com textos longos e foto portrait", async () => {
+    const pdfDoc = await PDFDocument.create();
+    const reg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const pf = makePremiumFonts(reg, bold);
+    const photoBytes = fs.readFileSync(path.resolve(import.meta.dirname, "../../assets/dr-caio-photo.jpg"));
+    const photo = await pdfDoc.embedJpg(photoBytes);
+
+    const { texts, images, rects } = captureCoverDrawCalls();
+    const allPages: PDFPage[] = [];
+    const report = drawPremiumCover(
+      pdfDoc,
+      allPages,
+      {
+        ...baseData([makeSub()]),
+        protocolTitle: LONG_TITLE,
+        clientName: LONG_PATIENT_NAME,
+        professionalName: LONG_DOCTOR_NAME,
+        professionalCrm: LONG_DOCTOR_CRM,
+        totalValue: 1234567.89,
+      } as LayoutData,
+      pf as any,
+      null,
+      null,
+      null,
+      null,
+      null,
+      photo,
+    );
+
+    expect(report.violations).toEqual([]);
+    expect(report.blocks.map((b) => b.id)).toEqual(
+      expect.arrayContaining(["titulo", "foto", "paciente", "medico", "inicio", "indicadores"]),
+    );
+
+    // Conferência independente sobre as chamadas reais ao pdf-lib na página 1:
+    const coverPage = allPages[0];
+    const coverTexts = texts.filter((t) => t.page === coverPage);
+    const coverImages = images.filter((i) => i.page === coverPage);
+    const coverRects = rects.filter((r) => r.page === coverPage);
+
+    const photoDraw = coverImages.find((i) => i.x > PAGE_W / 2 && i.height >= 150);
+    expect(photoDraw).toBeDefined();
+    const photoFrame = coverRects.find((r) => r.borderWidth && r.x < photoDraw!.x && r.width > photoDraw!.width);
+    expect(photoFrame).toBeDefined();
+
+    // Nenhum texto da zona esquerda (título + paciente + médico + início) pode invadir a moldura da foto
+    const leftZoneTexts = coverTexts.filter(
+      (t) => t.x === MARGIN && t.y > 278 && t.y < PAGE_H - 322,
+    );
+    expect(leftZoneTexts.length).toBeGreaterThanOrEqual(7);
+    for (const t of leftZoneTexts) {
+      const rightEdge = t.x + t.font.widthOfTextAtSize(t.text, t.size);
+      expect(rightEdge, `Texto '${t.text}' invadiu a área da foto`).toBeLessThanOrEqual(photoFrame!.x - 2);
+    }
+
+    // A moldura da foto deve ficar dentro das margens e acima da faixa de indicadores
+    const statsRect = coverRects.find((r) => r.x === MARGIN && r.height === DEFAULT_PREMIUM_COVER_LAYOUT.statHeight);
+    expect(statsRect).toBeDefined();
+    expect(photoFrame!.x + photoFrame!.width).toBeLessThanOrEqual(PAGE_W - MARGIN + 0.01);
+    expect(photoFrame!.y).toBeGreaterThanOrEqual(statsRect!.y + statsRect!.height + 2);
+
+    // Todos os textos dentro dos indicadores respeitam os limites das suas colunas
+    const colW = (PAGE_W - 2 * MARGIN) / 3;
+    const statTexts = coverTexts.filter((t) => t.y >= statsRect!.y && t.y <= statsRect!.y + statsRect!.height);
+    expect(statTexts.length).toBe(6);
+    for (const t of statTexts) {
+      const colIdx = Math.floor((t.x - MARGIN) / colW);
+      const colRight = MARGIN + (colIdx + 1) * colW;
+      const rightEdge = t.x + t.font.widthOfTextAtSize(t.text, t.size);
+      expect(rightEdge, `Indicador '${t.text}' ultrapassou sua coluna`).toBeLessThanOrEqual(colRight);
+    }
+  });
+
+  it("cobre título sem espaços e nomes longos sem foto mantendo todas as áreas válidas", async () => {
+    const pdfDoc = await PDFDocument.create();
+    const reg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const pf = makePremiumFonts(reg, bold);
+
+    const allPages: PDFPage[] = [];
+    const report = drawPremiumCover(
+      pdfDoc,
+      allPages,
+      {
+        ...baseData([makeSub()]),
+        protocolTitle: UNBROKEN_LONG_TITLE,
+        clientName: "W".repeat(80),
+        professionalName: "M".repeat(80),
+        professionalCrm: "CRM/SP " + "9".repeat(70),
+        totalValue: 9876543.21,
+      } as LayoutData,
+      pf as any,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    );
+
+    expect(report.violations).toEqual([]);
+    expect(report.blocks.map((b) => b.id)).toEqual(
+      expect.arrayContaining(["titulo", "paciente", "medico", "inicio", "indicadores"]),
+    );
+    expect(report.blocks.some((b) => b.id === "foto")).toBe(false);
+    const tituloBlock = report.blocks.find((b) => b.id === "titulo")!;
+    expect(tituloBlock.box.x + tituloBlock.box.width).toBeLessThanOrEqual(PAGE_W - MARGIN + 0.01);
+  });
+
+  it("também mantém geometria sem colisão para foto quadrada e paisagem no fluxo completo da Carta", async () => {
+    for (const [w, h] of [[400, 400], [600, 360]] as const) {
+      fotoMock.foto = { bytes: makeSolidPngBuffer(w, h), formato: "png" };
+      const dto = buildCartaTratamentoDto({
+        protocolId: 526,
+        protocolTitle: LONG_TITLE,
+        clientName: LONG_PATIENT_NAME,
+        clientCpf: "123.456.789-09",
+        professionalId: 6,
+        professionalName: LONG_DOCTOR_NAME,
+        professionalCrm: LONG_DOCTOR_CRM,
+        unit: "Instituto Pádua",
+        startDate: "2026-09-12",
+        substances: [{
+          name: "Substância de Teste",
+          dose: "500 mg",
+          color: "blue",
+          totalSessions: 4,
+          intervalDays: 7,
+          procedureType: "iv",
+        }],
+      });
+
+      const pdfDoc = await PDFDocument.create();
+      await expect(buildCartaTratamentoLayout(pdfDoc, dto)).resolves.toBeUndefined();
+      expect(pdfDoc.getPageCount()).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("falha antes do envio quando uma mudança de coordenadas causa sobreposição ou extravasamento na capa", async () => {
+    const pdfDoc = await PDFDocument.create();
+    const reg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const pf = makePremiumFonts(reg, bold);
+    const photo = await pdfDoc.embedPng(makeSolidPngBuffer(300, 400));
+    const data = {
+      ...baseData([makeSub()]),
+      protocolTitle: LONG_TITLE,
+      clientName: LONG_PATIENT_NAME,
+      professionalName: LONG_DOCTOR_NAME,
+      professionalCrm: LONG_DOCTOR_CRM,
+    } as LayoutData;
+
+    // 1) Foto deslocada para a esquerda colidindo com título/identificação
+    expect(() =>
+      drawPremiumCover(pdfDoc, [], data, pf as any, null, null, null, null, null, photo, {
+        layout: { photoGap: -20 },
+      }),
+    ).toThrow(/Colisão ou extravasamento geométrico na capa.*Colisão entre 'foto' e 'titulo'/);
+
+    // 2) Faixa de indicadores deslocada para cima colidindo com foto e início
+    expect(() =>
+      drawPremiumCover(pdfDoc, [], data, pf as any, null, null, null, null, null, photo, {
+        layout: { statYOffsetFromTop: 520 },
+      }),
+    ).toThrow(/Colisão ou extravasamento geométrico na capa.*Colisão entre 'foto' e 'indicadores'/);
+
+    // 3) Foto alta demais invadindo os indicadores
+    expect(() =>
+      drawPremiumCover(pdfDoc, [], data, pf as any, null, null, null, null, null, photo, {
+        layout: { photoMaxHeight: 265 },
+      }),
+    ).toThrow(/Colisão ou extravasamento geométrico na capa.*Colisão entre 'foto' e 'indicadores'/);
+
+    // 4) Título deslocado para baixo empurrando paciente/médico/início sobre os indicadores
+    expect(() =>
+      drawPremiumCover(pdfDoc, [], data, pf as any, null, null, null, null, null, null, {
+        layout: { titleStartOffsetFromTop: 410 },
+      }),
+    ).toThrow(/Colisão ou extravasamento geométrico na capa.*Colisão entre 'inicio' e 'indicadores'/);
+
+    // 5) Coluna esquerda larga demais empurrando a foto além da margem direita
+    expect(() =>
+      drawPremiumCover(pdfDoc, [], data, pf as any, null, null, null, null, null, photo, {
+        layout: { leftWidthWithPhoto: 490 },
+      }),
+    ).toThrow(/Colisão ou extravasamento geométrico na capa.*ultrapassou a borda direita/);
+  });
+
+  it("validatePremiumCoverGeometry acusa explicitamente extravasamento e colisão entre blocos e indicadores", () => {
+    const fullBounds = { x: MARGIN, y: 85, width: PAGE_W - 2 * MARGIN, height: 435 };
+    const leftBounds = { x: MARGIN, y: 85, width: 265, height: 435 };
+
+    const blocks: CoverGeometryBlock[] = [
+      { id: "titulo", box: { x: MARGIN, y: 420, width: 280, height: 80 }, bounds: leftBounds },
+      { id: "foto", box: { x: 320, y: 285, width: 180, height: 230 }, bounds: fullBounds },
+      { id: "paciente", box: { x: MARGIN, y: 360, width: 200, height: 30 }, bounds: leftBounds },
+      { id: "medico", box: { x: MARGIN, y: 340, width: 200, height: 30 }, bounds: leftBounds },
+      { id: "indicadores", box: { x: MARGIN, y: 226, width: PAGE_W - 2 * MARGIN, height: 52 }, bounds: fullBounds },
+    ];
+    const statCells = [
+      { index: 0, box: { x: 58, y: 230, width: 170, height: 44 }, bounds: { x: 50, y: 226, width: 165, height: 52 } },
+      { index: 1, box: { x: 223, y: 230, width: 100, height: 44 }, bounds: { x: 215, y: 226, width: 165, height: 52 } },
+    ];
+
+    const report = validatePremiumCoverGeometry(blocks, statCells);
+    expect(report.violations.some((v) => v.includes("Bloco 'titulo' ultrapassou a borda direita"))).toBe(true);
+    expect(report.violations.some((v) => v.includes("Colisão entre 'titulo' e 'foto'"))).toBe(true);
+    expect(report.violations.some((v) => v.includes("Colisão entre 'paciente' e 'medico'"))).toBe(true);
+    expect(report.violations.some((v) => v.includes("Indicador #1 ultrapassou a borda direita"))).toBe(true);
+    expect(report.violations.some((v) => v.includes("Colisão entre indicador #1 e indicador #2"))).toBe(true);
   });
 });

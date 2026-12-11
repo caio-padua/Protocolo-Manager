@@ -951,10 +951,58 @@ export interface PremiumCoverData {
   sessions: unknown[];
 }
 
+export interface PremiumCoverLayoutConfig {
+  separatorOffsetFromTop: number;
+  titleStartOffsetFromTop: number;
+  leftWidthWithPhoto: number;
+  photoGap: number;
+  photoMaxHeight: number;
+  statYOffsetFromTop: number;
+  statHeight: number;
+}
+
+export const DEFAULT_PREMIUM_COVER_LAYOUT: PremiumCoverLayoutConfig = {
+  separatorOffsetFromTop: 322,
+  titleStartOffsetFromTop: 338,
+  leftWidthWithPhoto: 265,
+  photoGap: 12,
+  photoMaxHeight: 235,
+  statYOffsetFromTop: 572,
+  statHeight: 52,
+};
+
+export interface CoverBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type CoverBlockId = "titulo" | "foto" | "paciente" | "medico" | "inicio" | "indicadores";
+
+export interface CoverGeometryBlock {
+  id: CoverBlockId;
+  box: CoverBox;
+  bounds: CoverBox;
+}
+
+export interface CoverStatCellGeometry {
+  index: number;
+  box: CoverBox;
+  bounds: CoverBox;
+}
+
+export interface CoverGeometryReport {
+  blocks: CoverGeometryBlock[];
+  statCells: CoverStatCellGeometry[];
+  violations: string[];
+}
+
 export interface PremiumCoverOptions {
   title?: string;
   kicker?: string;
   stats?: Array<{ label: string; value: string }>;
+  layout?: Partial<PremiumCoverLayoutConfig>;
 }
 
 const PETROL = rgb(0.12, 0.33, 0.33);
@@ -2052,6 +2100,133 @@ export function drawPadconMark(
   return rowW;
 }
 
+const COVER_GEOMETRY_EPS = 0.01;
+const COVER_BLOCK_MIN_GAP = 2;
+const COVER_FOOTER_TOP_Y = 85;
+
+function boxesOverlapWithGap(a: CoverBox, b: CoverBox, minGap: number): boolean {
+  const overlapX = a.x < b.x + b.width + minGap - COVER_GEOMETRY_EPS && a.x + a.width + minGap - COVER_GEOMETRY_EPS > b.x;
+  const overlapY = a.y < b.y + b.height + minGap - COVER_GEOMETRY_EPS && a.y + a.height + minGap - COVER_GEOMETRY_EPS > b.y;
+  return overlapX && overlapY;
+}
+
+function checkBoxWithinBounds(label: string, box: CoverBox, bounds: CoverBox, violations: string[]): void {
+  if (box.width < 0 || box.height < 0) {
+    violations.push(`${label} possui dimensão negativa (${box.width.toFixed(1)}x${box.height.toFixed(1)}pt)`);
+    return;
+  }
+  if (box.x < bounds.x - COVER_GEOMETRY_EPS) {
+    violations.push(`${label} ultrapassou a borda esquerda da sua área (${box.x.toFixed(1)}pt < ${bounds.x.toFixed(1)}pt)`);
+  }
+  if (box.y < bounds.y - COVER_GEOMETRY_EPS) {
+    violations.push(`${label} ultrapassou a borda inferior da sua área (${box.y.toFixed(1)}pt < ${bounds.y.toFixed(1)}pt)`);
+  }
+  const boxRight = box.x + box.width;
+  const boundsRight = bounds.x + bounds.width;
+  if (boxRight > boundsRight + COVER_GEOMETRY_EPS) {
+    violations.push(`${label} ultrapassou a borda direita da sua área (${boxRight.toFixed(1)}pt > ${boundsRight.toFixed(1)}pt)`);
+  }
+  const boxTop = box.y + box.height;
+  const boundsTop = bounds.y + bounds.height;
+  if (boxTop > boundsTop + COVER_GEOMETRY_EPS) {
+    violations.push(`${label} ultrapassou a borda superior da sua área (${boxTop.toFixed(1)}pt > ${boundsTop.toFixed(1)}pt)`);
+  }
+}
+
+export function validatePremiumCoverGeometry(
+  blocks: CoverGeometryBlock[],
+  statCells: CoverStatCellGeometry[] = [],
+  minGap: number = COVER_BLOCK_MIN_GAP,
+): CoverGeometryReport {
+  const violations: string[] = [];
+
+  for (const block of blocks) {
+    checkBoxWithinBounds(`Bloco '${block.id}'`, block.box, block.bounds, violations);
+  }
+
+  for (let i = 0; i < blocks.length; i++) {
+    for (let j = i + 1; j < blocks.length; j++) {
+      if (boxesOverlapWithGap(blocks[i].box, blocks[j].box, minGap)) {
+        violations.push(
+          `Colisão entre '${blocks[i].id}' e '${blocks[j].id}' (sem respiro mínimo de ${minGap}pt)`,
+        );
+      }
+    }
+  }
+
+  for (const cell of statCells) {
+    checkBoxWithinBounds(`Indicador #${cell.index + 1}`, cell.box, cell.bounds, violations);
+  }
+  for (let i = 0; i < statCells.length; i++) {
+    for (let j = i + 1; j < statCells.length; j++) {
+      if (boxesOverlapWithGap(statCells[i].box, statCells[j].box, minGap)) {
+        violations.push(
+          `Colisão entre indicador #${statCells[i].index + 1} e indicador #${statCells[j].index + 1}`,
+        );
+      }
+    }
+  }
+
+  return { blocks, statCells, violations };
+}
+
+function wrapCoverTitleLines(
+  text: string,
+  font: PDFFont,
+  fontSize: number,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const normalized = safeTxt(text).replace(/\s+/g, " ").trim();
+  if (!normalized || maxLines <= 0) return [];
+
+  const tokens: string[] = [];
+  for (const word of normalized.split(" ")) {
+    if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
+      tokens.push(word);
+      continue;
+    }
+    let chunk = "";
+    for (const ch of word) {
+      const candidate = chunk + ch;
+      if (chunk && font.widthOfTextAtSize(candidate, fontSize) > maxWidth) {
+        tokens.push(chunk);
+        chunk = ch;
+      } else {
+        chunk = candidate;
+      }
+    }
+    if (chunk) tokens.push(chunk);
+  }
+
+  const lines: string[] = [];
+  let current = "";
+  for (const token of tokens) {
+    const candidate = current ? `${current} ${token}` : token;
+    if (current && font.widthOfTextAtSize(candidate, fontSize) > maxWidth) {
+      lines.push(current);
+      current = token;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) lines.push(current);
+
+  if (lines.length <= maxLines) {
+    return lines.map((ln) => truncateSummaryTextToWidth(ln, font, fontSize, maxWidth));
+  }
+
+  const kept = lines.slice(0, maxLines);
+  const lastIdx = maxLines - 1;
+  kept[lastIdx] = truncateSummaryTextToWidth(
+    `${kept[lastIdx]} ${lines.slice(maxLines).join(" ")}`,
+    font,
+    fontSize,
+    maxWidth,
+  );
+  return kept;
+}
+
 // ── Checkpoint B: Capa premium PAXMED ────────────────────────────────────────
 export function drawPremiumCover(
   pdfDoc: PDFDocument,
@@ -2065,7 +2240,12 @@ export function drawPremiumCover(
   paduaWordmark: EmbeddedPng | null,
   drCaioPhoto: EmbeddedPng | null = null,
   options: PremiumCoverOptions = {},
-): void {
+): CoverGeometryReport {
+  const layout: PremiumCoverLayoutConfig = {
+    ...DEFAULT_PREMIUM_COVER_LAYOUT,
+    ...(options.layout ?? {}),
+  };
+
   const pg = newDocPage(pdfDoc, allPages);
   pg.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: NAVY_P });
 
@@ -2081,7 +2261,8 @@ export function drawPremiumCover(
   } else {
     pg.drawText(safeTxt(data.unit), { x: MARGIN, y: PAGE_H - 32, size: 8, font: pf.manBold, color: IVORY_P });
   }
-  pg.drawText(safeTxt(data.professionalName), { x: MARGIN, y: PAGE_H - 60, size: 6.5, font: pf.manReg, color: MIST_P });
+  const headerProfName = truncateSummaryTextToWidth(data.professionalName, pf.manReg, 6.5, CONTENT_W);
+  pg.drawText(headerProfName, { x: MARGIN, y: PAGE_H - 60, size: 6.5, font: pf.manReg, color: MIST_P });
   const docLbl = options.title ?? "CARTA DE TRATAMENTO";
   pg.drawText(docLbl, { x: PAGE_W - MARGIN - pf.manBold.widthOfTextAtSize(docLbl, 7), y: PAGE_H - 36, size: 7, font: pf.manBold, color: GOLD_P });
   pg.drawLine({ start: { x: MARGIN, y: PAGE_H - 72 }, end: { x: PAGE_W - MARGIN, y: PAGE_H - 72 }, thickness: 0.5, color: GOLD_P, opacity: 0.3 });
@@ -2124,29 +2305,56 @@ export function drawPremiumCover(
 
   // ── ZONA CENTRAL: título grande + ID compacto + foto (Gamma-inspired) ────────
   // Separador dourado — marca a fronteira entre a área de marca e a de conteúdo.
+  const separatorY = PAGE_H - layout.separatorOffsetFromTop;
   pg.drawLine({
-    start: { x: MARGIN, y: PAGE_H - 322 },
-    end:   { x: PAGE_W - MARGIN, y: PAGE_H - 322 },
+    start: { x: MARGIN, y: separatorY },
+    end:   { x: PAGE_W - MARGIN, y: separatorY },
     thickness: 0.8, color: GOLD_P, opacity: 0.45,
   });
 
   // Foto do médico: portrait à direita, topo alinhado com o separador.
   // Se o asset dr-caio-photo.jpg não existir, volta ao modo 1-coluna sem erro.
   const hasPhoto  = drCaioPhoto !== null;
-  const LEFT_W    = hasPhoto ? 265 : CONTENT_W;  // largura da coluna de texto
-  const PHOTO_X   = MARGIN + LEFT_W + 12;         // x de início da foto
-  const PHOTO_COL = CONTENT_W - LEFT_W - 12;      // = 238 pt quando foto presente
+  const LEFT_W    = hasPhoto ? layout.leftWidthWithPhoto : CONTENT_W;
+  const PHOTO_X   = MARGIN + LEFT_W + layout.photoGap;
+  const PHOTO_COL = CONTENT_W - LEFT_W - layout.photoGap;
+
+  const geometryBlocks: CoverGeometryBlock[] = [];
+  const leftColumnBounds: CoverBox = {
+    x: MARGIN,
+    y: COVER_FOOTER_TOP_Y,
+    width: LEFT_W,
+    height: separatorY - COVER_FOOTER_TOP_Y,
+  };
+  const fullContentBounds: CoverBox = {
+    x: MARGIN,
+    y: COVER_FOOTER_TOP_Y,
+    width: CONTENT_W,
+    height: (separatorY + 2) - COVER_FOOTER_TOP_Y,
+  };
 
   if (hasPhoto && drCaioPhoto) {
+    const ratio = drCaioPhoto.height / drCaioPhoto.width;
+    const maxPhotoW = Math.max(1, PHOTO_COL - 1.5);
+    const pH = Math.min(maxPhotoW * ratio, layout.photoMaxHeight);
+    const pW = pH / ratio;
+    const photoY = separatorY - pH;
+    const photoBox: CoverBox = {
+      x: PHOTO_X - 1.5,
+      y: photoY - 1.5,
+      width: pW + 3,
+      height: pH + 3,
+    };
+    geometryBlocks.push({
+      id: "foto",
+      box: photoBox,
+      bounds: fullContentBounds,
+    });
     try {
-      const ratio  = drCaioPhoto.height / drCaioPhoto.width;   // ≈ 1.333 (800/600)
-      const pH     = Math.min(PHOTO_COL * ratio, 235);          // máx 235 pt
-      const pW     = pH / ratio;
-      const photoY = PAGE_H - 322 - pH;                         // topo = separador
       pg.drawImage(drCaioPhoto, { x: PHOTO_X, y: photoY, width: pW, height: pH });
       // Moldura ouro fina
       pg.drawRectangle({
-        x: PHOTO_X - 1.5, y: photoY - 1.5, width: pW + 3, height: pH + 3,
+        x: photoBox.x, y: photoBox.y, width: photoBox.width, height: photoBox.height,
         borderColor: GOLD_P, borderWidth: 0.8, opacity: 0, borderOpacity: 0.45,
       });
     } catch { /* best-effort — capa nunca deixa de ser gerada */ }
@@ -2155,51 +2363,100 @@ export function drawPremiumCover(
   // ── Título grande do protocolo (coluna esquerda) ──────────────────────────
   // Substitui "Carta do seu protocolo de cuidado" (13 pt centrado).
   // Agora: rótulo 5.5 pt dourado + protocolTitle em 20 pt ivory, até 3 linhas.
-  let ty = PAGE_H - 338;  // 16 pt abaixo do separador
-  pg.drawText(options.kicker ?? "PROTOCOLO CL\u00cdNICO PERSONALIZADO", {
+  let ty = PAGE_H - layout.titleStartOffsetFromTop;  // 16 pt abaixo do separador no padrão
+  const kickerY = ty;
+  const kickerTxt = truncateSummaryTextToWidth(
+    options.kicker ?? "PROTOCOLO CL\u00cdNICO PERSONALIZADO",
+    pf.manBold,
+    5.5,
+    LEFT_W,
+  );
+  pg.drawText(kickerTxt, {
     x: MARGIN, y: ty, size: 5.5, font: pf.manBold, color: GOLD_P,
   });
   ty -= 13;
 
-  const titleLines = wrapText(safeTxt(options.title ?? data.protocolTitle).toUpperCase(), pf.cgBold, 20, LEFT_W);
-  for (const ln of titleLines.slice(0, 3)) {
-    if (ty < 360) break;
+  const titleLines = wrapCoverTitleLines(
+    safeTxt(options.title ?? data.protocolTitle).toUpperCase(),
+    pf.cgBold,
+    20,
+    LEFT_W,
+    3,
+  );
+  let titleMaxW = pf.manBold.widthOfTextAtSize(kickerTxt, 5.5);
+  for (const ln of titleLines) {
     pg.drawText(ln, { x: MARGIN, y: ty, size: 20, font: pf.cgBold, color: IVORY_P });
+    titleMaxW = Math.max(titleMaxW, pf.cgBold.widthOfTextAtSize(ln, 20));
     ty -= 25;
   }
   ty -= 8;
 
   // Traço âncora ouro fino após o título
+  const anchorW = LEFT_W * 0.8;
+  const anchorY = ty;
   pg.drawLine({
-    start: { x: MARGIN, y: ty }, end: { x: MARGIN + LEFT_W * 0.8, y: ty },
+    start: { x: MARGIN, y: anchorY }, end: { x: MARGIN + anchorW, y: anchorY },
     thickness: 0.5, color: GOLD_P, opacity: 0.35,
+  });
+  titleMaxW = Math.max(titleMaxW, anchorW);
+  geometryBlocks.push({
+    id: "titulo",
+    box: {
+      x: MARGIN,
+      y: anchorY,
+      width: titleMaxW,
+      height: (kickerY + 5.5) - anchorY,
+    },
+    bounds: leftColumnBounds,
   });
   ty -= 16;
 
   // ── ID compacto: PACIENTE / MÉDICO / INÍCIO ──────────────────────────────
-  const ID_FLOOR = hasPhoto ? 285 : 270;
-  const idDraw = (lbl: string, val: string, sub?: string) => {
-    if (ty < ID_FLOOR + 28) return;
-    pg.drawText(lbl, { x: MARGIN, y: ty, size: 5, font: pf.manBold, color: GOLD_P });
+  const idDraw = (id: "paciente" | "medico" | "inicio", lbl: string, val: string, sub?: string) => {
+    const startY = ty;
+    const lblTxt = truncateSummaryTextToWidth(lbl, pf.manBold, 5, LEFT_W);
+    pg.drawText(lblTxt, { x: MARGIN, y: ty, size: 5, font: pf.manBold, color: GOLD_P });
     ty -= 12;
-    const v = val.length > 36 ? val.slice(0, 34) + "\u2026" : val;
-    pg.drawText(v, { x: MARGIN, y: ty, size: 8.5, font: pf.cgBold, color: IVORY_P });
+    const valTxt = truncateSummaryTextToWidth(val, pf.cgBold, 8.5, LEFT_W);
+    pg.drawText(valTxt, { x: MARGIN, y: ty, size: 8.5, font: pf.cgBold, color: IVORY_P });
+    let lastBaseline = ty;
+    let blockW = Math.max(
+      pf.manBold.widthOfTextAtSize(lblTxt, 5),
+      pf.cgBold.widthOfTextAtSize(valTxt, 8.5),
+    );
     ty -= 11;
+    let descenderPad = 2;
     if (sub) {
-      pg.drawText(sub, { x: MARGIN, y: ty, size: 5.5, font: pf.manReg, color: MIST_P });
+      const subTxt = truncateSummaryTextToWidth(sub, pf.manReg, 5.5, LEFT_W);
+      pg.drawText(subTxt, { x: MARGIN, y: ty, size: 5.5, font: pf.manReg, color: MIST_P });
+      lastBaseline = ty;
+      blockW = Math.max(blockW, pf.manReg.widthOfTextAtSize(subTxt, 5.5));
+      descenderPad = 1.5;
       ty -= 10;
     }
+    const bottomY = lastBaseline - descenderPad;
+    const topY = startY + 5;
+    geometryBlocks.push({
+      id,
+      box: {
+        x: MARGIN,
+        y: bottomY,
+        width: blockW,
+        height: topY - bottomY,
+      },
+      bounds: leftColumnBounds,
+    });
     ty -= 5;
   };
 
-  idDraw("PACIENTE", safeTxt(data.clientName), maskCpf(data.clientCpf));
-  idDraw("M\u00c9DICO RESPONS\u00c1VEL", safeTxt(data.professionalName),
+  idDraw("paciente", "PACIENTE", safeTxt(data.clientName), maskCpf(data.clientCpf));
+  idDraw("medico", "M\u00c9DICO RESPONS\u00c1VEL", safeTxt(data.professionalName),
     data.professionalCrm ? safeTxt(data.professionalCrm) : undefined);
-  idDraw("IN\u00cdCIO DO PROTOCOLO", toDateBR(data.startDate));
+  idDraw("inicio", "IN\u00cdCIO DO PROTOCOLO", toDateBR(data.startDate));
 
   // ── Stats row: 3 números em largura completa ──────────────────────────────
-  const statY  = PAGE_H - 572;                   // = 270 pt
-  const colW3  = CONTENT_W / 3;
+  const statY = PAGE_H - layout.statYOffsetFromTop;
+  const statBoxY = statY - (layout.statHeight - 8);
   const statCols = options.stats
     ? options.stats.map(({ label, value }) => ({ lbl: label, val: value }))
     : [
@@ -2207,12 +2464,72 @@ export function drawPremiumCover(
         { lbl: "SESS\u00d5ES PREVISTAS",  val: String(data.sessions.length) },
         { lbl: "VALOR DO TRATAMENTO",     val: `R$ ${data.totalValue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` },
       ];
-  pg.drawRectangle({ x: MARGIN, y: statY - 44, width: CONTENT_W, height: 52, color: WHITE, opacity: 0.07 });
+  const colW3 = CONTENT_W / Math.max(1, statCols.length);
+  pg.drawRectangle({ x: MARGIN, y: statBoxY, width: CONTENT_W, height: layout.statHeight, color: WHITE, opacity: 0.07 });
+
+  const statCells: CoverStatCellGeometry[] = [];
   for (let c = 0; c < statCols.length; c++) {
     const cx = MARGIN + c * colW3;
-    if (c > 0) pg.drawLine({ start: { x: cx, y: statY + 6 }, end: { x: cx, y: statY - 40 }, thickness: 0.4, color: GOLD_P, opacity: 0.3 });
-    pg.drawText(statCols[c].lbl, { x: cx + 8, y: statY + 4, size: 5, font: pf.manBold, color: MIST_P });
-    pg.drawText(statCols[c].val, { x: cx + 8, y: statY - 20, size: 18, font: pf.cgBold, color: IVORY_P });
+    const maxCellW = Math.max(10, colW3 - 16);
+    if (c > 0) {
+      pg.drawLine({
+        start: { x: cx, y: statY + 6 },
+        end: { x: cx, y: statBoxY + 4 },
+        thickness: 0.4,
+        color: GOLD_P,
+        opacity: 0.3,
+      });
+    }
+    const lblTxt = truncateSummaryTextToWidth(statCols[c].lbl, pf.manBold, 5, maxCellW);
+    let valSize = 18;
+    let valTxt = safeTxt(statCols[c].val);
+    while (valSize > 10 && pf.cgBold.widthOfTextAtSize(valTxt, valSize) > maxCellW) {
+      valSize -= 1;
+    }
+    if (pf.cgBold.widthOfTextAtSize(valTxt, valSize) > maxCellW) {
+      valTxt = truncateSummaryTextToWidth(valTxt, pf.cgBold, valSize, maxCellW);
+    }
+
+    pg.drawText(lblTxt, { x: cx + 8, y: statY + 4, size: 5, font: pf.manBold, color: MIST_P });
+    pg.drawText(valTxt, { x: cx + 8, y: statY - 20, size: valSize, font: pf.cgBold, color: IVORY_P });
+
+    const cellTextW = Math.max(
+      pf.manBold.widthOfTextAtSize(lblTxt, 5),
+      pf.cgBold.widthOfTextAtSize(valTxt, valSize),
+    );
+    statCells.push({
+      index: c,
+      box: {
+        x: cx + 8,
+        y: statBoxY + 4,
+        width: cellTextW,
+        height: Math.max(1, layout.statHeight - 8),
+      },
+      bounds: {
+        x: cx,
+        y: statBoxY,
+        width: colW3,
+        height: layout.statHeight,
+      },
+    });
+  }
+
+  geometryBlocks.push({
+    id: "indicadores",
+    box: {
+      x: MARGIN,
+      y: statBoxY,
+      width: CONTENT_W,
+      height: layout.statHeight,
+    },
+    bounds: fullContentBounds,
+  });
+
+  const geometryReport = validatePremiumCoverGeometry(geometryBlocks, statCells);
+  if (geometryReport.violations.length > 0) {
+    throw new Error(
+      `Colisão ou extravasamento geométrico na capa do PDF: ${geometryReport.violations.join("; ")}`,
+    );
   }
 
   if (data.clientEmail) {
@@ -2263,6 +2580,8 @@ export function drawPremiumCover(
 
   const footTxt = "Documento clinico individual — PAXMED Clinical Intelligence System — tecnologia PADCON — Pagina 1";
   pg.drawText(footTxt, { x: MARGIN, y: 22, size: 5.5, font: pf.manReg, color: MIST_P, opacity: 0.6 });
+
+  return geometryReport;
 }
 
 const SUBSTANCE_SUMMARY_CARD_H = 104;
