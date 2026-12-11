@@ -24,30 +24,25 @@ const authState = vi.hoisted(() => ({ enforce: false, whereCalls: [] as unknown[
 // _queueResults() preenche a fila antes de cada request.
 
 vi.mock("@workspace/db", () => {
+  type MessageLogRow = {
+    clienteId: number;
+    via: string;
+    status: string;
+    errorCode: string | null;
+    criadoEm: Date;
+  };
+
+  const COL_TO_PROP: Record<string, keyof MessageLogRow> = {
+    cliente_id: "clienteId",
+    via:        "via",
+    status:     "status",
+    error_code: "errorCode",
+    criado_em:  "criadoEm",
+  };
+
   const _queue: unknown[][] = [];
   const _whereCalls: unknown[] = authState.whereCalls;
-
-  function makeChain(result: unknown[]) {
-    const chain: Record<string, unknown> = {};
-    chain.where   = vi.fn((condition: unknown) => {
-      _whereCalls.push(condition);
-      return chain;
-    });
-    chain.from    = vi.fn().mockReturnValue(chain);
-    chain.orderBy = vi.fn().mockReturnValue(chain);
-    chain.limit   = vi.fn().mockResolvedValue(result);
-    // Torna o chain "thenable" (para queries sem .limit())
-    const resolved = Promise.resolve(result);
-    (chain as unknown as Promise<unknown[]>).then = resolved.then.bind(resolved);
-    return chain;
-  }
-
-  const db: Record<string, unknown> = {
-    select:        vi.fn().mockImplementation(() => makeChain(_queue.shift() ?? [])),
-    execute:       vi.fn().mockResolvedValue({ rows: [] }),
-    _queueResults: (...rows: unknown[][]) => { _queue.splice(0); _queue.push(...rows); },
-    _whereCalls,
-  };
+  let _messageLogs: MessageLogRow[] | null = null;
 
   // Colunas do clientsTable precisam ser objetos (o cockpit faz clientsTable.id, etc.)
   const col = (name: string) => ({ name });
@@ -59,6 +54,104 @@ vi.mock("@workspace/db", () => {
     telegramChatId: col("telegram_chat_id"),
     empresaId:      col("empresa_id"),
   };
+  const whatsappMensagensLogTable = {
+    clienteId: col("cliente_id"),
+    via:       col("via"),
+    status:    col("status"),
+    errorCode: col("error_code"),
+    criadoEm:  col("criado_em"),
+  };
+
+  function evaluateCondition(row: MessageLogRow, cond: unknown): boolean {
+    if (!cond || typeof cond !== "object") return true;
+    const node = cond as { op?: string; col?: { name?: string }; val?: unknown; vals?: unknown[]; args?: unknown[] };
+    if (node.op === "and" && Array.isArray(node.args)) {
+      return node.args.every((child) => evaluateCondition(row, child));
+    }
+    const prop = node.col?.name ? COL_TO_PROP[node.col.name] : undefined;
+    if (!prop) return false;
+    if (node.op === "eq") return row[prop] === node.val;
+    if (node.op === "ne") return row[prop] !== node.val;
+    if (node.op === "inArray") return Array.isArray(node.vals) && node.vals.includes(row[prop]);
+    return false;
+  }
+
+  function makeChain(projection?: Record<string, unknown>) {
+    let selectedTable: unknown = null;
+    let whereCond: unknown = null;
+    let orderExpr: { op?: string; col?: { name?: string } } | null = null;
+    let limitVal: number | null = null;
+    let cachedPromise: Promise<unknown[]> | null = null;
+
+    function resolveQuery(): Promise<unknown[]> {
+      if (cachedPromise) return cachedPromise;
+      let result: unknown[];
+      if (selectedTable === whatsappMensagensLogTable && _messageLogs !== null) {
+        let rows = _messageLogs.filter((row) => evaluateCondition(row, whereCond));
+        if (orderExpr?.op === "desc" && orderExpr.col?.name) {
+          const prop = COL_TO_PROP[orderExpr.col.name];
+          if (prop) {
+            rows = [...rows].sort((a, b) => {
+              const av = a[prop] instanceof Date ? (a[prop] as Date).getTime() : Number(a[prop] ?? 0);
+              const bv = b[prop] instanceof Date ? (b[prop] as Date).getTime() : Number(b[prop] ?? 0);
+              return bv - av;
+            });
+          }
+        }
+        if (limitVal !== null) rows = rows.slice(0, limitVal);
+        if (projection && typeof projection === "object") {
+          result = rows.map((row) => {
+            const out: Record<string, unknown> = {};
+            for (const [alias, colObj] of Object.entries(projection)) {
+              const colName = (colObj as { name?: string } | undefined)?.name;
+              const prop = colName ? COL_TO_PROP[colName] : undefined;
+              out[alias] = prop ? row[prop] : undefined;
+            }
+            return out;
+          });
+        } else {
+          result = rows;
+        }
+      } else {
+        result = _queue.shift() ?? [];
+      }
+      cachedPromise = Promise.resolve(result);
+      return cachedPromise;
+    }
+
+    const chain: Record<string, unknown> = {};
+    chain.where = vi.fn((condition: unknown) => {
+      _whereCalls.push(condition);
+      whereCond = condition;
+      return chain;
+    });
+    chain.from = vi.fn((table: unknown) => {
+      selectedTable = table;
+      return chain;
+    });
+    chain.orderBy = vi.fn((expr: { op?: string; col?: { name?: string } }) => {
+      orderExpr = expr;
+      return chain;
+    });
+    chain.limit = vi.fn((n: number) => {
+      limitVal = n;
+      return resolveQuery();
+    });
+    // Torna o chain "thenable" (para queries sem .limit())
+    (chain as unknown as Promise<unknown[]>).then = ((
+      onFulfilled?: ((value: unknown[]) => unknown) | null,
+      onRejected?: ((reason: unknown) => unknown) | null,
+    ) => resolveQuery().then(onFulfilled, onRejected)) as Promise<unknown[]>["then"];
+    return chain;
+  }
+
+  const db: Record<string, unknown> = {
+    select:          vi.fn().mockImplementation((projection?: Record<string, unknown>) => makeChain(projection)),
+    execute:         vi.fn().mockResolvedValue({ rows: [] }),
+    _queueResults:   (...rows: unknown[][]) => { _queue.splice(0); _queue.push(...rows); },
+    _setMessageLogs: (rows: MessageLogRow[] | null) => { _messageLogs = rows; },
+    _whereCalls,
+  };
 
   return {
     db,
@@ -69,7 +162,7 @@ vi.mock("@workspace/db", () => {
     perguntaDoencaTable:       { perguntaId: col("pergunta_id"), gatilhoValor: col("gatilho_valor"), doencaIdIhe: col("doenca_id_ihe") },
     itemDoencaTable:           { doencaIdIhe: col("doenca_id_ihe"), itemTipo: col("item_tipo"), itemNome: col("item_nome"), itemRef: col("item_ref"), peso: col("peso"), id: col("id") },
     catalogoDoencasTable:      {},
-    whatsappMensagensLogTable: { clienteId: col("cliente_id"), criadoEm: col("criado_em") },
+    whatsappMensagensLogTable,
     assinaturaTogglesAdminTable: {},
     telegramInboxTable:        {},
   };
@@ -105,6 +198,9 @@ vi.mock("../lib/telegram-inbox-flow", () => ({
   listarInbox:           vi.fn().mockResolvedValue([]),
   marcarLidas:           vi.fn().mockResolvedValue({ atualizadas: 0 }),
   processarWebhookInbox: vi.fn(),
+}));
+vi.mock("../lib/telegram-exam-followup-store", () => ({
+  cancelarAcompanhamentosDoCliente: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../middleware/moduleGuard", () => ({
   moduleGuard: () => (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -142,22 +238,40 @@ const { default: cockpitRouter } = await import("../routes/cockpit");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-type DbHelper = { _queueResults: (...rows: unknown[][]) => void };
+type MessageLogRow = {
+  clienteId: number;
+  via: string;
+  status: string;
+  errorCode: string | null;
+  criadoEm: Date;
+};
+
+type DbHelper = {
+  _queueResults: (...rows: unknown[][]) => void;
+  _setMessageLogs: (rows: MessageLogRow[] | null) => void;
+};
 
 /**
  * Configura a fila do mock para um request ao GET /cockpit/:clientId.
- * O cockpit faz 6 db.select() em sequência: cliente, respostas, perguntaDoenca,
- * protocolos, orcamentos, ultimoLog. Somente a primeira importa para o badge.
+ * O cockpit faz 8 db.select() em sequência: cliente, respostas, perguntaDoenca,
+ * protocolos, orcamentos e 3 consultas em whatsappMensagensLogTable (WA, TG entregue, TG bloqueado).
  */
-function queueForCockpitGet(clientRow: Record<string, unknown> | undefined) {
+function queueForCockpitGet(
+  clientRow: Record<string, unknown> | undefined,
+  messageLogs: MessageLogRow[] | null = null,
+) {
+  const helper = dbModule.db as unknown as DbHelper;
+  helper._setMessageLogs(messageLogs);
   const first = clientRow ? [clientRow] : [];
-  (dbModule.db as unknown as DbHelper)._queueResults(
+  helper._queueResults(
     first, // 1. cliente (clientsTable)
     [],    // 2. respostas anamnese
     [],    // 3. perguntaDoenca (doencasAcesasIds)
     [],    // 4. protocolos
     [],    // 5. orcamentos
-    [],    // 6. ultimo log de contato
+    [],    // 6. ultimo log WhatsApp (quando messageLogs === null)
+    [],    // 7. ultimo log Telegram entregue (quando messageLogs === null)
+    [],    // 8. ultimo log Telegram bloqueado (quando messageLogs === null)
   );
 }
 
@@ -177,7 +291,10 @@ function buildApp() {
 // ── Testes ────────────────────────────────────────────────────────────────────
 
 describe("GET /cockpit/:clientId — badge Telegram + DTO básico", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (dbModule.db as unknown as DbHelper)._setMessageLogs(null);
+  });
 
   it("telegramLinked=false quando telegram_chat_id é null", async () => {
     queueForCockpitGet({ id: 42, name: "Ana Silva", phone: "11999999999", email: "ana@ex.com", telegramChatId: null });
@@ -257,6 +374,122 @@ describe("GET /cockpit/:clientId — badge Telegram + DTO básico", () => {
     } finally {
       authState.enforce = false;
     }
+  });
+});
+
+describe("GET /cockpit/:clientId — bloqueio do Telegram (motivo e data)", () => {
+  const clientePadrao = {
+    id: 42,
+    name: "Ana Silva",
+    phone: "11999999999",
+    email: "ana@ex.com",
+    telegramChatId: "987654321",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (dbModule.db as unknown as DbHelper)._setMessageLogs(null);
+  });
+
+  it("expõe ultimoTelegramBloqueadoMotivo='twilio_63016' e a data esperada quando há bloqueio registrado", async () => {
+    const bloqueadoEm = new Date("2026-10-15T14:30:00.000Z");
+    queueForCockpitGet(clientePadrao, [
+      {
+        clienteId: 42,
+        via: "telegram",
+        status: "bloqueado",
+        errorCode: "twilio_63016",
+        criadoEm: bloqueadoEm,
+      },
+    ]);
+
+    const res = await request(buildApp()).get("/cockpit/42");
+
+    expect(res.status).toBe(200);
+    expect(res.body.cliente.ultimoTelegramBloqueadoMotivo).toBe("twilio_63016");
+    expect(res.body.cliente.ultimoTelegramBloqueadoAt).toBe(bloqueadoEm.toISOString());
+    // Registro bloqueado não é contato real entregue no Telegram
+    expect(res.body.cliente.ultimoContatoTelegramAt).toBeNull();
+  });
+
+  it("não confunde registros Telegram entregues com bloqueios", async () => {
+    const entregueEm = new Date("2026-10-15T16:00:00.000Z");
+    queueForCockpitGet(clientePadrao, [
+      {
+        clienteId: 42,
+        via: "telegram",
+        status: "sent",
+        errorCode: null,
+        criadoEm: entregueEm,
+      },
+      {
+        clienteId: 42,
+        via: "whatsapp",
+        status: "bloqueado",
+        errorCode: "twilio_63016",
+        criadoEm: new Date("2026-10-15T17:00:00.000Z"),
+      },
+    ]);
+
+    const res = await request(buildApp()).get("/cockpit/42");
+
+    expect(res.status).toBe(200);
+    expect(res.body.cliente.ultimoContatoTelegramAt).toBe(entregueEm.toISOString());
+    expect(res.body.cliente.ultimoTelegramBloqueadoAt).toBeNull();
+    expect(res.body.cliente.ultimoTelegramBloqueadoMotivo).toBeNull();
+  });
+
+  it("separa último bloqueio mais recente do último Telegram entregue e isola por cliente", async () => {
+    const bloqueioAntigo = new Date("2026-10-14T10:00:00.000Z");
+    const entregueEm     = new Date("2026-10-15T12:00:00.000Z");
+    const bloqueioAtual  = new Date("2026-10-15T14:30:00.000Z");
+    const whatsappEm     = new Date("2026-10-15T18:00:00.000Z");
+
+    queueForCockpitGet(clientePadrao, [
+      {
+        clienteId: 42,
+        via: "telegram",
+        status: "bloqueado",
+        errorCode: "twilio_63015",
+        criadoEm: bloqueioAntigo,
+      },
+      {
+        clienteId: 42,
+        via: "telegram",
+        status: "sent",
+        errorCode: null,
+        criadoEm: entregueEm,
+      },
+      {
+        clienteId: 42,
+        via: "telegram",
+        status: "bloqueado",
+        errorCode: "twilio_63016",
+        criadoEm: bloqueioAtual,
+      },
+      {
+        clienteId: 42,
+        via: "whatsapp",
+        status: "sent",
+        errorCode: null,
+        criadoEm: whatsappEm,
+      },
+      {
+        clienteId: 99,
+        via: "telegram",
+        status: "bloqueado",
+        errorCode: "outro_cliente",
+        criadoEm: new Date("2026-10-16T00:00:00.000Z"),
+      },
+    ]);
+
+    const res = await request(buildApp()).get("/cockpit/42");
+
+    expect(res.status).toBe(200);
+    expect(res.body.cliente.ultimoTelegramBloqueadoMotivo).toBe("twilio_63016");
+    expect(res.body.cliente.ultimoTelegramBloqueadoAt).toBe(bloqueioAtual.toISOString());
+    expect(res.body.cliente.ultimoContatoTelegramAt).toBe(entregueEm.toISOString());
+    expect(res.body.cliente.ultimoContatoWhatsappAt).toBe(whatsappEm.toISOString());
   });
 });
 
