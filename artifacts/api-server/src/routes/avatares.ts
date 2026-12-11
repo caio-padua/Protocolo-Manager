@@ -646,6 +646,9 @@ router.get("/api/avatares/campanhas", async (req, res) => {
     const pagina    = Math.max(1, Number(req.query.pagina  ?? 1));
     const limite    = Math.min(50, Math.max(1, Number(req.query.limite ?? 20)));
     const offset    = (pagina - 1) * limite;
+    const statusFilter = req.query.status === "em_andamento"
+      ? "AND c.status = 'em_andamento'"
+      : "";
 
     const rows = await db.execute(sql.raw(`
       SELECT
@@ -662,6 +665,7 @@ router.get("/api/avatares/campanhas", async (req, res) => {
       FROM avatar_campanhas c
       LEFT JOIN avatar_campanha_itens i ON i.campanha_id = c.id
       WHERE c.empresa_id = ${empresaId}
+        ${statusFilter}
       GROUP BY c.id
       ORDER BY c.criado_at DESC
       LIMIT ${limite} OFFSET ${offset}
@@ -669,8 +673,9 @@ router.get("/api/avatares/campanhas", async (req, res) => {
 
     const totalRows = await db.execute(sql.raw(`
       SELECT COUNT(*) AS total
-      FROM avatar_campanhas
-      WHERE empresa_id = ${empresaId}
+      FROM avatar_campanhas c
+      WHERE c.empresa_id = ${empresaId}
+        ${statusFilter}
     `));
 
     const campanhas = (rows.rows as any[]).map(r => ({

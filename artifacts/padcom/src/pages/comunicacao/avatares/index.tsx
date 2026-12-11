@@ -668,6 +668,22 @@ export default function AvatarManager() {
     retry:     false,
   });
 
+  const { data: campanhasAtivasData } = useQuery<{ campanhas: { id: string }[]; total: number }>({
+    queryKey:        ["campanhas-em-andamento"],
+    queryFn:         async () => {
+      const response = await fetch("/api/avatares/campanhas?status=em_andamento&limite=1", {
+        credentials: "include",
+        headers: collabAuthHeaders(),
+      });
+      if (!response.ok) throw new Error("Não foi possível consultar as campanhas ativas");
+      return response.json();
+    },
+    refetchInterval: 5_000,
+    staleTime:       0,
+    retry:           false,
+  });
+  const campanhasAtivas = campanhasAtivasData?.total ?? 0;
+
   // Fila de vídeo: polling 10s para o badge da aba Histórico
   const { data: filaData } = useQuery<{ fila: FilaVideoItem[] }>({
     queryKey:        ["fila-video"],
@@ -749,7 +765,7 @@ export default function AvatarManager() {
       {/* Abas de navegação */}
       <div className="flex gap-1 border-b border-white/10 pb-0">
         {([
-          { id: "avatares",  label: "Avatares",  icon: Radio,      badge: 0           },
+          { id: "avatares",  label: "Avatares",  icon: Radio,      badge: campanhasAtivas },
           { id: "disparar",  label: "Disparar",  icon: Send,       badge: 0           },
           { id: "campanha",  label: "Campanha",  icon: Megaphone,  badge: 0           },
           { id: "historico", label: "Histórico", icon: History,    badge: videosNovos },
@@ -767,8 +783,10 @@ export default function AvatarManager() {
             {label}
             {badge > 0 && (
               <span
+                data-testid={id === "avatares" ? "badge-campanhas-em-andamento" : undefined}
+                aria-label={id === "avatares" ? `${badge} campanhas em andamento` : undefined}
                 className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center
-                  rounded-full bg-amber-500 text-[9px] font-bold text-black
+                  min-w-4 px-1 rounded-full bg-amber-500 text-[9px] font-bold text-black
                   ring-1 ring-black/40 animate-pulse"
               >
                 {badge}
