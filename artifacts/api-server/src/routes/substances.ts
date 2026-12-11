@@ -1,4 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { randomUUID } from "node:crypto";
+import multer, { MulterError } from "multer";
 import { eq } from "drizzle-orm";
 import { db, substancesTable, substanceBlendComponentsTable } from "@workspace/db";
 import {
@@ -8,9 +10,38 @@ import {
 } from "@workspace/api-zod";
 import { configuredDurationSeconds, durationSecondsFromMinutes, substanceDurationMinutes } from "../lib/substance-duration";
 import { exigirTipoCompativelComVia, travarCatalogoClinico, ViaClinicaDivergente } from "../lib/catalogo-via-confirmada";
+import { ObjectStorageService } from "../lib/objectStorage";
+import {
+  SUBSTANCE_CARD_IMAGE_MAX_BYTES,
+  SubstanceCardImageError,
+  extrairCaminhoRelativoImagemCard,
+  prepararImagemCardSubstancia,
+} from "../lib/substance-card-image";
 import { requireCollaborator } from "./collaborator";
 
 const router: IRouter = Router();
+
+const cardImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: SUBSTANCE_CARD_IMAGE_MAX_BYTES, files: 1 },
+});
+
+function cardImageUploadMw(req: Request, res: Response, next: NextFunction): void {
+  cardImageUpload.single("file")(req, res, (err: unknown) => {
+    if (err instanceof MulterError) {
+      const msg = err.code === "LIMIT_FILE_SIZE"
+        ? "Imagem maior que 4 MB. Envie um arquivo menor."
+        : "Envie uma imagem PNG ou JPEG válida.";
+      res.status(400).json({ error: msg });
+      return;
+    }
+    if (err) {
+      res.status(400).json({ error: "Falha ao receber a imagem." });
+      return;
+    }
+    next();
+  });
+}
 
 // O catálogo é compartilhado: uma clínica não pode alterar o cadastro global
 // das demais usando apenas o acesso de colaborador da própria clínica.
@@ -39,6 +70,7 @@ function formatSubstance(s: typeof substancesTable.$inferSelect) {
     intervalDays: s.intervalDays ?? null,
     notes: s.notes ?? null,
     stockUnit: s.stockUnit ?? null,
+    cardImageUrl: s.cardImageUrl ?? null,
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -321,5 +353,96 @@ router.patch("/substances/:id", requireCatalogOwner, async (req, res): Promise<v
 
   res.json(formatSubstance(substance));
 });
+
+router.post(
+  "/substances/:id/card-image",
+  requireCatalogOwner,
+  cardImageUploadMw,
+  async (req: Request, res: Response): Promise<void> => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid id" });
+      return;
+    }
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "Envie a imagem no campo 'file'." });
+      return;
+    }
+    const [existing] = await db
+      .select({ id: substancesTable.id, cardImageUrl: substancesTable.cardImageUrl })
+      .from(substancesTable)
+      .where(eq(substancesTable.id, id));
+    if (!existing) {
+      res.status(404).json({ error: "Substance not found" });
+      return;
+    }
+
+    let prepared: ReturnType<typeof prepararImagemCardSubstancia>;
+    try {
+      prepared = prepararImagemCardSubstancia(file.buffer);
+    } catch (error) {
+      if (error instanceof SubstanceCardImageError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.status(400).json({ error: "Não foi possível processar a imagem enviada." });
+      return;
+    }
+
+    const oldRelativePath = extrairCaminhoRelativoImagemCard(existing.cardImageUrl);
+
+    const relativePath = `uploads/substances/${id}-${randomUUID()}.${prepared.formato}`;
+    const storage = new ObjectStorageService();
+    await storage.saveUploadObject(relativePath, prepared.buffer, prepared.contentType);
+    const cardImageUrl = `/api/storage/objects/${relativePath}`;
+
+    const [updated] = await db
+      .update(substancesTable)
+      .set({ cardImageUrl })
+      .where(eq(substancesTable.id, id))
+      .returning();
+
+    if (oldRelativePath && oldRelativePath !== relativePath) {
+      await storage.deletePrivateObject(oldRelativePath).catch(() => undefined);
+    }
+
+    res.json(formatSubstance(updated));
+  },
+);
+
+router.delete(
+  "/substances/:id/card-image",
+  requireCatalogOwner,
+  async (req: Request, res: Response): Promise<void> => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid id" });
+      return;
+    }
+    const [existing] = await db
+      .select({ id: substancesTable.id, cardImageUrl: substancesTable.cardImageUrl })
+      .from(substancesTable)
+      .where(eq(substancesTable.id, id));
+    if (!existing) {
+      res.status(404).json({ error: "Substance not found" });
+      return;
+    }
+
+    const oldRelativePath = extrairCaminhoRelativoImagemCard(existing.cardImageUrl);
+
+    const [updated] = await db
+      .update(substancesTable)
+      .set({ cardImageUrl: null })
+      .where(eq(substancesTable.id, id))
+      .returning();
+
+    if (oldRelativePath) {
+      await new ObjectStorageService().deletePrivateObject(oldRelativePath).catch(() => undefined);
+    }
+
+    res.json(formatSubstance(updated));
+  },
+);
 
 export default router;

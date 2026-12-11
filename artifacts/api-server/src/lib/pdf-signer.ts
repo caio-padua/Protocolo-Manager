@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts, PDFPage, degrees } from "pdf-lib";
 import { carregarFotoProfissional } from "./professional-photo";
+import { carregarImagemCardSubstancia } from "./substance-card-image";
 import type { PDFFont } from "pdf-lib";
 import forge from "node-forge";
 import fs from "fs";
@@ -885,6 +886,7 @@ interface ProtocolDocSubstance {
   concentrationMg?: string | null;
   volumeAmpola?: string | null;
   durationMinutes?: number | null;
+  cardImageUrl?: string | null;
 }
 
 interface ProtocolDocSession {
@@ -1467,6 +1469,31 @@ export async function embedFotoProfissional(pdfDoc: PDFDocument, professionalId:
   } catch {
     return null;
   }
+}
+
+async function embedSubstanceCardImages(
+  pdfDoc: PDFDocument,
+  substances: ProtocolDocSubstance[],
+): Promise<Map<string, EmbeddedPng>> {
+  const urls = Array.from(
+    new Set(substances.map((s) => s.cardImageUrl).filter((u): u is string => typeof u === "string" && u.length > 0)),
+  );
+  const embedded = new Map<string, EmbeddedPng>();
+  if (urls.length === 0) return embedded;
+
+  await Promise.all(urls.map(async (url) => {
+    const img = await carregarImagemCardSubstancia(url);
+    if (!img) return;
+    try {
+      const pdfImg = img.formato === "jpg"
+        ? await pdfDoc.embedJpg(stripJpegMetadata(img.bytes))
+        : await pdfDoc.embedPng(img.bytes);
+      embedded.set(url, pdfImg);
+    } catch {
+      // Fallback automático para a inicial colorida.
+    }
+  }));
+  return embedded;
 }
 
 function maskCpf(cpf: string | undefined): string {
@@ -2330,6 +2357,7 @@ export function drawSubstanceSummaryPages(
   allPages: PDFPage[],
   substances: ProtocolDocSubstance[],
   pf: PremiumFonts,
+  cardImages?: Map<string, EmbeddedPng>,
 ): void {
   if (substances.length === 0) return;
 
@@ -2392,16 +2420,42 @@ export function drawSubstanceSummaryPages(
 
       const avatarX = x + 27;
       const avatarY = y + SUBSTANCE_SUMMARY_CARD_H - 29;
-      pg.drawCircle({ x: avatarX, y: avatarY, size: 15, color: getSubstanceColor(sub.color) });
-      const initial = safeTxt(sub.name).trim().charAt(0).toUpperCase() || "?";
-      const initialW = pf.manBold.widthOfTextAtSize(initial, 10);
-      pg.drawText(initial, {
-        x: avatarX - initialW / 2,
-        y: avatarY - 3.5,
-        size: 10,
-        font: pf.manBold,
-        color: NAVY_P,
-      });
+      const cardImg = sub.cardImageUrl ? cardImages?.get(sub.cardImageUrl) ?? null : null;
+      if (cardImg) {
+        const boxSize = 30;
+        const boxX = avatarX - boxSize / 2;
+        const boxY = avatarY - boxSize / 2;
+        const scale = Math.min(boxSize / cardImg.width, boxSize / cardImg.height);
+        const drawW = cardImg.width * scale;
+        const drawH = cardImg.height * scale;
+        pg.drawRectangle({
+          x: boxX,
+          y: boxY,
+          width: boxSize,
+          height: boxSize,
+          color: IVORY_P,
+          borderColor: GOLD_P,
+          borderWidth: 0.5,
+          borderOpacity: 0.65,
+        });
+        pg.drawImage(cardImg, {
+          x: boxX + (boxSize - drawW) / 2,
+          y: boxY + (boxSize - drawH) / 2,
+          width: drawW,
+          height: drawH,
+        });
+      } else {
+        pg.drawCircle({ x: avatarX, y: avatarY, size: 15, color: getSubstanceColor(sub.color) });
+        const initial = safeTxt(sub.name).trim().charAt(0).toUpperCase() || "?";
+        const initialW = pf.manBold.widthOfTextAtSize(initial, 10);
+        pg.drawText(initial, {
+          x: avatarX - initialW / 2,
+          y: avatarY - 3.5,
+          size: 10,
+          font: pf.manBold,
+          color: NAVY_P,
+        });
+      }
 
       const textX = x + 50;
       const textW = cardW - 60;
@@ -2717,7 +2771,7 @@ export async function buildProtocolDocumentLayout(
     cgReg: fb.regular, cgBold: fb.bold, cgSemiBold: fb.bold,
     manReg: fb.regular, manBold: fb.bold,
   }));
-  const [symbolImg, wordmarkImg, padconSymbol, padconWords, qrImg, paduaWordmark, drCaioPhoto] = await Promise.all([
+  const [symbolImg, wordmarkImg, padconSymbol, padconWords, qrImg, paduaWordmark, drCaioPhoto, substanceCardImages] = await Promise.all([
     embedBrandPng(pdfDoc, "paxmed-symbol.png"),
     embedBrandPng(pdfDoc, "paxmed-wordmark.png"),
     embedBrandPng(pdfDoc, "padcon-symbol.png"),     // símbolo hexagonal isolado
@@ -2725,6 +2779,7 @@ export async function buildProtocolDocumentLayout(
     embedPaxterQr(pdfDoc),
     embedBrandPng(pdfDoc, "padua-wordmark.png"),    // logo Instituto Pádua (capa + subcapa)
     embedFotoProfissional(pdfDoc, data.professionalId),  // foto do profissional que atende (opcional)
+    embedSubstanceCardImages(pdfDoc, data.substances),   // imagens próprias dos cards (opcional)
   ]);
 
   const allPages: PDFPage[] = [];
@@ -2733,7 +2788,7 @@ export async function buildProtocolDocumentLayout(
   drawPremiumCover(pdfDoc, allPages, data, pf, symbolImg, wordmarkImg, padconSymbol, padconWords, paduaWordmark, drCaioPhoto);
 
   // ── Checkpoint B1: Resumo visual das substâncias (2 colunas, paginado) ──────
-  drawSubstanceSummaryPages(pdfDoc, allPages, data.substances, pf);
+  drawSubstanceSummaryPages(pdfDoc, allPages, data.substances, pf, substanceCardImages);
 
   // ── Checkpoint B2: Subcapa biográfica do médico ─────────────────────────────
   const subcapaPage = drawSubcapaPage(pdfDoc, allPages, data, pf, paduaWordmark);

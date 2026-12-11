@@ -576,6 +576,7 @@ router.get("/protocols/:id/document-pdf", requireCollaborator, async (req, res):
       // Classificação do cadastro — vai ao cabeçalho de identidade da ficha (spec R3).
       category: sub?.category ?? undefined,
       durationMinutes: sub ? substanceDurationMinutes(sub) : undefined,
+      cardImageUrl: sub?.cardImageUrl ?? null,
     };
   });
 
@@ -806,6 +807,7 @@ router.post("/protocols/:id/emit-document", requireCollaborator, async (req, res
       posologia: detalheCatalogoSeguroParaProtocolo(sub?.posologia),
       category: sub?.category ?? undefined,
       durationMinutes: sub ? substanceDurationMinutes(sub) : undefined,
+      cardImageUrl: sub?.cardImageUrl ?? null,
     };
   });
 

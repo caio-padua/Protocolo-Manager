@@ -65,6 +65,7 @@ export const substancesTable = pgTable("substances", {
   presentationQuantity: real("presentation_quantity"),
   presentationUnit: text("presentation_unit"),
   ampouleVolumeMl: real("ampoule_volume_ml"),
+  cardImageUrl: text("card_image_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

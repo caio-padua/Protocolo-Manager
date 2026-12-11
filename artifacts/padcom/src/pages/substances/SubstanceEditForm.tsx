@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUpdateSubstance, getListSubstancesQueryKey, useListCatalogOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -17,6 +17,7 @@ import { collabAuthHeaders } from "@/lib/collab-auth";
 import { BODY_SYSTEM_LABELS, barColorForScore, CATEGORY_METERS, CATEGORY_METER_ORDER } from "./shared";
 import { VariantesSubstanciaConsulta } from "./VariantesSubstanciaConsulta";
 import { LimitesEstoqueSubstancia } from "./LimitesEstoqueSubstancia";
+import { ImagemCardSubstancia } from "./ImagemCardSubstancia";
 import { KitInsumos } from "./KitInsumos";
 import { GerenciarCategorias, Quadrado, useCategorias } from "../matriz-fornecedores/Categorias";
 import { CatalogoAbas, CatalogoEditorCabecalho, CatalogoRodape, CatalogoSecao, type GrupoCatalogo } from "./CatalogoLayout";
@@ -426,22 +427,27 @@ export function SubstanceEditForm({
   const [saveError, setSaveError] = useState("");
   const { toast } = useToast();
   const [activeSection, setActiveSection] = useState<string>("ident");
+  const loadedSubstanceIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (substance) {
-      const bse = substance.bodySystemEffects && typeof substance.bodySystemEffects === "object"
-        ? (substance.bodySystemEffects as Record<string, number>)
-        : {};
-      const cm = substance.categoryMeters && typeof substance.categoryMeters === "object"
-        ? (substance.categoryMeters as Record<string, number>)
-        : {};
-       setForm({ ...substance, bodySystemEffects: { ...bse }, categoryMeters: { ...cm } });
-       const structured = Array.isArray(substance.components)
-         ? substance.components.map(componentFromApi)
-         : [];
-       setComponents(structured.length > 0 ? structured : legacyComponents(substance.composicao));
-      setActiveSection("ident");
+    if (!substance) return;
+    if (loadedSubstanceIdRef.current === substance.id) {
+      setForm((prev) => ({ ...prev, cardImageUrl: substance.cardImageUrl ?? null }));
+      return;
     }
+    loadedSubstanceIdRef.current = substance.id;
+    const bse = substance.bodySystemEffects && typeof substance.bodySystemEffects === "object"
+      ? (substance.bodySystemEffects as Record<string, number>)
+      : {};
+    const cm = substance.categoryMeters && typeof substance.categoryMeters === "object"
+      ? (substance.categoryMeters as Record<string, number>)
+      : {};
+    setForm({ ...substance, bodySystemEffects: { ...bse }, categoryMeters: { ...cm } });
+    const structured = Array.isArray(substance.components)
+      ? substance.components.map(componentFromApi)
+      : [];
+    setComponents(structured.length > 0 ? structured : legacyComponents(substance.composicao));
+    setActiveSection("ident");
   }, [substance]);
 
   const setField = (key: string, value: any) => setForm((f) => ({ ...f, [key]: value }));
@@ -587,6 +593,13 @@ export function SubstanceEditForm({
                     </SelectContent>
                   </Select>
                 </Field>
+                <ImagemCardSubstancia
+                  substanceId={substance.id}
+                  name={form.name ?? substance.name ?? ""}
+                  color={form.color ?? substance.color}
+                  cardImageUrl={form.cardImageUrl ?? substance.cardImageUrl ?? null}
+                  onUpdated={(url) => setField("cardImageUrl", url)}
+                />
                 <LimitesEstoqueSubstancia substanceId={substance.id} />
                 <KitInsumos modo="substancia" id={substance.id} />
                 <div className="col-span-2 sm:col-span-3">

@@ -18,6 +18,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 // Foto do profissional que atende: fixture local, sem banco nem armazenamento.
 const fotoMock = vi.hoisted(() => ({ foto: null as null | { bytes: Buffer; formato: "jpg" | "png" } }));
 vi.mock("../lib/professional-photo", () => ({ carregarFotoProfissional: vi.fn(async () => fotoMock.foto) }));
+const cardImgMock = vi.hoisted(() => ({ byUrl: new Map<string, { bytes: Buffer; formato: "jpg" | "png" }>() }));
+vi.mock("../lib/substance-card-image", () => ({
+  carregarImagemCardSubstancia: vi.fn(async (url: string | null | undefined) => (url ? cardImgMock.byUrl.get(url) ?? null : null)),
+}));
 import { PDFDocument, PDFPage, StandardFonts } from "pdf-lib";
 import { PDFParse } from "pdf-parse";
 import QRCode from "qrcode";
@@ -224,6 +228,34 @@ describe("resumo visual de substâncias", () => {
     expect(bold.widthOfTextAtSize(String(longNameCall![0]), 12)).toBeLessThanOrEqual((595.28 - 72 - 12) / 2 - 60);
     expect(bold.widthOfTextAtSize(String(longDoseCall![0]), 8)).toBeLessThanOrEqual((595.28 - 72 - 12) / 2 - 60);
     drawText.mockRestore();
+  });
+
+  it("usa a imagem própria no card quando disponível e mantém a inicial como fallback", async () => {
+    cardImgMock.byUrl.clear();
+    const pngBytes = await QRCode.toBuffer("substance-card-image", { width: 120, margin: 0 });
+    const imageUrl = "/api/storage/objects/uploads/substances/10-card.png";
+    cardImgMock.byUrl.set(imageUrl, { bytes: pngBytes, formato: "png" });
+
+    const { calls: imageCalls } = spyDrawImage();
+    const circleSpy = vi.spyOn(PDFPage.prototype, "drawCircle");
+    const pdfDoc = await PDFDocument.create();
+    const data = baseData([
+      makeSub({ name: "Glutationa", cardImageUrl: imageUrl }),
+      makeSub({ name: "Magnésio", cardImageUrl: null }),
+      makeSub({ name: "Zinco", cardImageUrl: "/api/storage/objects/uploads/substances/99-ausente.png" }),
+    ]);
+
+    await buildProtocolDocumentLayout(pdfDoc, data as LayoutData);
+
+    // O card com imagem desenha a imagem no quadro 30x30pt (1 imagem de card)
+    const cardImages = imageCalls.filter((c) => c.width === 30 && c.height === 30);
+    expect(cardImages).toHaveLength(1);
+    // Os 2 cards sem imagem (ou ausente no storage) mantêm o círculo colorido de raio 15pt
+    const fallbackCircles = circleSpy.mock.calls.filter(([opts]) => opts?.size === 15);
+    expect(fallbackCircles).toHaveLength(2);
+
+    cardImgMock.byUrl.clear();
+    vi.restoreAllMocks();
   });
 });
 
