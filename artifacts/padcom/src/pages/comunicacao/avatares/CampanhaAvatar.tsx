@@ -51,6 +51,16 @@ interface CampanhaHistorico {
   concluidoAt:   string | null;
 }
 
+type FiltroHistorico = "todos" | "voz" | "video" | "com_erros" | "em_andamento";
+
+const FILTROS_HISTORICO: { value: FiltroHistorico; label: string }[] = [
+  { value: "todos", label: "Todos" },
+  { value: "voz", label: "Voz" },
+  { value: "video", label: "Vídeo" },
+  { value: "com_erros", label: "Com erros" },
+  { value: "em_andamento", label: "Em andamento" },
+];
+
 interface Props {
   avatares: Avatar[];
   apiBase:  string;
@@ -71,6 +81,7 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   const [erroReenvio,     setErroReenvio]     = useState<string | null>(null);
   const [reenviando,      setReenviando]      = useState(false);
   const [historicoAberto, setHistoricoAberto] = useState(false);
+  const [filtroHistorico, setFiltroHistorico] = useState<FiltroHistorico>("todos");
   const [configErro, setConfigErro] = useState<string | null>(null);
   const [configSalva, setConfigSalva] = useState(false);
 
@@ -155,13 +166,19 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
     campanhas: CampanhaHistorico[];
     total: number;
   }>({
-    queryKey:  ["campanhas-historico"],
-    queryFn:   () =>
-      fetch(`${apiBase}/api/avatares/campanhas?limite=20`, {
+    queryKey:  ["campanhas-historico", filtroHistorico],
+    queryFn:   () => {
+      const params = new URLSearchParams({ limite: "20" });
+      if (filtroHistorico === "voz") params.set("canal", "VOICE");
+      if (filtroHistorico === "video") params.set("canal", "VIDEO");
+      if (filtroHistorico === "com_erros") params.set("status", "com_erros");
+      if (filtroHistorico === "em_andamento") params.set("status", "em_andamento");
+      return fetch(`${apiBase}/api/avatares/campanhas?${params}`, {
         credentials: "include",
         headers: collabAuthHeaders(),
       })
-        .then(r => r.json()),
+        .then(r => r.json());
+    },
     enabled:   historicoAberto,
     staleTime: 30_000,
   });
@@ -658,6 +675,27 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
               >
                 <RefreshCw className="w-3 h-3" />
               </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar histórico de campanhas">
+              {FILTROS_HISTORICO.map((filtro) => {
+                const ativo = filtroHistorico === filtro.value;
+                return (
+                  <button
+                    key={filtro.value}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => setFiltroHistorico(filtro.value)}
+                    className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                      ativo
+                        ? "border-gold/70 bg-gold/10 text-gold"
+                        : "border-white/10 text-white/60 hover:border-white/30 hover:text-white/90"
+                    }`}
+                  >
+                    {filtro.label}
+                  </button>
+                );
+              })}
             </div>
 
             {!historicoDados ? (
