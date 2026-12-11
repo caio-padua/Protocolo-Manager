@@ -2258,3 +2258,17 @@ mtime_ms = 1796985878797
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/9bc3a0aa-e310-40f5-a3f5-2923aec59474/50b9e252-d072-4b37-a9df-a179b055f68e"
 storage_version_token = "1796985883337904"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "kA5DJqrKrAqlXlh5U4sNb"
+uri = "file://generated-artifacts/mapa-multitenant-cargos.pdf"
+type = "pdf"
+title = "Mapa multiclínica: categoria, cargo, vaga e preço"
+description = "Pirâmide categoria > cargo > empresa > colaborador, simulação de custo, faixas da Governança e nomenclatura única."
+logical_id = "bf7ebb48-523c-494d-aeb1-366b6900977a"
+content_hash = "sha256:460d50de6ad27c71d32d451da280b56b6f38bdc6813bd0243ef320a4e8a4a90d"
+size = 104465
+mtime_ms = 1797026695287
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/bf7ebb48-523c-494d-aeb1-366b6900977a/0beccf1b-b518-4792-aaed-f77a6f11367b"
+storage_version_token = "1797026700403364"
+content_type = "application/pdf"

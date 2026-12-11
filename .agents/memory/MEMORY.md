@@ -196,3 +196,4 @@
 - **PAXMKT** — [base](paxmkt-base-licenca-propria.md) · [painel](paxmkt-painel-v11-decisoes.md) · [licença](paxmkt-licenca-canonica.md) — licença própria, Credits append-only e Kaizen sem execução.
 - [Classificação da empresa — fonte única](classificacao-empresa-fonte-unica.md) — empresa_segmentos manda; area_atuacao legado derivado; atendimento deriva dela.
 - [Alerta de sucesso das campanhas de avatar](avatar-campanha-alerta-config.md) — banco é fonte da verdade; variável de ambiente só inicializa registro ainda ausente.
+- [Nomenclatura multiclínica + comunicação](nomenclatura-cargos-multitenant.md) — termos oficiais (cargo, vaga, teto); reler regras de comunicação do CEO antes de responder.
