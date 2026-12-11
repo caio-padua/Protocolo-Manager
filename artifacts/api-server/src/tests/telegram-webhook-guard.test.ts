@@ -14,6 +14,7 @@
  *  10. checkWebhookHealth() retorna healthy:false quando fetchError está presente
  *  11. checkWebhookHealth() retorna healthy:false quando mock:true (token ausente)
  *  12. token presente só no cofre hidrata o env e consulta getWebhookInfo de verdade
+ *  13. troca de telegram.botToken + hidratação passa a valer na próxima consulta sem restart
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -432,6 +433,124 @@ describe("checkWebhookHealth — token presente apenas no cofre", () => {
       } else {
         delete process.env.TELEGRAM_BOT_TOKEN;
       }
+      vi.doUnmock("../lib/secure-settings");
+      vi.doMock("../lib/telegram", () => ({
+        getWebhookInfo: mockGetWebhookInfo,
+        sendTelegram: mockSendTelegram,
+      }));
+      vi.resetModules();
+    }
+  });
+
+  it("usa o novo token em getWebhookInfo após gravação no cofre e hidratação sem reiniciar o módulo", async () => {
+    const hadTelegramToken = Object.prototype.hasOwnProperty.call(
+      process.env,
+      "TELEGRAM_BOT_TOKEN",
+    );
+    const originalTelegramToken = process.env.TELEGRAM_BOT_TOKEN;
+    const hadEncryptionKey = Object.prototype.hasOwnProperty.call(
+      process.env,
+      "APP_ENCRYPTION_KEY",
+    );
+    const originalEncryptionKey = process.env.APP_ENCRYPTION_KEY;
+
+    const initialToken = "SYNTHETIC_INITIAL_BOT_TOKEN";
+    const updatedToken = "SYNTHETIC_UPDATED_BOT_TOKEN";
+
+    // Cofre em memória para exercitar setSecret + getSecret + hydrateEnvFromVault reais (AES-256-GCM).
+    const vaultRows = new Map<string, Record<string, unknown>>();
+    const schema = await import("@workspace/db/schema");
+    const fakeDb = {
+      insert: () => ({
+        values: (row: Record<string, unknown>) => ({
+          onConflictDoUpdate: async () => {
+            vaultRows.set(String(row.key), { ...row, updatedAt: new Date() });
+          },
+        }),
+      }),
+      select: () => ({
+        from: () => ({
+          where: (condition: { queryChunks?: Array<{ value?: unknown }> }) => ({
+            limit: async () => {
+              const queriedKey = condition?.queryChunks?.find(
+                (chunk) => chunk && typeof chunk === "object" && typeof chunk.value === "string",
+              )?.value;
+              const row = typeof queriedKey === "string" ? vaultRows.get(queriedKey) : undefined;
+              return row ? [row] : [];
+            },
+          }),
+        }),
+      }),
+    };
+
+    vi.resetModules();
+    vi.doUnmock("../lib/telegram");
+    vi.doUnmock("../lib/secure-settings");
+    vi.doMock("@workspace/db", () => ({
+      db: fakeDb,
+      secureSettingsTable: schema.secureSettingsTable,
+      appSettingsTable: schema.appSettingsTable,
+    }));
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          result: {
+            url: WEBHOOK_URL,
+            has_custom_certificate: false,
+            pending_update_count: 0,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    process.env.APP_ENCRYPTION_KEY = "synthetic-test-encryption-key-only";
+    process.env.TELEGRAM_BOT_TOKEN = initialToken;
+
+    try {
+      const { setSecret, hydrateEnvFromVault } = await import("../lib/secure-settings");
+      const { checkWebhookHealth: checkWithRealTelegramModule } =
+        await import("../lib/telegram-webhook-guard");
+
+      // 1ª consulta: módulo já inicia com o token anterior carregado em memória/env
+      const firstResult = await checkWithRealTelegramModule();
+      expect(firstResult.healthy).toBe(true);
+      expect(firstResult.mock).not.toBe(true);
+      expect(fetchSpy).toHaveBeenNthCalledWith(
+        1,
+        `https://api.telegram.org/bot${initialToken}/getWebhookInfo`,
+      );
+
+      // Simula o CEO substituindo telegram.botToken pela tela + hidratação imediata (sem restart)
+      await setSecret("telegram.botToken", updatedToken, "ceo-teste");
+      const { hidratadas } = await hydrateEnvFromVault(["telegram.botToken"]);
+      expect(hidratadas).toEqual(["TELEGRAM_BOT_TOKEN"]);
+
+      // 2ª consulta no mesmo módulo já carregado: deve usar o token novo
+      const secondResult = await checkWithRealTelegramModule();
+      expect(secondResult.healthy).toBe(true);
+      expect(secondResult.url).toBe(WEBHOOK_URL);
+      expect(secondResult.mock).not.toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenNthCalledWith(
+        2,
+        `https://api.telegram.org/bot${updatedToken}/getWebhookInfo`,
+      );
+    } finally {
+      fetchSpy.mockRestore();
+      if (hadTelegramToken) {
+        process.env.TELEGRAM_BOT_TOKEN = originalTelegramToken;
+      } else {
+        delete process.env.TELEGRAM_BOT_TOKEN;
+      }
+      if (hadEncryptionKey) {
+        process.env.APP_ENCRYPTION_KEY = originalEncryptionKey;
+      } else {
+        delete process.env.APP_ENCRYPTION_KEY;
+      }
+      vi.doUnmock("@workspace/db");
       vi.doUnmock("../lib/secure-settings");
       vi.doMock("../lib/telegram", () => ({
         getWebhookInfo: mockGetWebhookInfo,
