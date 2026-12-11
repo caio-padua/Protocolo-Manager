@@ -8,12 +8,25 @@ import { PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
 type Props = { perfilId: string; compacto: boolean; sessaoKey: number };
 
+// Palavras que o Dr. Caio usa na fala e que não aparecem no rótulo do perfil.
+const SINONIMOS: Record<string, string> = {
+  enfermagem: "enfermeira enfermeiro tecnico aplicacao",
+  recepcao: "recepcionista atendente secretaria",
+  financeiro: "financeiro administrativo contas caixa",
+  associado: "medico medica doutor doutora",
+  "admin-padua": "medico medica doutor doutora administrador",
+  empresario: "dono proprietario administrador empresario",
+  kleber: "medico doutor administrador",
+};
+
 const perfisQueCorrespondem = (texto: string) => {
   const termos = normalizarBuscaVisao(texto).split(/\s+/).filter(Boolean);
-  return PERFIS_SIMULADOS.filter((perfil) => {
-    const alvo = normalizarBuscaVisao(perfil.rotulo);
+  const achados = PERFIS_SIMULADOS.filter((perfil) => {
+    const alvo = normalizarBuscaVisao(`${perfil.rotulo} ${SINONIMOS[perfil.id] ?? ""}`);
     return termos.every((termo) => alvo.includes(termo));
   });
+  // Texto que nao fala de colaborador (ex.: nome de clinica) nao esconde a lista.
+  return achados.length > 0 ? achados : PERFIS_SIMULADOS;
 };
 
 const focoVisivel = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -136,7 +149,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
         <div className="px-1.5">
           <VitrineVisoes clinicas={clinicas} busca={busca} clinicaFocoId={clinicaFocoId} onClinica={setClinicaFocoId} onConfirmar={() => { setBusca(""); setAberto(false); }} />
           <div className="mt-1 border-t border-sidebar-primary/20 px-1.5 pb-1 pt-2">
-            <p className="px-1 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/45">Perfil visual</p>
+            <p className="px-1 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/45">Como o colaborador enxerga o sistema</p>
             {perfisVisiveis.map((perfil) => (
               <button
                 key={perfil.id}
@@ -151,8 +164,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
                 {perfil.rotulo}
               </button>
             ))}
-            {perfisVisiveis.length === 0 && <p className="px-2 py-1 text-[11px] text-sidebar-foreground/50">Nenhum perfil corresponde à busca.</p>}
-          </div>
+                      </div>
           {clinicaFoco && !clinicaFoco.ativa && (
             <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold leading-snug text-amber-300" role="status" data-testid="aviso-referencia-clinica">
               Clínica inativa: consulta visual somente.
