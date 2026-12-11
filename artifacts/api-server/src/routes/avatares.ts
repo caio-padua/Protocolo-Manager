@@ -579,7 +579,7 @@ router.post("/api/avatares/campanha/:campaignId/reenviar-erros", async (req, res
 
     // Guard: só permite reenvio quando a campanha original já terminou
     if (orig.status !== "concluida") {
-      return res.status(400).json({
+      return res.status(409).json({
         error: "Não é possível reenviar falhos enquanto a campanha ainda está em andamento. Aguarde a campanha concluir.",
         status: orig.status,
       });

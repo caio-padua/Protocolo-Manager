@@ -220,6 +220,7 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
   }
 
   async function reenviarFalhos(srcCampaignId: string) {
+    if (progresso?.status !== "concluida" || reenviando) return;
     setReenviando(true);
     setErro(null);
     setErroReenvio(null);
@@ -576,20 +577,25 @@ export function CampanhaAvatar({ avatares, apiBase }: Props) {
                     }
                   </div>
 
-                  {/* Botão reenviar falhos — só aparece quando há erros */}
-                  {progresso.erros > 0 && (
-                    <button
-                      onClick={() => reenviarFalhos(progresso.id)}
-                      disabled={reenviando}
-                      className="bevel-3d w-full py-2 text-xs font-semibold text-amber-300 flex
-                                 items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {reenviando
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Criando reenvio…</>
-                        : <><RotateCcw className="w-3.5 h-3.5" /> Reenviar falhos ({progresso.erros})</>
-                      }
-                    </button>
-                  )}
+                </div>
+              )}
+
+              {/* Reenvio só pode começar depois que o worker concluir a campanha original. */}
+              {progresso.erros > 0 && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    data-testid="button-reenviar-falhos"
+                    onClick={() => reenviarFalhos(progresso.id)}
+                    disabled={reenviando || progresso.status !== "concluida"}
+                    className="bevel-3d w-full py-2 text-xs font-semibold text-amber-300 flex
+                               items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {reenviando
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Criando reenvio…</>
+                      : <><RotateCcw className="w-3.5 h-3.5" /> Reenviar falhos ({progresso.erros})</>
+                    }
+                  </button>
                   {erroReenvio && (
                     <div role="alert" data-testid="alert-reenvio-erro"
                          className="flex items-start gap-2 p-3 rounded-lg text-xs bg-red-500/10 border border-red-500/20 text-red-300">

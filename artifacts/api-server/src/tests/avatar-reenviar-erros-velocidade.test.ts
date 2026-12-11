@@ -54,6 +54,27 @@ function mockDb(lote: unknown) {
 describe("reenviar-erros herda velocidade", () => {
   beforeEach(() => { execute.mockReset(); criarCampanha.mockClear(); });
 
+  it("recusa com 409 quando a campanha original ainda está em andamento", async () => {
+    execute.mockResolvedValueOnce({
+      rows: [{
+        id: "c1",
+        empresa_id: 5,
+        avatar_id: 1,
+        canal: "VOICE",
+        texto: "t",
+        status: "em_andamento",
+        lote_por_tick: 10,
+      }],
+    });
+
+    const r = await request(app()).post("/api/avatares/campanha/c1/reenviar-erros");
+
+    expect(r.status).toBe(409);
+    expect(r.body.status).toBe("em_andamento");
+    expect(criarCampanha).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
   it.each([[5], [10], [25]])("herda lote_por_tick=%i", async (lote) => {
     mockDb(lote);
     const r = await request(app()).post("/api/avatares/campanha/c1/reenviar-erros");
