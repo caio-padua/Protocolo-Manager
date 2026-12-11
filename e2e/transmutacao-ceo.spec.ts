@@ -30,12 +30,11 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
     const primeiraCategoria = primeiraAtiva.categorias[0];
     if (primeiraCategoria) {
       await page.getByRole("button", { name: primeiraCategoria.nome, exact: true }).click();
-      await expect(page.getByTestId(`clinica-foco-${primeiraAtiva.id}`)).toBeVisible();
       const primeiraEspecialidade = primeiraCategoria.especialidades[0];
       if (primeiraEspecialidade) {
-        await page.getByRole("button", { name: new RegExp(primeiraEspecialidade.nome) }).click();
-        await expect(page.getByTestId(`clinica-foco-${primeiraAtiva.id}`)).toBeVisible();
+        await page.getByRole("button", { name: primeiraEspecialidade.nome, exact: true }).first().click();
       }
+      await expect(page.getByTestId(`clinica-foco-${primeiraAtiva.id}`).first()).toBeVisible();
     }
     const busca = page.getByTestId("visoes-busca");
     const primeiroNome = primeiraAtiva.nome.split(/\s+/).at(-1);

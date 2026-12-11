@@ -136,18 +136,14 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   const categoriaTeclado = page.getByRole("button", { name: "Medicina (teste visual)", exact: true });
   await categoriaTeclado.focus();
   await page.keyboard.press("Enter");
-  await expect(categoriaTeclado).toHaveAttribute("aria-pressed", "true");
-  // Linha de categorias é horizontal no notebook e a de especialidades abre por baixo.
+  await expect(categoriaTeclado).toHaveAttribute("aria-expanded", "true");
+  // A especialidade abre por baixo da categoria, deslocada para a direita (árvore como no extrator de zip).
   const especialidade = page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true });
   await expect(especialidade).toBeVisible();
   const caixaCategoria = await categoriaTeclado.boundingBox();
   const caixaEspecialidade = await especialidade.boundingBox();
   expect(caixaEspecialidade!.y).toBeGreaterThan(caixaCategoria!.y);
-  // Passar o mouse levanta o retângulo.
-  const antes = (await especialidade.boundingBox())!.y;
-  await especialidade.hover();
-  await page.waitForTimeout(300);
-  expect((await especialidade.boundingBox())!.y).toBeLessThan(antes);
+  await especialidade.click();
   await page.getByTestId("clinica-foco-99001").focus();
   await page.keyboard.press("Space");
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
@@ -167,6 +163,7 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await acionadorCelular.click();
   await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
   const alvoToque = await page.getByTestId("clinica-foco-99001").boundingBox();
   expect(alvoToque?.height).toBeGreaterThanOrEqual(40);
@@ -186,6 +183,7 @@ test("Visões da Plataforma marca clínica inativa como consulta e não persiste
   await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await page.getByTestId("clinica-foco-99002").click();
   await expect(page.getByTestId("aviso-referencia-clinica")).toContainText("Clínica inativa: consulta visual somente");
   await page.getByTestId("clinica-foco-99002").click();
@@ -204,6 +202,7 @@ test("Visões da Plataforma permite nova tentativa após falha temporária", asy
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
   expect(chamadas.listaClinicas).toBe(2);
 });
@@ -215,6 +214,7 @@ test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", a
   await acionador.click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
+  await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await page.getByTestId("clinica-foco-99001").click();
   await expect(page.getByTestId("clinica-foco-99001")).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => {

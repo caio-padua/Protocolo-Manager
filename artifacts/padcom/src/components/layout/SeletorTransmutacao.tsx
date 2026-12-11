@@ -9,13 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { COLLAB_EVENT, collabAuthHeaders, getCollabToken } from "@/lib/collab-auth";
-import {
-  categoriasDaVisao,
-  especialidadesDaVisao,
-  filtrarClinicasDaVisao,
-  normalizarBuscaVisao,
-  type ClinicaVisao,
-} from "@/lib/visoes-plataforma";
+import { normalizarBuscaVisao, type ClinicaVisao } from "@/lib/visoes-plataforma";
 import { VitrineVisoes } from "./VitrineVisoes";
 import { HOMOLOGACAO_PERMISSOES, PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
@@ -31,12 +25,6 @@ const perfisQueCorrespondem = (texto: string) => {
 
 const focoVisivel = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
-const correspondeBusca = (texto: string, busca: string) => {
-  const termos = normalizarBuscaVisao(busca).split(/\s+/).filter(Boolean);
-  const alvo = normalizarBuscaVisao(texto);
-  return termos.every((termo) => alvo.includes(termo));
-};
-
 /** Seletor visual exclusivo do CEO; clínica de referência nunca troca o contexto operacional. */
 export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
   const qc = useQueryClient();
@@ -47,8 +35,6 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [clinicaFocoId, setClinicaFocoId] = useState<number | null>(null);
-  const [categoriaSlug, setCategoriaSlug] = useState<string | null>(null);
-  const [especialidadeKey, setEspecialidadeKey] = useState<string | null>(null);
   const [tentativas, setTentativas] = useState(0);
 
   // Renovação de sessão do mesmo usuário também descarta a referência anterior.
@@ -63,8 +49,6 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
     setClinicas([]);
     setErro(null);
     setClinicaFocoId(null);
-    setCategoriaSlug(null);
-    setEspecialidadeKey(null);
     setBusca("");
   }, [sessaoKey, tokenSessao]);
 
@@ -101,28 +85,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
     return () => controller.abort();
   }, [aberto, sessaoKey, tokenSessao, tentativas]);
 
-  const categorias = useMemo(() => categoriasDaVisao(clinicas), [clinicas]);
-  const especialidades = useMemo(
-    () => especialidadesDaVisao(clinicas, categoriaSlug),
-    [clinicas, categoriaSlug],
-  );
-  const categoriasVisiveis = useMemo(
-    () => categorias.filter((categoria) => correspondeBusca(`${categoria.nome} ${categoria.slug}`, busca)),
-    [categorias, busca],
-  );
-  const especialidadesVisiveis = useMemo(
-    () => especialidades.filter((especialidade) =>
-      correspondeBusca(`${especialidade.nome} ${especialidade.categoriaNome}`, busca),
-    ),
-    [especialidades, busca],
-  );
-  const clinicasFiltradas = useMemo(
-    () => filtrarClinicasDaVisao(clinicas, busca, categoriaSlug, especialidadeKey),
-    [clinicas, busca, categoriaSlug, especialidadeKey],
-  );
   const perfisVisiveis = useMemo(() => perfisQueCorrespondem(busca), [busca]);
-  const clinicasAtivas = clinicasFiltradas.filter((clinica) => clinica.ativa);
-  const clinicasInativas = clinicasFiltradas.filter((clinica) => !clinica.ativa);
   const clinicaFoco = clinicas.find((clinica) => clinica.id === clinicaFocoId) ?? null;
 
   function trocarPerfil(id: string) {
@@ -133,8 +96,6 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
 
   function abrir() {
     setBusca("");
-    setCategoriaSlug(null);
-    setEspecialidadeKey(null);
     setClinicas([]);
     setCarregando(true);
     setErro(null);
@@ -227,21 +188,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
 
           {!carregando && !erro && (
             <div className="grid min-w-0 grid-cols-1 gap-3">
-              <VitrineVisoes
-                categorias={categoriasVisiveis}
-                categoriaSlug={categoriaSlug}
-                onCategoria={(slug) => { setCategoriaSlug(slug); setEspecialidadeKey(null); }}
-                especialidades={especialidadesVisiveis}
-                especialidadeKey={especialidadeKey}
-                onEspecialidade={(slugCategoria, key) => { setCategoriaSlug(slugCategoria); setEspecialidadeKey(key); }}
-                clinicasAtivas={clinicasAtivas}
-                clinicasInativas={clinicasInativas}
-                clinicaFocoId={clinicaFocoId}
-                onClinica={setClinicaFocoId}
-                mostrarClinicas={categoriaSlug !== null || busca.trim() !== ""}
-                totalCategoriasCadastradas={categorias.length}
-                totalClinicasCadastradas={clinicas.length}
-              />
+              <VitrineVisoes clinicas={clinicas} busca={busca} clinicaFocoId={clinicaFocoId} onClinica={setClinicaFocoId} />
 
               <section className="concave-3d min-w-0 space-y-2 p-3" aria-labelledby="visoes-perfis">
                 <h2 id="visoes-perfis" className="bevel-3d inline-flex px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">Perfil visual</h2>
