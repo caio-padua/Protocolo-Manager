@@ -15,7 +15,10 @@
  *               numReplicas  = 1   ← NUNCA alterar
  */
 
+import fs from "node:fs";
 import http from "http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   categorizarErroDeWorker,
   parseWorkerProfile,
@@ -28,9 +31,89 @@ import pino from "pino";
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
 
+const jobsByProfile: Record<WorkerProfile, string[]> = {
+  full: [
+    "farmacia-22h",
+    "lembrete-minuto",
+    "receituario-6h",
+    "telegram-repasse-1min",
+    "drive-watcher-5min",
+    "llm-slack-horario",
+    "telegram-webhook-guard",
+    "device-offer-limits-cleanup-3h",
+    "webhook-eventos-purge-mensal",
+    "device-verification-purge-315h",
+    "cert-expiry-08h",
+    "visit-confirmations-10min",
+  ],
+  "telegram-relay-dev": ["telegram-repasse-1min"],
+};
+
+function sendHealthStatus(
+  res: http.ServerResponse,
+  workerProfile: WorkerProfile,
+  telegramWebhook: unknown
+): void {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(
+    JSON.stringify({
+      status: "ok",
+      worker: "api-worker",
+      profile: workerProfile,
+      jobs: jobsByProfile[workerProfile],
+      telegramWebhook,
+      ts: new Date().toISOString(),
+    })
+  );
+}
+
+/**
+ * Cria o servidor HTTP mínimo de saúde/status (/worker/status) do api-worker.
+ * Exportado para permitir testes automatizados em porta isolada sem disparar o boot global.
+ */
+export function createWorkerStatusServer(workerProfile: WorkerProfile = "full"): http.Server {
+  return http.createServer((req, res) => {
+    if (req.url === "/worker/status" || req.url === "/") {
+      if (workerProfile === "telegram-relay-dev") {
+        sendHealthStatus(res, workerProfile, null);
+        return;
+      }
+      // Lê o último check do webhook do módulo já carregado pelo Job 6.
+      // O import é síncrono depois do primeiro carregamento (ESM cache),
+      // mas usamos .then para não bloquear caso o módulo ainda não tenha
+      // terminado de carregar (boot recente).
+      import("../../api-server/src/lib/telegram-webhook-guard.js" as string)
+        .then(({ getLastWebhookCheck }) => {
+          sendHealthStatus(res, workerProfile, getLastWebhookCheck());
+        })
+        .catch(() => {
+          // Módulo não carregou ainda — responde sem o campo do webhook
+          sendHealthStatus(res, workerProfile, null);
+        });
+    } else {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+}
+
+function isDirectExecution(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return (
+      fs.realpathSync(path.resolve(entry)) ===
+      fs.realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+  }
+}
+
 const isSmokeCheck =
   process.argv.includes("--smoke-check") || process.env.PADAXOR_WORKER_SMOKE_CHECK === "1";
 
+if (isDirectExecution()) {
 if (isSmokeCheck) {
   void verificarCargaModulosWorker()
     .then((result) => {
@@ -64,62 +147,8 @@ if (isSmokeCheck) {
 } else {
 const workerProfile = parseWorkerProfile(process.env.PADAXOR_WORKER_PROFILE);
 
-const jobsByProfile: Record<WorkerProfile, string[]> = {
-  full: [
-    "farmacia-22h",
-    "lembrete-minuto",
-    "receituario-6h",
-    "telegram-repasse-1min",
-    "drive-watcher-5min",
-    "llm-slack-horario",
-    "telegram-webhook-guard",
-    "device-offer-limits-cleanup-3h",
-    "webhook-eventos-purge-mensal",
-    "device-verification-purge-315h",
-    "cert-expiry-08h",
-    "visit-confirmations-10min",
-  ],
-  "telegram-relay-dev": ["telegram-repasse-1min"],
-};
-
-function sendHealthStatus(res: http.ServerResponse, telegramWebhook: unknown): void {
-  res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(
-    JSON.stringify({
-      status: "ok",
-      worker: "api-worker",
-      profile: workerProfile,
-      jobs: jobsByProfile[workerProfile],
-      telegramWebhook,
-      ts: new Date().toISOString(),
-    })
-  );
-}
-
 // ─── Health endpoint mínimo para Railway verificar o worker ─────────────────
-const server = http.createServer((req, res) => {
-  if (req.url === "/worker/status" || req.url === "/") {
-    if (workerProfile === "telegram-relay-dev") {
-      sendHealthStatus(res, null);
-      return;
-    }
-    // Lê o último check do webhook do módulo já carregado pelo Job 6.
-    // O import é síncrono depois do primeiro carregamento (ESM cache),
-    // mas usamos .then para não bloquear caso o módulo ainda não tenha
-    // terminado de carregar (boot recente).
-    import("../../api-server/src/lib/telegram-webhook-guard.js" as string)
-      .then(({ getLastWebhookCheck }) => {
-        sendHealthStatus(res, getLastWebhookCheck());
-      })
-      .catch(() => {
-        // Módulo não carregou ainda — responde sem o campo do webhook
-        sendHealthStatus(res, null);
-      });
-  } else {
-    res.writeHead(404);
-    res.end();
-  }
-});
+const server = createWorkerStatusServer(workerProfile);
 
 const PORT = process.env.WORKER_PORT ?? "8081";
 if (workerProfile === "full") {
@@ -183,4 +212,5 @@ void (async () => {
     { exclusividadeTemporizadores: true },
   );
 })();
+}
 }

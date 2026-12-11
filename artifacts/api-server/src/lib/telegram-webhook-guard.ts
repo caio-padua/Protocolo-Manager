@@ -112,6 +112,7 @@ let _consecutiveNetworkErrors = 0;
  * Usado APENAS em testes — não chamar em produção.
  */
 export function _resetGuardStateForTesting(): void {
+  _lastResult = null;
   _prevHealthy = null;
   _consecutiveNetworkErrors = 0;
 }
