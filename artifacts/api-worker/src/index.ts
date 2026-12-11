@@ -21,11 +21,47 @@ import {
   parseWorkerProfile,
   resumoErroSeguro,
   startWorkerJobs,
+  verificarCargaModulosWorker,
   type WorkerProfile,
 } from "./worker";
 import pino from "pino";
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
+
+const isSmokeCheck =
+  process.argv.includes("--smoke-check") || process.env.PADAXOR_WORKER_SMOKE_CHECK === "1";
+
+if (isSmokeCheck) {
+  void verificarCargaModulosWorker()
+    .then((result) => {
+      const payload = JSON.stringify({
+        worker: "api-worker",
+        mode: "smoke-check",
+        node: process.version,
+        ...result,
+      });
+      if (result.ok) {
+        process.stdout.write(`${payload}\n`);
+        process.exit(0);
+      } else {
+        process.stderr.write(`${payload}\n`);
+        process.exit(1);
+      }
+    })
+    .catch((err) => {
+      process.stderr.write(
+        `${JSON.stringify({
+          worker: "api-worker",
+          mode: "smoke-check",
+          node: process.version,
+          ok: false,
+          errorCategory: categorizarErroDeWorker(err),
+          error: resumoErroSeguro(err),
+        })}\n`
+      );
+      process.exit(1);
+    });
+} else {
 const workerProfile = parseWorkerProfile(process.env.PADAXOR_WORKER_PROFILE);
 
 const jobsByProfile: Record<WorkerProfile, string[]> = {
@@ -147,3 +183,4 @@ void (async () => {
     { exclusividadeTemporizadores: true },
   );
 })();
+}

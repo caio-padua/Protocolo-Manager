@@ -19,10 +19,18 @@ async function buildAll() {
     bundle: true,
     format: "esm",
     // O bundle ESM executa dependências CommonJS que ainda fazem require
-    // dinâmico de módulos nativos do Node (por exemplo, pg → events).
-    // O require local precisa existir em runtime, não apenas neste script.
+    // dinâmico de módulos nativos do Node (por exemplo, pg → events) ou leem
+    // __dirname/__filename (por exemplo, pdfkit). Tudo precisa existir em runtime.
     banner: {
-      js: 'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);',
+      js: [
+        'import { createRequire as __bannerCreateRequire } from "node:module";',
+        'import __bannerPath from "node:path";',
+        'import __bannerUrl from "node:url";',
+        'const require = __bannerCreateRequire(import.meta.url);',
+        'const __filename = __bannerUrl.fileURLToPath(import.meta.url);',
+        'const __dirname = __bannerPath.dirname(__filename);',
+        'globalThis.require ??= require;',
+      ].join("\n"),
     },
     outdir: distDir,
     outExtension: { ".js": ".mjs" },
@@ -32,10 +40,6 @@ async function buildAll() {
       "@replit/connectors-sdk",
       "node-cron",
       "pino",
-      "sharp",
-      "better-sqlite3",
-      "sqlite3",
-      "canvas",
       "@napi-rs/canvas",
       "@napi-rs/canvas-*",
     ],

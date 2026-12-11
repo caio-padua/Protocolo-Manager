@@ -393,6 +393,269 @@ export function iniciarJobCalendarioMeusJogos(logger: pino.Logger, scheduler: Cr
   );
 }
 
+export interface WorkerJobModuleSpec {
+  id: string;
+  boot: boolean;
+  expectedExports: readonly string[];
+  load: () => Promise<Record<string, unknown>>;
+}
+
+export interface WorkerJobModuleFailure {
+  id: string;
+  boot: boolean;
+  errorCategory: string;
+  error: string;
+}
+
+export interface WorkerJobModulesCheckResult {
+  ok: boolean;
+  total: number;
+  loaded: string[];
+  failures: WorkerJobModuleFailure[];
+}
+
+export const WORKER_JOB_MODULES: readonly WorkerJobModuleSpec[] = [
+  {
+    id: "secure-settings",
+    boot: true,
+    expectedExports: ["hydrateEnvFromVault"],
+    load: () => import("../../api-server/src/lib/secure-settings.js" as string),
+  },
+  {
+    id: "exclusividade-tarefas",
+    boot: true,
+    expectedExports: ["agendadorExclusivo", "executarUmaVezPorJanela"],
+    load: () => import("../../api-server/src/lib/exclusividade-tarefas.js" as string),
+  },
+  {
+    id: "drive-watcher",
+    boot: true,
+    expectedExports: ["processWatchedFolders"],
+    load: () => import("../../api-server/src/lib/drive-watcher.js" as string),
+  },
+  {
+    id: "cert-source",
+    boot: true,
+    expectedExports: ["refreshCertCache"],
+    load: () => import("../../api-server/src/lib/cert-source.js" as string),
+  },
+  {
+    id: "cert-expiry-alert",
+    boot: true,
+    expectedExports: ["checkCertExpiryAndAlert"],
+    load: () => import("../../api-server/src/lib/cert-expiry-alert.js" as string),
+  },
+  {
+    id: "telegram-webhook-guard",
+    boot: true,
+    expectedExports: ["startWebhookGuard", "getLastWebhookCheck"],
+    load: () => import("../../api-server/src/lib/telegram-webhook-guard.js" as string),
+  },
+  {
+    id: "device-throttle",
+    boot: true,
+    expectedExports: ["purgeExpiredVerificationCodes", "purgeExpiredVerifiedSessions"],
+    load: () => import("../../api-server/src/lib/device-throttle.js" as string),
+  },
+  {
+    id: "concierge-penalidade",
+    boot: true,
+    expectedExports: ["purgeEventosAntigos"],
+    load: () => import("../../api-server/src/lib/concierge-penalidade.js" as string),
+  },
+  {
+    id: "boloes-robo",
+    boot: true,
+    expectedExports: ["varrerPastasBoloesAgora"],
+    load: () => import("../../api-server/src/lib/boloes-robo.js" as string),
+  },
+  {
+    id: "pharmacy-email",
+    boot: false,
+    expectedExports: ["sendNightlyPharmacyBatch"],
+    load: () => import("../../api-server/src/lib/pharmacy-email.js" as string),
+  },
+  {
+    id: "lembrete-periodo",
+    boot: false,
+    expectedExports: ["executarLembretesPeriodo"],
+    load: () => import("../../api-server/src/lib/lembrete-periodo.js" as string),
+  },
+  {
+    id: "lembrete-pulso",
+    boot: false,
+    expectedExports: ["executarLembretesPulso"],
+    load: () => import("../../api-server/src/lib/lembrete-pulso.js" as string),
+  },
+  {
+    id: "receituario-worker",
+    boot: false,
+    expectedExports: ["processarReceituarioDiario"],
+    load: () => import("../../api-server/src/lib/receituario-worker.js" as string),
+  },
+  {
+    id: "telegram-repasse-worker",
+    boot: false,
+    expectedExports: ["processarRepassesPendentes"],
+    load: () => import("../../api-server/src/lib/telegram-repasse-worker.js" as string),
+  },
+  {
+    id: "negociacao-store",
+    boot: false,
+    expectedExports: ["executarCadenciaNegociacao"],
+    load: () => import("../../api-server/src/lib/negociacao-store.js" as string),
+  },
+  {
+    id: "asaas-conciliacao",
+    boot: false,
+    expectedExports: ["ensureAsaasConciliacaoTables", "varrerPendentes"],
+    load: () => import("../../api-server/src/lib/asaas-conciliacao.js" as string),
+  },
+  {
+    id: "cliente-medicacao-adesao",
+    boot: false,
+    expectedExports: ["materializarDiasSemAbertura", "criarTabelaTomadas"],
+    load: () => import("../../api-server/src/lib/cliente-medicacao-adesao.js" as string),
+  },
+  {
+    id: "brt",
+    boot: false,
+    expectedExports: ["brtDateTime", "brtISODate"],
+    load: () => import("../../api-server/src/lib/brt.js" as string),
+  },
+  {
+    id: "gmail-canal",
+    boot: false,
+    expectedExports: ["ingerir"],
+    load: () => import("../../api-server/src/lib/gmail-canal.js" as string),
+  },
+  {
+    id: "gmail-porta",
+    boot: false,
+    expectedExports: ["portaGmailReal"],
+    load: () => import("../../api-server/src/lib/gmail-porta.js" as string),
+  },
+  {
+    id: "meus-jogos-calendario-store",
+    boot: false,
+    expectedExports: ["ensureMeusJogosCalendarioTables", "executarAtualizacaoSemanalSeDevida"],
+    load: () => import("../../api-server/src/lib/meus-jogos-calendario-store.js" as string),
+  },
+  {
+    id: "telegram-config",
+    boot: false,
+    expectedExports: ["chatAlertaOuNull"],
+    load: () => import("../../api-server/src/lib/telegram-config.js" as string),
+  },
+  {
+    id: "slack-reporter",
+    boot: false,
+    expectedExports: [
+      "buildLlmReport",
+      "postSlackReport",
+      "postTelegramReport",
+      "salvarHistorico",
+      "postSlackAlertChecked",
+    ],
+    load: () => import("../../api-server/src/lib/slack-reporter.js" as string),
+  },
+  {
+    id: "llm-monitor-dispatch",
+    boot: false,
+    expectedExports: ["runLlmMonitorJob"],
+    load: () => import("../../api-server/src/lib/llm-monitor-dispatch.js" as string),
+  },
+  {
+    id: "conferidor-planilha",
+    boot: false,
+    expectedExports: ["executarConferidor"],
+    load: () => import("../../api-server/src/lib/conferidor-planilha.js" as string),
+  },
+  {
+    id: "concierge-device-throttle",
+    boot: false,
+    expectedExports: ["purgeOldDeviceOfferLimits"],
+    load: () => import("../../api-server/src/lib/concierge-device-throttle.js" as string),
+  },
+  {
+    id: "dicionario-sync-alert",
+    boot: false,
+    expectedExports: ["checkDicionarioAndAlert"],
+    load: () => import("../../api-server/src/lib/dicionario-sync-alert.js" as string),
+  },
+  {
+    id: "ensure-visit-confirmations",
+    boot: false,
+    expectedExports: ["ensureVisitConfirmations"],
+    load: () => import("../../api-server/src/lib/ensure-visit-confirmations.js" as string),
+  },
+  {
+    id: "visit-confirmation",
+    boot: false,
+    expectedExports: ["dispatchDue"],
+    load: () => import("../../api-server/src/lib/visit-confirmation.js" as string),
+  },
+  {
+    id: "visit-confirmation-channels",
+    boot: false,
+    expectedExports: ["realChannels"],
+    load: () => import("../../api-server/src/lib/visit-confirmation-channels.js" as string),
+  },
+  {
+    id: "ensure-fila-mensagens",
+    boot: false,
+    expectedExports: ["ensureFilaMensagens"],
+    load: () => import("../../api-server/src/lib/ensure-fila-mensagens.js" as string),
+  },
+  {
+    id: "fila-pdf-exames",
+    boot: false,
+    expectedExports: ["processarFilaPdfExames"],
+    load: () => import("../../api-server/src/lib/fila-pdf-exames.js" as string),
+  },
+];
+
+export async function verificarCargaModulosWorker(
+  modules: readonly WorkerJobModuleSpec[] = WORKER_JOB_MODULES
+): Promise<WorkerJobModulesCheckResult> {
+  const loaded: string[] = [];
+  const failures: WorkerJobModuleFailure[] = [];
+
+  for (const modSpec of modules) {
+    try {
+      const mod = await modSpec.load();
+      const missing = modSpec.expectedExports.filter((name) => {
+        const val = mod?.[name];
+        return typeof val !== "function" && (typeof val !== "object" || val === null);
+      });
+      if (missing.length > 0) {
+        failures.push({
+          id: modSpec.id,
+          boot: modSpec.boot,
+          errorCategory: "missing_exports",
+          error: `Exports ausentes: ${missing.join(", ")}`,
+        });
+      } else {
+        loaded.push(modSpec.id);
+      }
+    } catch (err) {
+      failures.push({
+        id: modSpec.id,
+        boot: modSpec.boot,
+        errorCategory: categorizarErroDeWorker(err),
+        error: resumoErroSeguro(err instanceof Error ? err : new Error(String(err))),
+      });
+    }
+  }
+
+  return {
+    ok: failures.length === 0,
+    total: modules.length,
+    loaded,
+    failures,
+  };
+}
+
 export function startWorkerJobs(
   logger: pino.Logger,
   profile: WorkerProfile = "full",

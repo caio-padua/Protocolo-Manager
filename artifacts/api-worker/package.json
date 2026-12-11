@@ -7,10 +7,12 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
+    "smoke": "node --enable-source-maps ./dist/index.mjs --smoke-check",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@napi-rs/canvas": "0.1.97",
+    "@replit/connectors-sdk": "^0.3.0",
     "@workspace/db": "workspace:*",
     "node-cron": "^3.0.3",
     "pino": "^9",
