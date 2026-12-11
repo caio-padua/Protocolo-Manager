@@ -24,6 +24,7 @@ import { usePermissoes } from "@/lib/permissoes";
 import { ClinicalAccessConsole } from "./governanca/ClinicalAccessConsole";
 import { FaixaEmpresa } from "./governanca/FaixaEmpresa";
 import { FaixaCargos } from "./governanca/FaixaCargos";
+import { FaixaEmpresaConfig } from "./governanca/FaixaEmpresaConfig";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -243,13 +244,14 @@ export default function Governanca() {
 
       <div id="painel-paxmed" role="tabpanel" aria-labelledby="aba-paxmed" hidden={produto !== "paxmed"} className="space-y-4">
       <section className="panel-3d flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-[11px] text-[#647c97]">Esta matriz libera ferramentas para a equipe. Planos, módulos e tarifas comerciais das clínicas ficam no catálogo PAXMED.</span>
+        <span className="text-[11px] text-[#647c97]">Esta matriz libera ferramentas para a equipe (este é o teto do CEO). Planos, módulos e tarifas comerciais das clínicas ficam no catálogo PAXMED.</span>
         <Link href="/licenciado" data-testid="link-catalogo-paxmed" className="btn-3d-soft inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 px-4 text-[12px] font-bold uppercase tracking-wide">
           <ExternalLink className="h-4 w-4" /> Catálogo comercial PAXMED
         </Link>
       </section>
       <FaixaEmpresa empresaId={empresaEscolhida} onEscolher={(e) => { setEmpresaEscolhida(e?.id ?? null); setEmpresaNome(e?.nome ?? null); }} />
       <FaixaCargos empresaId={empresaEscolhida} empresaNome={empresaNome} podeEditar={podeEditar} />
+      <FaixaEmpresaConfig empresaId={empresaEscolhida} empresaNome={empresaNome} />
       {erroCarga && (
         <div role="alert" className="paxter-alert paxter-alert-amber flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span>{erroCarga}</span>
@@ -260,9 +262,9 @@ export default function Governanca() {
       <section className="panel-3d px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex gap-2">
-            <Kpi rotulo="Papéis" valor={String(PAPEIS.length)} Icon={Users} />
+            <Kpi rotulo="Cargos" valor={String(PAPEIS.length)} Icon={Users} />
             <Kpi rotulo="Ferramentas" valor={String(totalFerramentas)} Icon={FileText} />
-            <Kpi rotulo="Liberações ativas" valor={erroCarga || carregando ? "—" : String(totalOn)} Icon={ShieldCheck} />
+            <Kpi rotulo="Telas liberadas" valor={erroCarga || carregando ? "—" : String(totalOn)} Icon={ShieldCheck} />
           </div>
           <div
             className="flex items-center gap-2 rounded-md bg-[#0e1c34] px-3 py-1.5"
@@ -299,7 +301,7 @@ export default function Governanca() {
               {/* cabecalho de papeis */}
               <div className="grid items-stretch" style={{ gridTemplateColumns: "280px repeat(5, 1fr)" }}>
                 <div className="concave-3d flex items-end px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#647c97]">
-                  Ferramenta \ Papel
+                  Ferramenta \ Cargo
                 </div>
                 {PAPEIS.map((p) => (
                   <div

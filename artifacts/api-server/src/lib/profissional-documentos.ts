@@ -2,9 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Request } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
+import { podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { ObjectStorageService } from "./objectStorage";
-import { getJsonSetting } from "./secure-settings";
 
 /**
  * Documentos dos profissionais (carteira do conselho, comprovante, identidade...). Arquivo em armazenamento PRIVADO
@@ -45,7 +45,7 @@ export async function autorizarDocumentos(req: Request, professionalId: number, 
   if (!ator || ator.active !== true) return { ok: false, status: 403, code: "profissional_inativo", error: "O acesso autenticado não pertence a um profissional ativo." };
   if (ator.is_platform_owner === true) return { ok: true, empresaId: ctx.empresaId, me, dono: true };
   if (me === professionalId) return { ok: true, empresaId: ctx.empresaId, me, dono: false };
-  const matriz: Matriz = normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+  const matriz: Matriz = await carregarMatrizEfetiva(ctx.empresaId);
   if (!podeUsar(matriz, FERRAMENTA_DOCUMENTOS, String(ator.category ?? ""))) {
     return { ok: false, status: 403, code: "sem_permissao_documentos", error: "Seu perfil não está autorizado a ver ou enviar documentos de outros profissionais. Peça ao CEO para liberar em Governança." };
   }

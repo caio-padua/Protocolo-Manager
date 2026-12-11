@@ -6,7 +6,7 @@ import {
   UpdatePaymentGatewaySettingsBody,
   UpdateESignatureSettingsBody,
 } from "@workspace/api-zod";
-import { db, pool, professionalsTable } from "@workspace/db";
+import { db, pool, professionalsTable, empresasTable } from "@workspace/db";
 import { categoriasDasEmpresas } from "../lib/empresa-segmentos.js";
 import { eq, sql } from "drizzle-orm";
 import {
@@ -15,7 +15,14 @@ import {
   PAPEIS,
   GRUPOS,
   type Matriz,
+  podeUsar,
+  matrizEfetiva,
+  normalizeReducoes,
+  normalizeVagas,
+  normalizePrecos,
+  resumoVagas,
 } from "@workspace/governanca";
+import { CHAVE_TETO, CHAVE_PRECOS, chaveReducoes, chaveVagas } from "../lib/governanca-efetiva";
 import { requireCollaborator } from "./collaborator";
 import { requireCeoInstance, requirePlatformOwner } from "../middleware/tenantContext";
 import { sessionEmpresaId } from "../lib/exam-tenant";
@@ -538,6 +545,109 @@ router.put("/settings/governanca", requireCollaborator, async (req, res): Promis
   const limpa = normalizeMatriz(matriz);
   await setJsonSetting("governanca.matriz", limpa);
   res.json(await governancaPayload());
+});
+
+// ---------------------------------------------- GOVERNANCA POR EMPRESA ---
+// Teto (CEO) menos reducoes (empresa). Vagas por empresa e preco por cargo: so o CEO grava.
+// A empresa so enxerga e reduz o que esta dentro do teto e das vagas contratadas.
+function idEmpresaRota(req: Request): number | null {
+  const n = Number(req.params.id);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+async function categoriaDoAtor(req: Request): Promise<string> {
+  const id = (req as { collaborator?: { professionalId?: number } }).collaborator?.professionalId;
+  if (!id) return "";
+  const [p] = await db.select({ c: professionalsTable.category }).from(professionalsTable).where(eq(professionalsTable.id, id)).limit(1);
+  return p?.c ?? "";
+}
+
+async function contarUsadas(empresaId: number): Promise<Record<string, number>> {
+  const r = await db.execute(sql`SELECT p.category AS categoria, COUNT(DISTINCT p.id)::int AS n
+    FROM professionals p
+    WHERE p.active = true AND p.is_platform_owner IS NOT TRUE
+      AND (p.empresa_id = ${empresaId} OR EXISTS (SELECT 1 FROM professional_empresas pe WHERE pe.professional_id = p.id AND pe.empresa_id = ${empresaId}))
+    GROUP BY p.category`);
+  const out: Record<string, number> = {};
+  for (const row of r.rows as Array<{ categoria: string; n: number }>) out[row.categoria] = row.n;
+  return out;
+}
+
+type AcessoEmpresa = { ok: true; empresaId: number; ceo: boolean } | { ok: false; status: number; error: string };
+async function acessoEmpresa(req: Request): Promise<AcessoEmpresa> {
+  const empresaId = idEmpresaRota(req);
+  if (!empresaId) return { ok: false, status: 400, error: "Empresa inválida." };
+  const ceo = await isCeo(req);
+  if (!ceo && sessionEmpresaId(req) !== empresaId) return { ok: false, status: 403, error: "Você só acessa a governança da sua própria empresa." };
+  const [emp] = await db.select({ id: empresasTable.id }).from(empresasTable).where(eq(empresasTable.id, empresaId)).limit(1);
+  if (!emp) return { ok: false, status: 404, error: "Empresa não encontrada." };
+  return { ok: true, empresaId, ceo };
+}
+
+async function payloadEmpresa(empresaId: number, ceo: boolean, categoria: string) {
+  const teto = normalizeMatriz(await getJsonSetting<Matriz>(CHAVE_TETO));
+  const reducoes = normalizeReducoes(await getJsonSetting<unknown>(chaveReducoes(empresaId)));
+  const vagas = normalizeVagas(await getJsonSetting<unknown>(chaveVagas(empresaId)));
+  const precos = normalizePrecos(await getJsonSetting<unknown>(CHAVE_PRECOS));
+  const usadas = await contarUsadas(empresaId);
+  const efetiva = matrizEfetiva(teto, reducoes);
+  const resumo = resumoVagas(vagas, precos, usadas);
+  const podeReduzir = ceo || podeUsar(efetiva, "gerenciar_liberacoes_clinicas", categoria);
+  // Visão da empresa: só os cargos contratados (vagas > 0). O CEO vê todos.
+  const papeisVisiveis = ceo ? PAPEIS.map((p) => p.id) : PAPEIS.filter((p) => (vagas[p.id] ?? 0) > 0).map((p) => p.id);
+  return { empresaId, visao: ceo ? "ceo" : "empresa", teto, reducoes, efetiva, vagas, precos, usadas, resumo, papeisVisiveis, podeEditarTeto: ceo, podeReduzir };
+}
+
+router.get("/settings/governanca/empresa/:id", requireCollaborator, async (req, res): Promise<void> => {
+  const a = await acessoEmpresa(req);
+  if (!a.ok) { res.status(a.status).json({ error: a.error }); return; }
+  res.json(await payloadEmpresa(a.empresaId, a.ceo, await categoriaDoAtor(req)));
+});
+
+router.put("/settings/governanca/empresa/:id/reducoes", requireCollaborator, async (req, res): Promise<void> => {
+  const a = await acessoEmpresa(req);
+  if (!a.ok) { res.status(a.status).json({ error: a.error }); return; }
+  const categoria = await categoriaDoAtor(req);
+  const atual = await payloadEmpresa(a.empresaId, a.ceo, categoria);
+  if (!atual.podeReduzir) { res.status(403).json({ error: "Seu cargo não pode reduzir telas desta empresa." }); return; }
+  const corpo = req.body?.reducoes;
+  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) { res.status(400).json({ error: "reducoes é obrigatório." }); return; }
+  const nova = normalizeReducoes(corpo);
+  // A empresa só enxerga cargos contratados: reduções fora deles não são aceitas (o CEO pode tudo).
+  if (!a.ceo) {
+    for (const f of Object.keys(nova)) for (const p of Object.keys(nova[f])) {
+      if (!(atual.papeisVisiveis as string[]).includes(p)) { res.status(403).json({ error: "Este cargo não está contratado pela empresa." }); return; }
+    }
+  }
+  await setJsonSetting(chaveReducoes(a.empresaId), nova);
+  res.json(await payloadEmpresa(a.empresaId, a.ceo, categoria));
+});
+
+router.put("/settings/governanca/empresa/:id/vagas", requireCollaborator, async (req, res): Promise<void> => {
+  const a = await acessoEmpresa(req);
+  if (!a.ok) { res.status(a.status).json({ error: a.error }); return; }
+  if (!a.ceo) { res.status(403).json({ error: "Só o CEO altera as vagas." }); return; }
+  const bruto = req.body?.vagas;
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) { res.status(400).json({ error: "vagas é obrigatório." }); return; }
+  const limpo = normalizeVagas(bruto);
+  if (Object.keys(limpo).length !== Object.keys(bruto).filter((k) => PAPEIS.some((p) => p.id === k)).length) {
+    res.status(400).json({ error: "Cada vaga deve ser um número inteiro de 0 a 1000." }); return;
+  }
+  await setJsonSetting(chaveVagas(a.empresaId), { ...normalizeVagas(await getJsonSetting<unknown>(chaveVagas(a.empresaId))), ...limpo });
+  res.json(await payloadEmpresa(a.empresaId, true, ""));
+});
+
+router.put("/settings/governanca/precos", requireCollaborator, async (req, res): Promise<void> => {
+  if (!(await isCeo(req))) { res.status(403).json({ error: "Só o CEO altera os preços." }); return; }
+  const bruto = req.body?.precos;
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) { res.status(400).json({ error: "precos é obrigatório." }); return; }
+  const limpo = normalizePrecos(bruto);
+  if (Object.keys(limpo).length !== Object.keys(bruto).filter((k) => PAPEIS.some((p) => p.id === k)).length) {
+    res.status(400).json({ error: "Cada preço deve ser um valor inteiro em centavos, de 0 a 100.000.000." }); return;
+  }
+  const novo = { ...normalizePrecos(await getJsonSetting<unknown>(CHAVE_PRECOS)), ...limpo };
+  await setJsonSetting(CHAVE_PRECOS, novo);
+  res.json({ precos: novo });
 });
 
 // ─── Toggle Boas-vindas WPP (Kaizen B) ────────────────────────────────────────

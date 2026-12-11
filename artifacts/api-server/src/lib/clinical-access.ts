@@ -7,8 +7,8 @@ import {
   locationsTable,
   professionalsTable,
 } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
-import { getJsonSetting } from "./secure-settings";
+import { podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { ClinicalIdentityError, medicalRegistration, resolveClinicalMember } from "./clinical-emitter";
 import { clinicalWorkflowMode, type ClinicalToolId, type ClinicalWorkflowMode } from "./clinical-access-policy";
 
@@ -18,8 +18,8 @@ export class ClinicalAccessError extends Error {
   }
 }
 
-async function currentMatrix(): Promise<Matriz> {
-  return normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+async function currentMatrix(empresaId?: number | null): Promise<Matriz> {
+  return carregarMatrizEfetiva(empresaId);
 }
 
 export async function loadProfessional(professionalId: number) {
@@ -52,7 +52,7 @@ export async function clinicalToolAccess(
       eq(clinicalAccessGrantsTable.locationId, member.clinic.id),
       eq(clinicalAccessGrantsTable.empresaId, member.clinic.empresaId),
     )).limit(1);
-  const matrix = await currentMatrix();
+  const matrix = await currentMatrix(member.clinic.empresaId);
   const localAllowed = tool === "prescricao"
     ? Boolean(grant?.canPrescribe)
     : Boolean(grant?.canRequestExams);
@@ -94,7 +94,7 @@ export async function clinicManagementPermission(
       eq(clinicalAccessGrantsTable.locationId, locationId),
       eq(clinicalAccessGrantsTable.empresaId, location.empresaId),
     )).limit(1);
-  const matrix = await currentMatrix();
+  const matrix = await currentMatrix(location.empresaId);
   const allowed = Boolean(
     membership &&
     grant?.isClinicAdmin &&

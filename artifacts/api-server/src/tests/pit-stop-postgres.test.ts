@@ -32,7 +32,7 @@ vi.mock("../lib/google-calendar", async (importOriginal) => ({
 const gov = vi.hoisted(() => ({ matriz: null as any }));
 vi.mock("../lib/secure-settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/secure-settings")>()),
-  getJsonSetting: async () => gov.matriz,
+  getJsonSetting: async (key: string) => (key === "governanca.matriz" ? gov.matriz : null),
 }));
 vi.mock("../lib/objectStorage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/objectStorage")>()),

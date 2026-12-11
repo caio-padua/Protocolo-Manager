@@ -28,14 +28,14 @@ import {
   locationsTable,
   professionalsTable,
 } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
+import { permissoesDefault, podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "../lib/governanca-efetiva";
 import { resolvePrescriptionClient } from "../lib/prescription-client";
 import { validateExamCatalogItems } from "../lib/exam-catalog-validation";
 import { ClinicalAccessError, clinicManagementPermission, currentResponsibleDoctor, isPlatformOwner } from "../lib/clinical-access";
 import { assertCurrentResponsibleDoctor, clinicalToolAccess } from "../lib/clinical-access";
 import { ClinicalIdentityError, medicalRegistration } from "../lib/clinical-emitter";
 import { canViewOwnClinicalApproval } from "../lib/clinical-access-policy";
-import { getJsonSetting } from "../lib/secure-settings";
 import { requireCollaborator } from "./collaborator";
 
 const router: IRouter = Router();
@@ -71,8 +71,8 @@ function resultDocumentIds(result: unknown): number[] {
   return Array.isArray(ids) ? ids.filter((id): id is number => Number.isSafeInteger(id)) : [];
 }
 
-async function matrix(): Promise<Matriz> {
-  return normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+async function matrix(empresaId?: number | null): Promise<Matriz> {
+  return carregarMatrizEfetiva(empresaId);
 }
 
 async function linkedProfessional(locationId: number, professionalId: number) {
@@ -105,11 +105,11 @@ async function publicProfessionalAccess(locationId: number, professionalId: numb
       eq(locationProfessionalsTable.professionalId, professionalId),
     )).limit(1);
   if (!result) return null;
-  const roleMatrix = await matrix();
   const [location] = await db.select({ empresaId: locationsTable.empresaId })
     .from(locationsTable)
     .where(eq(locationsTable.id, locationId))
     .limit(1);
+  const roleMatrix = await matrix(location?.empresaId);
   const grant = result.grant;
   return {
     professionalId: result.professional.id,
@@ -293,10 +293,10 @@ router.get("/clinical-access/locations", requireCollaborator, async (req, res): 
     locations = rows.filter((row) => row.empresaId && (row.isClinicAdmin || row.isResponsibleDoctor));
   }
 
-  const roleMatrix = await matrix();
   const result = [];
   for (const location of locations) {
     if (!location.empresaId) continue;
+    const roleMatrix = await matrix(location.empresaId);
     const management = await clinicManagementPermission(actor, location.id);
     const doctor = await currentResponsibleDoctor(location.id, location.empresaId);
     result.push({
@@ -358,7 +358,7 @@ router.put("/clinical-access/locations/:locationId/professionals/:professionalId
     res.status(404).json({ error: "Profissional ativo não vinculado a esta unidade." });
     return;
   }
-  const roleMatrix = await matrix();
+  const roleMatrix = await matrix(management.empresaId);
   const eligible = target.professionalType === "medico" && target.category === "medico" ||
     target.professionalType !== "medico" && target.category === "enfermagem";
   const roleAllowsPrescription = podeUsar(roleMatrix, "prescricao", target.category ?? "");
@@ -651,7 +651,12 @@ router.get("/clinical-approvals", requireCollaborator, async (req, res): Promise
     return;
   }
   const scopes = await responsibleScopes(actor);
-  const roleMatrix = await matrix();
+  const matrizPorEmpresa = new Map<number, Matriz>();
+  const empresasDasLinhas = [...new Set((await db.select({ empresaId: clinicalApprovalRequestsTable.empresaId })
+    .from(clinicalApprovalRequestsTable)
+    .where(eq(clinicalApprovalRequestsTable.preparedByProfessionalId, actor))
+    .limit(200)).map((r) => r.empresaId))];
+  for (const id of empresasDasLinhas) matrizPorEmpresa.set(id, await matrix(id));
   const reviewerConditions = scopes.map((scope) => and(
     eq(clinicalApprovalRequestsTable.locationId, scope.locationId),
     eq(clinicalApprovalRequestsTable.empresaId, scope.empresaId),
@@ -697,7 +702,7 @@ router.get("/clinical-approvals", requireCollaborator, async (req, res): Promise
       active: Boolean(link?.active),
       professionalType: link?.professionalType ?? null,
       category: link?.category ?? null,
-      globalAllowed: podeUsar(roleMatrix, tool, link?.category ?? ""),
+      globalAllowed: podeUsar(matrizPorEmpresa.get(row.empresaId) ?? permissoesDefault(), tool, link?.category ?? ""),
       localAllowed: tool === "prescricao" ? Boolean(link?.canPrescribe) : Boolean(link?.canRequestExams),
     });
   });

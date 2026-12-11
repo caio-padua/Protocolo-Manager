@@ -20,9 +20,9 @@ vi.mock("@workspace/db", async () => ({
 }));
 vi.mock("../lib/secure-settings", async (importOriginal) => ({
   ...await importOriginal<typeof import("../lib/secure-settings")>(),
-  getJsonSetting: async () => {
+  getJsonSetting: async (key: string) => {
     if (state.matrixError) throw new Error("banco indisponível");
-    return state.matrix;
+    return key === "governanca.matriz" ? state.matrix : null;
   },
 }));
 

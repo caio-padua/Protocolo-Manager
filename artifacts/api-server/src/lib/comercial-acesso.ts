@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
-import { getJsonSetting } from "./secure-settings";
+import { podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { garantirComercial } from "./comercial-migracao";
 
 export const FERRAMENTA_POLITICA_COMERCIAL = "politica_comercial";
@@ -28,7 +28,7 @@ export async function autorizarComercial(req: Request, ferramenta?: string): Pro
   if (!prof || prof.active !== true) return { ok: false, status: 403, error: "O acesso autenticado não pertence a um profissional ativo." };
   const dono = prof.is_platform_owner === true;
   if (!dono && ferramenta) {
-    const matriz: Matriz = normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+    const matriz: Matriz = await carregarMatrizEfetiva(ctx.empresaId);
     if (!podeUsar(matriz, ferramenta, String(prof.category ?? ""))) {
       return { ok: false, status: 403, error: "Seu perfil não tem permissão para esta ação comercial. Peça ao CEO para liberar em Governança." };
     }

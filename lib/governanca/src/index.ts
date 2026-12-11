@@ -181,3 +181,95 @@ export function podeUsar(
 ): boolean {
   return Boolean(m?.[ferramentaId]?.[papelId]);
 }
+
+// ============================================================================
+// TETO x REDUCAO (decisao do CEO): o CEO define o TETO (a matriz acima); cada
+// empresa so REDUZ telas abaixo do teto. Tela liberada = teto E NAO reduzida.
+// Reducoes = { [ferramentaId]: { [papelId]: true } }, onde true = a empresa desligou.
+// ============================================================================
+
+export type Reducoes = Record<string, Record<string, boolean>>;
+
+/** Mantem so reducoes conhecidas e verdadeiras; descarta o resto (nunca amplia nada). */
+export function normalizeReducoes(stored: unknown): Reducoes {
+  const out: Reducoes = {};
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+  const raw = stored as Record<string, unknown>;
+  for (const it of todasFerramentas()) {
+    const row = raw[it.id];
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    const rrow = row as Record<string, unknown>;
+    for (const p of PAPEIS) {
+      if (rrow[p.id] === true) (out[it.id] ??= {})[p.id] = true;
+    }
+  }
+  return out;
+}
+
+/** Matriz que o servidor obedece para uma empresa: teto menos reducoes. Nunca excede o teto. */
+export function matrizEfetiva(teto: unknown, reducoes: unknown): Matriz {
+  const base = normalizeMatriz(teto);
+  const red = normalizeReducoes(reducoes);
+  for (const it of todasFerramentas()) {
+    for (const p of PAPEIS) {
+      if (red[it.id]?.[p.id]) base[it.id][p.id] = false;
+    }
+  }
+  return base;
+}
+
+/** Estado de uma celula para a tela: fora do teto, reduzida pela empresa ou liberada. */
+export type EstadoCelula = "fora_do_teto" | "reduzida" | "liberada";
+
+export function estadoCelula(teto: Matriz, reducoes: Reducoes, ferramentaId: string, papelId: string): EstadoCelula {
+  if (!teto[ferramentaId]?.[papelId]) return "fora_do_teto";
+  return reducoes[ferramentaId]?.[papelId] ? "reduzida" : "liberada";
+}
+
+// ============================================================================
+// VAGAS e PRECO (simulados ate o CEO definir os valores reais). Preco e da VAGA
+// do cargo (em centavos inteiros), nao da tela ligada. Vagas sao por empresa.
+// ============================================================================
+
+export interface VagasEmpresa { [papelId: string]: number }
+export interface PrecosVaga { [papelId: string]: number }
+
+const inteiroNaoNegativo = (v: unknown, max: number): number | null =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : null;
+
+/** Mantem so cargos conhecidos com inteiro valido (vagas ate 1000). Valor invalido e descartado. */
+export function normalizeVagas(stored: unknown): VagasEmpresa {
+  const out: VagasEmpresa = {};
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+  const raw = stored as Record<string, unknown>;
+  for (const p of PAPEIS) {
+    const n = inteiroNaoNegativo(raw[p.id], 1000);
+    if (n !== null) out[p.id] = n;
+  }
+  return out;
+}
+
+/** Precos em centavos inteiros (ate R$ 1.000.000,00 por vaga). */
+export function normalizePrecos(stored: unknown): PrecosVaga {
+  const out: PrecosVaga = {};
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+  const raw = stored as Record<string, unknown>;
+  for (const p of PAPEIS) {
+    const n = inteiroNaoNegativo(raw[p.id], 100_000_000);
+    if (n !== null) out[p.id] = n;
+  }
+  return out;
+}
+
+export interface ResumoLinha { papelId: string; vagas: number; usadas: number; livres: number; excedente: number; precoCentavos: number; subtotalCentavos: number }
+
+/** Resumo mensal por cargo, em centavos inteiros. Excedente = colaboradores acima das vagas contratadas. */
+export function resumoVagas(vagas: VagasEmpresa, precos: PrecosVaga, usadas: Record<string, number>): { linhas: ResumoLinha[]; totalCentavos: number } {
+  const linhas = PAPEIS.map((p) => {
+    const v = vagas[p.id] ?? 0;
+    const u = usadas[p.id] ?? 0;
+    const preco = precos[p.id] ?? 0;
+    return { papelId: p.id, vagas: v, usadas: u, livres: Math.max(0, v - u), excedente: Math.max(0, u - v), precoCentavos: preco, subtotalCentavos: v * preco };
+  });
+  return { linhas, totalCentavos: linhas.reduce((a, l) => a + l.subtotalCentavos, 0) };
+}

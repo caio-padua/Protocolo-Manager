@@ -1,8 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, professionalsTable } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
+import { podeUsar, type Matriz } from "@workspace/governanca";
 import { requireCollaborator } from "../routes/collaborator";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { getJsonSetting } from "./secure-settings";
 
 // Somente as ações do console de curadoria. As rotas de laudos e resultados
@@ -42,8 +43,10 @@ export function protectCurationMutation(req: Request, res: Response, next: NextF
       }).from(professionalsTable).where(eq(professionalsTable.id, professionalId)).limit(1);
       if (!actor?.active) return res.status(403).json({ error: "Profissional sem acesso à curadoria." });
       if (actor.owner) return next();
-      const settings = await getJsonSetting<Matriz>("governanca.matriz");
-      if (!settings || !podeUsar(normalizeMatriz(settings), "exames_faixas", actor.category ?? "")) {
+      // Matriz ausente falha fechada (decisão antiga preservada); presente, vale teto menos reduções da empresa.
+      const tetoGuardado = await getJsonSetting<Matriz>("governanca.matriz");
+      const matriz = tetoGuardado ? await carregarMatrizEfetiva(req.tenantContext?.authenticated ? req.tenantContext.empresaId : null) : null;
+      if (!matriz || !podeUsar(matriz, "exames_faixas", actor.category ?? "")) {
         return res.status(403).json({ error: "Sem permissão para editar a curadoria de exames." });
       }
       return next();

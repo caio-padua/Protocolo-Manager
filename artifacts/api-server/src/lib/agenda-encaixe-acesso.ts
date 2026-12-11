@@ -1,9 +1,9 @@
 import type { Request } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
+import { podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { condicaoCorpoClinico } from "./corpo-clinico.js";
-import { getJsonSetting } from "./secure-settings";
 
 export const FERRAMENTA_ENCAIXE_INTERNO = "agenda_encaixe_interno";
 
@@ -35,7 +35,7 @@ export async function autorizarEncaixeInterno(req: Request): Promise<AcessoEncai
   if (prof.da_empresa !== true) {
     return { ok: false, status: 403, code: "fora_da_empresa", error: "Este profissional não pertence ao corpo clínico desta clínica." };
   }
-  const matriz: Matriz = normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+  const matriz: Matriz = await carregarMatrizEfetiva(empresaId);
   if (!podeUsar(matriz, FERRAMENTA_ENCAIXE_INTERNO, String(prof.category ?? ""))) {
     return { ok: false, status: 403, code: "sem_permissao_encaixe",
       error: "Seu perfil não está autorizado ao encaixe rápido interno. Peça ao CEO para liberar em Governança." };

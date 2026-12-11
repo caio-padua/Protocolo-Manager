@@ -1,9 +1,9 @@
 import type { Request } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { normalizeMatriz, podeUsar, type Matriz } from "@workspace/governanca";
+import { podeUsar, type Matriz } from "@workspace/governanca";
+import { carregarMatrizEfetiva } from "./governanca-efetiva";
 import { condicaoCorpoClinico } from "./corpo-clinico.js";
-import { getJsonSetting } from "./secure-settings";
 
 export const FERRAMENTA_PIT_STOP = "agenda_gerenciamento";
 
@@ -33,7 +33,7 @@ export async function autorizarPitStop(req: Request): Promise<AcessoPitStop> {
   if (prof.da_empresa !== true) {
     return { ok: false, status: 403, code: "fora_da_empresa", error: "Este profissional não pertence ao corpo clínico desta clínica." };
   }
-  const matriz: Matriz = normalizeMatriz(await getJsonSetting<Matriz>("governanca.matriz"));
+  const matriz: Matriz = await carregarMatrizEfetiva(empresaId);
   if (!podeUsar(matriz, FERRAMENTA_PIT_STOP, String(prof.category ?? ""))) {
     return { ok: false, status: 403, code: "sem_permissao_pit_stop",
       error: "Seu perfil não está autorizado a gerenciar a Agenda Gerenciamento. Peça ao CEO para liberar em Governança." };
