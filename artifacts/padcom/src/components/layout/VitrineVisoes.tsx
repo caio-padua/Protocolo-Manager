@@ -109,68 +109,51 @@ export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica }: Pro
   const todasAtivo = clinicaFocoId === null;
 
   return (
-    <section
-      className="concave-3d min-w-0 space-y-2 p-3"
-      aria-labelledby="visoes-vitrine-titulo"
-      data-testid="vitrine-visoes"
-    >
-      <h2 id="visoes-vitrine-titulo" className="bevel-3d inline-flex px-2 py-1 text-[11px] font-semibold uppercase tracking-wide">
-        Visão das empresas
-      </h2>
-      <p className="text-[11px] text-muted-foreground">
-        Clique no + para abrir um ramo e no − para fechar. Ao digitar na busca, a árvore abre sozinha.
-      </p>
-
-      <div
-        role="tree"
-        aria-label="Categorias, especialidades e clínicas"
-        className="max-h-[18rem] w-full max-w-md overflow-y-auto rounded-md border border-[#2c4170] bg-[#14284b] p-1.5"
-      >
-        <Ramo chave="raiz" nome="CEO PAX" aberto={estaAberto("raiz")} onAlternar={alternar}>
-          <button
-            type="button"
-            aria-pressed={todasAtivo}
-            onClick={() => onClinica(null)}
-            data-testid="clinica-foco-todas"
-            className={`${foco} flex min-h-10 sm:min-h-8 w-full items-center rounded-sm px-2 py-0.5 text-left text-[12.5px] hover:bg-white/5 ${
-              todasAtivo ? marcado : "text-[#e6ebf7]"
-            }`}
+    <div role="tree" aria-label="Categorias, especialidades e clínicas" data-testid="vitrine-visoes" className="w-full">
+      <Ramo chave="raiz" nome="CEO PAX" aberto={estaAberto("raiz")} onAlternar={alternar}>
+        <button
+          type="button"
+          aria-pressed={todasAtivo}
+          onClick={() => onClinica(null)}
+          data-testid="clinica-foco-todas"
+          className={`${foco} flex min-h-10 sm:min-h-8 w-full items-center rounded-sm px-2 py-0.5 text-left text-[12.5px] hover:bg-white/5 ${
+            todasAtivo ? marcado : "text-[#e6ebf7]"
+          }`}
+        >
+          Todas as clínicas
+        </button>
+        {arvore.map((categoria) => (
+          <Ramo
+            key={categoria.slug}
+            chave={`cat:${categoria.slug}`}
+            nome={categoria.nome}
+            aberto={estaAberto(`cat:${categoria.slug}`)}
+            onAlternar={alternar}
           >
-            Todas as clínicas
-          </button>
-          {arvore.map((categoria) => (
-            <Ramo
-              key={categoria.slug}
-              chave={`cat:${categoria.slug}`}
-              nome={categoria.nome}
-              aberto={estaAberto(`cat:${categoria.slug}`)}
-              onAlternar={alternar}
-            >
-              {categoria.especialidades.map((esp) => (
-                <Ramo
-                  key={esp.chave}
-                  chave={`esp:${esp.chave}`}
-                  nome={esp.nome}
-                  aberto={estaAberto(`esp:${esp.chave}`)}
-                  onAlternar={alternar}
-                >
-                  {esp.clinicas.map((c) => (
-                    <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
-                  ))}
-                </Ramo>
-              ))}
-              {categoria.diretas.map((c) => (
-                <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
-              ))}
-            </Ramo>
-          ))}
-          {arvore.length === 0 && (
-            <p className="px-2 py-1 text-xs text-[#8fa0c4]">
-              {clinicas.length === 0 ? "Nenhuma clínica disponível para esta conta." : "Nenhuma clínica corresponde à busca."}
-            </p>
-          )}
-        </Ramo>
-      </div>
-    </section>
+            {categoria.especialidades.map((esp) => (
+              <Ramo
+                key={esp.chave}
+                chave={`esp:${esp.chave}`}
+                nome={esp.nome}
+                aberto={estaAberto(`esp:${esp.chave}`)}
+                onAlternar={alternar}
+              >
+                {esp.clinicas.map((c) => (
+                  <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
+                ))}
+              </Ramo>
+            ))}
+            {categoria.diretas.map((c) => (
+              <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
+            ))}
+          </Ramo>
+        ))}
+        {arvore.length === 0 && (
+          <p className="px-2 py-1 text-xs text-[#8fa0c4]">
+            {clinicas.length === 0 ? "Nenhuma clínica disponível para esta conta." : "Nenhuma clínica corresponde à busca."}
+          </p>
+        )}
+      </Ramo>
+    </div>
   );
 }

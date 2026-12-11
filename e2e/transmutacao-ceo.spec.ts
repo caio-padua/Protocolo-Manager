@@ -11,7 +11,7 @@ test.use({ viewport: { width: 1366, height: 900 } });
 test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async ({ page }) => {
   await page.addInitScript((t) => { localStorage.setItem("padcom_collab_token", t); }, token);
   await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-  const seletor = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
+  const seletor = page.getByTestId("visoes-busca");
   await expect(seletor).toBeVisible({ timeout: 60000 });
   await expect(page.getByTestId("item-travado")).toHaveCount(0);
 
@@ -19,7 +19,7 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
     response.url().includes("/api/ceo/visoes/clinicas") && response.request().method() === "GET",
   );
   await seletor.click();
-  await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
+  await expect(page.getByTestId("visoes-lingueta")).toBeVisible();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden({ timeout: 30000 });
   const dadosClinicas = await (await respostaClinicas).json();
   expect(Array.isArray(dadosClinicas.clinicas)).toBe(true);
@@ -50,9 +50,9 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
     await expect(page.getByTestId("clinica-foco-todas")).toHaveAttribute("aria-pressed", "true");
   }
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeHidden();
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
-  await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
+  await expect(page.getByTestId("visoes-lingueta")).toBeHidden();
+  await page.getByTestId("visoes-busca").click();
+  await expect(page.getByTestId("visoes-lingueta")).toBeVisible();
   await page.getByTestId("perfil-visual-financeiro").click();
   await expect(page.getByTestId("aviso-simulacao")).toBeVisible();
   const travados = page.getByTestId("item-travado");
@@ -71,10 +71,10 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
   await expect(page.getByTestId("aviso-acesso-restrito")).toBeVisible({ timeout: 30000 });
 
   // troca de perfil: aviso some, sem mensagem residual
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await page.getByTestId("visoes-busca").click();
   await page.getByTestId("perfil-visual-recepcao").click();
   await expect(page.getByTestId("aviso-acesso-restrito")).toBeVisible();
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await page.getByTestId("visoes-busca").click();
   await page.getByTestId("perfil-visual-ceo").click();
   await expect(page.getByTestId("aviso-acesso-restrito")).toHaveCount(0);
   await expect(page.getByTestId("item-travado")).toHaveCount(0);
@@ -84,8 +84,8 @@ test("transmutação: cadeados, riscado, limpeza e volta à visão CEO", async (
   // Abaixo de 768 pixels, o painel empilha os controles e preserva alvos de toque.
   await page.setViewportSize({ width: 402, height: 874 });
   await page.getByRole("button", { name: "Abrir menu" }).click();
-  await expect(page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ })).toBeVisible();
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await expect(page.getByTestId("visoes-busca")).toBeVisible();
+  await page.getByTestId("visoes-busca").click();
   await expect(page.getByRole("heading", { name: "Categorias" })).toBeVisible();
   const alvoCelular = await page.getByTestId("clinica-foco-todas").boundingBox();
   expect(alvoCelular?.height).toBeGreaterThanOrEqual(40);
@@ -105,7 +105,7 @@ test("visões da plataforma: erro de carregamento permite nova tentativa", async
     await route.continue();
   });
   await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await page.getByTestId("visoes-busca").click();
   await expect(page.getByRole("alert")).toContainText("503");
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden({ timeout: 30000 });

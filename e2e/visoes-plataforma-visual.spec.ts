@@ -112,7 +112,7 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await configurarRespostasVisuais(page);
 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  const acionador = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
+  const acionador = page.getByTestId("visoes-busca");
   await expect(acionador).toBeVisible({ timeout: 30000 });
 
   const buscaMenu = page.getByRole("combobox", { name: "Buscar no menu" });
@@ -121,17 +121,17 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
     return { x: caixa.x, width: caixa.width, height: caixa.height };
   });
   const geometriaAcionador = await acionador.evaluate((element) => {
-    const caixa = element.getBoundingClientRect();
+    const caixa = element.parentElement!.getBoundingClientRect();
     return { x: caixa.x, width: caixa.width, height: caixa.height };
   });
   expect(geometriaAcionador).toEqual(geometriaBusca);
 
   await acionador.click();
-  await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
+  await expect(page.getByTestId("visoes-lingueta")).toBeVisible();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   const vitrine = page.getByTestId("vitrine-visoes");
   await expect(vitrine).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Perfil visual" })).toBeVisible();
+  await expect(page.getByTestId("perfil-visual-ceo")).toBeVisible();
   await expect(page.getByTestId("clinica-foco-99001")).toHaveCount(0);
   const categoriaTeclado = page.getByRole("button", { name: "Medicina (teste visual)", exact: true });
   await categoriaTeclado.focus();
@@ -150,7 +150,7 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-notebook-sintetico.png" });
   await page.getByTestId("perfil-visual-financeiro").click();
   await expect(page.getByTestId("aviso-simulacao")).toContainText("servidor mantém a autorização real");
-  const referenciaMantida = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Referência visual: TESTE VISUAL/ });
+  const referenciaMantida = page.getByLabel(/Referência visual: TESTE VISUAL/);
   await expect(referenciaMantida).toBeVisible();
   await referenciaMantida.click();
   await page.getByTestId("perfil-visual-ceo").click();
@@ -159,17 +159,17 @@ test("Visões da Plataforma mantém o alinhamento e empilha os painéis no celul
   await page.setViewportSize({ width: 402, height: 874 });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
-  const acionadorCelular = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
+  const acionadorCelular = page.getByTestId("visoes-busca");
   await acionadorCelular.click();
-  await expect(page.getByRole("heading", { name: "Visões da Plataforma" })).toBeVisible();
+  await expect(page.getByTestId("visoes-lingueta")).toBeVisible();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
   await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
   await expect(page.getByTestId("clinica-foco-99001")).toBeVisible();
   const alvoToque = await page.getByTestId("clinica-foco-99001").boundingBox();
   expect(alvoToque?.height).toBeGreaterThanOrEqual(40);
-  expect(await page.getByRole("dialog").evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  expect(await page.getByTestId("visoes-lingueta").evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-sintetico.png" });
-  await page.getByRole("dialog").evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await page.getByTestId("visoes-lingueta").evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await page.screenshot({ path: "generated-artifacts/visoes-plataforma-celular-perfis-sintetico.png" });
 });
 
@@ -180,7 +180,7 @@ test("Visões da Plataforma marca clínica inativa como consulta e não persiste
     if (req.url().includes("/api/")) cabecalhos.push(JSON.stringify(req.headers()) + req.url());
   });
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await page.getByTestId("visoes-busca").click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
   await page.getByRole("button", { name: "Endocrinologia (teste visual)", exact: true }).click();
@@ -197,7 +197,7 @@ test("Visões da Plataforma marca clínica inativa como consulta e não persiste
 test("Visões da Plataforma permite nova tentativa após falha temporária", async ({ page }) => {
   const chamadas = await configurarRespostasVisuais(page, { falharPrimeiraLista: true });
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ }).click();
+  await page.getByTestId("visoes-busca").click();
   await expect(page.getByRole("alert")).toContainText("503");
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
@@ -210,7 +210,7 @@ test("Visões da Plataforma permite nova tentativa após falha temporária", asy
 test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", async ({ page }) => {
   await configurarRespostasVisuais(page, { identidadeMudaComSessao: true });
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-  const acionador = page.getByTestId("seletor-transmutacao").getByRole("button", { name: /Visões da Plataforma/ });
+  const acionador = page.getByTestId("visoes-busca");
   await acionador.click();
   await expect(page.getByTestId("clinicas-carregando")).toBeHidden();
   await page.getByRole("button", { name: "Medicina (teste visual)", exact: true }).click();
@@ -222,6 +222,6 @@ test("Visões da Plataforma limpa a referência quando muda a sessão do CEO", a
     window.dispatchEvent(new Event("collab-auth-changed"));
   });
   await expect(
-    page.getByTestId("seletor-transmutacao").getByRole("button", { name: "Abrir Visões da Plataforma", exact: true }),
+    page.getByLabel("Visões da Plataforma", { exact: true }),
   ).toBeVisible();
 });
