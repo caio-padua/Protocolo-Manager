@@ -2244,3 +2244,17 @@ mtime_ms = 1796963020502
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/038478fd-3cef-4825-b667-0319a3edf292/57fda066-5be4-494e-a1b1-2eb0ea55e564"
 storage_version_token = "1796963025870116"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "It-zT3NONqUKoCPTHNFbP"
+uri = "file://generated-artifacts/guia-cargos-categorias.pdf"
+type = "pdf"
+title = "Guia: cargos ligados a categorias e especialidades"
+description = "Analogia do shopping e três simulações. Valores de vaga são simulados."
+logical_id = "9bc3a0aa-e310-40f5-a3f5-2923aec59474"
+content_hash = "sha256:84a4d1c89090e391f84c89c220e16e496616a5a0492f3df282623f222674e05b"
+size = 100651
+mtime_ms = 1796985878797
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/9bc3a0aa-e310-40f5-a3f5-2923aec59474/50b9e252-d072-4b37-a9df-a179b055f68e"
+storage_version_token = "1796985883337904"
+content_type = "application/pdf"
