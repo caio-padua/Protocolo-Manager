@@ -1311,9 +1311,19 @@ router.get("/collaborator/me", requireCollaborator, async (req, res): Promise<vo
     return;
   }
   const { googleIdentity, ...professional } = prof;
+  // Categoria da empresa do colaborador (marca do canto superior esquerdo muda por categoria).
+  // Sem empresa ou sem classificacao: null (a tela mostra a marca padrao PaxMed).
+  const cat = await db.execute(sql`SELECT s.slug AS slug, s.nome AS nome
+    FROM professionals p
+    JOIN empresa_segmentos es ON es.empresa_id = p.empresa_id
+    JOIN segmentos_catalogo s ON s.id = es.segmento_id
+    WHERE p.id = ${claims.professionalId}
+    ORDER BY s.ordem LIMIT 1`);
+  const categoriaEmpresa = (cat.rows[0] as { slug: string; nome: string } | undefined) ?? null;
   res.json({
     professional: {
       ...professional,
+      categoriaEmpresa,
       googleLinked: Boolean(googleIdentity),
     },
   });

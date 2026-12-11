@@ -626,7 +626,7 @@ export function Layout({ children }: LayoutProps) {
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* Barra superior — mobile */}
       <div className="md:hidden flex items-center justify-between p-4 border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
-        <PaxterLogo size="sm" />
+        <PaxterLogo size="sm" categoria={me?.categoriaEmpresa?.slug} />
         {!sidebarOpen && (
           <Button
             variant="ghost"
@@ -666,7 +666,7 @@ export function Layout({ children }: LayoutProps) {
 
         <div className="h-full flex flex-col overflow-y-clip">
           <div className="md:hidden flex items-center justify-between p-4 border-b border-sidebar-border">
-            <PaxterLogo size="sm" />
+            <PaxterLogo size="sm" categoria={me?.categoriaEmpresa?.slug} />
             <Button
               variant="ghost"
               size="icon"
@@ -684,7 +684,7 @@ export function Layout({ children }: LayoutProps) {
               collapsed ? "py-5 px-2" : "py-6 px-4"
             }`}
           >
-            <PaxterLogo collapsed={collapsed} />
+            <PaxterLogo collapsed={collapsed} categoria={me?.categoriaEmpresa?.slug} />
           </div>
 
           {/* Seletor de menus: fixo sob o logo, fora da rolagem do menu */}

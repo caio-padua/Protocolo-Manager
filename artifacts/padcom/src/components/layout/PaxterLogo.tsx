@@ -2,6 +2,7 @@ import { PAXTER_SITE_URL } from "@/lib/brand";
 import { PaxterSymbolGlass } from "./paxter-fx/PaxterSymbolGlass";
 import { PaxterLockup } from "./paxter-fx/PaxterLockup";
 import { PaxterHeadlineArt } from "./paxter-fx/PaxterHeadlineArt";
+import { nomeMarcaTextual } from "@/lib/marca-categoria";
 
 interface PaxterLogoProps {
   className?: string;
@@ -11,6 +12,41 @@ interface PaxterLogoProps {
   collapsed?: boolean;
   /** Logo vira link para o site institucional. */
   href?: string;
+  /** Categoria da empresa logada (slug). Define o nome da marca; sem ela, PaxMed. */
+  categoria?: string | null;
+}
+
+/** Nome da marca em texto dourado 3D (provisorio ate existir a arte oficial da categoria). */
+function MarcaTexto({ nome, width, className = "" }: { nome: string; width: number; className?: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={`${nome} — Clinical Intelligence System`}
+      data-marca-categoria={nome}
+      className={`flex flex-col items-center ${className}`}
+      style={{ width }}
+    >
+      <span
+        style={{
+          fontFamily: "'EB Garamond', serif",
+          fontWeight: 800,
+          fontSize: Math.round(width / (nome.length * 0.62)),
+          letterSpacing: "0.14em",
+          lineHeight: 1.1,
+          background: "linear-gradient(180deg,#f3df9e 0%,#c2a05a 52%,#8a6b2c 100%)",
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+          color: "transparent",
+          filter: "drop-shadow(0 1px 1px rgba(0,0,0,.55))",
+        }}
+      >
+        {nome}
+      </span>
+      <span style={{ fontFamily: "Inter, sans-serif", fontSize: 9, letterSpacing: "0.22em", color: "#c2a05a", marginTop: 4, textTransform: "uppercase" }}>
+        Clinical Intelligence System
+      </span>
+    </div>
+  );
 }
 
 // Logo PAXTER — conjunto da marca (simbolo de vidro + nome + frase) com a luz viva,
@@ -22,8 +58,10 @@ export function PaxterLogo({
   size = "md",
   collapsed = false,
   href,
+  categoria,
 }: PaxterLogoProps) {
   let inner: React.ReactNode;
+  const marcaTexto = nomeMarcaTextual(categoria);
 
   if (size === "md") {
     // Topo da sidebar: um único conjunto. Recolhido: só o símbolo. Ao expandir, a palavra só aparece
@@ -45,13 +83,18 @@ export function PaxterLogo({
               : "opacity 260ms ease-out 300ms, max-height 300ms ease-in-out, margin-top 300ms ease-in-out",
           }}
         >
-          <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />
+          {marcaTexto ? <MarcaTexto nome={marcaTexto} width={WORD_W} /> : <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />}
         </div>
       </div>
     );
   } else if (size === "sm") {
     // Barra superior mobile: conjunto completo (simbolo + nome + frase), compacto.
-    inner = (
+    inner = marcaTexto ? (
+      <div className={`flex items-center gap-3 ${className}`}>
+        <PaxterSymbolGlass size={40} tone="dark" />
+        <MarcaTexto nome={marcaTexto} width={150} />
+      </div>
+    ) : (
       <PaxterLockup
         orientation="horizontal"
         symbolPx={40}

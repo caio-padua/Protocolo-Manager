@@ -24,6 +24,8 @@ export interface Me {
   cpf: string | null;
   photoUrl: string | null;
   googleLinked: boolean;
+  /** Categoria da empresa do colaborador (define a marca no canto superior esquerdo). */
+  categoriaEmpresa?: { slug: string; nome: string } | null;
 }
 
 export interface Permissoes {
