@@ -134,7 +134,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
       )}
       {!carregando && !erro && (
         <div className="px-1.5">
-          <VitrineVisoes clinicas={clinicas} busca={busca} clinicaFocoId={clinicaFocoId} onClinica={setClinicaFocoId} />
+          <VitrineVisoes clinicas={clinicas} busca={busca} clinicaFocoId={clinicaFocoId} onClinica={setClinicaFocoId} onConfirmar={() => setAberto(false)} />
           <div className="mt-1 border-t border-sidebar-primary/20 px-1.5 pb-1 pt-2">
             <p className="px-1 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/45">Perfil visual</p>
             {perfisVisiveis.map((perfil) => (

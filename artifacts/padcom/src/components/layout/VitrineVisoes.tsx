@@ -7,6 +7,7 @@ type Props = {
   busca: string;
   clinicaFocoId: number | null;
   onClinica: (id: number | null) => void;
+  onConfirmar?: () => void;
 };
 
 type NoEspecialidade = { chave: string; nome: string; clinicas: ClinicaVisao[] };
@@ -73,7 +74,7 @@ function Ramo(p: { chave: string; nome: string; aberto: boolean; onAlternar: (ch
   );
 }
 
-function Folha({ clinica, ativo, onClinica }: { clinica: ClinicaVisao; ativo: boolean; onClinica: (id: number | null) => void }) {
+function Folha({ clinica, ativo, onClinica, onConfirmar }: { clinica: ClinicaVisao; ativo: boolean; onClinica: (id: number | null) => void; onConfirmar?: () => void }) {
   return (
     <button
       type="button"
@@ -81,6 +82,10 @@ function Folha({ clinica, ativo, onClinica }: { clinica: ClinicaVisao; ativo: bo
       aria-selected={ativo}
       aria-pressed={ativo}
       onClick={() => onClinica(ativo ? null : clinica.id)}
+      onDoubleClick={() => { onClinica(clinica.id); onConfirmar?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { e.preventDefault(); onClinica(clinica.id); onConfirmar?.(); }
+      }}
       data-testid={`clinica-foco-${clinica.id}`}
       title={clinica.ativa ? clinica.nome : `${clinica.nome} — inativa (${clinica.status}), consulta somente`}
       className={`${foco} flex min-h-10 sm:min-h-8 w-full items-center gap-2 rounded-sm px-2 py-0.5 text-left text-[12.5px] hover:bg-white/5 ${
@@ -94,7 +99,7 @@ function Folha({ clinica, ativo, onClinica }: { clinica: ClinicaVisao; ativo: bo
 }
 
 /** Seletor em árvore (estilo extrator de zip): + abre o ramo, − fecha, a busca abre sozinha o que combina. */
-export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica }: Props) {
+export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica, onConfirmar }: Props) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({ raiz: true });
   const buscando = busca.trim() !== "";
 
@@ -139,12 +144,12 @@ export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica }: Pro
                 onAlternar={alternar}
               >
                 {esp.clinicas.map((c) => (
-                  <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
+                  <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
                 ))}
               </Ramo>
             ))}
             {categoria.diretas.map((c) => (
-              <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} />
+              <Folha key={c.id} clinica={c} ativo={clinicaFocoId === c.id} onClinica={onClinica} onConfirmar={onConfirmar} />
             ))}
           </Ramo>
         ))}
