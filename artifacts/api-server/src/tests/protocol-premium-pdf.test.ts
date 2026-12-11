@@ -11,9 +11,12 @@
  *   - Card label compõe o PDF sem erro
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { PNG } from "pngjs";
 
 // Foto do profissional que atende: fixture local, sem banco nem armazenamento.
 const fotoMock = vi.hoisted(() => ({ foto: null as null | { bytes: Buffer; formato: "jpg" | "png" } }));
@@ -616,5 +619,351 @@ describe("Carta de Tratamento Premium — sem foto do profissional", () => {
     const pdfDoc = await PDFDocument.create();
     await buildCartaTratamentoLayout(pdfDoc, dto);
     expect(imageCalls.some(({ x, height }) => (x ?? 0) > PAGE_W / 2 && (height ?? 0) >= 200)).toBe(false);
+  });
+});
+
+// ─── Regressão visual da página-resumo de substâncias (12 cards extremos) ───────
+// Renderiza a página 2 via pdftoppm sem tocar na rota que envia e-mail ou grava
+// no Drive, compara contra a imagem de referência aprovada por zona (cabeçalho,
+// cards e rodapé) e verifica que margens e corredores entre cards permanecem limpos.
+
+const PAGE_H = 841.89;
+const SUMMARY_BASELINE_PATH = path.resolve(
+  import.meta.dirname,
+  "fixtures/protocol-summary-12cards-baseline.png",
+);
+const SUMMARY_RENDER_DPI = 150;
+const PIXEL_CHANNEL_TOLERANCE = 16;
+const MAX_TOTAL_DIFF_RATIO = 0.0015; // 0,15% da página inteira
+const MAX_ZONE_DIFF_RATIO = 0.002;   // 0,20% em cada zona (cabeçalho, cards, rodapé)
+
+const SUMMARY_COLORS = [
+  "blue", "teal", "green", "yellow", "purple", "orange",
+  "red", "pink", "indigo", "cyan", "amber", "emerald",
+];
+
+function makeExtremeSummaryProtocolData(): LayoutData {
+  const extremeSubstances = [
+    {
+      name: "W".repeat(90),
+      dose: "500 mg + 400 mg + 300 mg + 250 mg + 200 mg + 150 mg + 100 mg + 50 mg + 25 mg + 10 mg",
+      description: "W".repeat(120),
+    },
+    {
+      name: "COMPLEXO ANTIOXIDANTE MITOCONDRIAL COM GLUTATIONA REDUZIDA E ACIDO ALFA-LIPOICO",
+      dose: "1200 mg + 600 mg + 300 mg + 150 mg + 75 mg + 50 mg",
+      description: "Suporte metabolico avancado com acao antioxidante sistemica, protecao hepatica e recuperacao celular continua durante todo o protocolo clinico.",
+    },
+    {
+      name: "METILCOBALAMINA-HIDROXOCOBALAMINA-COMPOSTA-AVANCADA-TERAPEUTICA-LONGEVIDADE-2026",
+      dose: "5000 mcg + 2500 mcg + 1000 mcg + 500 mcg + 250 mcg + 100 mcg",
+      description: "Cofator-neurologico-essencial-para-sintese-de-mielina-e-metabolismo-energetico-sem-quebra-de-espacos-para-testar-limite-extremo.",
+    },
+    {
+      name: "Ácido Ascórbico (Vitamina C) — Suporte Imunológico e Síntese de Colágeno",
+      dose: "10 g + 5 g + 2,5 g + 1 g + 500 mg",
+      description: "Antioxidante hidrossolúvel de referência clínica para proteção endotelial, recuperação tecidual e modulação inflamatória sistêmica.",
+    },
+    {
+      name: "COENZIMA Q10 UBIQUINOL MITOCONDRIAL DE ALTA BIODISPONIBILIDADE CELULAR",
+      dose: "300 mg + 200 mg + 100 mg + 50 mg",
+      description: "Atua diretamente na cadeia transportadora de elétrons otimizando a produção de ATP em tecidos de alta demanda energética.",
+    },
+    {
+      name: "L-CARNITINA + TAURINA + MAGNÉSIO QUELATO + PIRIDOXAL-5-FOSFATO COMPLETO",
+      dose: "2000 mg + 1000 mg + 500 mg + 200 mg + 50 mg",
+      description: "Sinergia metabólica voltada para oxidação lipídica, desempenho neuromuscular, equilíbrio eletrolítico e recuperação pós-esforço.",
+    },
+    {
+      name: "NICOTINAMIDA ADENINA DINUCLEOTÍDEO (NAD+) PROTOCOLO DE LONGEVIDADE CELULAR",
+      dose: "500 mg + 250 mg + 125 mg + 100 mg",
+      description: "Coenzima central no reparo de DNA, ativação de sirtuínas e manutenção da eficiência mitocondrial ao longo do envelhecimento.",
+    },
+    {
+      name: "ZINCO QUELATO + SELÊNIO METIONINA + COBRE + MANGANÊS OLIGOELEMENTOS",
+      dose: "30 mg + 200 mcg + 2 mg + 5 mg + 10 mg",
+      description: "Conjunto de oligoelementos essenciais para enzimas antioxidantes endógenas, imunidade celular e equilíbrio tireoidiano.",
+    },
+    {
+      name: "COMPLEXO B ATIVO METILADO (B1, B2, B3, B5, B6, B9 E B12) FORMULAÇÃO COMPLETA",
+      dose: "100 mg + 50 mg + 100 mg + 200 mg + 50 mg + 1000 mcg + 2500 mcg",
+      description: "Vitaminas do complexo B em formas biologicamente ativas para ciclos de metilação, energia neural e redução de homocisteína.",
+    },
+    {
+      name: "ÁCIDO ALFA-LIPÓICO R-ISÔMERO + N-ACETILCISTEÍNA PROTETOR HEPÁTICO E NEURAL",
+      dose: "600 mg + 600 mg + 300 mg + 150 mg",
+      description: "Regeneração de antioxidantes endógenos, suporte à sensibilidade insulínica e proteção de nervos periféricos.",
+    },
+    {
+      name: "L-TEANINA + INOSITOL + GLICINA + L-TRIPTOFANO EQUILÍBRIO NEUROVEGETATIVO",
+      dose: "400 mg + 1000 mg + 1000 mg + 500 mg",
+      description: "Apoio clínico para qualidade do sono profundo, modulação da resposta ao estresse e clareza cognitiva diurna.",
+    },
+    {
+      name: "SUBSTÂNCIA 12 — TESTE DE RODAPÉ E MARGEM INFERIOR COM NOME EXTRA LONGO FINAL",
+      dose: "999 mg + 888 mg + 777 mg + 666 mg + 555 mg",
+      description: "Último card da sexta linha para comprovar que nenhuma borda, texto ou linha encosta no rodapé ou ultrapassa a margem direita.",
+    },
+  ].map((item, i) => makeSub({
+    ...item,
+    color: SUMMARY_COLORS[i % SUMMARY_COLORS.length],
+  }));
+
+  return {
+    ...baseData(extremeSubstances, []),
+    protocolId: 524,
+    protocolTitle: "Protocolo Visual 12 Cards",
+    clientName: "Paciente Referencia Visual",
+    clientCpf: "000.000.000-00",
+    clientEmail: "referencia@example.com",
+    professionalName: "Dr. Teste Visual",
+    professionalCrm: "CRM/SP 000001",
+    unit: "Instituto Padua",
+    sessions: [],
+    payments: [],
+  } as LayoutData;
+}
+
+function renderPdfPageToPng(
+  pdfBytes: Uint8Array,
+  pageNum: number,
+  dpi = SUMMARY_RENDER_DPI,
+): { png: PNG; pngBuffer: Buffer } {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "protocol-summary-visual-"));
+  try {
+    const pdfPath = path.join(dir, "protocolo.pdf");
+    fs.writeFileSync(pdfPath, pdfBytes);
+    const pngBuffer = execFileSync(
+      "pdftoppm",
+      ["-f", String(pageNum), "-l", String(pageNum), "-r", String(dpi), "-png", pdfPath],
+      { maxBuffer: 20_000_000 },
+    );
+    return { png: PNG.sync.read(pngBuffer), pngBuffer };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+type ZoneDiff = { diffPixels: number; totalPixels: number; diffRatio: number };
+type SummaryVisualComparison = {
+  totalDiffRatio: number;
+  zones: {
+    cabecalho: ZoneDiff;
+    cards: ZoneDiff;
+    rodape: ZoneDiff;
+  };
+};
+
+function compareSummaryPageToBaseline(actual: PNG, baseline: PNG): SummaryVisualComparison {
+  if (actual.width !== baseline.width || actual.height !== baseline.height) {
+    throw new Error(
+      `Dimensão da página-resumo mudou: esperado ${baseline.width}x${baseline.height}, obtido ${actual.width}x${actual.height}`,
+    );
+  }
+
+  const { width, height } = actual;
+  const ptFromTopToPx = (ptFromTop: number) =>
+    Math.max(0, Math.min(height, Math.round((ptFromTop / PAGE_H) * height)));
+
+  const headerEndY = ptFromTopToPx(108);
+  const cardsEndY = ptFromTopToPx(790);
+
+  const measureBand = (yStart: number, yEnd: number): ZoneDiff => {
+    let diffPixels = 0;
+    const totalPixels = Math.max(1, (yEnd - yStart) * width);
+    for (let y = yStart; y < yEnd; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        const delta = Math.max(
+          Math.abs(actual.data[idx] - baseline.data[idx]),
+          Math.abs(actual.data[idx + 1] - baseline.data[idx + 1]),
+          Math.abs(actual.data[idx + 2] - baseline.data[idx + 2]),
+        );
+        if (delta > PIXEL_CHANNEL_TOLERANCE) diffPixels++;
+      }
+    }
+    return { diffPixels, totalPixels, diffRatio: diffPixels / totalPixels };
+  };
+
+  const cabecalho = measureBand(0, headerEndY);
+  const cards = measureBand(headerEndY, cardsEndY);
+  const rodape = measureBand(cardsEndY, height);
+  const totalDiffPixels = cabecalho.diffPixels + cards.diffPixels + rodape.diffPixels;
+
+  return {
+    totalDiffRatio: totalDiffPixels / (width * height),
+    zones: { cabecalho, cards, rodape },
+  };
+}
+
+function isIvoryBackground(r: number, g: number, b: number): boolean {
+  // IVORY_P = rgb(250, 248, 243)
+  return Math.abs(r - 250) <= 12 && Math.abs(g - 248) <= 12 && Math.abs(b - 243) <= 12;
+}
+
+function findSummaryCorridorViolations(png: PNG): Record<string, number> {
+  const { width, height, data } = png;
+  const xPtToPx = (xPt: number) => Math.max(0, Math.min(width, Math.round((xPt / PAGE_W) * width)));
+  const yPdfToPx = (yPdf: number) =>
+    Math.max(0, Math.min(height, Math.round(((PAGE_H - yPdf) / PAGE_H) * height)));
+
+  // Corredores em coordenadas PDF (origem no canto inferior esquerdo):
+  // cards ocupam x=[50..291.64] e [303.64..545.28], y=[55.89..729.89]
+  const corridors: Array<{ name: string; x1: number; x2: number; yPdfBottom: number; yPdfTop: number }> = [
+    { name: "margem-esquerda", x1: 0, x2: 46, yPdfBottom: 56, yPdfTop: 730 },
+    { name: "margem-direita", x1: 549, x2: PAGE_W, yPdfBottom: 56, yPdfTop: 730 },
+    { name: "calha-central", x1: 294, x2: 301, yPdfBottom: 56, yPdfTop: 730 },
+    { name: "respiro-cabecalho-cards", x1: 50, x2: 545, yPdfBottom: 733, yPdfTop: 749 },
+    { name: "respiro-cards-rodape", x1: 50, x2: 545, yPdfBottom: 41, yPdfTop: 53 },
+    { name: "margem-inferior", x1: 0, x2: PAGE_W, yPdfBottom: 0, yPdfTop: 14 },
+  ];
+
+  // Corredores horizontais entre as 6 linhas de cards (gapY = 10pt)
+  const cardsTopY = PAGE_H - 112;
+  const cardH = 104;
+  const gapY = 10;
+  for (let row = 0; row < 5; row++) {
+    const gapTop = cardsTopY - (row + 1) * cardH - row * gapY;
+    corridors.push({
+      name: `entre-linhas-${row + 1}-${row + 2}`,
+      x1: 50,
+      x2: 545,
+      yPdfBottom: gapTop - gapY + 3,
+      yPdfTop: gapTop - 3,
+    });
+  }
+
+  const violations: Record<string, number> = {};
+  for (const c of corridors) {
+    const pxX1 = xPtToPx(c.x1);
+    const pxX2 = xPtToPx(c.x2);
+    const pxYTop = yPdfToPx(c.yPdfTop);
+    const pxYBottom = yPdfToPx(c.yPdfBottom);
+    let nonBg = 0;
+    for (let y = pxYTop; y < pxYBottom; y++) {
+      for (let x = pxX1; x < pxX2; x++) {
+        const idx = (y * width + x) * 4;
+        if (!isIvoryBackground(data[idx], data[idx + 1], data[idx + 2])) {
+          nonBg++;
+        }
+      }
+    }
+    if (nonBg > 0) violations[c.name] = nonBg;
+  }
+  return violations;
+}
+
+async function renderExtremeSummaryPage(): Promise<{ png: PNG; pngBuffer: Buffer; pageCount: number }> {
+  fotoMock.foto = null;
+  cardImgMock.byUrl.clear();
+  const pdfDoc = await PDFDocument.create();
+  // Layout puro (certData = null): não envia e-mail, não grava no Drive, não toca no banco.
+  await buildProtocolDocumentLayout(pdfDoc, makeExtremeSummaryProtocolData(), null);
+  const pdfBytes = await pdfDoc.save();
+  // Página 1 = Capa, Página 2 = Resumo visual com os 12 cards.
+  const { png, pngBuffer } = renderPdfPageToPng(pdfBytes, 2);
+  return { png, pngBuffer, pageCount: pdfDoc.getPageCount() };
+}
+
+describe("regressão visual da página-resumo (12 cards com textos extremos)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fotoMock.foto = null;
+    cardImgMock.byUrl.clear();
+  });
+
+  it("gera PDF seguro com 12 cards extremos, mantém margens/corredores limpos e bate com a referência visual", async () => {
+    const { png, pngBuffer } = await renderExtremeSummaryPage();
+
+    // Garante que nenhum card, texto ou borda invadiu margens, calha central ou respiro do rodapé.
+    const violations = findSummaryCorridorViolations(png);
+    expect(
+      violations,
+      `Vazamento ou sobreposição detectada na página-resumo: ${JSON.stringify(violations)}`,
+    ).toEqual({});
+
+    if (process.env.UPDATE_VISUAL_BASELINES === "1") {
+      fs.mkdirSync(path.dirname(SUMMARY_BASELINE_PATH), { recursive: true });
+      fs.writeFileSync(SUMMARY_BASELINE_PATH, pngBuffer);
+    }
+
+    expect(
+      fs.existsSync(SUMMARY_BASELINE_PATH),
+      `Referência visual ausente em ${SUMMARY_BASELINE_PATH}`,
+    ).toBe(true);
+
+    const baseline = PNG.sync.read(fs.readFileSync(SUMMARY_BASELINE_PATH));
+    const comparison = compareSummaryPageToBaseline(png, baseline);
+
+    expect(
+      comparison.totalDiffRatio,
+      `Diferença visual total (${(comparison.totalDiffRatio * 100).toFixed(3)}%) excedeu tolerância de ${(MAX_TOTAL_DIFF_RATIO * 100).toFixed(2)}%`,
+    ).toBeLessThanOrEqual(MAX_TOTAL_DIFF_RATIO);
+    expect(
+      comparison.zones.cabecalho.diffRatio,
+      `Cabeçalho mudou ${(comparison.zones.cabecalho.diffRatio * 100).toFixed(3)}% (limite ${(MAX_ZONE_DIFF_RATIO * 100).toFixed(2)}%)`,
+    ).toBeLessThanOrEqual(MAX_ZONE_DIFF_RATIO);
+    expect(
+      comparison.zones.cards.diffRatio,
+      `Grade de cards mudou ${(comparison.zones.cards.diffRatio * 100).toFixed(3)}% (limite ${(MAX_ZONE_DIFF_RATIO * 100).toFixed(2)}%)`,
+    ).toBeLessThanOrEqual(MAX_ZONE_DIFF_RATIO);
+    expect(
+      comparison.zones.rodape.diffRatio,
+      `Rodapé mudou ${(comparison.zones.rodape.diffRatio * 100).toFixed(3)}% (limite ${(MAX_ZONE_DIFF_RATIO * 100).toFixed(2)}%)`,
+    ).toBeLessThanOrEqual(MAX_ZONE_DIFF_RATIO);
+  });
+
+  it("falha a validação quando os cards deslocam em direção ao rodapé além da tolerância", async () => {
+    const originalDrawRectangle = PDFPage.prototype.drawRectangle;
+    vi.spyOn(PDFPage.prototype, "drawRectangle").mockImplementation(function (this: PDFPage, opts: any) {
+      // Simula regressão de geometria nos cards da página-resumo (height === 104):
+      // desloca os cards 18pt para baixo, invadindo o corredor entre cards e rodapé.
+      if (opts && opts.height === 104 && typeof opts.y === "number") {
+        return originalDrawRectangle.call(this, { ...opts, y: opts.y - 18 });
+      }
+      return originalDrawRectangle.call(this, opts);
+    });
+
+    const { png } = await renderExtremeSummaryPage();
+    const baseline = PNG.sync.read(fs.readFileSync(SUMMARY_BASELINE_PATH));
+    const comparison = compareSummaryPageToBaseline(png, baseline);
+    const violations = findSummaryCorridorViolations(png);
+
+    expect(comparison.zones.cards.diffRatio).toBeGreaterThan(MAX_ZONE_DIFF_RATIO);
+    expect(violations["respiro-cards-rodape"]).toBeGreaterThan(0);
+  });
+
+  it("falha a validação quando o cabeçalho muda além da tolerância aprovada", async () => {
+    const originalDrawRectangle = PDFPage.prototype.drawRectangle;
+    vi.spyOn(PDFPage.prototype, "drawRectangle").mockImplementation(function (this: PDFPage, opts: any) {
+      // Simula regressão no cabeçalho da página-resumo (faixa navy height === 86)
+      if (opts && opts.height === 86 && opts.x === 0) {
+        return originalDrawRectangle.call(this, { ...opts, height: 64, y: PAGE_H - 64 });
+      }
+      return originalDrawRectangle.call(this, opts);
+    });
+
+    const { png } = await renderExtremeSummaryPage();
+    const baseline = PNG.sync.read(fs.readFileSync(SUMMARY_BASELINE_PATH));
+    const comparison = compareSummaryPageToBaseline(png, baseline);
+
+    expect(comparison.zones.cabecalho.diffRatio).toBeGreaterThan(MAX_ZONE_DIFF_RATIO);
+  });
+
+  it("falha a validação quando o rodapé muda além da tolerância aprovada", async () => {
+    const originalDrawText = PDFPage.prototype.drawText;
+    vi.spyOn(PDFPage.prototype, "drawText").mockImplementation(function (this: PDFPage, text: string, opts: any) {
+      // Simula regressão no rodapé da página-resumo (desloca o texto do rodapé 14pt para cima)
+      if (typeof text === "string" && text.includes("Pagina 2 de ") && opts?.y === 22) {
+        return originalDrawText.call(this, text, { ...opts, y: 36 });
+      }
+      return originalDrawText.call(this, text, opts);
+    });
+
+    const { png } = await renderExtremeSummaryPage();
+    const baseline = PNG.sync.read(fs.readFileSync(SUMMARY_BASELINE_PATH));
+    const comparison = compareSummaryPageToBaseline(png, baseline);
+
+    expect(comparison.zones.rodape.diffRatio).toBeGreaterThan(MAX_ZONE_DIFF_RATIO);
   });
 });
