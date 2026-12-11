@@ -2216,3 +2216,17 @@ mtime_ms = 1796918777123
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/6159c58d-8130-46d8-a196-65f8d5bd7fc6/2b6438e9-5e38-4290-aa7a-a2e454468083"
 storage_version_token = "1796918840880030"
 content_type = "image/png"
+
+[[outputs]]
+id = "fjBR_5W6xRdrV5b9ywcxn"
+uri = "file://generated-artifacts/blueprint-cargos-colaboradores.pdf"
+type = "pdf"
+title = "Blueprint: cargos e colaboradores da clínica"
+description = "Organograma das duas telas (catálogo de cargos e cadastro da empresa) e como se comunicam."
+logical_id = "590793f8-e654-40a3-9db1-636cb40fbc55"
+content_hash = "sha256:fd5509b1c79e81b316eabdb54bcff46e7fa79c2eb43ed9fa4c55c5b0d6548c41"
+size = 80645
+mtime_ms = 1796962430051
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/590793f8-e654-40a3-9db1-636cb40fbc55/0f3ad112-0b42-4a67-8e9a-6315c4cbbc2c"
+storage_version_token = "1796962434228360"
+content_type = "application/pdf"
