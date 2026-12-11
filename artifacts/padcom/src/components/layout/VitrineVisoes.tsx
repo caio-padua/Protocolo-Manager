@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ClinicaVisao } from "@/lib/visoes-plataforma";
 import { filtrarClinicasDaVisao } from "@/lib/visoes-plataforma";
 
@@ -101,21 +101,39 @@ function Folha({ clinica, ativo, cursor, onClinica, onConfirmar }: { clinica: Cl
 /** Seletor em árvore (estilo extrator de zip): + abre o ramo, − fecha, a busca abre sozinha o que combina. */
 export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica, onConfirmar }: Props) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({ raiz: true });
+  const raizRef = useRef<HTMLDivElement>(null);
   const buscando = busca.trim() !== "";
 
-  const visiveis = useMemo(
-    () => (buscando ? filtrarClinicasDaVisao(clinicas, busca, null, null) : clinicas),
+  // A árvore mostra SEMPRE todas as clínicas; a busca só abre o caminho até a primeira clínica achada.
+  const arvore = useMemo(() => montarArvore(clinicas), [clinicas]);
+  const destaqueId = useMemo(
+    () => (buscando ? (filtrarClinicasDaVisao(clinicas, busca, null, null)[0]?.id ?? null) : null),
     [clinicas, busca, buscando],
   );
-  const arvore = useMemo(() => montarArvore(visiveis), [visiveis]);
-  const destaqueId = buscando ? (visiveis[0]?.id ?? null) : null;
+  const caminho = useMemo(() => {
+    const chaves = new Set<string>();
+    if (destaqueId === null) return chaves;
+    chaves.add("raiz");
+    for (const cat of arvore) {
+      if (cat.diretas.some((c) => c.id === destaqueId)) { chaves.add(`cat:${cat.slug}`); break; }
+      const esp = cat.especialidades.find((e) => e.clinicas.some((c) => c.id === destaqueId));
+      if (esp) { chaves.add(`cat:${cat.slug}`); chaves.add(`esp:${esp.chave}`); break; }
+    }
+    return chaves;
+  }, [arvore, destaqueId]);
 
-  const estaAberto = (chave: string) => buscando || !!abertos[chave];
-  const alternar = (chave: string) => setAbertos((atual) => ({ ...atual, [chave]: !atual[chave] }));
+  useEffect(() => { setAbertos({ raiz: true }); }, [busca]);
+  useEffect(() => {
+    if (destaqueId === null) return;
+    raizRef.current?.querySelector(`[data-testid="clinica-foco-${destaqueId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [destaqueId, caminho]);
+
+  const estaAberto = (chave: string) => (chave in abertos ? abertos[chave] : caminho.has(chave));
+  const alternar = (chave: string) => setAbertos((atual) => ({ ...atual, [chave]: !estaAberto(chave) }));
   const todasAtivo = clinicaFocoId === null;
 
   return (
-    <div role="tree" aria-label="Categorias, especialidades e clínicas" data-testid="vitrine-visoes" className="w-full">
+    <div ref={raizRef} role="tree" aria-label="Categorias, especialidades e clínicas" data-testid="vitrine-visoes" className="w-full">
       <Ramo chave="raiz" nome="CEO PAX" aberto={estaAberto("raiz")} onAlternar={alternar}>
         <button
           type="button"
@@ -154,9 +172,12 @@ export function VitrineVisoes({ clinicas, busca, clinicaFocoId, onClinica, onCon
             ))}
           </Ramo>
         ))}
+        {buscando && destaqueId === null && arvore.length > 0 && (
+          <p className="px-2 py-1 text-xs text-[#8fa0c4]">Nenhuma clínica corresponde à busca.</p>
+        )}
         {arvore.length === 0 && (
           <p className="px-2 py-1 text-xs text-[#8fa0c4]">
-            {clinicas.length === 0 ? "Nenhuma clínica disponível para esta conta." : "Nenhuma clínica corresponde à busca."}
+            Nenhuma clínica disponível para esta conta.
           </p>
         )}
       </Ramo>

@@ -234,6 +234,13 @@ test("Visões da Plataforma abre os ramos ao digitar e Enter escolhe a clínica"
   await expect(page.getByTestId("clinica-foco-99001")).toHaveCount(0);
   await campo.fill("aurora");
   await expect(page.getByTestId("clinica-foco-99001").first()).toBeVisible();
+  // A árvore continua completa: a outra clínica segue acessível pela rolagem.
+  await expect(page.getByTestId("clinica-foco-99002")).toBeVisible();
+  await page.getByTestId("clinica-foco-99002").dblclick();
+  await expect(page.getByTestId("visoes-lingueta")).toBeHidden();
+  await expect(page.getByLabel(/Referência visual: TESTE VISUAL — Clínica Boreal/)).toBeVisible();
+  await campo.click();
+  await campo.fill("aurora");
   await campo.press("Enter");
   await expect(page.getByTestId("visoes-lingueta")).toBeHidden();
   await expect(page.getByLabel(/Referência visual: TESTE VISUAL — Clínica Aurora/)).toBeVisible();
