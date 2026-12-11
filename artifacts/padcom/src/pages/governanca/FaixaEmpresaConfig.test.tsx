@@ -57,6 +57,6 @@ describe("FaixaEmpresaConfig (semântico)", () => {
   it("visão do CEO: edita vagas e preços", () => {
     const html = render(payload({ visao: "ceo", papeisVisiveis: ["medico", "enfermagem", "recepcao", "administrativo", "financeiro"] }));
     expect(html).toContain("Salvar vagas");
-    expect(html).toContain("Salvar preços simulados");
+    expect(html).toContain("Salvar preços");
   });
 });

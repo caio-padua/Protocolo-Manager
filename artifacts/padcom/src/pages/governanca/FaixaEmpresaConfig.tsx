@@ -145,7 +145,7 @@ export function FaixaEmpresaConfig({ empresaId, empresaNome }: { empresaId: numb
       if (c === null) { setAviso(`Preço de ${p.nome}: use o formato 250,00.`); return; }
       precos[p.id] = c;
     }
-    void enviar("/settings/governanca/precos", { precos }, "Preços simulados salvos.");
+    void enviar("/settings/governanca/precos", { precos }, "Preços salvos.");
   }
 
   return (
@@ -215,7 +215,7 @@ export function FaixaEmpresaConfig({ empresaId, empresaNome }: { empresaId: numb
         <div className="overflow-x-auto">
           <div className="min-w-[560px]">
             <div className="grid" style={{ gridTemplateColumns: "1fr 7rem 7rem 9rem 7rem" }}>
-              {["Cargo", "Vagas", "Em uso", "Preço da vaga (simulado)", "Situação"].map((t) => <div key={t} className="concave-3d px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#647c97]">{t}</div>)}
+              {["Cargo", "Vagas", "Em uso", "Preço mensal da vaga", "Situação"].map((t) => <div key={t} className="concave-3d px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#647c97]">{t}</div>)}
             </div>
             {PAPEIS.filter((p) => ceo || dados.papeisVisiveis.includes(p.id)).map((p) => {
               const l = dados.resumo.linhas.find((x) => x.papelId === p.id);
@@ -241,17 +241,16 @@ export function FaixaEmpresaConfig({ empresaId, empresaNome }: { empresaId: numb
         </div>
         {ceo && (
           <div className="mt-3 flex flex-wrap justify-end gap-3">
-            <button type="button" disabled={ocupado} onClick={salvarPrecos} className="btn-3d-soft min-h-[44px] px-4 text-[12px] font-bold uppercase tracking-wide disabled:opacity-50">Salvar preços simulados</button>
+            <button type="button" disabled={ocupado} onClick={salvarPrecos} className="btn-3d-soft min-h-[44px] px-4 text-[12px] font-bold uppercase tracking-wide disabled:opacity-50">Salvar preços</button>
             <button type="button" disabled={ocupado} onClick={salvarVagas} className="btn-3d min-h-[44px] px-5 text-[12px] font-bold uppercase tracking-wide disabled:opacity-50">Salvar vagas</button>
           </div>
         )}
-        <p className="mt-2 text-[10.5px] text-[#647c97]">As vagas são contadas e exibidas; o cadastro de colaborador ainda não é bloqueado ao passar do limite. Os preços são simulados até o CEO definir os valores reais.</p>
       </section>
 
       {/* Faixa E — resumo */}
       <section className="panel-3d flex flex-wrap items-center justify-between gap-3 px-5 py-4" data-testid="faixa-e-resumo">
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#647c97]">Total mensal das vagas (simulado)</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#647c97]">Total mensal das vagas</div>
           <div className="screen-3d mt-1 inline-block px-4 py-2 text-[22px]" data-testid="total-mensal"><Valor valor={dados.resumo.totalCentavos / 100} peso={800} /></div>
         </div>
         {aviso && <span role="status" className="text-[11px] font-semibold text-[#16294a]">{aviso}</span>}
