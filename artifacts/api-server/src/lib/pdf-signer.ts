@@ -1,6 +1,7 @@
 import { PDFDocument, rgb, StandardFonts, PDFPage, degrees } from "pdf-lib";
 import { carregarFotoProfissional } from "./professional-photo";
 import { carregarImagemCardSubstancia } from "./substance-card-image";
+import { embedSanitizedJpg, stripJpegMetadata } from "./jpeg-metadata";
 import type { PDFFont } from "pdf-lib";
 import forge from "node-forge";
 import fs from "fs";
@@ -1395,65 +1396,13 @@ async function embedBrandPng(pdfDoc: PDFDocument, fileName: string): Promise<Emb
   return null; // todos os candidatos eram ENOENT → arquivo fisicamente ausente
 }
 
-/**
- * Remove EXIF/XMP (APP1), IPTC (APP13) e comentários antes de incorporar JPEGs
- * em documentos entregues a pacientes. Os pixels comprimidos permanecem
- * intactos; somente os segmentos de metadados são descartados.
- */
-export function stripJpegMetadata(input: Uint8Array): Buffer {
-  const source = Buffer.from(input);
-  if (source.length < 4 || source[0] !== 0xff || source[1] !== 0xd8) {
-    throw new Error("Imagem JPEG inválida: marcador SOI ausente.");
-  }
-
-  const chunks: Buffer[] = [source.subarray(0, 2)];
-  let offset = 2;
-
-  while (offset < source.length) {
-    if (source[offset] !== 0xff) {
-      throw new Error("Imagem JPEG inválida: marcador esperado antes dos dados.");
-    }
-
-    const markerStart = offset;
-    while (offset < source.length && source[offset] === 0xff) offset++;
-    if (offset >= source.length) throw new Error("Imagem JPEG inválida: marcador incompleto.");
-
-    const marker = source[offset++];
-    if (marker === 0xda) {
-      chunks.push(source.subarray(markerStart));
-      return Buffer.concat(chunks);
-    }
-    if (marker === 0xd9) {
-      chunks.push(source.subarray(markerStart, offset));
-      return Buffer.concat(chunks);
-    }
-
-    const standalone = marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7);
-    if (standalone) {
-      chunks.push(source.subarray(markerStart, offset));
-      continue;
-    }
-
-    if (offset + 2 > source.length) throw new Error("Imagem JPEG inválida: tamanho de segmento ausente.");
-    const segmentLength = source.readUInt16BE(offset);
-    if (segmentLength < 2 || offset + segmentLength > source.length) {
-      throw new Error("Imagem JPEG inválida: tamanho de segmento fora do arquivo.");
-    }
-
-    const segmentEnd = offset + segmentLength;
-    const isPrivateMetadata = marker === 0xe1 || marker === 0xed || marker === 0xfe;
-    if (!isPrivateMetadata) chunks.push(source.subarray(markerStart, segmentEnd));
-    offset = segmentEnd;
-  }
-
-  throw new Error("Imagem JPEG inválida: marcador SOS ausente.");
-}
+export { stripJpegMetadata };
 
 async function embedJpegAsset(pdfDoc: PDFDocument, fileName: string): Promise<EmbeddedPng | null> {
   for (const p of assetCandidates(fileName)) {
     try {
       const buf = await fs.promises.readFile(p);
-      return await pdfDoc.embedJpg(stripJpegMetadata(buf));
+      return await embedSanitizedJpg(pdfDoc, buf);
     } catch (e: unknown) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
@@ -1465,7 +1414,7 @@ export async function embedFotoProfissional(pdfDoc: PDFDocument, professionalId:
   const foto = await carregarFotoProfissional(professionalId);
   if (!foto) return null;
   try {
-    return foto.formato === "jpg" ? await pdfDoc.embedJpg(stripJpegMetadata(foto.bytes)) : await pdfDoc.embedPng(foto.bytes);
+    return foto.formato === "jpg" ? await embedSanitizedJpg(pdfDoc, foto.bytes) : await pdfDoc.embedPng(foto.bytes);
   } catch {
     return null;
   }
@@ -1486,7 +1435,7 @@ async function embedSubstanceCardImages(
     if (!img) return;
     try {
       const pdfImg = img.formato === "jpg"
-        ? await pdfDoc.embedJpg(stripJpegMetadata(img.bytes))
+        ? await embedSanitizedJpg(pdfDoc, img.bytes)
         : await pdfDoc.embedPng(img.bytes);
       embedded.set(url, pdfImg);
     } catch {

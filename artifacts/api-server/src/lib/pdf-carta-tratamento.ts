@@ -31,7 +31,6 @@ import {
   getCertInfo,
   drawPadconMark,
   drawPremiumCover,
-  stripJpegMetadata,
   embedFotoProfissional,
   PADCON_INNER_SCALE,
 } from "./pdf-signer";

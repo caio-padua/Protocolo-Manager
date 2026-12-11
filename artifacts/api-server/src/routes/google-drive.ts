@@ -353,10 +353,11 @@ router.post("/upload-image-as-pdf", async (req: Request, res: Response) => {
     const pdfDoc = await PDFDocument.create();
 
     // Detectar tipo da imagem pelo conteúdo
+    const { embedSanitizedJpg } = await import("../lib/jpeg-metadata");
     const ext = imagePath.split(".").pop()?.toLowerCase();
     const pdfImg = (ext === "png")
       ? await pdfDoc.embedPng(imgBuf)
-      : await pdfDoc.embedJpg(imgBuf);
+      : await embedSanitizedJpg(pdfDoc, imgBuf);
 
     // Página A4 em pontos (595 x 842)
     const page = pdfDoc.addPage([595, 842]);

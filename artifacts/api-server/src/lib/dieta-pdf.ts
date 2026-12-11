@@ -7,6 +7,7 @@
 
 import { PDFDocument, rgb, StandardFonts, type PDFPage, type PDFFont } from "pdf-lib";
 import { brtNow } from "./brt";
+import { embedSanitizedJpg } from "./jpeg-metadata";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 
 // ─── Paleta PADAXOR ──────────────────────────────────────────────────────────
@@ -368,7 +369,7 @@ async function buildRodapeAssinatura(
       const isPng = !medico.signatureMime || medico.signatureMime === "image/png";
       const embeddedImg = isPng
         ? await pdfDoc.embedPng(imgBytes)
-        : await pdfDoc.embedJpg(imgBytes);
+        : await embedSanitizedJpg(pdfDoc, imgBytes);
 
       const imgMaxW = colW - 16;
       const imgMaxH = 36;

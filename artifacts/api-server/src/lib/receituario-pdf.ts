@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { PDFDocument, StandardFonts, rgb, PDFPage, PDFFont } from "pdf-lib";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { embedSanitizedJpg } from "./jpeg-metadata";
 import { assertPrescriptionSigner, signPrescriptionPdf, type PrescriptionSigner, type PrescriptionIdentity } from "./prescription-signing";
 import { baseUrlFromEnv } from "./messaging/base-url.js";
 import { marcarDemonstracao } from "./documentos/marca-demonstracao";
@@ -71,7 +72,7 @@ async function embedDesignerImage(pdfDoc: PDFDocument, value: unknown) {
   if (raster) {
     return raster.mime === "image/png"
       ? pdfDoc.embedPng(raster.bytes)
-      : pdfDoc.embedJpg(raster.bytes);
+      : embedSanitizedJpg(pdfDoc, raster.bytes);
   }
   if (typeof value !== "string" || !/^data:image\/svg\+xml/i.test(value)) return null;
   const match = value.match(/^data:image\/svg\+xml(?:;charset=[^;,]+)?(;base64)?,([\s\S]+)$/i);

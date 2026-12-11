@@ -18,6 +18,7 @@ import { paxterEmailShell } from "./messaging/render-email.js";
 import { blocoTabelaSubstancias, soMiligramas } from "./messaging/substance-table.js";
 import { ObjectStorageService } from "./objectStorage";
 import { PDFDocument } from "pdf-lib";
+import { embedSanitizedJpg, stripJpegMetadata } from "./jpeg-metadata";
 import { carregarIdentidadeClinica2b } from "./documentos/paxmed-2b-identidade-clinica";
 
 // ── Tipos públicos ────────────────────────────────────────────────────────────
@@ -274,10 +275,12 @@ async function emitirReceituarioPdfHistorico(params: EmitirParams): Promise<Emit
       const file = await new ObjectStorageService().getObjectEntityFile(objectPath);
       const [bytes] = await file.download();
       if (!bytes.length || bytes.length > 2_000_000) throw new Error("Imagem de assinatura vazia ou muito grande.");
-      assinaturaImagem = { bytes, mime: objectPath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg" };
+      const mime = objectPath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+      const sanitizedBytes = mime === "image/jpeg" ? stripJpegMetadata(bytes) : bytes;
+      assinaturaImagem = { bytes: sanitizedBytes, mime };
       const verificarImagem = await PDFDocument.create();
-      if (assinaturaImagem.mime === "image/png") await verificarImagem.embedPng(bytes);
-      else await verificarImagem.embedJpg(bytes);
+      if (assinaturaImagem.mime === "image/png") await verificarImagem.embedPng(sanitizedBytes);
+      else await embedSanitizedJpg(verificarImagem, sanitizedBytes);
     } catch {
       throw new ClinicalIdentityError(422, "A imagem da assinatura cadastrada não pôde ser lida.");
     }

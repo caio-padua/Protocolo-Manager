@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFDocument, PDFImage, PDFPage, PDFFont, rgb } from "pdf-lib";
+import { embedSanitizedJpg } from "../jpeg-metadata";
 import type { TextosEmpresa2b } from "./paxmed-2b-limites";
 
 const LARGURA = 595.276;
@@ -66,7 +67,7 @@ export async function prepararArteGrandFinale(
     throw new Error("A identidade empresarial do receituário está incompleta.");
   }
   const [fundo, simbolo, quadrosEspecial] = await Promise.all([
-    doc.embedJpg(arquivoArte("base-neutra.jpg")),
+    embedSanitizedJpg(doc, arquivoArte("base-neutra.jpg")),
     doc.embedPng(identidade.simboloDourado),
     doc.embedPng(arquivoArte("quadros-especial.png")),
   ]);
