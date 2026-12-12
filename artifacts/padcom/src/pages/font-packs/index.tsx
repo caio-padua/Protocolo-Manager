@@ -1,11 +1,11 @@
 // Font Packs: o CEO digita o texto, escolhe a fonte (PAX geometrica ou cursiva), o acabamento e o fundo,
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
 import { useEffect, useRef, useState } from "react";
-import { FAMILIAS, renderizarFont, type Acabamento, type FontePack, type FundoPack } from "@/lib/font-packs-render";
+import { FAMILIAS, normalizarTexto, renderizarFont, renderizarOriginal, type Acabamento, type FontePack, type FundoPack } from "@/lib/font-packs-render";
 
 const FONTES: Array<[FontePack, string]> = [["pax", "PAX (GEOMÉTRICA)"], ["cursiva", "CURSIVA"]];
 const ACABAMENTOS: Array<[Acabamento, string]> = [
-  ["preto", "PRETO"], ["cor", "COR"], ["aco-suave", "AÇO ESCOVADO 3D SUAVE"],
+  ["original", "ORIGINAL (DOURADO DOS PRINTS)"], ["preto", "PRETO"], ["cor", "COR"], ["aco-suave", "AÇO ESCOVADO 3D SUAVE"],
   ["aco-realce", "AÇO ESCOVADO 3D COM REALCE"], ["aco-polido", "AÇO POLIDO"],
 ];
 const FUNDOS: Array<[FundoPack, string]> = [["branco", "FUNDO BRANCO"], ["preto", "FUNDO PRETO"], ["transparente", "FUNDO TRANSPARENTE"]];
@@ -28,27 +28,35 @@ export default function FontPacks() {
   const q = new URLSearchParams(window.location.search);
   const [texto, setTexto] = useState(q.get("texto") ?? "Odonto");
   const [fonte, setFonte] = useState<FontePack>(q.get("fonte") === "pax" ? "pax" : "cursiva");
-  const [acabamento, setAcabamento] = useState<Acabamento>((q.get("acabamento") as Acabamento) || "aco-realce");
+  const [acabamento, setAcabamento] = useState<Acabamento>((q.get("acabamento") as Acabamento) || "original");
   const [cor, setCor] = useState("#b8860b");
   const [fundo, setFundo] = useState<FundoPack>((q.get("fundo") as FundoPack) || "preto");
   const [pronta, setPronta] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const tela = useRef<HTMLCanvasElement>(null);
   const ultima = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let vivo = true;
     setPronta(false);
-    const f = FAMILIAS[fonte];
-    document.fonts.load(`${f.peso} 100px "${f.css}"`, texto || "A").then(() => document.fonts.ready).then(() => {
+    setErro(null);
+    const mostrar = (img: HTMLCanvasElement) => {
       if (!vivo || !tela.current) return;
-      const img = renderizarFont({ texto: texto.trim(), fonte, acabamento, cor, fundo });
       ultima.current = img;
       const c = tela.current;
       c.width = img.width;
       c.height = img.height;
       c.getContext("2d")!.drawImage(img, 0, 0);
       setPronta(true);
-    });
+    };
+    if (acabamento === "original") {
+      renderizarOriginal({ texto, fonte, fundo }).then(mostrar).catch((e: Error) => { if (vivo) setErro(e.message); });
+    } else {
+      const f = FAMILIAS[fonte];
+      document.fonts.load(`${f.peso} 100px "${f.css}"`, texto || "A").then(() => document.fonts.ready)
+        .then(() => mostrar(renderizarFont({ texto: texto.trim(), fonte, acabamento, cor, fundo })))
+        .catch((e: Error) => { if (vivo) setErro(e.message); });
+    }
     return () => { vivo = false; };
   }, [texto, fonte, acabamento, cor, fundo]);
 
@@ -94,6 +102,10 @@ export default function FontPacks() {
         <canvas ref={tela} data-testid="fp-saida" data-pronta={pronta} style={{ maxWidth: "100%", height: "auto" }} />
       </div>
       <button type="button" onClick={baixar} data-testid="fp-baixar" className="btn-3d px-5 py-3 rounded-[6px] font-bold">BAIXAR IMAGEM (PNG)</button>
+      {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
+      {acabamento === "original" && normalizarTexto(texto, fonte).replace(/ /g, "").length !== [...normalizarTexto(texto, fonte).replace(/ /g, "")].filter((ch) => /[A-Za-z0-9]/.test(ch)).length && (
+        <p className="text-sm font-bold">Neste pacote só existem letras e números. Os outros símbolos foram ignorados.</p>
+      )}
       {acabamento === "preto" && fundo === "preto" && (
         <p className="text-sm font-bold">Letra preta sobre fundo preto não aparece. Troque o fundo ou o acabamento.</p>
       )}

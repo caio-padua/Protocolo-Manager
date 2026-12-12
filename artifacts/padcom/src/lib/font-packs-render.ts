@@ -2,7 +2,7 @@
 // com um dos acabamentos e um fundo. Tudo em canvas: o PNG exportado tem bordas suaves (anti-serrilhado)
 // e, no fundo transparente, canal alfa real.
 export type FontePack = "pax" | "cursiva";
-export type Acabamento = "preto" | "cor" | "aco-suave" | "aco-realce" | "aco-polido";
+export type Acabamento = "original" | "preto" | "cor" | "aco-suave" | "aco-realce" | "aco-polido";
 export type FundoPack = "branco" | "preto" | "transparente";
 
 export interface OpcoesRender {
@@ -122,4 +122,69 @@ export function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
   }
   sc.drawImage(letra, 0, 0);
   return saida;
+}
+
+// ---------- Padrao "original": letras extraidas dos dois prints do CEO (PNG com transparencia) ----------
+interface GlifoMeta { file: string; w: number; h: number; dy: number }
+interface PacoMeta { pad: number; glifos: Record<string, GlifoMeta> }
+const cachePaco = new Map<FontePack, Promise<{ meta: PacoMeta; imgs: Map<string, HTMLImageElement> }>>();
+
+function carregarPaco(fonte: FontePack) {
+  let p = cachePaco.get(fonte);
+  if (!p) {
+    const base = `${import.meta.env.BASE_URL}font-packs/${fonte}/`;
+    p = fetch(`${base}meta.json`).then(async (r) => {
+      if (!r.ok) throw new Error(`Font Packs: falha ao ler ${fonte}/meta.json (${r.status})`);
+      const meta = (await r.json()) as PacoMeta;
+      const imgs = new Map<string, HTMLImageElement>();
+      await Promise.all(Object.entries(meta.glifos).map(([ch, g]) => new Promise<void>((ok, err) => {
+        const im = new Image();
+        im.onload = () => { imgs.set(ch, im); ok(); };
+        im.onerror = () => err(new Error(`Font Packs: falha ao ler a letra ${ch}`));
+        im.src = base + g.file;
+      })));
+      return { meta, imgs };
+    });
+    p.catch(() => cachePaco.delete(fonte));
+    cachePaco.set(fonte, p);
+  }
+  return p;
+}
+
+/** Letras que existem no pacote (o pacote PAX so tem maiusculas). */
+export function normalizarTexto(texto: string, fonte: FontePack): string {
+  const t = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return fonte === "pax" ? t.toUpperCase() : t;
+}
+
+export async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: FundoPack }): Promise<HTMLCanvasElement> {
+  const { meta, imgs } = await carregarPaco(o.fonte);
+  const escala = o.fonte === "pax" ? 1.4 : 3;
+  const gap = (o.fonte === "pax" ? 14 : -4) * escala;
+  const espaco = (o.fonte === "pax" ? 70 : 22) * escala;
+  const pad = meta.pad;
+  const itens: Array<{ im: HTMLImageElement; g: GlifoMeta; x: number }> = [];
+  let x = 0;
+  for (const ch of normalizarTexto(o.texto, o.fonte)) {
+    if (ch === " ") { x += espaco; continue; }
+    const g = meta.glifos[ch];
+    const im = imgs.get(ch);
+    if (!g || !im) continue; // sem letra no pacote: ignora (a tela avisa)
+    itens.push({ im, g, x: x - pad * escala });
+    x += (g.w - 2 * pad) * escala + gap;
+  }
+  const margem = 60 * escala;
+  const base = 230 * escala + margem; // linha de base; letras sobem acima, descidas vao abaixo
+  const W = Math.max(40, Math.ceil(x - gap + margem * 2));
+  const H = Math.ceil(base + 140 * escala + margem);
+  const c = novoCanvas(W, H);
+  const ctx = c.getContext("2d")!;
+  if (o.fundo !== "transparente") { ctx.fillStyle = o.fundo === "branco" ? "#ffffff" : "#000000"; ctx.fillRect(0, 0, W, H); }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  for (const { im, g, x: gx } of itens) {
+    const topo = base + (g.dy + pad - g.h) * escala;
+    ctx.drawImage(im, margem + gx, topo, g.w * escala, g.h * escala);
+  }
+  return c;
 }
