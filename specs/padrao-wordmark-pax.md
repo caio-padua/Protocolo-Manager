@@ -1,5 +1,29 @@
 # Padrão de wordmark PAX — letras fixas e acabamentos metálicos
 
+## Revisão autorizada de 12/12/2026 — prevalece sobre as regras anteriores conflitantes
+
+O responsável reprovou a revisão anterior e autorizou reconstrução numérica
+dos pontos danificados, além de relevo delicado para a cursiva.
+Os arquivos de referência permanecem intactos e detalhes ausentes são estimados,
+nunca apresentados como recuperação exata. A geometria não deve ganhar
+ornamentos que não existam nas referências.
+
+1. Nome do menu: `Fonte Pax (Gerador de Letras)`.
+2. Examinar individualmente altura, proporção e linha de base de cada letra
+   e número das duas famílias; corrigir inconsistências sem deformar letras.
+3. Acentos: conservar entrada em formas Unicode compostas ou decompostas;
+   criar agudo, grave, circunflexo, til, trema e cedilha adequados às letras
+   portuguesas, com o Á geométrico inspirado no print `PÁDUA`.
+4. Cursiva: aproximar letras com critério e reconstruir contornos danificados.
+   Preservar vazios legítimos, hastes finas e pontos separados.
+5. Relevo cursivo discreto, luz superior esquerda e sombra curta oposta;
+   compatível com branco, preto e transparente. Não alterar o relevo geométrico.
+6. Trocar acabamento metálico não muda geometria, dimensões ou opacidade.
+   A prévia e o arquivo baixado devem corresponder.
+7. Testar cada símbolo, alturas disponíveis, acentos, os exemplos enviados,
+   mudanças de fundo, letras vizinhas, exportação e os dois tamanhos de tela.
+8. Não prometer fidelidade maior que a permitida pelos arquivos de origem.
+
 ## Reparação localizada da cursiva autorizada pelo responsável
 
 1. Antes da decisão sobre novo relevo ou acentos, reparar apenas pequenos vazios

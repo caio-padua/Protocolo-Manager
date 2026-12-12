@@ -3,6 +3,7 @@
 // e, no fundo transparente, canal alfa real.
 import { renderizarMaterialMetalico, type AcabamentoMetalico } from "./font-packs-material";
 import { repararVaziosCursiva } from "./font-packs-reparar-cursiva";
+import { decomporLetra, desenharMarca, type Marca } from "./font-packs-acentos";
 
 export type FontePack = "pax" | "cursiva";
 export type Acabamento =
@@ -314,8 +315,8 @@ function aproximacaoCursiva(
   }
   if (!Number.isFinite(avancoMinimo)) return 0;
   const avancoAtual = anterior.g.w - pad * 2;
-  // Mantém uma pequena separação, respeitando até os filetes do contorno.
-  return (avancoAtual - avancoMinimo - 3) * escala;
+  // Permite contato delicado entre filetes, sem sobrepor os corpos das letras.
+  return (avancoAtual - avancoMinimo + 0.5) * escala;
 }
 
 function carregarPaco(fonte: FontePack) {
@@ -353,10 +354,39 @@ function carregarPaco(fonte: FontePack) {
   return p;
 }
 
-/** Letras que existem no pacote (o pacote PAX so tem maiusculas). */
+/** Conserva acentos em entradas compostas ou decompostas. */
 export function normalizarTexto(texto: string, fonte: FontePack): string {
-  const t = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const t = texto.normalize("NFC");
   return fonte === "pax" ? t.toUpperCase() : t;
+}
+
+export function caracteresNaoSuportados(texto: string): string[] {
+  return Array.from(texto.normalize("NFC")).filter((ch) => ch !== " " && !decomporLetra(ch));
+}
+
+const cacheSemPonto = new WeakMap<ImagemGlifo, HTMLCanvasElement>();
+/** Nos acentos de i minúsculo, a marca substitui o ponto original. */
+function removerPontoDoI(im: ImagemGlifo): HTMLCanvasElement {
+  const anterior = cacheSemPonto.get(im);
+  if (anterior) return anterior;
+  const largura = im instanceof HTMLImageElement ? im.naturalWidth : im.width;
+  const altura = im instanceof HTMLImageElement ? im.naturalHeight : im.height;
+  const c = novoCanvas(largura, altura);
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(im, 0, 0);
+  const pixels = ctx.getImageData(0, 0, largura, altura).data;
+  let encontrouPonto = false;
+  for (let y = 0; y < Math.floor(altura / 2); y++) {
+    let ocupado = false;
+    for (let x = 0; x < largura; x++) if (pixels[(y * largura + x) * 4 + 3] > 0) ocupado = true;
+    if (ocupado) encontrouPonto = true;
+    else if (encontrouPonto) {
+      ctx.clearRect(0, 0, largura, y);
+      break;
+    }
+  }
+  cacheSemPonto.set(im, c);
+  return c;
 }
 
 async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: FundoPack }): Promise<HTMLCanvasElement> {
@@ -431,7 +461,7 @@ export async function renderizarWordmarkPax(
     return medidas[Math.floor(medidas.length / 2)] || 1;
   };
 
-  const itens: Array<{ im: ImagemGlifo; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
+  const itens: Array<{ im: ImagemGlifo; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number; marca?: Marca; alturaLetra: number; iAcentuado: boolean }> = [];
   const altura = o.altura;
   const distanciaEntreTrechos = altura * 0.06;
   let cursor = 0;
@@ -445,6 +475,9 @@ export async function renderizarWordmarkPax(
     const { meta, imgs } = pacote;
     const alturaMaiuscula = altura * (o.misto && trecho.fonte === "cursiva" ? ALTURA_CURSIVA_MISTA : 1);
     const escala = alturaMaiuscula / alturaDeReferencia(trecho.fonte);
+    const alturasDigitos = Object.entries(meta.glifos).filter(([ch]) => /^\d$/.test(ch))
+      .map(([, g]) => g.h - meta.pad * 2).sort((a, b) => a - b);
+    const alturaDigito = alturasDigitos[Math.floor(alturasDigitos.length / 2)] || 1;
     let anterior = "";
     let glifoAnterior: { im: ImagemGlifo; g: GlifoMeta } | null = null;
     let temGlifoNesteTrecho = false;
@@ -456,18 +489,31 @@ export async function renderizarWordmarkPax(
         glifoAnterior = null;
         continue;
       }
-      const g = meta.glifos[ch];
-      const im = imgs.get(ch);
+      const letra = decomporLetra(ch);
+      if (!letra) continue;
+      const original = meta.glifos[letra.base];
+      const imagem = imgs.get(letra.base);
+      if (!original || !imagem) continue;
+      // Os recortes geométricos têm alturas ligeiramente diferentes por origem.
+      // Cada letra é ampliada proporcionalmente, sem esticar nenhum eixo.
+      const cauda = trecho.fonte === "pax" && letra.base === "Q" ? Math.max(0, original.dy) : 0;
+      const g = trecho.fonte === "pax" ? { ...original, dy: cauda } : original;
+      const alvo = /^\d$/.test(letra.base) ? alturaDigito : alturaDeReferencia(trecho.fonte);
+      const escalaGlifo = trecho.fonte === "pax"
+        ? escala * alvo / Math.max(1, original.h - meta.pad * 2 - cauda)
+        : escala;
+      const iAcentuado = trecho.fonte === "cursiva" && letra.base === "i" && !!letra.marca;
+      const im = iAcentuado ? removerPontoDoI(imagem) : imagem;
       if (!g || !im) continue;
 
       if (!temGlifoNesteTrecho && temTrechoAnterior) cursor += distanciaEntreTrechos;
       if (anterior) {
         cursor += trecho.fonte === "pax"
           ? altura * 0.025
-          : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escala) : 0);
+          : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escalaGlifo) : 0);
       }
-      const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escala);
-      itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala });
+      const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escalaGlifo);
+      itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala: escalaGlifo, marca: letra.marca, alturaLetra: alturaMaiuscula, iAcentuado });
       cursor += larguraVisivel;
       anterior = ch;
       glifoAnterior = { im, g };
@@ -477,8 +523,10 @@ export async function renderizarWordmarkPax(
   }
 
   if (!itens.length) return novoCanvas(1, 1);
-  const topoMinimo = Math.min(...itens.map(({ meta, g, escala }) => (g.dy + meta.pad - g.h) * escala));
-  const baseMaxima = Math.max(...itens.map(({ meta, g, escala }) => (g.dy + meta.pad) * escala));
+  const topoMinimo = Math.min(...itens.map(({ meta, g, escala, marca, alturaLetra, iAcentuado }) =>
+    (g.dy + meta.pad - g.h) * escala - (marca && marca !== "\u0327" && !iAcentuado ? alturaLetra * 0.55 : 0)));
+  const baseMaxima = Math.max(...itens.map(({ meta, g, escala, marca, alturaLetra }) =>
+    (g.dy + meta.pad) * escala + (marca === "\u0327" ? alturaLetra * 0.19 : 0)));
   const margem = Math.ceil(altura * 0.12 + altura * PROFUNDIDADE_EXTRUSAO);
   const base = margem - topoMinimo;
   const W = Math.max(1, Math.ceil(cursor + margem * 2));
@@ -498,9 +546,51 @@ export async function renderizarWordmarkPax(
   for (const { im, fonte, meta, g, x, escala } of itens) {
     const esquerda = margem + x - meta.pad * escala;
     const topo = base + (g.dy + meta.pad - g.h) * escala;
-    originalCtx.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
-    desenhosPorFonte.get(fonte)!.getContext("2d")!.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
+    const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
+    destino.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
   }
+  // Desenhar as marcas por último evita que um floreio vizinho as esconda.
+  for (const { fonte, meta, g, x, escala, marca, alturaLetra, iAcentuado } of itens) {
+    if (marca) {
+      const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
+      const topo = base + (g.dy + meta.pad - g.h) * escala;
+      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.25 : 0.21));
+      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : 0.13);
+      const centro = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.53 : 0.74);
+      let y = marca === "\u0327"
+        ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01
+        : iAcentuado ? topo + meta.pad * escala : topo - alturaLetra * 0.18;
+      if (marca !== "\u0327") {
+        const mw = Math.max(8, Math.ceil(largura + 8));
+        const mh = Math.max(8, Math.ceil(hMarca + 8));
+        const amostra = novoCanvas(mw, mh);
+        const ac = amostra.getContext("2d")!;
+        desenharMarca(ac, marca, fonte, mw / 2, 4, largura, hMarca);
+        const alfaMarca = ac.getImageData(0, 0, mw, mh).data;
+        const esquerda = Math.round(centro - mw / 2);
+        for (let tentativa = 0; tentativa < 25; tentativa++) {
+          const cima = Math.round(y - 4);
+          if (esquerda < 0 || cima < 0 || esquerda + mw > W || cima + mh > H) break;
+          const alfaLetras = destino.getImageData(esquerda, cima, mw, mh).data;
+          let colide = false;
+          for (let py = 2; py < mh - 2 && !colide; py++) {
+            for (let px = 2; px < mw - 2 && !colide; px++) {
+              if (alfaMarca[(py * mw + px) * 4 + 3] <= 64) continue;
+              for (let dy = -2; dy <= 2 && !colide; dy++) {
+                for (let dx = -2; dx <= 2; dx++) {
+                  if (alfaLetras[((py + dy) * mw + px + dx) * 4 + 3] > 64) { colide = true; break; }
+                }
+              }
+            }
+          }
+          if (!colide) break;
+          y -= Math.max(1, alturaLetra * 0.018);
+        }
+      }
+      desenharMarca(destino, marca, fonte, centro, y, largura, hMarca);
+    }
+  }
+  for (const desenho of desenhosPorFonte.values()) originalCtx.drawImage(desenho, 0, 0);
 
   const acabamento = normalizarAcabamento(o.acabamento);
   let arte: HTMLCanvasElement;
@@ -523,6 +613,27 @@ export async function renderizarWordmarkPax(
   if (o.fundo !== "transparente") {
     sc.fillStyle = o.fundo === "branco" ? "#ffffff" : "#000000";
     sc.fillRect(0, 0, W, H);
+  }
+  const cursiva = desenhosPorFonte.get("cursiva");
+  if (cursiva && acabamento !== "preto" && acabamento !== "cor") {
+    // Realce claro no escuro e sombra curta no claro; transparente leva ambos.
+    if (o.fundo !== "branco") {
+      sc.save();
+      sc.globalAlpha = o.fundo === "preto" ? 0.22 : 0.13;
+      sc.shadowColor = "#fff1c8";
+      sc.shadowBlur = altura * 0.025;
+      sc.drawImage(cursiva, -altura * 0.006, -altura * 0.006);
+      sc.restore();
+    }
+    if (o.fundo !== "preto") {
+      sc.save();
+      sc.shadowColor = "rgba(35, 22, 10, 0.40)";
+      sc.shadowBlur = altura * 0.025;
+      sc.shadowOffsetX = altura * 0.012;
+      sc.shadowOffsetY = altura * 0.014;
+      sc.drawImage(cursiva, 0, 0);
+      sc.restore();
+    }
   }
   sc.drawImage(arte, 0, 0);
   return saida;

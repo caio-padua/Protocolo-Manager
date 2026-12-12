@@ -6,6 +6,7 @@ import {
   ACABAMENTOS_OURO,
   normalizarAcabamento,
   normalizarTexto,
+  caracteresNaoSuportados,
   renderizarWordmarkPax,
   type Acabamento,
   type AlturaWordmark,
@@ -16,14 +17,14 @@ import {
 
 const FONTES: Array<[FontePack, string]> = [["pax", "PAX (GEOMÉTRICA)"], ["cursiva", "CURSIVA"]];
 const ACABAMENTOS_UNIFORME: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"],
+  ["original", "REFERÊNCIA · REPARO PARCIAL NA CURSIVA"],
   ["preto", "PRETO"],
   ["cor", "COR"],
   ...ACABAMENTOS_OURO,
   ...ACABAMENTOS_ACO,
 ];
 const ACABAMENTOS_COMPOSTA: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"],
+  ["original", "REFERÊNCIA · REPARO PARCIAL NA CURSIVA"],
   ...ACABAMENTOS_OURO,
   ...ACABAMENTOS_ACO,
 ];
@@ -83,7 +84,7 @@ export default function FontPacks() {
   const textoNormalizado = modo === "composta"
     ? trechos.map((trecho) => normalizarTexto(trecho.texto, trecho.fonte)).join("")
     : normalizarTexto(texto, fonte);
-  const possuiSimbolosSemFonte = !/^[A-Za-z0-9 ]*$/.test(textoNormalizado);
+  const possuiSimbolosSemFonte = caracteresNaoSuportados(textoNormalizado).length > 0;
 
   const alterarTrecho = (indice: number, parcial: Partial<TrechoWordmark>) => {
     setTrechos((atuais) => atuais.map((trecho, i) => i === indice ? { ...trecho, ...parcial } : trecho));
@@ -150,7 +151,7 @@ export default function FontPacks() {
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-wide">FONT PACKS</h1>
+        <h1 className="text-2xl font-extrabold tracking-wide">FONTE PAX (GERADOR DE LETRAS)</h1>
         <p className="text-sm text-muted-foreground">Monte novas marcas PAX com as letras geométricas e cursivas extraídas das referências.</p>
         <p className="mt-1 text-xs text-muted-foreground">Este gerador não substitui a arte oficial do PAXMED nem publica uma marca automaticamente.</p>
       </div>
@@ -172,7 +173,7 @@ export default function FontPacks() {
                       {indice === 0 ? "Trecho 1 · prefixo" : "Trecho 2 · complemento"}
                     </span>
                     <input value={trecho.texto} onChange={(e) => alterarTrecho(indice, { texto: e.target.value })}
-                      maxLength={24} data-testid={`fp-trecho-${indice}`}
+                      maxLength={100} data-testid={`fp-trecho-${indice}`}
                       className="mt-1 w-full min-h-10 rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
                   </label>
                   <Escolha id={`fp-trecho-${indice}-fonte`} rotulo="Fonte deste trecho" itens={FONTES}
@@ -187,7 +188,7 @@ export default function FontPacks() {
           <>
             <label className="block">
               <span className="text-xs font-bold uppercase tracking-wider">Texto</span>
-              <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={24} data-testid="fp-texto"
+              <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={100} data-testid="fp-texto"
                 className="mt-1 w-full min-h-10 rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
             </label>
             <Escolha id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={(v) => setFonte(v)} />
@@ -201,8 +202,8 @@ export default function FontPacks() {
           <Escolha id="fp-acab" rotulo="Aço" itens={ACABAMENTOS_ACO}
             valor={acabamento} onChange={(v) => setAcabamento(v)} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Escolha id="fp-acab-original" rotulo="Recorte original"
-              itens={[["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"]]}
+            <Escolha id="fp-acab-original" rotulo="Referência"
+              itens={[["original", "REFERÊNCIA · REPARO PARCIAL NA CURSIVA"]]}
               valor={acabamento} onChange={(v) => setAcabamento(v)} />
             {modo === "unica" && (
               <Escolha id="fp-acab-plano" rotulo="Acabamento plano"
@@ -227,7 +228,7 @@ export default function FontPacks() {
         className="btn-3d min-h-11 px-5 py-3 rounded-[6px] font-bold disabled:cursor-wait">BAIXAR IMAGEM</button>
       {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
       {possuiSimbolosSemFonte && (
-        <p className="text-sm font-bold">Neste pacote só existem letras e números. Os outros símbolos foram ignorados.</p>
+        <p className="text-sm font-bold" role="status">Alguns caracteres não existem neste alfabeto e foram ignorados.</p>
       )}
       {modo === "unica" && acabamento === "preto" && fundo === "preto" && (
         <p className="text-sm font-bold">Letra preta sobre fundo preto não aparece. Troque o fundo ou o acabamento.</p>
