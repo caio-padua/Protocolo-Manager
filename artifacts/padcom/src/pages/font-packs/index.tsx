@@ -2,11 +2,10 @@
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  ACABAMENTOS_ACO,
   ACABAMENTOS_OURO,
-  FAMILIAS,
+  normalizarAcabamento,
   normalizarTexto,
-  renderizarFont,
-  renderizarOriginal,
   renderizarWordmarkPax,
   type Acabamento,
   type AlturaWordmark,
@@ -17,20 +16,23 @@ import {
 
 const FONTES: Array<[FontePack, string]> = [["pax", "PAX (GEOMÉTRICA)"], ["cursiva", "CURSIVA"]];
 const ACABAMENTOS_UNIFORME: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (DOURADO DOS PRINTS)"], ["preto", "PRETO"], ["cor", "COR"], ["aco-suave", "AÇO ESCOVADO 3D SUAVE"],
-  ["aco-realce", "AÇO ESCOVADO 3D COM REALCE"], ["aco-polido", "AÇO POLIDO"],
+  ["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"],
+  ["preto", "PRETO"],
+  ["cor", "COR"],
   ...ACABAMENTOS_OURO,
+  ...ACABAMENTOS_ACO,
 ];
 const ACABAMENTOS_COMPOSTA: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (DOURADO DOS PRINTS)"],
+  ["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"],
   ...ACABAMENTOS_OURO,
+  ...ACABAMENTOS_ACO,
 ];
 const FUNDOS: Array<[FundoPack, string]> = [["branco", "FUNDO BRANCO"], ["preto", "FUNDO PRETO"], ["transparente", "FUNDO TRANSPARENTE"]];
 const ALTURAS: Array<[string, string]> = [["120", "120 PIXELS"], ["160", "160 PIXELS · PADRÃO"], ["240", "240 PIXELS"]];
 type ModoWordmark = "composta" | "unica";
 const MODOS: Array<[ModoWordmark, string]> = [["composta", "MARCA COMPOSTA"], ["unica", "FONTE ÚNICA"]];
 
-function Escolha<T extends string>({ rotulo, itens, valor, onChange, id }: { rotulo: string; itens: Array<[T, string]>; valor: T; onChange: (v: T) => void; id: string }) {
+function Escolha<T extends string>({ rotulo, itens, valor, onChange, id }: { rotulo: string; itens: Array<[T, string]>; valor: string; onChange: (v: T) => void; id: string }) {
   return (
     <div>
       <div className="text-xs font-bold uppercase tracking-wider mb-1">{rotulo}</div>
@@ -49,6 +51,8 @@ export default function FontPacks() {
   const modoInicial: ModoWordmark = q.get("modo") === "unica" ? "unica" : "composta";
   const acabamentosValidos = new Set(ACABAMENTOS_UNIFORME.map(([valor]) => valor));
   const fundosValidos = new Set(FUNDOS.map(([valor]) => valor));
+  const acabamentoDaUrl = q.get("acabamento") as Acabamento | null;
+  const acabamentoNormalizado = acabamentoDaUrl ? normalizarAcabamento(acabamentoDaUrl) : null;
   const [texto, setTexto] = useState(q.get("texto") ?? "Odonto");
   const [fonte, setFonte] = useState<FontePack>(q.get("fonte") === "pax" ? "pax" : "cursiva");
   const [modo, setModo] = useState<ModoWordmark>(modoInicial);
@@ -58,11 +62,12 @@ export default function FontPacks() {
   ]);
   const [altura, setAltura] = useState<AlturaWordmark>(q.get("altura") === "120" ? 120 : q.get("altura") === "240" ? 240 : 160);
   const [acabamento, setAcabamento] = useState<Acabamento>(() => {
-    const pedido = q.get("acabamento") as Acabamento | null;
     const compativelComModo = modoInicial === "composta"
-      ? ACABAMENTOS_COMPOSTA.some(([valor]) => valor === pedido)
-      : acabamentosValidos.has(pedido as Acabamento);
-    return pedido && compativelComModo ? pedido : modoInicial === "composta" ? "ouro-acetinado" : "original";
+      ? ACABAMENTOS_COMPOSTA.some(([valor]) => valor === acabamentoNormalizado)
+      : acabamentosValidos.has(acabamentoNormalizado as Acabamento);
+    return acabamentoNormalizado && compativelComModo
+      ? acabamentoNormalizado
+      : modoInicial === "composta" ? "ouro-escovado-sem-realce" : "original";
   });
   const [cor, setCor] = useState("#b8860b");
   const [fundo, setFundo] = useState<FundoPack>(() => {
@@ -88,7 +93,7 @@ export default function FontPacks() {
     setModo(novoModo);
     if (novoModo === "composta") {
       setFundo("transparente");
-      if (!ACABAMENTOS_COMPOSTA.some(([valor]) => valor === acabamento)) setAcabamento("ouro-acetinado");
+      if (!ACABAMENTOS_COMPOSTA.some(([valor]) => valor === acabamento)) setAcabamento("ouro-escovado-sem-realce");
     }
   };
 
@@ -111,22 +116,14 @@ export default function FontPacks() {
       setPronta(true);
     };
     const desenhar = async () => {
-      if (modo === "composta") {
-        mostrar(await renderizarWordmarkPax(trechos, { acabamento, fundo, altura, misto: true }));
-        return;
-      }
-      if (acabamento === "original") {
-        mostrar(await renderizarOriginal({ texto, fonte, fundo }));
-        return;
-      }
-      if (ACABAMENTOS_OURO.some(([valor]) => valor === acabamento)) {
-        mostrar(await renderizarWordmarkPax([{ texto, fonte }], { acabamento, fundo, altura, misto: false }));
-        return;
-      }
-      const f = FAMILIAS[fonte];
-      await document.fonts.load(`${f.peso} 100px "${f.css}"`, texto || "A");
-      await document.fonts.ready;
-      mostrar(renderizarFont({ texto: texto.trim(), fonte, acabamento, cor, fundo }));
+      const trechosAtuais = modo === "composta" ? trechos : [{ texto, fonte }];
+      mostrar(await renderizarWordmarkPax(trechosAtuais, {
+        acabamento,
+        cor,
+        fundo,
+        altura,
+        misto: modo === "composta",
+      }));
     };
     desenhar().catch((e: Error) => { if (vivo) setErro(e.message); });
     return () => { vivo = false; };
@@ -159,6 +156,9 @@ export default function FontPacks() {
       </div>
       <Escolha id="fp-modo" rotulo="Composição" itens={MODOS} valor={modo} onChange={trocarModo} />
       <div className="panel-3d-sub p-4 space-y-4">
+        <p className="text-sm text-muted-foreground">
+          A fonte, o espaçamento e o relevo permanecem iguais ao alternar entre aço e ouro; muda apenas a aparência do material.
+        </p>
         {modo === "composta" ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -191,15 +191,26 @@ export default function FontPacks() {
                 className="mt-1 w-full min-h-10 rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
             </label>
             <Escolha id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={(v) => setFonte(v)} />
-            {ACABAMENTOS_OURO.some(([valor]) => valor === acabamento) && (
-              <Escolha id="fp-altura-unica" rotulo="Altura das maiúsculas" itens={ALTURAS}
-                valor={String(altura)} onChange={(v) => setAltura(Number(v) as AlturaWordmark)} />
-            )}
+            <Escolha id="fp-altura-unica" rotulo="Altura da fonte" itens={ALTURAS}
+              valor={String(altura)} onChange={(v) => setAltura(Number(v) as AlturaWordmark)} />
           </>
         )}
-        <Escolha id="fp-acab" rotulo="Acabamento"
-          itens={modo === "composta" ? ACABAMENTOS_COMPOSTA : ACABAMENTOS_UNIFORME}
-          valor={acabamento} onChange={(v) => setAcabamento(v)} />
+        <div className="space-y-3">
+          <Escolha id="fp-acab" rotulo="Ouro" itens={ACABAMENTOS_OURO}
+            valor={acabamento} onChange={(v) => setAcabamento(v)} />
+          <Escolha id="fp-acab" rotulo="Aço" itens={ACABAMENTOS_ACO}
+            valor={acabamento} onChange={(v) => setAcabamento(v)} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Escolha id="fp-acab-original" rotulo="Recorte original"
+              itens={[["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"]]}
+              valor={acabamento} onChange={(v) => setAcabamento(v)} />
+            {modo === "unica" && (
+              <Escolha id="fp-acab-plano" rotulo="Acabamento plano"
+                itens={[["preto", "PRETO"], ["cor", "COR"]]}
+                valor={acabamento} onChange={(v) => setAcabamento(v)} />
+            )}
+          </div>
+        </div>
         {modo === "unica" && acabamento === "cor" && (
           <label className="flex items-center gap-2 text-sm font-bold">COR
             <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} data-testid="fp-cor" className="h-9 w-14" />
@@ -209,6 +220,7 @@ export default function FontPacks() {
       </div>
       <div className="rounded-[10px] p-3 sm:p-6 flex items-center justify-center overflow-auto" style={xadrez}>
         <canvas ref={tela} aria-label="Prévia do wordmark" data-testid="fp-saida" data-pronta={pronta}
+          data-acabamento={acabamento} data-fonte={modo === "composta" ? "mista" : fonte}
           style={{ maxWidth: "100%", height: "auto" }} />
       </div>
       <button type="button" onClick={baixar} disabled={!pronta || !textoAtual.trim()} data-testid="fp-baixar"

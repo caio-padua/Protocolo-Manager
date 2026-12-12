@@ -38,7 +38,7 @@
 | `skill-layout-paxter/references/relevo-3d-ouro/problema-halo-preto.png` | f03e0174fcacb432 | 2032 |
 | `skill-layout-paxter/references/relevo-3d-ouro/tecnica.md` | a49680ce8fea77a9 | 84 |
 | `skill-layout-paxter/references/revisao-final.md` | d4ae5b2e4166ece4 | 43 |
-| `skill-layout-paxter/SKILL.md` | 8627b645eeca64f6 | 1170 |
+| `skill-layout-paxter/SKILL.md` | 1879b152cc4b4712 | 1174 |
 
 RESUMO EM 1 LINHA: atualização parcial do loop; NÃO constitui recertificação integral do pack ou das demais skills.
 

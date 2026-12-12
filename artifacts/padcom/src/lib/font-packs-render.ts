@@ -1,6 +1,8 @@
 // Motor de renderizacao do Font Packs: escreve um texto numa fonte (PAX geometrica ou cursiva)
 // com um dos acabamentos e um fundo. Tudo em canvas: o PNG exportado tem bordas suaves (anti-serrilhado)
 // e, no fundo transparente, canal alfa real.
+import { renderizarMaterialMetalico, type AcabamentoMetalico, type MascaraFonte3D } from "./font-packs-material";
+
 export type FontePack = "pax" | "cursiva";
 export type Acabamento =
   | "original"
@@ -9,6 +11,8 @@ export type Acabamento =
   | "aco-suave"
   | "aco-realce"
   | "aco-polido"
+  | "ouro-escovado-sem-realce"
+  | "ouro-escovado-com-realce"
   | "ouro-acetinado"
   | "ouro-escovado"
   | "ouro-polido";
@@ -20,7 +24,7 @@ export interface TrechoWordmark {
   fonte: FontePack;
 }
 
-export interface OpcoesRender {
+interface OpcoesRender {
   texto: string;
   fonte: FontePack;
   acabamento: Acabamento;
@@ -31,23 +35,43 @@ export interface OpcoesRender {
   escala?: number;
 }
 
-export const FAMILIAS: Record<FontePack, { css: string; peso: string; espaco: number }> = {
+const FAMILIAS: Record<FontePack, { css: string; peso: string; espaco: number }> = {
   pax: { css: "Michroma", peso: "700", espaco: 0.06 },
   cursiva: { css: "Pinyon Script", peso: "400", espaco: 0.01 },
 };
 
 export const ACABAMENTOS_OURO: Array<[Acabamento, string]> = [
-  ["ouro-acetinado", "OURO ACETINADO · BAIXO REFLEXO"],
+  ["ouro-polido", "OURO POLIDO · REFLEXO ALTO"],
   ["ouro-escovado", "OURO ESCOVADO · REFLEXO MODERADO"],
-  ["ouro-polido", "OURO POLIDO · ALTO REFLEXO"],
+  ["ouro-escovado-sem-realce", "OURO ESCOVADO · SEM REALCE"],
+  ["ouro-escovado-com-realce", "OURO ESCOVADO · COM REALCE"],
+];
+
+export const ACABAMENTOS_ACO: Array<[Acabamento, string]> = [
+  ["aco-suave", "AÇO ESCOVADO · SUAVE"],
+  ["aco-realce", "AÇO ESCOVADO · COM REALCE"],
+  ["aco-polido", "AÇO POLIDO"],
+];
+
+export const ACABAMENTOS_METALICOS: Array<[Acabamento, string]> = [
+  ...ACABAMENTOS_OURO,
+  ...ACABAMENTOS_ACO,
 ];
 
 const ALTURA_CURSIVA_MISTA = 0.62;
 const PROFUNDIDADE_EXTRUSAO = 0.05;
 const ESPESSURA_CHANFRO = 0.015;
 
-function ehOuro(tipo: Acabamento): tipo is "ouro-acetinado" | "ouro-escovado" | "ouro-polido" {
-  return tipo === "ouro-acetinado" || tipo === "ouro-escovado" || tipo === "ouro-polido";
+export function normalizarAcabamento(tipo: Acabamento): Acabamento {
+  return tipo === "ouro-acetinado" ? "ouro-escovado-sem-realce" : tipo;
+}
+
+function ehOuro(tipo: Acabamento): tipo is "ouro-acetinado" | "ouro-escovado" | "ouro-polido" | "ouro-escovado-sem-realce" | "ouro-escovado-com-realce" {
+  return tipo.startsWith("ouro-");
+}
+
+function ehMetal(tipo: Acabamento): tipo is AcabamentoMetalico {
+  return tipo.startsWith("aco-") || tipo.startsWith("ouro-");
 }
 
 function colorirMascaraOuro(mascara: HTMLCanvasElement, tipo: Acabamento, alturaRef: number): HTMLCanvasElement {
@@ -148,7 +172,7 @@ function gradienteAco(ctx: CanvasRenderingContext2D, y0: number, y1: number, tip
   return g;
 }
 
-export function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
+function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
   const escala = o.escala ?? 2;
   const tam = (o.tamanho ?? 160) * escala;
   const fam = FAMILIAS[o.fonte];
@@ -276,7 +300,7 @@ export function normalizarTexto(texto: string, fonte: FontePack): string {
   return fonte === "pax" ? t.toUpperCase() : t;
 }
 
-export async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: FundoPack }): Promise<HTMLCanvasElement> {
+async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: FundoPack }): Promise<HTMLCanvasElement> {
   const { meta, imgs } = await carregarPaco(o.fonte);
   const escala = o.fonte === "pax" ? 1.4 : 3;
   const espacamento = (anterior: string, atual: string) => {
@@ -333,7 +357,7 @@ export async function renderizarOriginal(o: { texto: string; fonte: FontePack; f
  */
 export async function renderizarWordmarkPax(
   trechos: TrechoWordmark[],
-  o: { acabamento: Acabamento; fundo: FundoPack; altura: AlturaWordmark; misto: boolean },
+  o: { acabamento: Acabamento; fundo: FundoPack; altura: AlturaWordmark; misto: boolean; cor?: string },
 ): Promise<HTMLCanvasElement> {
   const fontes = [...new Set(trechos.map((trecho) => trecho.fonte))];
   const pacotes = new Map<FontePack, Awaited<ReturnType<typeof carregarPaco>>>();
@@ -348,7 +372,8 @@ export async function renderizarWordmarkPax(
     return medidas[Math.floor(medidas.length / 2)] || 1;
   };
 
-  const itens: Array<{ im: HTMLImageElement; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
+  const itens: Array<{ im: HTMLImageElement; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
+  const alturasPorFonte = new Map<FontePack, number>();
   const altura = o.altura;
   const distanciaEntreTrechos = altura * 0.06;
   let cursor = 0;
@@ -362,6 +387,7 @@ export async function renderizarWordmarkPax(
     const { meta, imgs } = pacote;
     const alturaMaiuscula = altura * (o.misto && trecho.fonte === "cursiva" ? ALTURA_CURSIVA_MISTA : 1);
     const escala = alturaMaiuscula / alturaDeReferencia(trecho.fonte);
+    alturasPorFonte.set(trecho.fonte, alturaMaiuscula);
     let anterior = "";
     let temGlifoNesteTrecho = false;
 
@@ -382,7 +408,7 @@ export async function renderizarWordmarkPax(
           : -alturaMaiuscula * 0.03;
       }
       const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escala);
-      itens.push({ im, meta, g, x: cursor, escala });
+      itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala });
       cursor += larguraVisivel;
       anterior = ch;
       temGlifoNesteTrecho = true;
@@ -397,19 +423,46 @@ export async function renderizarWordmarkPax(
   const base = margem - topoMinimo;
   const W = Math.max(1, Math.ceil(cursor + margem * 2));
   const H = Math.max(1, Math.ceil(base + baseMaxima + margem));
-  const desenho = novoCanvas(W, H);
-  const dc = desenho.getContext("2d")!;
-  dc.imageSmoothingEnabled = true;
-  dc.imageSmoothingQuality = "high";
-  for (const { im, meta, g, x, escala } of itens) {
+  const desenhoOriginal = novoCanvas(W, H);
+  const originalCtx = desenhoOriginal.getContext("2d")!;
+  originalCtx.imageSmoothingEnabled = true;
+  originalCtx.imageSmoothingQuality = "high";
+  const desenhosPorFonte = new Map<FontePack, HTMLCanvasElement>();
+  for (const fonte of new Set(itens.map((item) => item.fonte))) {
+    const desenho = novoCanvas(W, H);
+    const ctx = desenho.getContext("2d")!;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    desenhosPorFonte.set(fonte, desenho);
+  }
+  for (const { im, fonte, meta, g, x, escala } of itens) {
     const esquerda = margem + x - meta.pad * escala;
     const topo = base + (g.dy + meta.pad - g.h) * escala;
-    dc.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
+    originalCtx.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
+    desenhosPorFonte.get(fonte)!.getContext("2d")!.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
   }
 
-  const arte = o.acabamento === "original"
-    ? desenho
-    : colorirMascaraOuro(desenho, o.acabamento, altura);
+  const acabamento = normalizarAcabamento(o.acabamento);
+  let arte: HTMLCanvasElement;
+  if (acabamento === "original") {
+    arte = desenhoOriginal;
+  } else if (acabamento === "preto" || acabamento === "cor") {
+    arte = preencherMascaraPlana(
+      [...desenhosPorFonte.values()],
+      acabamento === "preto" ? "#111111" : (o.cor ?? "#b8860b"),
+      W,
+      H,
+    );
+  } else if (ehMetal(acabamento)) {
+    const mascaras: MascaraFonte3D[] = [...desenhosPorFonte.entries()].map(([fonte, desenho]) => ({
+      fonte,
+      mascara: converterParaMascaraBranca(desenho),
+      altura: alturasPorFonte.get(fonte) ?? altura,
+    }));
+    arte = renderizarMaterialMetalico(mascaras, acabamento, altura);
+  } else {
+    throw new Error(`Font Packs: acabamento não suportado (${acabamento})`);
+  }
   const saida = novoCanvas(W, H);
   const sc = saida.getContext("2d")!;
   if (o.fundo !== "transparente") {
@@ -418,4 +471,34 @@ export async function renderizarWordmarkPax(
   }
   sc.drawImage(arte, 0, 0);
   return saida;
+}
+
+function converterParaMascaraBranca(origem: HTMLCanvasElement): HTMLCanvasElement {
+  const mascara = novoCanvas(origem.width, origem.height);
+  const ctx = mascara.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, mascara.width, mascara.height);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(origem, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  return mascara;
+}
+
+function preencherMascaraPlana(
+  desenhos: HTMLCanvasElement[],
+  cor: string,
+  largura: number,
+  altura: number,
+): HTMLCanvasElement {
+  const mascara = novoCanvas(largura, altura);
+  const mascaraCtx = mascara.getContext("2d")!;
+  for (const desenho of desenhos) mascaraCtx.drawImage(desenho, 0, 0);
+  const resultado = novoCanvas(largura, altura);
+  const ctx = resultado.getContext("2d")!;
+  ctx.fillStyle = cor;
+  ctx.fillRect(0, 0, largura, altura);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(mascara, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  return resultado;
 }
