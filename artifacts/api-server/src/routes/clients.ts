@@ -889,7 +889,9 @@ router.post("/clients/:id/telegram-link", requireCollaborator, async (req, res):
 });
 
 // ── DELETE /api/clients/:id/telegram ─────────────────────────────────────────
-// Remove o vínculo Telegram do cliente (zera telegram_chat_id e telegram_vinculado_em).
+// Remove o vínculo Telegram do cliente (zera telegram_chat_id e telegram_vinculado_em)
+// e revoga meios pendentes de ativação (link mágico e senha de validação),
+// preservando todo o histórico de mensagens.
 // Usar quando o paciente desvinculou o bot ou o CEO precisa resetar manualmente.
 // Requer colaborador autenticado; isola por tenant.
 router.delete("/clients/:id/telegram", requireCollaborator, async (req, res): Promise<void> => {
@@ -904,7 +906,13 @@ router.delete("/clients/:id/telegram", requireCollaborator, async (req, res): Pr
   try {
     const result = await db.execute(
       sql`UPDATE clients
-          SET telegram_chat_id = NULL, telegram_vinculado_em = NULL
+          SET telegram_chat_id = NULL,
+              telegram_vinculado_em = NULL,
+              telegram_magic_token = NULL,
+              telegram_magic_expira_em = NULL,
+              telegram_magic_usado_em = NULL,
+              validation_password = NULL,
+              validation_password_sent_at = NULL
           WHERE id = ${id} AND empresa_id = ${empresaId}
           RETURNING id`
     );

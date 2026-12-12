@@ -274,7 +274,12 @@ describe("DELETE /clients/:id/telegram — desvinculação Telegram", () => {
     expect(res.body.message).toMatch(/removido/i);
     const statement = vi.mocked(dbModule.db.execute).mock.calls[0][0];
     const query = new PgDialect().sqlToQuery(statement as Parameters<PgDialect["sqlToQuery"]>[0]);
-    expect(query.sql).toMatch(/UPDATE clients\s+SET telegram_chat_id = NULL, telegram_vinculado_em = NULL/i);
+    expect(query.sql).toMatch(/UPDATE clients\s+SET telegram_chat_id = NULL,\s*telegram_vinculado_em = NULL/i);
+    expect(query.sql).toMatch(/telegram_magic_token = NULL/i);
+    expect(query.sql).toMatch(/telegram_magic_expira_em = NULL/i);
+    expect(query.sql).toMatch(/telegram_magic_usado_em = NULL/i);
+    expect(query.sql).toMatch(/validation_password = NULL/i);
+    expect(query.sql).toMatch(/validation_password_sent_at = NULL/i);
     expect(query.sql).toMatch(/WHERE id = \$1 AND empresa_id = \$2\s+RETURNING id/i);
     expect(query.params[0]).toBe(42);
     expect(query.params[1]).toBeDefined();
