@@ -1446,18 +1446,6 @@ async function embedBrandPng(pdfDoc: PDFDocument, fileName: string): Promise<Emb
 
 export { stripJpegMetadata };
 
-async function embedJpegAsset(pdfDoc: PDFDocument, fileName: string): Promise<EmbeddedPng | null> {
-  for (const p of assetCandidates(fileName)) {
-    try {
-      const buf = await fs.promises.readFile(p);
-      return await embedSanitizedJpg(pdfDoc, buf);
-    } catch (e: unknown) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    }
-  }
-  return null;
-}
-
 export async function embedFotoProfissional(pdfDoc: PDFDocument, professionalId: number | null | undefined): Promise<EmbeddedPng | null> {
   const foto = await carregarFotoProfissional(professionalId);
   if (!foto) return null;
@@ -2313,7 +2301,7 @@ export function drawPremiumCover(
   });
 
   // Foto do médico: portrait à direita, topo alinhado com o separador.
-  // Se o asset dr-caio-photo.jpg não existir, volta ao modo 1-coluna sem erro.
+  // Sem foto persistida para o profissional que atende, volta ao modo 1-coluna sem erro.
   const hasPhoto  = drCaioPhoto !== null;
   const LEFT_W    = hasPhoto ? layout.leftWidthWithPhoto : CONTENT_W;
   const PHOTO_X   = MARGIN + LEFT_W + layout.photoGap;
