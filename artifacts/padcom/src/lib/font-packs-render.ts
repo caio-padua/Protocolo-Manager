@@ -565,16 +565,21 @@ export async function renderizarWordmarkPax(
     if (marca) {
       const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
       const topo = base + (g.dy + meta.pad - g.h) * escala;
-      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.56 : 0.27));
-      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? 0.31 : 0.13);
+      const gA = meta.glifos["A"];
+      const inclina = fonte === "pax" && gA ? (gA.w - 2 * meta.pad) / 2 / Math.max(1, gA.h - 2 * meta.pad - Math.max(0, gA.dy)) : 0.68;
+      const acentoPax = fonte === "pax" && (marca === "\u0301" || marca === "\u0300");
+      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : acentoPax ? 0.42 : 0.13);
+      const espessuraH = acentoPax ? alturaLetra * 0.27 : 0;
+      const largura = acentoPax ? inclina * hMarca * 0.92 + espessuraH + 2 : Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * 0.27);
       const centroBase = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.5 : 0.74);
-      // Acento geométrico nasce a partir do vértice do A: agudo vai para a direita, grave para a esquerda.
-      const deslocaPax = fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? (marca === "\u0301" ? 1 : -1) * largura * 0.3 : 0;
+      // Acento na linha contígua à perna do A (mesma angulação), um pouco afastado do vértice.
+      const folga = alturaLetra * 0.07;
+      const deslocaPax = acentoPax ? (marca === "\u0301" ? 1 : -1) * inclina * (folga + hMarca / 2) : 0;
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"
         ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01
-        : iAcentuado ? topo + meta.pad * escala : topo - alturaLetra * 0.21;
-      if (marca !== "\u0327") {
+        : iAcentuado ? topo + meta.pad * escala : acentoPax ? topo - folga - hMarca : topo - alturaLetra * 0.21;
+      if (marca !== "\u0327" && !acentoPax) {
         const mw = Math.max(8, Math.ceil(largura + 8));
         const mh = Math.max(8, Math.ceil(hMarca + 8));
         const amostra = novoCanvas(mw, mh);
@@ -601,7 +606,7 @@ export async function renderizarWordmarkPax(
           y -= Math.max(1, alturaLetra * 0.018);
         }
       }
-      desenharMarca(destino, marca, fonte, centro, y, largura, hMarca);
+      desenharMarca(destino, marca, fonte, centro, y, largura, hMarca, inclina, espessuraH);
     }
   }
   for (const desenho of desenhosPorFonte.values()) originalCtx.drawImage(desenho, 0, 0);

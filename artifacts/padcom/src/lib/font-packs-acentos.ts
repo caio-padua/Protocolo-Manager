@@ -29,6 +29,8 @@ export function desenharMarca(
   topo: number,
   largura: number,
   altura: number,
+  inclina = 0.68,
+  espessuraH = 0,
 ) {
   const peca = document.createElement("canvas");
   const larguraPeca = Math.max(2, Math.ceil(largura + 8));
@@ -55,8 +57,10 @@ export function desenharMarca(
     // Tronco de pirâmide (pirâmide maia, sem quina): base larga embaixo, mesa menor em cima.
     // As quatro faces têm a MESMA espessura em todo o contorno, inclusive junto ao topo.
     ctx.scale(marca === "\u0301" ? 1 : -1, 1);
-    const ext: number[][] = [[-0.76 * w, 0.96 * h], [-0.04 * w, 0.04 * h], [w, 0.04 * h], [0.28 * w, 0.96 * h]];
-    const t = h * 0.2;
+    // Paralelogramo que mantém a angulação da perna do A (inclina = deslocamento horizontal / vertical).
+    const L = inclina * h * 0.92, T = espessuraH;
+    const ext: number[][] = [[-L / 2 - T / 2, 0.96 * h], [L / 2 - T / 2, 0.04 * h], [L / 2 + T / 2, 0.04 * h], [-L / 2 + T / 2, 0.96 * h]];
+    const t = Math.min(h * 0.2, T * 0.22);
     const inset = (pts: number[][], d: number) => {
       const n = pts.length;
       const lin = pts.map((p, k) => {
