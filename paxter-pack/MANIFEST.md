@@ -5,7 +5,7 @@
 
 - **Pack**: Paxter Pack
 - **Versao originaria do pack completo**: 1.1.0
-- **Geracao originaria do pack completo**: 11/12/2026
+- **Geracao originaria do pack completo**: 12/12/2026
 - **Arquivos**: 29
 
 | Arquivo (relativo a skills/) | SHA-256 (16) | Linhas |
@@ -38,7 +38,7 @@
 | `skill-layout-paxter/references/relevo-3d-ouro/problema-halo-preto.png` | f03e0174fcacb432 | 2032 |
 | `skill-layout-paxter/references/relevo-3d-ouro/tecnica.md` | a49680ce8fea77a9 | 84 |
 | `skill-layout-paxter/references/revisao-final.md` | d4ae5b2e4166ece4 | 43 |
-| `skill-layout-paxter/SKILL.md` | 1879b152cc4b4712 | 1174 |
+| `skill-layout-paxter/SKILL.md` | 98c73e5d090bcdf2 | 1174 |
 
 RESUMO EM 1 LINHA: atualização parcial do loop; NÃO constitui recertificação integral do pack ou das demais skills.
 

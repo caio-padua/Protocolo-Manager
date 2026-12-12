@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const ACABAMENTOS = [
+  "original",
   "ouro-polido",
   "ouro-escovado",
   "ouro-escovado-sem-realce",
@@ -16,7 +17,7 @@ async function compararMascaraEntreAcabamentos(page: Page, fonte: string) {
   const aparencias = new Set<number>();
 
   for (const acabamento of ACABAMENTOS) {
-    await page.getByTestId(`fp-acab-${acabamento}`).click();
+    await page.getByTestId(acabamento === "original" ? "fp-acab-original-original" : `fp-acab-${acabamento}`).click();
     await expect(canvas).toHaveAttribute("data-acabamento", acabamento);
     await expect(canvas).toHaveAttribute("data-pronta", "true");
 
@@ -64,7 +65,7 @@ async function compararMascaraEntreAcabamentos(page: Page, fonte: string) {
     ).toBe(true);
     primeira = false;
   }
-  expect(aparencias.size, `${fonte}: acabamentos metálicos precisam de superfícies distintas.`).toBe(ACABAMENTOS.length);
+  expect(aparencias.size, `${fonte}: original e metais precisam de aparências distintas.`).toBe(ACABAMENTOS.length);
 }
 
 test("ouro e aço preservam exatamente a mesma fonte, as medidas e a máscara alfa", async ({ page }) => {

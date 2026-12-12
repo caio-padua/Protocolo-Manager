@@ -1,7 +1,7 @@
 {
   "name": "Paxter Pack",
   "version": "1.1.0",
-  "generatedAt": "11/12/2026",
+  "generatedAt": "12/12/2026",
   "skillsRoot": ".agents/skills",
   "files": [
     {
@@ -146,7 +146,7 @@
     },
     {
       "path": "skill-layout-paxter/SKILL.md",
-      "sha256": "1879b152cc4b4712c71d486db23373f3ceea27f2de20289c80f22347bd6e040f",
+      "sha256": "98c73e5d090bcdf2f43f7d3fd6fe34fc27207d1b643bc2c99425de1346830d5a",
       "lines": 1174
     }
   ],

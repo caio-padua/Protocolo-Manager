@@ -1,5 +1,32 @@
 # Padrão de wordmark PAX — letras fixas e acabamentos metálicos
 
+## Retificação — relevo copiado da referência
+
+O responsável rejeitou relevo sintetizado e pediu a reprodução das duas folhas
+de alfabeto fornecidas. Esta seção prevalece sobre percentuais de extrusão e
+chanfro sintéticos mencionados abaixo.
+
+1. Os glifos existentes devem conservar a imagem recortada, inclusive as faces
+   inclinadas, brilho e sombra que já pertencem ao desenho de origem.
+2. Os sete acabamentos metálicos podem transformar a cor e a intensidade de
+   cada pixel da imagem, mas não podem deslocar a máscara, gerar extrusão,
+   desenhar chanfros adicionais, sombras adicionais ou riscos artificiais.
+3. O acabamento original continua copiando os pixels dos glifos existentes.
+   Todos os materiais usam a mesma transparência que essa composição original.
+4. A conversão de cor deve preservar a ordenação de claro e escuro do desenho:
+   não introduzir faces, reflexos ou riscos que não existiam na referência.
+5. Comparar em teste as dimensões e todos os pixels de transparência entre
+   original e sete metais, em texto geométrico, cursivo e misto.
+6. Examinar recortes sobre preto, branco e fundo transparente e verificar a
+   exportação. Não declarar perfeição além da resolução e da qualidade das
+   imagens fornecidas, nem afirmar que cores perdidas foram recuperadas.
+7. As fontes fornecidas são imagens raster, com limites de resolução e com
+   fundo e transparência já presentes. Recortes existentes não serão alterados
+   sem evidência de que uma alteração preserva o traço original.
+8. Na cursiva, calcular o espaçamento entre letras pelos contornos em linhas
+   horizontais compartilhadas, sem sobrepor traços. Isso evita aberturas
+   artificiais causadas por hastes inclinadas que avançam para a direita.
+
 ## Objetivo
 Definir um padrão reutilizável para marcas com prefixo PAX, com desenho, proporção e relevo estáveis ao trocar entre ouro, aço, polimento e escovado.
 

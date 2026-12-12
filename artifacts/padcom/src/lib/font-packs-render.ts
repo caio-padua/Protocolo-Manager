@@ -1,7 +1,7 @@
 // Motor de renderizacao do Font Packs: escreve um texto numa fonte (PAX geometrica ou cursiva)
 // com um dos acabamentos e um fundo. Tudo em canvas: o PNG exportado tem bordas suaves (anti-serrilhado)
 // e, no fundo transparente, canal alfa real.
-import { renderizarMaterialMetalico, type AcabamentoMetalico, type MascaraFonte3D } from "./font-packs-material";
+import { renderizarMaterialMetalico, type AcabamentoMetalico } from "./font-packs-material";
 
 export type FontePack = "pax" | "cursiva";
 export type Acabamento =
@@ -271,6 +271,50 @@ function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
 interface GlifoMeta { file: string; w: number; h: number; dy: number }
 interface PacoMeta { pad: number; glifos: Record<string, GlifoMeta> }
 const cachePaco = new Map<FontePack, Promise<{ meta: PacoMeta; imgs: Map<string, HTMLImageElement> }>>();
+const cacheContornos = new WeakMap<HTMLImageElement, Map<number, [number, number]>>();
+
+/** Perfis horizontais na coordenada de linha de base, sem modificar o glifo. */
+function contornosPorLinha(imagem: HTMLImageElement, g: GlifoMeta, pad: number): Map<number, [number, number]> {
+  const salvo = cacheContornos.get(imagem);
+  if (salvo) return salvo;
+  const c = novoCanvas(imagem.naturalWidth, imagem.naturalHeight);
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(imagem, 0, 0);
+  const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+  const linhas = new Map<number, [number, number]>();
+  for (let y = 0; y < c.height; y++) {
+    let esquerda = c.width;
+    let direita = -1;
+    for (let x = 0; x < c.width; x++) {
+      if (pixels[(y * c.width + x) * 4 + 3] >= 128) {
+        esquerda = Math.min(esquerda, x - pad);
+        direita = Math.max(direita, x - pad);
+      }
+    }
+    if (direita >= 0) linhas.set(y + g.dy + pad - g.h, [esquerda, direita]);
+  }
+  cacheContornos.set(imagem, linhas);
+  return linhas;
+}
+
+function aproximacaoCursiva(
+  anterior: { im: HTMLImageElement; g: GlifoMeta },
+  atual: { im: HTMLImageElement; g: GlifoMeta },
+  pad: number,
+  escala: number,
+): number {
+  const linhasAnteriores = contornosPorLinha(anterior.im, anterior.g, pad);
+  const linhasAtuais = contornosPorLinha(atual.im, atual.g, pad);
+  let avancoMinimo = -Infinity;
+  for (const [linha, [, direita]] of linhasAnteriores) {
+    const proxima = linhasAtuais.get(linha);
+    if (proxima) avancoMinimo = Math.max(avancoMinimo, direita - proxima[0] + 1);
+  }
+  if (!Number.isFinite(avancoMinimo)) return 0;
+  const avancoAtual = anterior.g.w - pad * 2;
+  // Mantém uma pequena separação, respeitando até os filetes do contorno.
+  return (avancoAtual - avancoMinimo - 3) * escala;
+}
 
 function carregarPaco(fonte: FontePack) {
   let p = cachePaco.get(fonte);
@@ -373,7 +417,6 @@ export async function renderizarWordmarkPax(
   };
 
   const itens: Array<{ im: HTMLImageElement; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
-  const alturasPorFonte = new Map<FontePack, number>();
   const altura = o.altura;
   const distanciaEntreTrechos = altura * 0.06;
   let cursor = 0;
@@ -387,14 +430,15 @@ export async function renderizarWordmarkPax(
     const { meta, imgs } = pacote;
     const alturaMaiuscula = altura * (o.misto && trecho.fonte === "cursiva" ? ALTURA_CURSIVA_MISTA : 1);
     const escala = alturaMaiuscula / alturaDeReferencia(trecho.fonte);
-    alturasPorFonte.set(trecho.fonte, alturaMaiuscula);
     let anterior = "";
+    let glifoAnterior: { im: HTMLImageElement; g: GlifoMeta } | null = null;
     let temGlifoNesteTrecho = false;
 
     for (const ch of texto) {
       if (ch === " ") {
         cursor += altura * 0.34;
         anterior = "";
+        glifoAnterior = null;
         continue;
       }
       const g = meta.glifos[ch];
@@ -405,12 +449,13 @@ export async function renderizarWordmarkPax(
       if (anterior) {
         cursor += trecho.fonte === "pax"
           ? altura * 0.025
-          : -alturaMaiuscula * 0.03;
+          : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escala) : 0);
       }
       const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escala);
       itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala });
       cursor += larguraVisivel;
       anterior = ch;
+      glifoAnterior = { im, g };
       temGlifoNesteTrecho = true;
       temTrechoAnterior = true;
     }
@@ -454,12 +499,7 @@ export async function renderizarWordmarkPax(
       H,
     );
   } else if (ehMetal(acabamento)) {
-    const mascaras: MascaraFonte3D[] = [...desenhosPorFonte.entries()].map(([fonte, desenho]) => ({
-      fonte,
-      mascara: converterParaMascaraBranca(desenho),
-      altura: alturasPorFonte.get(fonte) ?? altura,
-    }));
-    arte = renderizarMaterialMetalico(mascaras, acabamento, altura);
+    arte = renderizarMaterialMetalico(desenhoOriginal, acabamento);
   } else {
     throw new Error(`Font Packs: acabamento não suportado (${acabamento})`);
   }
@@ -471,17 +511,6 @@ export async function renderizarWordmarkPax(
   }
   sc.drawImage(arte, 0, 0);
   return saida;
-}
-
-function converterParaMascaraBranca(origem: HTMLCanvasElement): HTMLCanvasElement {
-  const mascara = novoCanvas(origem.width, origem.height);
-  const ctx = mascara.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, mascara.width, mascara.height);
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.drawImage(origem, 0, 0);
-  ctx.globalCompositeOperation = "source-over";
-  return mascara;
 }
 
 function preencherMascaraPlana(
