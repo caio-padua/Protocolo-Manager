@@ -10,7 +10,7 @@ type Contexto = CanvasRenderingContext2D;
 function desenharForma(ctx: Contexto, ch: string, cursiva: boolean, larguraRelativa: number): void {
   ctx.strokeStyle = "#e4c58d";
   ctx.fillStyle = "#e4c58d";
-  ctx.lineWidth = (cursiva ? 8 : 11) * (larguraRelativa < 0.4 ? 1.8 : 1);
+  ctx.lineWidth = (cursiva ? 8 : 16) * (larguraRelativa < 0.4 ? 1.8 : 1);
   ctx.lineCap = cursiva ? "round" : "butt";
   ctx.lineJoin = cursiva ? "round" : "bevel";
   const traco = (...pontos: number[]) => {
@@ -138,6 +138,6 @@ export function criarSimboloPax(ch: string, fonte: FontePack, alturaBase: number
   ctx.scale(1, 0.9);
   if (fonte === "cursiva") ctx.transform(1, 0, -0.12, 1, 12, 0);
   desenharForma(ctx, ch, fonte === "cursiva", larguraRelativa);
-  aplicarRelevoNovo(imagem, fonte, Math.max(1, alturaBase * fator * (fonte === "pax" ? 0.035 : 0.02)));
+  aplicarRelevoNovo(imagem, fonte, Math.max(1, alturaBase * fator * (fonte === "pax" ? 0.07 : 0.02)));
   return { meta, imagem };
 }
