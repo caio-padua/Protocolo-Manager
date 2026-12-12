@@ -565,8 +565,8 @@ export async function renderizarWordmarkPax(
     if (marca) {
       const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
       const topo = base + (g.dy + meta.pad - g.h) * escala;
-      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.21 : 0.21));
-      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? 0.18 : 0.13);
+      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.36 : 0.21));
+      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? 0.2 : 0.13);
       const centro = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.53 : 0.74);
       let y = marca === "\u0327"
         ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01

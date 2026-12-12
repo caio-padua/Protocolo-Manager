@@ -54,10 +54,10 @@ export function desenharMarca(
   if (fonte === "pax" && (marca === "\u0301" || marca === "\u0300")) {
     // Reconstrução com quatro faces e mesa central; não são pixels da referência.
     ctx.scale(marca === "\u0301" ? 1 : -1, 1);
-    const a = [-0.9 * w, 0.88 * h], b = [0.25 * w, 0.08 * h];
-    const c = [w, 0.08 * h], d = [-0.35 * w, 0.88 * h];
-    const ai = [-0.55 * w, 0.72 * h], bi = [0.12 * w, 0.25 * h];
-    const ci = [0.62 * w, 0.25 * h], di = [-0.20 * w, 0.72 * h];
+    const a = [-0.75 * w, 0.88 * h], b = [0.30 * w, 0.08 * h];
+    const c = [w, 0.08 * h], d = [-0.05 * w, 0.88 * h];
+    const ai = [-0.55 * w, 0.72 * h], bi = [0.17 * w, 0.25 * h];
+    const ci = [0.64 * w, 0.25 * h], di = [-0.12 * w, 0.72 * h];
     const face = (cor: string | CanvasGradient, ...vertices: number[][]) => {
       ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(vertices[0][0], vertices[0][1]);
       for (const vertice of vertices.slice(1)) ctx.lineTo(vertice[0], vertice[1]);
