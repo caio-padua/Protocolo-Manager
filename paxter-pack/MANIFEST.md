@@ -1,11 +1,11 @@
-# Paxter Pack — MANIFEST (selo de certificacao)
+# Paxter Pack — MANIFEST (registros por arquivo; atualização parcial)
 
 > NAO EDITAR A MAO. Gerado por `pnpm --filter @workspace/scripts run paxter:pack`.
 > Fonte viva = `.agents/skills/`. Este pack e um ESPELHO gerado dela.
 
 - **Pack**: Paxter Pack
-- **Versao**: 1.1.0
-- **Gerado em**: 12/12/2026
+- **Versao originaria do pack completo**: 1.1.0
+- **Geracao originaria do pack completo**: 11/12/2026
 - **Arquivos**: 29
 
 | Arquivo (relativo a skills/) | SHA-256 (16) | Linhas |
@@ -40,4 +40,6 @@
 | `skill-layout-paxter/references/revisao-final.md` | d4ae5b2e4166ece4 | 43 |
 | `skill-layout-paxter/SKILL.md` | 8627b645eeca64f6 | 1170 |
 
-RESUMO EM 1 LINHA: este selo certifica o conteudo das skills Paxter na versao 1.1.0; a auditoria compara qualquer sistema contra estes hashes.
+RESUMO EM 1 LINHA: atualização parcial do loop; NÃO constitui recertificação integral do pack ou das demais skills.
+
+> Governança do loop: sincronização parcial por `node scripts/paxter-governance.mjs --sync`; demais skills não recertificadas.

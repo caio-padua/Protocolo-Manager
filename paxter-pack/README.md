@@ -41,6 +41,14 @@ informacao em formato humano (tabela), derivada do `manifest.json` pelo mesmo bu
 | `pnpm --filter @workspace/scripts run paxter:audit` | audita as skills DESTE repo contra o selo |
 | `pnpm --filter @workspace/scripts run paxter:audit -- --target <pasta-skills>` | audita OUTRO sistema |
 
+### Sequência deste repositório após atualizar uma skill
+
+1. Rode `pnpm --filter @workspace/scripts run paxter:pack` para regenerar o espelho completo.
+2. Rode `node scripts/paxter-governance.mjs --sync` para restaurar o escopo parcial de governança deste repositório e sincronizar somente os documentos do ciclo.
+3. Rode `pnpm run check:paxter-governance`, `pnpm run test:paxter-governance` e `pnpm --filter @workspace/scripts run paxter:audit`.
+
+O manifesto distingue alinhamento dos arquivos com o selo de certificação integral do sistema; esses comandos não certificam comportamento clínico nem autorizam publicação.
+
 ## Limite honesto (o que o agente NAO faz)
 
 - Nao cria repositorio GitHub nem da push — isso e ato seu pela aba Git.

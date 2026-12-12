@@ -1,7 +1,7 @@
 {
   "name": "Paxter Pack",
   "version": "1.1.0",
-  "generatedAt": "12/12/2026",
+  "generatedAt": "11/12/2026",
   "skillsRoot": ".agents/skills",
   "files": [
     {
@@ -149,5 +149,13 @@
       "sha256": "8627b645eeca64f6b83e633675424acf88b9be58163afd3c5f609bd759773270",
       "lines": 1170
     }
-  ]
+  ],
+  "governanceSync": {
+    "source": ".agents/skills/paxter-loop",
+    "certificationScope": "paxter-loop-only",
+    "scope": [
+      "paxter-loop/CODIGO-PAXTER.md",
+      "paxter-loop/SKILL.md"
+    ]
+  }
 }
