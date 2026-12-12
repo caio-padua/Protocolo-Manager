@@ -95,8 +95,8 @@ export function desenharMarca(
     ctx.moveTo(-direcao * w * 0.9, h * 0.88);
     if (fonte === "cursiva") {
       // Traço RETO e afilado (ponta fina embaixo, mais grosso em cima); nada de curva ovalada.
-      ctx.lineTo(direcao * w * 0.55, h * 0.06);
-      ctx.lineTo(direcao * w, h * 0.12);
+      ctx.lineTo(direcao * w * 0.30, h * 0.04);
+      ctx.lineTo(direcao * w, h * 0.16);
       ctx.lineTo(-direcao * w * 0.55, h * 0.88);
     } else {
       ctx.lineTo(direcao * w * 0.25, h * 0.08);
