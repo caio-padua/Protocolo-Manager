@@ -279,6 +279,7 @@ const navigation: NavEntry[] = [
       { name: "Equipe (Cadastro Interno)", href: "/cadastros/equipe", icon: Users },
       { name: "Agendas Google", href: "/cadastros/agendas-google", icon: CalendarDays },
       { name: "Listas (Categorias/Tipos)", href: "/cadastros/listas", icon: Library },
+      { name: "Font Packs (fontes PAX e cursiva)", href: "/font-packs", icon: Library },
       { name: "Textos & Vídeos", href: "/cadastros/textos", icon: MessageSquareText },
       { name: "Auditoria", href: "/cadastros/auditoria", icon: ClipboardListIcon },
       { name: "Central de Erros", href: "/cadastros/central-erros", icon: ShieldCheck },
