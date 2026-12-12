@@ -60,7 +60,7 @@ export function desenharMarca(
     // Paralelogramo que mantém a angulação da perna do A (inclina = deslocamento horizontal / vertical).
     const L = inclina * h * 0.92, T = espessuraH;
     const ext: number[][] = [[-L / 2 - T / 2, 0.96 * h], [L / 2 - T / 2, 0.04 * h], [L / 2 + T / 2, 0.04 * h], [-L / 2 + T / 2, 0.96 * h]];
-    const t = Math.min(h * 0.2, T * 0.22);
+    const t = Math.min(h * 0.07, T * 0.1); // friso fino, como o das letras
     const inset = (pts: number[][], d: number) => {
       const n = pts.length;
       const lin = pts.map((p, k) => {
@@ -83,13 +83,28 @@ export function desenharMarca(
       ctx.closePath(); ctx.fill();
     };
     // ext: 0 base-esq, 1 topo-esq, 2 topo-dir, 3 base-dir
-    face("#f0d9a0", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
-    face("#fff1c8", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
-    face("#4a2f14", ext[2], ext[3], int[3], int[2]); // face direita (escura)
-    face("#7a5528", ext[3], ext[0], int[0], int[3]); // face inferior (média)
+    face("#d9b97c", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
+    face("#e6cb92", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
+    face("#80592b", ext[2], ext[3], int[3], int[2]); // face direita (escura)
+    face("#946a38", ext[3], ext[0], int[0], int[3]); // face inferior (média)
     const centro = ctx.createLinearGradient(0, int[1][1], 0, int[0][1]);
-    centro.addColorStop(0, "#b88f55"); centro.addColorStop(0.6, "#a47a43"); centro.addColorStop(1, "#8c6532");
+    centro.addColorStop(0, "#bb9157"); centro.addColorStop(0.5, "#b0864c"); centro.addColorStop(1, "#a37a43");
     face(centro as unknown as string, int[0], int[1], int[2], int[3]);
+    // Aço/ouro escovado: fios finos na diagonal, só dentro do miolo, como nas letras.
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(int[0][0], int[0][1]);
+    for (const q of int.slice(1)) ctx.lineTo(q[0], q[1]);
+    ctx.closePath(); ctx.clip();
+    ctx.lineWidth = 0.6;
+    for (let k = -T - h; k < T + h; k += 2.2) {
+      ctx.strokeStyle = (Math.round(k) % 2 ? "rgba(255,236,190,0.10)" : "rgba(70,45,15,0.10)");
+      ctx.beginPath(); ctx.moveTo(k, h); ctx.lineTo(k + L * 0.5, 0); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "rgba(70,45,15,0.65)"; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(ext[0][0], ext[0][1]);
+    for (const q of ext.slice(1)) ctx.lineTo(q[0], q[1]);
+    ctx.closePath(); ctx.stroke();
     destino.drawImage(peca, centroX - larguraPeca / 2, topo - 4, larguraPeca, alturaPeca);
     return;
   }
