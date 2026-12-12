@@ -48,7 +48,7 @@ const SinapsesFaixa = lazy(() => import("@/pages/sinapses-faixa"));
 const Cockpit = lazy(() => import("@/pages/cockpit"));
 const CentralTelegram = lazy(() => import("@/pages/central-telegram"));
 const RadarClinico = lazy(() => import("@/pages/radar-clinico"));
-const LaboratorioMarcas = lazy(() => import("@/pages/laboratorio-marcas"));
+const FontPacks = lazy(() => import("@/pages/font-packs"));
 const PaxmktCentral = lazy(() => import("@/pages/paxmkt"));
 const CockpitShell = lazy(() => import("@/pages/cockpit-cliente/CockpitShell"));
 import type { AbaId } from "@/pages/cockpit-cliente/CockpitTabs";
@@ -322,7 +322,7 @@ function Router() {
             <Route path="/sinapses-clinicas" component={SinapsesFaixa} />
             <Route path="/cockpit-anamnese" component={CockpitAnamnese} />
             <Route path="/radar-clinico" component={RadarClinico} />
-            <Route path="/laboratorio-marcas" component={LaboratorioMarcas} />
+            <Route path="/font-packs" component={FontPacks} />
             <Route path="/paxmkt"><CollaboratorGate><PaxmktCentral /></CollaboratorGate></Route>
             <Route path="/paxcare-vitrine"><CollaboratorGate><PaxCareVitrinePage /></CollaboratorGate></Route>
             <Route path="/paxcare-planos"><CollaboratorGate><PaxCarePlanosPage /></CollaboratorGate></Route>
