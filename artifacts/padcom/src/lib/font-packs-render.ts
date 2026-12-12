@@ -4,6 +4,7 @@
 import { renderizarMaterialMetalico, type AcabamentoMetalico } from "./font-packs-material";
 import { repararVaziosCursiva } from "./font-packs-reparar-cursiva";
 import { decomporLetra, desenharMarca, type Marca } from "./font-packs-acentos";
+import { criarSimboloPax, eSimboloPax } from "./font-packs-simbolos";
 
 export type FontePack = "pax" | "cursiva";
 export type Acabamento =
@@ -275,6 +276,7 @@ interface PacoMeta { pad: number; glifos: Record<string, GlifoMeta> }
 type ImagemGlifo = HTMLImageElement | HTMLCanvasElement;
 const cachePaco = new Map<FontePack, Promise<{ meta: PacoMeta; imgs: Map<string, ImagemGlifo> }>>();
 const cacheContornos = new WeakMap<ImagemGlifo, Map<number, [number, number]>>();
+const cacheSimbolos = new Map<string, { meta: GlifoMeta; imagem: HTMLCanvasElement }>();
 
 /** Perfis horizontais na coordenada de linha de base, sem modificar o glifo. */
 function contornosPorLinha(imagem: ImagemGlifo, g: GlifoMeta, pad: number): Map<number, [number, number]> {
@@ -491,15 +493,22 @@ export async function renderizarWordmarkPax(
       }
       const letra = decomporLetra(ch);
       if (!letra) continue;
-      const original = meta.glifos[letra.base];
-      const imagem = imgs.get(letra.base);
+      const simbolo = eSimboloPax(letra.base);
+      const chaveSimbolo = `${trecho.fonte}:${letra.base}`;
+      let sintetico = simbolo ? cacheSimbolos.get(chaveSimbolo) : undefined;
+      if (simbolo && !sintetico) {
+        sintetico = criarSimboloPax(letra.base, trecho.fonte, alturaDeReferencia(trecho.fonte), meta.pad);
+        cacheSimbolos.set(chaveSimbolo, sintetico);
+      }
+      const original = sintetico?.meta ?? meta.glifos[letra.base];
+      const imagem = sintetico?.imagem ?? imgs.get(letra.base);
       if (!original || !imagem) continue;
       // Os recortes geométricos têm alturas ligeiramente diferentes por origem.
       // Cada letra é ampliada proporcionalmente, sem esticar nenhum eixo.
       const cauda = trecho.fonte === "pax" && letra.base === "Q" ? Math.max(0, original.dy) : 0;
-      const g = trecho.fonte === "pax" ? { ...original, dy: cauda } : original;
+      const g = trecho.fonte === "pax" && !simbolo ? { ...original, dy: cauda } : original;
       const alvo = /^\d$/.test(letra.base) ? alturaDigito : alturaDeReferencia(trecho.fonte);
-      const escalaGlifo = trecho.fonte === "pax"
+      const escalaGlifo = trecho.fonte === "pax" && !simbolo
         ? escala * alvo / Math.max(1, original.h - meta.pad * 2 - cauda)
         : escala;
       const iAcentuado = trecho.fonte === "cursiva" && letra.base === "i" && !!letra.marca;
@@ -510,7 +519,9 @@ export async function renderizarWordmarkPax(
       if (anterior) {
         cursor += trecho.fonte === "pax"
           ? altura * 0.025
-          : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escalaGlifo) : 0);
+          : simbolo || eSimboloPax(anterior)
+            ? alturaMaiuscula * 0.035
+            : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escalaGlifo) : 0);
       }
       const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escalaGlifo);
       itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala: escalaGlifo, marca: letra.marca, alturaLetra: alturaMaiuscula, iAcentuado });

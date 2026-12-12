@@ -71,7 +71,7 @@ test("acentos das duas fontes aparecem, aceitam decomposição e exportam a mesm
   expect(resultados).toEqual([]);
 
   const input = page.getByTestId("fp-texto");
-  const texto = "Caio Henrique Souza Pádua";
+  const texto = "Caio Henrique Souza Pádua!?#@\"()[]";
   await input.fill(texto);
   await expect(input).toHaveValue(texto);
   await expect(canvas).toHaveAttribute("data-pronta", "true");
@@ -94,7 +94,7 @@ test("acentos das duas fontes aparecem, aceitam decomposição e exportam a mesm
     return x.every((valor, indice) => valor === y[indice]);
   }, { esperado, obtido });
   expect(iguais).toBe(true);
-  await input.fill("Pádua!");
+  await input.fill("Pádua🙂");
   await expect(page.getByRole("status")).toContainText("Alguns caracteres");
 });
 

@@ -1,5 +1,30 @@
 # Padrão de wordmark PAX — letras fixas e acabamentos metálicos
 
+## Correção dos acentos geométricos e inclusão de símbolos — 12/12/2026
+
+O responsável reprovou o agudo plano e entregou o logotipo Pádua como referência.
+Os acentos e símbolos **geométricos** novos precisam ter faces inclinadas e
+relevo piramidal coerente com a família; a imagem de referência tem resolução
+limitada, de modo que os detalhes novos são interpretações, não cópia exata.
+A família **cursiva** mantém sua direção anteriormente aprovada: traços
+cursivos, luz superior esquerda e relevo delicado, sem pirâmide pesada.
+As letras originais e seus arquivos permanecem intactos.
+
+1. Corrigir agudo, grave, circunflexo, til, trema e cedilha geométricos.
+2. Criar símbolos comuns em ambas as famílias: `! ? # @`, ponto, vírgula,
+   dois-pontos, ponto e vírgula, aspas simples e duplas, parênteses, colchetes,
+   chaves, barra, barra invertida, traço, sublinhado, mais, igual, asterisco,
+   porcentagem, cifrão, e comercial, menor, maior, acento vertical e crase.
+3. Desenhar cada símbolo na mesma linha, com largura e linha de base adequadas;
+   não deixar símbolos desaparecerem nem colarem nas letras.
+4. Acentos e símbolos passam pelos mesmos materiais e pela mesma composição
+   usados nas letras; a troca de material não altera máscara ou posição.
+5. Testar separadamente cada símbolo e cada família; comparar fundos,
+   tamanhos, prévia, composição e exportação. Preservar aviso explícito para
+   caracteres ainda não suportados.
+6. Comparar visualmente o agudo geométrico com o arquivo Pádua fornecido e
+   explicar que a fidelidade microscópica não é demonstrável a partir da imagem.
+
 ## Revisão autorizada de 12/12/2026 — prevalece sobre as regras anteriores conflitantes
 
 O responsável reprovou a revisão anterior e autorizou reconstrução numérica

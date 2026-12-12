@@ -1,3 +1,6 @@
+import { aplicarRelevoNovo } from "./font-packs-relevo-novo";
+import { eSimboloPax } from "./font-packs-simbolos";
+
 /** Marcas portuguesas desenhadas para complementar os alfabetos de referência. */
 export type Marca = "\u0301" | "\u0300" | "\u0302" | "\u0303" | "\u0308" | "\u0327";
 
@@ -12,7 +15,7 @@ const MARCAS: Record<string, string> = {
 
 export function decomporLetra(ch: string): { base: string; marca?: Marca } | null {
   const partes = Array.from(ch.normalize("NFD"));
-  if (partes.length === 1 && /^[A-Za-z0-9]$/.test(partes[0])) return { base: partes[0] };
+  if (partes.length === 1 && (/^[A-Za-z0-9]$/.test(partes[0]) || eSimboloPax(partes[0]))) return { base: partes[0] };
   if (partes.length !== 2 || !MARCAS[partes[1]]?.includes(partes[0])) return null;
   return { base: partes[0], marca: partes[1] as Marca };
 }
@@ -27,8 +30,16 @@ export function desenharMarca(
   largura: number,
   altura: number,
 ) {
-  ctx.save();
-  ctx.translate(centroX, topo);
+  const peca = document.createElement("canvas");
+  const larguraPeca = Math.max(2, Math.ceil(largura + 8));
+  const alturaPeca = Math.max(2, Math.ceil(altura + 8));
+  const fator = 2;
+  peca.width = larguraPeca * fator;
+  peca.height = alturaPeca * fator;
+  const destino = ctx;
+  ctx = peca.getContext("2d")!;
+  ctx.scale(fator, fator);
+  ctx.translate(larguraPeca / 2, 4);
   const degradê = ctx.createLinearGradient(-largura / 2, 0, largura / 2, altura);
   degradê.addColorStop(0, "#fff0be");
   degradê.addColorStop(0.38, "#d8b26d");
@@ -40,13 +51,40 @@ export function desenharMarca(
   ctx.lineJoin = "round";
   const w = largura / 2;
   const h = altura;
+  if (fonte === "pax" && (marca === "\u0301" || marca === "\u0300")) {
+    // Reconstrução com quatro faces e mesa central; não são pixels da referência.
+    ctx.scale(marca === "\u0301" ? 1 : -1, 1);
+    const a = [-0.9 * w, 0.88 * h], b = [0.25 * w, 0.08 * h];
+    const c = [w, 0.08 * h], d = [-0.35 * w, 0.88 * h];
+    const ai = [-0.72 * w, 0.80 * h], bi = [0.20 * w, 0.16 * h];
+    const ci = [0.80 * w, 0.16 * h], di = [-0.28 * w, 0.80 * h];
+    const face = (cor: string | CanvasGradient, ...vertices: number[][]) => {
+      ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(vertices[0][0], vertices[0][1]);
+      for (const vertice of vertices.slice(1)) ctx.lineTo(vertice[0], vertice[1]);
+      ctx.closePath(); ctx.fill();
+    };
+    face("#dfc28a", a, b, bi, ai);
+    face("#eed3a0", b, c, ci, bi);
+    face("#75502c", c, d, di, ci);
+    face("#937047", d, a, ai, di);
+    const centro = ctx.createLinearGradient(0, 0.12 * h, 0, 0.82 * h);
+    centro.addColorStop(0, "#ebd09c"); centro.addColorStop(0.6, "#c6a16c"); centro.addColorStop(1, "#a47a4a");
+    face(centro, ai, bi, ci, di);
+    destino.drawImage(peca, centroX - larguraPeca / 2, topo - 4, larguraPeca, alturaPeca);
+    return;
+  }
   ctx.beginPath();
   if (marca === "\u0301" || marca === "\u0300") {
     const direcao = marca === "\u0301" ? 1 : -1;
     ctx.moveTo(-direcao * w * 0.9, h * 0.88);
-    ctx.lineTo(direcao * w * 0.25, h * 0.08);
-    ctx.lineTo(direcao * w, h * 0.08);
-    ctx.lineTo(-direcao * w * 0.35, h * 0.88);
+    if (fonte === "cursiva") {
+      ctx.bezierCurveTo(-direcao * w * 0.50, h * 0.46, direcao * w * 0.18, h * 0.08, direcao * w, h * 0.08);
+      ctx.bezierCurveTo(direcao * w * 0.49, h * 0.38, 0, h * 0.68, -direcao * w * 0.60, h * 0.88);
+    } else {
+      ctx.lineTo(direcao * w * 0.25, h * 0.08);
+      ctx.lineTo(direcao * w, h * 0.08);
+      ctx.lineTo(-direcao * w * 0.35, h * 0.88);
+    }
     ctx.closePath();
   } else if (marca === "\u0302") {
     ctx.moveTo(-w, h * 0.88);
@@ -81,5 +119,6 @@ export function desenharMarca(
   }
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
+  aplicarRelevoNovo(peca, fonte, Math.max(1, altura * fator * (fonte === "pax" ? 0.22 : 0.15)));
+  destino.drawImage(peca, centroX - larguraPeca / 2, topo - 4, larguraPeca, alturaPeca);
 }

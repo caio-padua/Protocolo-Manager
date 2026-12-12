@@ -13,7 +13,7 @@ Quando o responsável fornecer uma imagem de referência e pedir para reutilizar
 - O relevo geométrico é o que já existe nos pixels da referência. Em 12/12/2026 o responsável aprovou uma exceção para a cursiva: iluminação superior esquerda e relevo delicado com sombra curta, sem pirâmide pesada.
 - Imagens raster limitam a precisão da cópia e podem trazer fundo incorporado ou transparência danificada; não garantir recuperação exata dos detalhes ausentes nem prometer perfeição além do arquivo fornecido.
 - Pixels totalmente transparentes podem reter RGB residual. A limpeza simples pode zerá-los; reconstruir dano ou alterar pixels visíveis só com autorização expressa, que foi dada para a cursiva. Guardar os arquivos de origem intactos.
-- Acentos novos são desenhados, não extraídos. O agudo geométrico deve seguir a referência visual de PÁDUA; os cursivos respeitam a inclinação da letra e não podem ser escondidos pelos floreios vizinhos.
+- Acentos e sinais novos são desenhados, não extraídos. Os geométricos precisam de faces em relevo piramidal, conforme o agudo de PÁDUA, e não apenas preenchimento dourado plano; os cursivos respeitam a inclinação e o relevo delicado da família e não podem ser escondidos pelos floreios vizinhos.
 - Ao remontar palavras, alinhar a linha de base, usar o avanço de cada letra e ajustar o espaçamento com cautela. Espaçamento negativo excessivo faz uma letra invadir a abertura ou o contorno da vizinha.
 - Centralizar a palavra no quadro e conferir sobre fundo escuro e transparente. Confirmar que a imagem exportada conserva transparência real.
 

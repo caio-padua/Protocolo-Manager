@@ -1147,14 +1147,14 @@ Este padrão define imagens editáveis de novas marcas com prefixo PAX. Ele não
 4. **Altura:** maiúscula geométrica de 160 pixels; 120 e 240 pixels são variações proporcionais. Na composição, maiúscula cursiva a 62%; minúsculas preservam a proporção do alfabeto. Em fonte única, a altura escolhida vale para a fonte selecionada.
 5. **Largura:** deriva dos avanços naturais dos glifos; nunca esticar ou comprimir. `PAXBEAUTY` mede cerca de 1.466 × 164 pixels, proporção de 8,94:1; a extração mede 9,47:1 a 240 pixels. A diferença natural de 5,9% não autoriza deformar o nome.
 6. **Espaçamento:** geométrico = 2,5% da altura; cursivo ajustado pelos contornos de cada par, sem sobrepor traços; junção entre trechos = 6%. Não invadir vazados nem cortar traços.
-7. **Relevo geométrico:** copiar o relevo da imagem de referência, inclusive as faces inclinadas. Não criar extrusão, chanfro, sombra ou riscos por código.
+7. **Relevo geométrico:** preservar nas letras existentes os pixels e as faces inclinadas da referência, sem acrescentar extrusão, chanfro, sombra ou riscos. Acentos e símbolos novos, por ordem de 12/12/2026, devem ter faces em relevo piramidal coerentes com a referência de Pádua; são desenhos novos, não recortes originais.
 8. **Relevo cursivo:** decisão do responsável em 12/12/2026: relevo delicado, luz superior esquerda e sombra curta oposta, sem aspecto piramidal pesado. Fundo claro usa sombra escura; fundo escuro, separação clara discreta; transparência combina os dois. A alteração de material não muda a geometria nem a transparência para o mesmo fundo.
 9. **Ouro:** oferecer polido, escovado, escovado sem realce e escovado com realce. O padrão inicial é escovado sem realce, de baixo reflexo.
 10. **Aço:** oferecer escovado suave, escovado com realce e polido. Em cada família de fonte, todos os metais compartilham exatamente o mesmo relevo e máscara final.
 11. **Prova de invariância:** comparar dimensões e todos os valores alfa entre o recorte original e os acabamentos metálicos do mesmo texto, tanto na fonte única quanto na composição geométrica + cursiva.
 12. **Saída:** fundo transparente por padrão na marca composta; altura mantém a proporção; PNG exportado corresponde à prévia. O valor antigo `ouro-acetinado` continua válido como alias de ouro escovado sem realce.
 13. **Limite de marca:** o gerador não altera nem publica automaticamente o wordmark oficial do PAXMED. A arte oficial continua sendo a fonte visual nas telas existentes.
-14. **Acentos:** criar marcas coerentes com cada família; no geométrico, o agudo do Á segue a captura de PÁDUA fornecida pelo responsável. As marcas novas não são recortes originais e não podem ser apresentadas como tal.
+14. **Acentos e símbolos:** criar marcas coerentes com cada família; no geométrico, seguir o agudo com relevo da captura de PÁDUA fornecida pelo responsável. Na cursiva, usar traços e relevo delicados, sem pirâmide pesada. As peças novas não são recortes originais e não podem ser apresentadas como tal.
 
 **Por que:** a família PAX precisa preservar o desenho da referência; o responsável autorizou especificamente um relevo mais delicado na cursiva, pois o efeito piramidal pode prejudicar traços finos.
 

@@ -70,13 +70,13 @@ async function compararMascaraEntreAcabamentos(page: Page, fonte: string) {
 
 test("ouro e aço preservam exatamente a mesma fonte, as medidas e a máscara alfa", async ({ page }) => {
   await page.goto(
-    "/font-packs?modo=unica&texto=PAX&fonte=pax&acabamento=ouro-escovado-sem-realce&fundo=transparente",
+    "/font-packs?modo=unica&texto=P%C3%81%21%3F%23%40%28%29%5B%5D&fonte=pax&acabamento=ouro-escovado-sem-realce&fundo=transparente",
   );
   const canvas = page.getByTestId("fp-saida");
   await expect(canvas).toHaveAttribute("data-pronta", "true");
   await compararMascaraEntreAcabamentos(page, "geométrica PAX");
 
-  await page.getByTestId("fp-texto").fill("Med");
+  await page.getByTestId("fp-texto").fill("Med, Olá!?");
   await page.getByTestId("fp-fonte-cursiva").click();
   await expect(canvas).toHaveAttribute("data-fonte", "cursiva");
   await expect(canvas).toHaveAttribute("data-pronta", "true");
