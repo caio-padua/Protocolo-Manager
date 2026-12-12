@@ -1,5 +1,19 @@
 # Padrão de wordmark PAX — letras fixas e acabamentos metálicos
 
+## Reparação localizada da cursiva autorizada pelo responsável
+
+1. Antes da decisão sobre novo relevo ou acentos, reparar apenas pequenos vazios
+   totalmente cercados nos recortes cursivos, preservando os arquivos de origem.
+2. Reconstruir os pontos ausentes pela cor e opacidade dos pontos vizinhos;
+   isso é uma estimativa, não uma recuperação comprovada dos pixels perdidos.
+3. Preservar aberturas grandes de letras, pontos separados de `i` e `j` e todos
+   os pixels já existentes. Não alterar a fonte geométrica nem acrescentar
+   acentos, relevo ou sombras nesta etapa.
+4. Testar áreas sintéticas com um ponto perdido, abertura legítima e fundo;
+   verificar que original e acabamentos metálicos mantêm a mesma transparência.
+5. Inspecionar sobre fundo claro, escuro e transparente. Não prometer que a
+   remoção de vazios minúsculos corrige todos os defeitos de contorno.
+
 ## Retificação — relevo copiado da referência
 
 O responsável rejeitou relevo sintetizado e pediu a reprodução das duas folhas

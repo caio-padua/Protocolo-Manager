@@ -2,6 +2,7 @@
 // com um dos acabamentos e um fundo. Tudo em canvas: o PNG exportado tem bordas suaves (anti-serrilhado)
 // e, no fundo transparente, canal alfa real.
 import { renderizarMaterialMetalico, type AcabamentoMetalico } from "./font-packs-material";
+import { repararVaziosCursiva } from "./font-packs-reparar-cursiva";
 
 export type FontePack = "pax" | "cursiva";
 export type Acabamento =
@@ -270,14 +271,15 @@ function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
 // ---------- Padrao "original": letras extraidas dos dois prints do CEO (PNG com transparencia) ----------
 interface GlifoMeta { file: string; w: number; h: number; dy: number }
 interface PacoMeta { pad: number; glifos: Record<string, GlifoMeta> }
-const cachePaco = new Map<FontePack, Promise<{ meta: PacoMeta; imgs: Map<string, HTMLImageElement> }>>();
-const cacheContornos = new WeakMap<HTMLImageElement, Map<number, [number, number]>>();
+type ImagemGlifo = HTMLImageElement | HTMLCanvasElement;
+const cachePaco = new Map<FontePack, Promise<{ meta: PacoMeta; imgs: Map<string, ImagemGlifo> }>>();
+const cacheContornos = new WeakMap<ImagemGlifo, Map<number, [number, number]>>();
 
 /** Perfis horizontais na coordenada de linha de base, sem modificar o glifo. */
-function contornosPorLinha(imagem: HTMLImageElement, g: GlifoMeta, pad: number): Map<number, [number, number]> {
+function contornosPorLinha(imagem: ImagemGlifo, g: GlifoMeta, pad: number): Map<number, [number, number]> {
   const salvo = cacheContornos.get(imagem);
   if (salvo) return salvo;
-  const c = novoCanvas(imagem.naturalWidth, imagem.naturalHeight);
+  const c = novoCanvas(imagem instanceof HTMLImageElement ? imagem.naturalWidth : imagem.width, imagem instanceof HTMLImageElement ? imagem.naturalHeight : imagem.height);
   const ctx = c.getContext("2d")!;
   ctx.drawImage(imagem, 0, 0);
   const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
@@ -298,8 +300,8 @@ function contornosPorLinha(imagem: HTMLImageElement, g: GlifoMeta, pad: number):
 }
 
 function aproximacaoCursiva(
-  anterior: { im: HTMLImageElement; g: GlifoMeta },
-  atual: { im: HTMLImageElement; g: GlifoMeta },
+  anterior: { im: ImagemGlifo; g: GlifoMeta },
+  atual: { im: ImagemGlifo; g: GlifoMeta },
   pad: number,
   escala: number,
 ): number {
@@ -323,10 +325,23 @@ function carregarPaco(fonte: FontePack) {
     p = fetch(`${base}meta.json`).then(async (r) => {
       if (!r.ok) throw new Error(`Font Packs: falha ao ler ${fonte}/meta.json (${r.status})`);
       const meta = (await r.json()) as PacoMeta;
-      const imgs = new Map<string, HTMLImageElement>();
+      const imgs = new Map<string, ImagemGlifo>();
       await Promise.all(Object.entries(meta.glifos).map(([ch, g]) => new Promise<void>((ok, err) => {
         const im = new Image();
-        im.onload = () => { imgs.set(ch, im); ok(); };
+        im.onload = () => {
+          if (fonte === "cursiva") {
+            const restaurada = novoCanvas(im.naturalWidth, im.naturalHeight);
+            const ctx = restaurada.getContext("2d")!;
+            ctx.drawImage(im, 0, 0);
+            const pixels = ctx.getImageData(0, 0, restaurada.width, restaurada.height);
+            repararVaziosCursiva(pixels);
+            ctx.putImageData(pixels, 0, 0);
+            imgs.set(ch, restaurada);
+          } else {
+            imgs.set(ch, im);
+          }
+          ok();
+        };
         im.onerror = () => err(new Error(`Font Packs: falha ao ler a letra ${ch}`));
         im.src = base + g.file;
       })));
@@ -355,7 +370,7 @@ async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: F
   };
   const espaco = (o.fonte === "pax" ? 56 : 34) * escala;
   const pad = meta.pad;
-  const itens: Array<{ im: HTMLImageElement; g: GlifoMeta; x: number }> = [];
+  const itens: Array<{ im: ImagemGlifo; g: GlifoMeta; x: number }> = [];
   let cursor = 0;
   let larguraUtil = 0;
   let anterior = "";
@@ -416,7 +431,7 @@ export async function renderizarWordmarkPax(
     return medidas[Math.floor(medidas.length / 2)] || 1;
   };
 
-  const itens: Array<{ im: HTMLImageElement; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
+  const itens: Array<{ im: ImagemGlifo; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
   const altura = o.altura;
   const distanciaEntreTrechos = altura * 0.06;
   let cursor = 0;
@@ -431,7 +446,7 @@ export async function renderizarWordmarkPax(
     const alturaMaiuscula = altura * (o.misto && trecho.fonte === "cursiva" ? ALTURA_CURSIVA_MISTA : 1);
     const escala = alturaMaiuscula / alturaDeReferencia(trecho.fonte);
     let anterior = "";
-    let glifoAnterior: { im: HTMLImageElement; g: GlifoMeta } | null = null;
+    let glifoAnterior: { im: ImagemGlifo; g: GlifoMeta } | null = null;
     let temGlifoNesteTrecho = false;
 
     for (const ch of texto) {

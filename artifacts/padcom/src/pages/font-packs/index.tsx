@@ -16,14 +16,14 @@ import {
 
 const FONTES: Array<[FontePack, string]> = [["pax", "PAX (GEOMÉTRICA)"], ["cursiva", "CURSIVA"]];
 const ACABAMENTOS_UNIFORME: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"],
+  ["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"],
   ["preto", "PRETO"],
   ["cor", "COR"],
   ...ACABAMENTOS_OURO,
   ...ACABAMENTOS_ACO,
 ];
 const ACABAMENTOS_COMPOSTA: Array<[Acabamento, string]> = [
-  ["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"],
+  ["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"],
   ...ACABAMENTOS_OURO,
   ...ACABAMENTOS_ACO,
 ];
@@ -202,7 +202,7 @@ export default function FontPacks() {
             valor={acabamento} onChange={(v) => setAcabamento(v)} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Escolha id="fp-acab-original" rotulo="Recorte original"
-              itens={[["original", "ORIGINAL (RECORTE DE REFERÊNCIA)"]]}
+              itens={[["original", "ORIGINAL (REPARO LOCAL NA CURSIVA)"]]}
               valor={acabamento} onChange={(v) => setAcabamento(v)} />
             {modo === "unica" && (
               <Escolha id="fp-acab-plano" rotulo="Acabamento plano"
