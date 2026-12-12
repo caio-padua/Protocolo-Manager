@@ -55,7 +55,7 @@ export function desenharMarca(
     // Tronco de pirâmide (pirâmide maia, sem quina): base larga embaixo, mesa menor em cima.
     // As quatro faces têm a MESMA espessura em todo o contorno, inclusive junto ao topo.
     ctx.scale(marca === "\u0301" ? 1 : -1, 1);
-    const ext: number[][] = [[-0.80 * w, 0.92 * h], [0.30 * w, 0.04 * h], [w, 0.04 * h], [-0.10 * w, 0.92 * h]];
+    const ext: number[][] = [[-0.76 * w, 0.96 * h], [-0.04 * w, 0.04 * h], [w, 0.04 * h], [0.28 * w, 0.96 * h]];
     const t = h * 0.2;
     const inset = (pts: number[][], d: number) => {
       const n = pts.length;
@@ -79,12 +79,12 @@ export function desenharMarca(
       ctx.closePath(); ctx.fill();
     };
     // ext: 0 base-esq, 1 topo-esq, 2 topo-dir, 3 base-dir
-    face("#e3c88f", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
-    face("#f2dcab", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
-    face("#6b4825", ext[2], ext[3], int[3], int[2]); // face direita (escura)
-    face("#8a6638", ext[3], ext[0], int[0], int[3]); // face inferior (média)
+    face("#f0d9a0", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
+    face("#fff1c8", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
+    face("#4a2f14", ext[2], ext[3], int[3], int[2]); // face direita (escura)
+    face("#7a5528", ext[3], ext[0], int[0], int[3]); // face inferior (média)
     const centro = ctx.createLinearGradient(0, int[1][1], 0, int[0][1]);
-    centro.addColorStop(0, "#ecd29f"); centro.addColorStop(0.6, "#c8a36e"); centro.addColorStop(1, "#a67c4b");
+    centro.addColorStop(0, "#b88f55"); centro.addColorStop(0.6, "#a47a43"); centro.addColorStop(1, "#8c6532");
     face(centro as unknown as string, int[0], int[1], int[2], int[3]);
     destino.drawImage(peca, centroX - larguraPeca / 2, topo - 4, larguraPeca, alturaPeca);
     return;

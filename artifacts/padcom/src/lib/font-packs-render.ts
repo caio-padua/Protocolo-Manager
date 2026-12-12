@@ -565,11 +565,11 @@ export async function renderizarWordmarkPax(
     if (marca) {
       const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
       const topo = base + (g.dy + meta.pad - g.h) * escala;
-      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.36 : 0.27));
-      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? 0.2 : 0.13);
+      const largura = Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * (fonte === "pax" ? 0.56 : 0.27));
+      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? 0.31 : 0.13);
       const centroBase = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.5 : 0.74);
       // Acento geométrico nasce a partir do vértice do A: agudo vai para a direita, grave para a esquerda.
-      const deslocaPax = fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? (marca === "\u0301" ? 1 : -1) * largura * 0.38 : 0;
+      const deslocaPax = fonte === "pax" && (marca === "\u0301" || marca === "\u0300") ? (marca === "\u0301" ? 1 : -1) * largura * 0.3 : 0;
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"
         ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01
