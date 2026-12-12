@@ -81,14 +81,14 @@ export default function FontPacks() {
           <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={24} data-testid="fp-texto"
             className="mt-1 w-full rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
         </label>
-        <Escolha<FontePack> id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={setFonte} />
-        <Escolha<Acabamento> id="fp-acab" rotulo="Acabamento" itens={ACABAMENTOS} valor={acabamento} onChange={setAcabamento} />
+        <Escolha id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={(v) => setFonte(v as FontePack)} />
+        <Escolha id="fp-acab" rotulo="Acabamento" itens={ACABAMENTOS} valor={acabamento} onChange={(v) => setAcabamento(v as Acabamento)} />
         {acabamento === "cor" && (
           <label className="flex items-center gap-2 text-sm font-bold">COR
             <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} data-testid="fp-cor" className="h-9 w-14" />
           </label>
         )}
-        <Escolha<FundoPack> id="fp-fundo" rotulo="Fundo" itens={FUNDOS} valor={fundo} onChange={setFundo} />
+        <Escolha id="fp-fundo" rotulo="Fundo" itens={FUNDOS} valor={fundo} onChange={(v) => setFundo(v as FundoPack)} />
       </div>
       <div className="rounded-[10px] p-6 flex items-center justify-center overflow-auto" style={xadrez}>
         <canvas ref={tela} data-testid="fp-saida" data-pronta={pronta} style={{ maxWidth: "100%", height: "auto" }} />
