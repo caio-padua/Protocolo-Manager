@@ -568,12 +568,12 @@ export async function renderizarWordmarkPax(
       const gA = meta.glifos["A"];
       const inclina = fonte === "pax" && gA ? (gA.w - 2 * meta.pad) / 2 / Math.max(1, gA.h - 2 * meta.pad - Math.max(0, gA.dy)) : 0.68;
       const acentoPax = fonte === "pax" && (marca === "\u0301" || marca === "\u0300");
-      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : acentoPax ? 0.252 : 0.13);
+      const hMarca = alturaLetra * (marca === "\u0327" ? 0.16 : acentoPax ? 0.2394 : 0.13);
       const espessuraH = acentoPax ? alturaLetra * 0.19 : 0;
       const largura = acentoPax ? inclina * hMarca * 0.92 + espessuraH + 2 : Math.min((g.w - 2 * meta.pad) * escala * 0.55, alturaLetra * 0.27);
       const centroBase = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.5 : 0.74);
       // Acento na linha contígua à perna do A (mesma angulação), um pouco afastado do vértice.
-      const folga = alturaLetra * 0.07;
+      const folga = alturaLetra * 0.056;
       const deslocaPax = acentoPax ? (marca === "\u0301" ? 1 : -1) * (inclina * hMarca * 0.92 + espessuraH) / 2 : 0;
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"

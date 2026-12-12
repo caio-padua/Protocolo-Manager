@@ -83,12 +83,12 @@ export function desenharMarca(
       ctx.closePath(); ctx.fill();
     };
     // ext: 0 base-esq, 1 topo-esq, 2 topo-dir, 3 base-dir
-    face("#d9b97c", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
-    face("#e6cb92", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
-    face("#80592b", ext[2], ext[3], int[3], int[2]); // face direita (escura)
-    face("#946a38", ext[3], ext[0], int[0], int[3]); // face inferior (média)
+    face("#f0d49a", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
+    face("#fff0c4", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
+    face("#4d3216", ext[2], ext[3], int[3], int[2]); // face direita (escura)
+    face("#6a4722", ext[3], ext[0], int[0], int[3]); // face inferior (média)
     const centro = ctx.createLinearGradient(0, int[1][1], 0, int[0][1]);
-    centro.addColorStop(0, "#bb9157"); centro.addColorStop(0.5, "#b0864c"); centro.addColorStop(1, "#a37a43");
+    centro.addColorStop(0, "#d7b172"); centro.addColorStop(0.5, "#b98d50"); centro.addColorStop(1, "#946a36");
     face(centro as unknown as string, int[0], int[1], int[2], int[3]);
     // Aço/ouro escovado: fios finos na diagonal, só dentro do miolo, como nas letras.
     ctx.save();
