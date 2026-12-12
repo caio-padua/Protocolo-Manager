@@ -1137,6 +1137,24 @@ Antes de criar ou mexer em qualquer gráfico de linha (Pulso, antropometria, exa
 7. Craniotomia: três controles fixos (alongar na vertical em 3 níveis, alargar na tela inteira, tela inteira); clique no fio solta um cometa de luz.
 8. Fundo da faixa: forro claro de risca de giz (`leva-fabric`), com o conteúdo em `relative z-[1]`.
 
+### Padrão 50 — Wordmark de produto PAX: proporção, composição mista e ouro 3D
+
+Este padrão define imagens editáveis de novas marcas com prefixo PAX. Ele não substitui a arte oficial de nenhuma marca já aprovada.
+
+1. **Fonte dos desenhos:** usar os alfabetos transparentes extraídos e preservados; nunca redesenhar letras, aplicar vetorização automática, erodir a máscara ou copiar manchas do fundo.
+2. **Composição de referência:** `PAX` em geométrica + complemento em cursiva, na mesma linha e com uma linha de base comum. Cada trecho mantém seu campo de texto e sua escolha de alfabeto.
+3. **Altura:** a maiúscula geométrica mede 160 pixels na escala de referência; 120 e 240 pixels são variações proporcionais. A maiúscula cursiva mede 62% da geométrica; minúsculas preservam a proporção natural do alfabeto cursivo.
+4. **Largura:** deriva dos avanços dos glifos; nunca esticar nem comprimir o nome para caber numa razão fixa. A referência limpa `PAXBEAUTY` mede aproximadamente 1.466 × 164 pixels de área visível, proporção de 8,94:1; o alfabeto extraído gerou 9,47:1 na conferência a 240 pixels (diferença de 5,9% pela geometria natural dos glifos). Essa medida confere a referência, mas não limita nem deforma nomes de outros comprimentos.
+5. **Espaçamento:** geometria = 2,5% da altura de referência; letras cursivas = aproximação de 3%; junção entre trechos = 6%. Ajustar apenas se a captura real mostrar colisão ou separação, sem invadir vazados ou contornos.
+6. **Relevo:** extrusão de 5% da altura geométrica e chanfro de 1,5%; preservar o contorno transparente original. Sombra de contato e filete luminoso ficam contidos.
+7. **Acabamentos dourados:** padrão inicial = ouro escovado acetinado de baixo reflexo; alternativas = ouro escovado de reflexo moderado e ouro polido de reflexo alto. A amostra limpa PAXBEAUTY define a faixa de cor do ouro; não usar os ruídos vermelho, amarelo ou branco das folhas como textura.
+8. **Saída:** fundo transparente por padrão no modo de marca composta; altura altera a escala mantendo a proporção; PNG exportado corresponde à prévia atual.
+9. **Limite de marca:** o gerador não altera nem publica automaticamente o wordmark oficial do PAXMED. A arte oficial continua sendo a fonte visual nas telas existentes.
+
+**Por que:** a família de produtos PAX precisa de letras consistentes sem obrigar todos os nomes a terem a mesma largura ou o mesmo nível de reflexo.
+
+**Como aplicar:** usar este padrão no Font Packs e como ponto de partida para novos wordmarks PAX; validar cada composição no fundo transparente e sobre fundos claro e escuro.
+
 ## Lei do Contraste Escuro (PaxCare / area do cliente) — decisao do Dr. Caio, 03/12/2026
 
 Motivo: no tema escuro um botao (PAXPRICE, "Abrir o site completo") ficou com texto navy sobre fundo navy, invisivel.

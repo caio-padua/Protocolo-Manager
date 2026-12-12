@@ -1,14 +1,34 @@
 // Font Packs: o CEO digita o texto, escolhe a fonte (PAX geometrica ou cursiva), o acabamento e o fundo,
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
-import { useEffect, useRef, useState } from "react";
-import { FAMILIAS, normalizarTexto, renderizarFont, renderizarOriginal, type Acabamento, type FontePack, type FundoPack } from "@/lib/font-packs-render";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  ACABAMENTOS_OURO,
+  FAMILIAS,
+  normalizarTexto,
+  renderizarFont,
+  renderizarOriginal,
+  renderizarWordmarkPax,
+  type Acabamento,
+  type AlturaWordmark,
+  type FontePack,
+  type FundoPack,
+  type TrechoWordmark,
+} from "@/lib/font-packs-render";
 
 const FONTES: Array<[FontePack, string]> = [["pax", "PAX (GEOMÉTRICA)"], ["cursiva", "CURSIVA"]];
-const ACABAMENTOS: Array<[Acabamento, string]> = [
+const ACABAMENTOS_UNIFORME: Array<[Acabamento, string]> = [
   ["original", "ORIGINAL (DOURADO DOS PRINTS)"], ["preto", "PRETO"], ["cor", "COR"], ["aco-suave", "AÇO ESCOVADO 3D SUAVE"],
   ["aco-realce", "AÇO ESCOVADO 3D COM REALCE"], ["aco-polido", "AÇO POLIDO"],
+  ...ACABAMENTOS_OURO,
+];
+const ACABAMENTOS_COMPOSTA: Array<[Acabamento, string]> = [
+  ["original", "ORIGINAL (DOURADO DOS PRINTS)"],
+  ...ACABAMENTOS_OURO,
 ];
 const FUNDOS: Array<[FundoPack, string]> = [["branco", "FUNDO BRANCO"], ["preto", "FUNDO PRETO"], ["transparente", "FUNDO TRANSPARENTE"]];
+const ALTURAS: Array<[string, string]> = [["120", "120 PIXELS"], ["160", "160 PIXELS · PADRÃO"], ["240", "240 PIXELS"]];
+type ModoWordmark = "composta" | "unica";
+const MODOS: Array<[ModoWordmark, string]> = [["composta", "MARCA COMPOSTA"], ["unica", "FONTE ÚNICA"]];
 
 function Escolha<T extends string>({ rotulo, itens, valor, onChange, id }: { rotulo: string; itens: Array<[T, string]>; valor: T; onChange: (v: T) => void; id: string }) {
   return (
@@ -17,7 +37,7 @@ function Escolha<T extends string>({ rotulo, itens, valor, onChange, id }: { rot
       <div className="flex flex-wrap gap-2" role="group" aria-label={rotulo}>
         {itens.map(([v, r]) => (
           <button key={v} type="button" aria-pressed={valor === v} data-testid={`${id}-${v}`} onClick={() => onChange(v)}
-            className={`px-3 py-2 rounded-[6px] text-xs font-bold ${valor === v ? "bevel-3d" : "btn-3d-soft"}`}>{r}</button>
+            className={`min-h-10 px-3 py-2 rounded-[6px] text-xs font-bold ${valor === v ? "bevel-3d" : "btn-3d-soft"}`}>{r}</button>
         ))}
       </div>
     </div>
@@ -26,20 +46,61 @@ function Escolha<T extends string>({ rotulo, itens, valor, onChange, id }: { rot
 
 export default function FontPacks() {
   const q = new URLSearchParams(window.location.search);
+  const modoInicial: ModoWordmark = q.get("modo") === "unica" ? "unica" : "composta";
+  const acabamentosValidos = new Set(ACABAMENTOS_UNIFORME.map(([valor]) => valor));
+  const fundosValidos = new Set(FUNDOS.map(([valor]) => valor));
   const [texto, setTexto] = useState(q.get("texto") ?? "Odonto");
   const [fonte, setFonte] = useState<FontePack>(q.get("fonte") === "pax" ? "pax" : "cursiva");
-  const [acabamento, setAcabamento] = useState<Acabamento>((q.get("acabamento") as Acabamento) || "original");
+  const [modo, setModo] = useState<ModoWordmark>(modoInicial);
+  const [trechos, setTrechos] = useState<TrechoWordmark[]>([
+    { texto: q.get("prefixo") ?? "PAX", fonte: "pax" },
+    { texto: q.get("complemento") ?? "Med", fonte: "cursiva" },
+  ]);
+  const [altura, setAltura] = useState<AlturaWordmark>(q.get("altura") === "120" ? 120 : q.get("altura") === "240" ? 240 : 160);
+  const [acabamento, setAcabamento] = useState<Acabamento>(() => {
+    const pedido = q.get("acabamento") as Acabamento | null;
+    const compativelComModo = modoInicial === "composta"
+      ? ACABAMENTOS_COMPOSTA.some(([valor]) => valor === pedido)
+      : acabamentosValidos.has(pedido as Acabamento);
+    return pedido && compativelComModo ? pedido : modoInicial === "composta" ? "ouro-acetinado" : "original";
+  });
   const [cor, setCor] = useState("#b8860b");
-  const [fundo, setFundo] = useState<FundoPack>((q.get("fundo") as FundoPack) || "preto");
+  const [fundo, setFundo] = useState<FundoPack>(() => {
+    const pedido = q.get("fundo") as FundoPack | null;
+    return pedido && fundosValidos.has(pedido) ? pedido : "transparente";
+  });
   const [pronta, setPronta] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const tela = useRef<HTMLCanvasElement>(null);
   const ultima = useRef<HTMLCanvasElement | null>(null);
+  const textoComposto = trechos.map((trecho) => trecho.texto).join("");
+  const textoAtual = modo === "composta" ? textoComposto : texto;
+  const textoNormalizado = modo === "composta"
+    ? trechos.map((trecho) => normalizarTexto(trecho.texto, trecho.fonte)).join("")
+    : normalizarTexto(texto, fonte);
+  const possuiSimbolosSemFonte = !/^[A-Za-z0-9 ]*$/.test(textoNormalizado);
 
-  useEffect(() => {
+  const alterarTrecho = (indice: number, parcial: Partial<TrechoWordmark>) => {
+    setTrechos((atuais) => atuais.map((trecho, i) => i === indice ? { ...trecho, ...parcial } : trecho));
+  };
+
+  const trocarModo = (novoModo: ModoWordmark) => {
+    setModo(novoModo);
+    if (novoModo === "composta") {
+      setFundo("transparente");
+      if (!ACABAMENTOS_COMPOSTA.some(([valor]) => valor === acabamento)) setAcabamento("ouro-acetinado");
+    }
+  };
+
+  useLayoutEffect(() => {
     let vivo = true;
     setPronta(false);
     setErro(null);
+    ultima.current = null;
+    if (tela.current) {
+      tela.current.width = 1;
+      tela.current.height = 1;
+    }
     const mostrar = (img: HTMLCanvasElement) => {
       if (!vivo || !tela.current) return;
       ultima.current = img;
@@ -49,16 +110,27 @@ export default function FontPacks() {
       c.getContext("2d")!.drawImage(img, 0, 0);
       setPronta(true);
     };
-    if (acabamento === "original") {
-      renderizarOriginal({ texto, fonte, fundo }).then(mostrar).catch((e: Error) => { if (vivo) setErro(e.message); });
-    } else {
+    const desenhar = async () => {
+      if (modo === "composta") {
+        mostrar(await renderizarWordmarkPax(trechos, { acabamento, fundo, altura, misto: true }));
+        return;
+      }
+      if (acabamento === "original") {
+        mostrar(await renderizarOriginal({ texto, fonte, fundo }));
+        return;
+      }
+      if (ACABAMENTOS_OURO.some(([valor]) => valor === acabamento)) {
+        mostrar(await renderizarWordmarkPax([{ texto, fonte }], { acabamento, fundo, altura, misto: false }));
+        return;
+      }
       const f = FAMILIAS[fonte];
-      document.fonts.load(`${f.peso} 100px "${f.css}"`, texto || "A").then(() => document.fonts.ready)
-        .then(() => mostrar(renderizarFont({ texto: texto.trim(), fonte, acabamento, cor, fundo })))
-        .catch((e: Error) => { if (vivo) setErro(e.message); });
-    }
+      await document.fonts.load(`${f.peso} 100px "${f.css}"`, texto || "A");
+      await document.fonts.ready;
+      mostrar(renderizarFont({ texto: texto.trim(), fonte, acabamento, cor, fundo }));
+    };
+    desenhar().catch((e: Error) => { if (vivo) setErro(e.message); });
     return () => { vivo = false; };
-  }, [texto, fonte, acabamento, cor, fundo]);
+  }, [texto, fonte, acabamento, cor, fundo, modo, trechos, altura]);
 
   const baixar = () => {
     const img = ultima.current;
@@ -67,7 +139,8 @@ export default function FontPacks() {
       if (!b) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
-      a.download = `font-pack-${fonte}-${acabamento}-${fundo}.png`;
+      const nome = textoAtual.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "wordmark";
+      a.download = `pax-${nome}-${acabamento}-${fundo}.png`;
       a.click();
       URL.revokeObjectURL(a.href);
     }, "image/png");
@@ -81,32 +154,70 @@ export default function FontPacks() {
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       <div>
         <h1 className="text-2xl font-extrabold tracking-wide">FONT PACKS</h1>
-        <p className="text-sm text-muted-foreground">Digite o texto, escolha a fonte, o acabamento e o fundo. Depois baixe a imagem.</p>
+        <p className="text-sm text-muted-foreground">Monte novas marcas PAX com as letras geométricas e cursivas extraídas das referências.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Este gerador não substitui a arte oficial do PAXMED nem publica uma marca automaticamente.</p>
       </div>
+      <Escolha id="fp-modo" rotulo="Composição" itens={MODOS} valor={modo} onChange={trocarModo} />
       <div className="panel-3d-sub p-4 space-y-4">
-        <label className="block">
-          <span className="text-xs font-bold uppercase tracking-wider">Texto</span>
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={24} data-testid="fp-texto"
-            className="mt-1 w-full rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
-        </label>
-        <Escolha id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={(v) => setFonte(v as FontePack)} />
-        <Escolha id="fp-acab" rotulo="Acabamento" itens={ACABAMENTOS} valor={acabamento} onChange={(v) => setAcabamento(v as Acabamento)} />
-        {acabamento === "cor" && (
+        {modo === "composta" ? (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Digite cada parte em seu campo. O exemplo começa com PAX geométrico + Med cursivo, na mesma linha.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {trechos.map((trecho, indice) => (
+                <div key={indice} className="panel-3d-sub p-3 space-y-3">
+                  <label className="block">
+                    <span className="text-xs font-bold uppercase tracking-wider">
+                      {indice === 0 ? "Trecho 1 · prefixo" : "Trecho 2 · complemento"}
+                    </span>
+                    <input value={trecho.texto} onChange={(e) => alterarTrecho(indice, { texto: e.target.value })}
+                      maxLength={24} data-testid={`fp-trecho-${indice}`}
+                      className="mt-1 w-full min-h-10 rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
+                  </label>
+                  <Escolha id={`fp-trecho-${indice}-fonte`} rotulo="Fonte deste trecho" itens={FONTES}
+                    valor={trecho.fonte} onChange={(v) => alterarTrecho(indice, { fonte: v })} />
+                </div>
+              ))}
+            </div>
+            <Escolha id="fp-altura" rotulo="Altura da maiúscula geométrica" itens={ALTURAS}
+              valor={String(altura)} onChange={(v) => setAltura(Number(v) as AlturaWordmark)} />
+          </div>
+        ) : (
+          <>
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-wider">Texto</span>
+              <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={24} data-testid="fp-texto"
+                className="mt-1 w-full min-h-10 rounded-[6px] border border-border bg-background px-3 py-2 text-lg" />
+            </label>
+            <Escolha id="fp-fonte" rotulo="Fonte" itens={FONTES} valor={fonte} onChange={(v) => setFonte(v)} />
+            {ACABAMENTOS_OURO.some(([valor]) => valor === acabamento) && (
+              <Escolha id="fp-altura-unica" rotulo="Altura das maiúsculas" itens={ALTURAS}
+                valor={String(altura)} onChange={(v) => setAltura(Number(v) as AlturaWordmark)} />
+            )}
+          </>
+        )}
+        <Escolha id="fp-acab" rotulo="Acabamento"
+          itens={modo === "composta" ? ACABAMENTOS_COMPOSTA : ACABAMENTOS_UNIFORME}
+          valor={acabamento} onChange={(v) => setAcabamento(v)} />
+        {modo === "unica" && acabamento === "cor" && (
           <label className="flex items-center gap-2 text-sm font-bold">COR
             <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} data-testid="fp-cor" className="h-9 w-14" />
           </label>
         )}
         <Escolha id="fp-fundo" rotulo="Fundo" itens={FUNDOS} valor={fundo} onChange={(v) => setFundo(v as FundoPack)} />
       </div>
-      <div className="rounded-[10px] p-6 flex items-center justify-center overflow-auto" style={xadrez}>
-        <canvas ref={tela} data-testid="fp-saida" data-pronta={pronta} style={{ maxWidth: "100%", height: "auto" }} />
+      <div className="rounded-[10px] p-3 sm:p-6 flex items-center justify-center overflow-auto" style={xadrez}>
+        <canvas ref={tela} aria-label="Prévia do wordmark" data-testid="fp-saida" data-pronta={pronta}
+          style={{ maxWidth: "100%", height: "auto" }} />
       </div>
-      <button type="button" onClick={baixar} data-testid="fp-baixar" className="btn-3d px-5 py-3 rounded-[6px] font-bold">BAIXAR IMAGEM (PNG)</button>
+      <button type="button" onClick={baixar} disabled={!pronta || !textoAtual.trim()} data-testid="fp-baixar"
+        className="btn-3d min-h-11 px-5 py-3 rounded-[6px] font-bold disabled:cursor-wait">BAIXAR IMAGEM</button>
       {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
-      {acabamento === "original" && normalizarTexto(texto, fonte).replace(/ /g, "").length !== [...normalizarTexto(texto, fonte).replace(/ /g, "")].filter((ch) => /[A-Za-z0-9]/.test(ch)).length && (
+      {possuiSimbolosSemFonte && (
         <p className="text-sm font-bold">Neste pacote só existem letras e números. Os outros símbolos foram ignorados.</p>
       )}
-      {acabamento === "preto" && fundo === "preto" && (
+      {modo === "unica" && acabamento === "preto" && fundo === "preto" && (
         <p className="text-sm font-bold">Letra preta sobre fundo preto não aparece. Troque o fundo ou o acabamento.</p>
       )}
     </div>

@@ -1,7 +1,7 @@
 {
   "name": "Paxter Pack",
   "version": "1.1.0",
-  "generatedAt": "26/06/2026",
+  "generatedAt": "12/12/2026",
   "skillsRoot": ".agents/skills",
   "files": [
     {
@@ -20,14 +20,29 @@
       "lines": 61
     },
     {
+      "path": "skill-layout-paxter/references/botao-ajuda-interrogacao.md",
+      "sha256": "ab1608a76445eaaffb5e32ee740650d924174554694b26e6669abd50cee1e5db",
+      "lines": 52
+    },
+    {
+      "path": "skill-layout-paxter/references/cadastros-substancias-insumos.md",
+      "sha256": "b54ac7beb1478d82e041b7c15823a801e7fd27d0104528c6fa67aba296b07919",
+      "lines": 16
+    },
+    {
       "path": "skill-layout-paxter/references/componentes-3d.md",
-      "sha256": "aa1afa7efcb2f116e1d3c06910eac22b4bda90fa28c161d37517c2583831f200",
-      "lines": 101
+      "sha256": "63ffb5c2ea3cc8eea5d75db256afcb965e99732ab8b0808e0a90babc0478f38a",
+      "lines": 118
     },
     {
       "path": "skill-layout-paxter/references/grade-imaginaria.md",
       "sha256": "cce028fbf41aa2407f36186420911f40eb1cd38df0b9be520a281582d91c180f",
       "lines": 256
+    },
+    {
+      "path": "skill-layout-paxter/references/grafico-linha-faixas.md",
+      "sha256": "4d01f5c6395b074aaffee9c1aeb6bfab956327eaeafd6445bf81f4b6c61fb038",
+      "lines": 49
     },
     {
       "path": "skill-layout-paxter/references/marca/01-logo-sem-vidro-preto.png",
@@ -60,6 +75,51 @@
       "lines": 2748
     },
     {
+      "path": "skill-layout-paxter/references/previa-de-link.md",
+      "sha256": "92f7d6c830d9db65cf702073b3c694b5e0ccb62f43833197f4410e22fe16631e",
+      "lines": 108
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/codigo-padcom/guia-paciente-trecho.tsx.txt",
+      "sha256": "4fa4c3ab02b1dae3b04d23bd522c4d6a12e8d1b692df1817cbca7dbc22b6a794",
+      "lines": 33
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/codigo-padcom/index.html.txt",
+      "sha256": "b1250cf76a04adbf77504973e8a976706597cbaaa48ed94b7d8b5e8c11401a02",
+      "lines": 35
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/codigo-padcom/vite.config.ts.txt",
+      "sha256": "83c44c0db71e28a924238a15d7a456e95b918432549dfdede8125509b6ed56f9",
+      "lines": 82
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/paxmed-link-nome.png",
+      "sha256": "f0edfcfb9e2e66a4ed38af1b34944db9a6e9dce646d31e3361879a2affeb60fa",
+      "lines": 891
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/paxmed-link-receituario.css.txt",
+      "sha256": "c13cfd8de8775d9e2cc75751c187bb34aeb6a1c3e88ada1e09224393b03a1f93",
+      "lines": 67
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/paxmed-link-simbolo.png",
+      "sha256": "efa21644a43d3ae6b4ac2011f6705fb97065477e321cd5c35ba4f17f479de2ad",
+      "lines": 1804
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/PaxmedLinkReceituario.tsx.txt",
+      "sha256": "4fd7b1b7e8392f98c224098d6413b68329a2be281a7ce1f18958467fc91aae39",
+      "lines": 69
+    },
+    {
+      "path": "skill-layout-paxter/references/previa-de-link/referencia-paxmed-v12.jpg",
+      "sha256": "8ac49bc9fcc1258b553a8caf3b05f82beb7d511f2c264b429d9cca25996f5616",
+      "lines": 366
+    },
+    {
       "path": "skill-layout-paxter/references/relevo-3d-ouro/antes-carcomido.jpg",
       "sha256": "fd0032d969a4fd4cae64e69aae51a04fd2e3ae451438610232e0ac0b6b0007e2",
       "lines": 563
@@ -86,16 +146,8 @@
     },
     {
       "path": "skill-layout-paxter/SKILL.md",
-      "sha256": "a3e3fd21a0579a5c6d1a52e0b779d7bfcbd054a325820db95c01d60d4cb3c4d1",
-      "lines": 407
+      "sha256": "8627b645eeca64f6b83e633675424acf88b9be58163afd3c5f609bd759773270",
+      "lines": 1170
     }
-  ],
-  "governanceSync": {
-    "source": ".agents/skills/paxter-loop",
-    "certificationScope": "paxter-loop-only",
-    "scope": [
-      "paxter-loop/CODIGO-PAXTER.md",
-      "paxter-loop/SKILL.md"
-    ]
-  }
+  ]
 }

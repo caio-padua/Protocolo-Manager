@@ -33,7 +33,7 @@ em camadas. Toda classe tem variante `.dark`; ao criar classe nova, crie tambem 
 | Botao aceito | `Button` + `btn-3d-ok` | tecla verde sucesso | estado terminal (so apos aceitar) |
 | Neon no hover | `neon-hover` | luz ciano sobe ao passar o mouse | item clicavel discreto |
 | Neon estavel | `paxter-underglow` | luz que sobe do rodape, NAO pisca | bloco que precisa chamar sem piscar |
-| Luz de status | `paxter-led` (+`-amber`/`-green`/`-red`, `-on`/`-off`) | ponto que pulsa | Agora/Meta, ligado/desligado |
+| Luz de status | `paxter-led` (+`-amber`/`-green`/`-red`, `-on`/`-off`/`-breathe`) | ponto que pulsa | Agora/Meta, ligado/desligado |
 | Toggle | `Switch` quadrado dentro de ToggleWell (`concave-3d`) | liga/desliga afundado | opcao editavel |
 
 ## Esqueletos JSX (copiar e adaptar)
@@ -82,6 +82,22 @@ Armadilha: o `::after` tem `pointer-events:none` e `position:absolute` — o pai
 </span>
 ```
 
+### Esquema "luzinha em vela" — luz de status de FERRAMENTA/integracao (padrao oficial)
+Apelido oficial do CEO: **"luzinha em vela"**. Padrao aprovado pelo CEO (27/06/2026) para a
+luzinha que fica ao lado do TITULO (bevel saliente) de uma ferramenta/integracao, indicando
+ligado/desligado:
+```tsx
+// verde = ligado/ativo, amarelo = desligado/inativo; respiro LENTO (vela)
+<span className={`paxter-led paxter-led-breathe ${ativo ? "paxter-led-green" : "paxter-led-amber"}`} />
+```
+- `paxter-led-breathe` = `paxterBreathe 3.6s` (acende/apaga LENTO + halo CONTIDO: blur curto, sem
+  espalhamento, nao se difunde). NAO usar `paxter-led-on` (1.4s e rapido + halo difuso de 9px).
+- A cor vem do modificador (`-green`/`-amber`/`-red`); o respiro herda `--led-glow`, entao a vela
+  acende na cor certa.
+- UMA luz so por ferramenta: nao repetir LED no badge do segredo (cofre) e no titulo ao mesmo tempo.
+- Armadilha: existe `.paxter-led-alert` (vermelho, `paxter-led-slow`) SO para o alarme da anamnese —
+  nao confundir com o sistema canonico `.paxter-led`.
+
 ### Toggle quadrado em sulco (ToggleWell — Padrao 5/11)
 ```tsx
 <div className="concave-3d flex items-center gap-3 px-3 py-2.5">
@@ -96,5 +112,6 @@ thumb `rounded-[2px]`. Nunca usar a pilula arredondada padrao.
 - Para tingir um bloco em relevo (ex.: alerta verde "dentro do alvo"), `bg-emerald-50` PERDE para o
   unlayered; crie/use classe companheira unlayered (ex.: `bevel-3d-ok`).
 - Pecas com relevo NUNCA se encostam (ver `references/alinhamento-espacamento.md`).
+- **Canal com configuração global e individual (20/11/2026):** mostrar os dois estados em campos separados; o controle individual nunca pode parecer que liga ou desliga o modo global. Se o modo global ignora a lista individual, desabilitar o controle individual e exibir o motivo antes da ação.
 - So a APRESENTACAO muda; nunca alterar motor de calculo nem payload por estetica.
 </content>

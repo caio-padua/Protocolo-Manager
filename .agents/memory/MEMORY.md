@@ -18,7 +18,7 @@
 - [Exames: catálogo, triagem e identidade](exames-indice-memoria.md) — faixas, extração e confirmação humana.
 - [Regra de Ouro — Nunca Destruir](regra-de-ouro-preservar.md) — preservar dados, arquivos e menus; desativar funções sem retirá-las do menu.
 - [Lei do Numeral — "O Mostrador"](lei-do-numeral-mostrador.md) — numero é expressão (símbolo+inteiro+centavos+unidade) e nasce de components/numeral/Numeral.tsx; a gaveta unicode-range NUNCA conserta
-- [Lei das 4 fontes do Paxter](fonte-unica-eb-garamond.md) — EB Garamond principal (max 800), Inter operacional, Lora PERMANENTE na anamnese, Cardo secundaria so em PDF; Cormorant aposentado 13/08/202
+- **Tipografia e letras douradas** — [fontes do sistema](fonte-unica-eb-garamond.md) · [carta em PDF](carta-tratamento-premium-pdf.md) · [alfabetos raster](font-packs-alfabetos-raster.md) — preservar a arte de origem; não redesenhar nem erodir pixels.
 - **SaaS multiclínica** — [fundação](saas-multitenant-onda-abc.md) · [comercialização](comercializacao-multiempresa.md) · [assinaturas](assinatura-multiclinica-isolamento.md) — serviço central, documento atribuído à clínica; Instituto Pádua isento da cobrança externa.
 - [Restrição SQL do vínculo empresarial](empresa-check-relacionamento.md) — a restrição de valores pode existir no PostgreSQL sem estar declarada no esquema Drizzle; alinhar restrição, padrão e valida
 - [CEO Command Center + Pirâmide](ceo-command-center.md) — SSE /api/ceo/stream push 30s; moduleGuard fábrica fail-open; stockTable=stockItemsTable (nome real); scheduledDate é TEXT "YYYY-MM-DD" (eq, n
@@ -107,7 +107,6 @@
 - [Apify — contrato REST assíncrono (run/poll/dataset)](apify-async-run-contract.md) — nunca usar run-sync (bloqueia até 300s); runs/actor-runs embrulham em {data}, dataset/items não.
 - [Extração genérica de preço em JSON de schema incerto](extracao-preco-json-generica.md) — regex recursiva de moeda BR em qualquer profundidade do JSON; sem match = null explícito, nunca inventa resu
 - [Unicidade em substance_applications](substance-applications-unicidade.md) — chave única é o trio com session_number; consolidação semanal repete substância na mesma sessão quando intervalDays<7.
-- [Carta de Tratamento Premium PDF](carta-tratamento-premium-pdf.md) — reusar embedPadesSignature/getCertInfo exportados; fontkit+woff latin p/ fonte custom; arcos via drawLine.
 - [O ELO — ordem do veredito e honestidade causal](elo-veredito-honestidade.md) — cruzar faixa de referência vence o limiar de ruído; faixa ausente = SEM VEREDITO; nenhuma tela afirma causa a partir d
 - **Migrações de banco** — [drift destrutivo](drizzle-push-drift-destrutivo.md) · [post-merge que falha em silêncio](post-merge-migracao-pg.md).
 - [Deriva de esquema em protocol_items](protocol-items-schema-drift.md) — preserve empresa_id fora do Drizzle; confira antes de aceitar sugestão de renomeação.

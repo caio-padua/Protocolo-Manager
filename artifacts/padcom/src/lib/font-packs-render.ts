@@ -2,8 +2,23 @@
 // com um dos acabamentos e um fundo. Tudo em canvas: o PNG exportado tem bordas suaves (anti-serrilhado)
 // e, no fundo transparente, canal alfa real.
 export type FontePack = "pax" | "cursiva";
-export type Acabamento = "original" | "preto" | "cor" | "aco-suave" | "aco-realce" | "aco-polido";
+export type Acabamento =
+  | "original"
+  | "preto"
+  | "cor"
+  | "aco-suave"
+  | "aco-realce"
+  | "aco-polido"
+  | "ouro-acetinado"
+  | "ouro-escovado"
+  | "ouro-polido";
 export type FundoPack = "branco" | "preto" | "transparente";
+export type AlturaWordmark = 120 | 160 | 240;
+
+export interface TrechoWordmark {
+  texto: string;
+  fonte: FontePack;
+}
 
 export interface OpcoesRender {
   texto: string;
@@ -20,6 +35,97 @@ export const FAMILIAS: Record<FontePack, { css: string; peso: string; espaco: nu
   pax: { css: "Michroma", peso: "700", espaco: 0.06 },
   cursiva: { css: "Pinyon Script", peso: "400", espaco: 0.01 },
 };
+
+export const ACABAMENTOS_OURO: Array<[Acabamento, string]> = [
+  ["ouro-acetinado", "OURO ACETINADO · BAIXO REFLEXO"],
+  ["ouro-escovado", "OURO ESCOVADO · REFLEXO MODERADO"],
+  ["ouro-polido", "OURO POLIDO · ALTO REFLEXO"],
+];
+
+const ALTURA_CURSIVA_MISTA = 0.62;
+const PROFUNDIDADE_EXTRUSAO = 0.05;
+const ESPESSURA_CHANFRO = 0.015;
+
+function ehOuro(tipo: Acabamento): tipo is "ouro-acetinado" | "ouro-escovado" | "ouro-polido" {
+  return tipo === "ouro-acetinado" || tipo === "ouro-escovado" || tipo === "ouro-polido";
+}
+
+function colorirMascaraOuro(mascara: HTMLCanvasElement, tipo: Acabamento, alturaRef: number): HTMLCanvasElement {
+  if (!ehOuro(tipo)) return mascara;
+  const resultado = novoCanvas(mascara.width, mascara.height);
+  const ctx = resultado.getContext("2d")!;
+  const profundidade = Math.max(1, Math.round(alturaRef * PROFUNDIDADE_EXTRUSAO));
+  const chanfro = Math.max(1, Math.round(alturaRef * ESPESSURA_CHANFRO));
+
+  // A extrusão usa a silhueta do alfabeto; não cria outro contorno nem altera o PNG de origem.
+  for (let deslocamento = profundidade; deslocamento >= 1; deslocamento--) {
+    const lateral = novoCanvas(mascara.width, mascara.height);
+    const lc = lateral.getContext("2d")!;
+    lc.drawImage(mascara, 0, deslocamento);
+    lc.globalCompositeOperation = "source-in";
+    const pertoDaFace = 1 - deslocamento / (profundidade + 1);
+    lc.fillStyle = pertoDaFace > 0.5 ? "#765020" : "#4f3519";
+    lc.fillRect(0, 0, lateral.width, lateral.height);
+    lc.globalCompositeOperation = "source-over";
+    ctx.drawImage(lateral, 0, 0);
+  }
+
+  // Sombra curta de contato: dá separação do fundo sem o halo largo das referências ruidosas.
+  ctx.save();
+  ctx.shadowColor = "rgba(32, 20, 8, 0.38)";
+  ctx.shadowBlur = alturaRef * 0.045;
+  ctx.shadowOffsetY = alturaRef * 0.025;
+  ctx.drawImage(mascara, 0, 0);
+  ctx.restore();
+
+  const face = novoCanvas(mascara.width, mascara.height);
+  const fc = face.getContext("2d")!;
+  const gradiente = fc.createLinearGradient(0, 0, 0, mascara.height);
+  const paradas: Parada[] = tipo === "ouro-acetinado"
+    ? [[0, "#7a5420"], [0.22, "#a07539"], [0.5, "#bc9051"], [0.76, "#d6ac6e"], [1, "#a07539"]]
+    : tipo === "ouro-escovado"
+      ? [[0, "#633f18"], [0.18, "#a07539"], [0.39, "#e0ba7e"], [0.53, "#bc9051"], [0.69, "#f0d28b"], [0.84, "#98672a"], [1, "#d6ac6e"]]
+      : [[0, "#4e3215"], [0.16, "#d6ac6e"], [0.28, "#fff0b7"], [0.46, "#a07539"], [0.55, "#fff6d4"], [0.68, "#bc9051"], [0.82, "#f3d78f"], [1, "#704817"]];
+  for (const [posicao, cor] of paradas) gradiente.addColorStop(posicao, cor);
+  fc.fillStyle = gradiente;
+  fc.fillRect(0, 0, face.width, face.height);
+  fc.globalCompositeOperation = "destination-in";
+  fc.drawImage(mascara, 0, 0);
+
+  // Escovado horizontal e determinístico; o acetinado recebe a textura mais discreta.
+  if (tipo !== "ouro-polido") {
+    fc.globalCompositeOperation = "source-atop";
+    const espacamento = Math.max(3, Math.round(alturaRef * 0.035));
+    const opacidade = tipo === "ouro-acetinado" ? 0.045 : 0.09;
+    for (let y = 0, linha = 0; y < face.height; y += espacamento, linha++) {
+      fc.fillStyle = linha % 2 === 0
+        ? `rgba(255, 241, 198, ${opacidade})`
+        : `rgba(52, 32, 12, ${opacidade * 0.65})`;
+      fc.fillRect(0, y, face.width, 1);
+    }
+  }
+  fc.globalCompositeOperation = "source-over";
+  ctx.drawImage(face, 0, 0);
+
+  const brilho = tipo === "ouro-acetinado" ? 0.22 : tipo === "ouro-escovado" ? 0.42 : 0.72;
+  const aro = (dx: number, dy: number, cor: string, alpha: number) => {
+    const filete = novoCanvas(mascara.width, mascara.height);
+    const ac = filete.getContext("2d")!;
+    ac.drawImage(mascara, 0, 0);
+    ac.globalCompositeOperation = "destination-out";
+    ac.drawImage(mascara, dx, dy);
+    ac.globalCompositeOperation = "source-in";
+    ac.fillStyle = cor;
+    ac.globalAlpha = alpha;
+    ac.fillRect(0, 0, filete.width, filete.height);
+    ac.globalAlpha = 1;
+    ac.globalCompositeOperation = "source-over";
+    ctx.drawImage(filete, 0, 0);
+  };
+  aro(chanfro, chanfro, "#fff0bd", brilho);
+  aro(-chanfro, -chanfro, "#4d3115", tipo === "ouro-acetinado" ? 0.24 : 0.44);
+  return resultado;
+}
 
 type Parada = [number, string];
 
@@ -69,6 +175,19 @@ export function renderizarFont(o: OpcoesRender): HTMLCanvasElement {
   // camada da letra
   const letra = novoCanvas(W, H);
   const lc = letra.getContext("2d")!;
+  if (ehOuro(o.acabamento)) {
+    lc.fillStyle = "#ffffff";
+    desenhaTexto(lc);
+    const ouro = colorirMascaraOuro(letra, o.acabamento, tam);
+    const saida = novoCanvas(W, H);
+    const sc = saida.getContext("2d")!;
+    if (o.fundo !== "transparente") {
+      sc.fillStyle = o.fundo === "branco" ? "#ffffff" : "#000000";
+      sc.fillRect(0, 0, W, H);
+    }
+    sc.drawImage(ouro, 0, 0);
+    return saida;
+  }
   if (o.acabamento === "preto") lc.fillStyle = "#000000";
   else if (o.acabamento === "cor") lc.fillStyle = o.cor;
   else lc.fillStyle = gradienteAco(lc, base - tam * 0.9, base + tam * 0.2, o.acabamento);
@@ -160,31 +279,143 @@ export function normalizarTexto(texto: string, fonte: FontePack): string {
 export async function renderizarOriginal(o: { texto: string; fonte: FontePack; fundo: FundoPack }): Promise<HTMLCanvasElement> {
   const { meta, imgs } = await carregarPaco(o.fonte);
   const escala = o.fonte === "pax" ? 1.4 : 3;
-  const gap = (o.fonte === "pax" ? 14 : -4) * escala;
-  const espaco = (o.fonte === "pax" ? 70 : 22) * escala;
+  const espacamento = (anterior: string, atual: string) => {
+    if (o.fonte === "pax") return 10 * escala;
+    if (/\d/.test(anterior) || /\d/.test(atual)) return 4 * escala;
+    if (/[A-Z]/.test(anterior) || /[A-Z]/.test(atual)) return -2 * escala;
+    return -8 * escala;
+  };
+  const espaco = (o.fonte === "pax" ? 56 : 34) * escala;
   const pad = meta.pad;
   const itens: Array<{ im: HTMLImageElement; g: GlifoMeta; x: number }> = [];
-  let x = 0;
+  let cursor = 0;
+  let larguraUtil = 0;
+  let anterior = "";
   for (const ch of normalizarTexto(o.texto, o.fonte)) {
-    if (ch === " ") { x += espaco; continue; }
+    if (ch === " ") {
+      cursor += espaco;
+      anterior = "";
+      continue;
+    }
     const g = meta.glifos[ch];
     const im = imgs.get(ch);
     if (!g || !im) continue; // sem letra no pacote: ignora (a tela avisa)
-    itens.push({ im, g, x: x - pad * escala });
-    x += (g.w - 2 * pad) * escala + gap;
+    if (anterior) cursor += espacamento(anterior, ch);
+    const larguraLetra = (g.w - 2 * pad) * escala;
+    itens.push({ im, g, x: cursor });
+    larguraUtil = Math.max(larguraUtil, cursor + larguraLetra);
+    cursor += larguraLetra;
+    anterior = ch;
   }
-  const margem = 60 * escala;
-  const base = 230 * escala + margem; // linha de base; letras sobem acima, descidas vao abaixo
-  const W = Math.max(40, Math.ceil(x - gap + margem * 2));
-  const H = Math.ceil(base + 140 * escala + margem);
+  const margem = 24 * escala;
+  const topoRelativo = itens.map(({ g }) => g.dy + pad - g.h);
+  const baseRelativa = itens.map(({ g }) => g.dy + pad);
+  const topoMinimo = topoRelativo.length ? Math.min(...topoRelativo) : -1;
+  const baseMaxima = baseRelativa.length ? Math.max(...baseRelativa) : 1;
+  const base = margem - topoMinimo * escala;
+  const W = Math.max(40, Math.ceil(larguraUtil + margem * 2));
+  const H = Math.max(40, Math.ceil(base + baseMaxima * escala + margem));
   const c = novoCanvas(W, H);
   const ctx = c.getContext("2d")!;
   if (o.fundo !== "transparente") { ctx.fillStyle = o.fundo === "branco" ? "#ffffff" : "#000000"; ctx.fillRect(0, 0, W, H); }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  for (const { im, g, x: gx } of itens) {
+  for (const { im, g, x } of itens) {
     const topo = base + (g.dy + pad - g.h) * escala;
-    ctx.drawImage(im, margem + gx, topo, g.w * escala, g.h * escala);
+    ctx.drawImage(im, margem + x - pad * escala, topo, g.w * escala, g.h * escala);
   }
   return c;
+}
+
+/**
+ * Monta trechos de alfabetos raster PAX em uma única linha.
+ * No modo misto, as maiúsculas cursivas ficam a 62% da altura geométrica.
+ */
+export async function renderizarWordmarkPax(
+  trechos: TrechoWordmark[],
+  o: { acabamento: Acabamento; fundo: FundoPack; altura: AlturaWordmark; misto: boolean },
+): Promise<HTMLCanvasElement> {
+  const fontes = [...new Set(trechos.map((trecho) => trecho.fonte))];
+  const pacotes = new Map<FontePack, Awaited<ReturnType<typeof carregarPaco>>>();
+  await Promise.all(fontes.map(async (fonte) => pacotes.set(fonte, await carregarPaco(fonte))));
+
+  const alturaDeReferencia = (fonte: FontePack) => {
+    const meta = pacotes.get(fonte)!.meta;
+    const medidas = Object.entries(meta.glifos)
+      .filter(([ch]) => /^[A-Z]$/.test(ch))
+      .map(([, glifo]) => Math.max(1, glifo.h - meta.pad * 2))
+      .sort((a, b) => a - b);
+    return medidas[Math.floor(medidas.length / 2)] || 1;
+  };
+
+  const itens: Array<{ im: HTMLImageElement; meta: PacoMeta; g: GlifoMeta; x: number; escala: number }> = [];
+  const altura = o.altura;
+  const distanciaEntreTrechos = altura * 0.06;
+  let cursor = 0;
+  let temTrechoAnterior = false;
+
+  for (const trecho of trechos) {
+    const texto = normalizarTexto(trecho.texto.trim(), trecho.fonte);
+    if (!texto) continue;
+    const pacote = pacotes.get(trecho.fonte);
+    if (!pacote) continue;
+    const { meta, imgs } = pacote;
+    const alturaMaiuscula = altura * (o.misto && trecho.fonte === "cursiva" ? ALTURA_CURSIVA_MISTA : 1);
+    const escala = alturaMaiuscula / alturaDeReferencia(trecho.fonte);
+    let anterior = "";
+    let temGlifoNesteTrecho = false;
+
+    for (const ch of texto) {
+      if (ch === " ") {
+        cursor += altura * 0.34;
+        anterior = "";
+        continue;
+      }
+      const g = meta.glifos[ch];
+      const im = imgs.get(ch);
+      if (!g || !im) continue;
+
+      if (!temGlifoNesteTrecho && temTrechoAnterior) cursor += distanciaEntreTrechos;
+      if (anterior) {
+        cursor += trecho.fonte === "pax"
+          ? altura * 0.025
+          : -alturaMaiuscula * 0.03;
+      }
+      const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escala);
+      itens.push({ im, meta, g, x: cursor, escala });
+      cursor += larguraVisivel;
+      anterior = ch;
+      temGlifoNesteTrecho = true;
+      temTrechoAnterior = true;
+    }
+  }
+
+  if (!itens.length) return novoCanvas(1, 1);
+  const topoMinimo = Math.min(...itens.map(({ meta, g, escala }) => (g.dy + meta.pad - g.h) * escala));
+  const baseMaxima = Math.max(...itens.map(({ meta, g, escala }) => (g.dy + meta.pad) * escala));
+  const margem = Math.ceil(altura * 0.12 + altura * PROFUNDIDADE_EXTRUSAO);
+  const base = margem - topoMinimo;
+  const W = Math.max(1, Math.ceil(cursor + margem * 2));
+  const H = Math.max(1, Math.ceil(base + baseMaxima + margem));
+  const desenho = novoCanvas(W, H);
+  const dc = desenho.getContext("2d")!;
+  dc.imageSmoothingEnabled = true;
+  dc.imageSmoothingQuality = "high";
+  for (const { im, meta, g, x, escala } of itens) {
+    const esquerda = margem + x - meta.pad * escala;
+    const topo = base + (g.dy + meta.pad - g.h) * escala;
+    dc.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
+  }
+
+  const arte = o.acabamento === "original"
+    ? desenho
+    : colorirMascaraOuro(desenho, o.acabamento, altura);
+  const saida = novoCanvas(W, H);
+  const sc = saida.getContext("2d")!;
+  if (o.fundo !== "transparente") {
+    sc.fillStyle = o.fundo === "branco" ? "#ffffff" : "#000000";
+    sc.fillRect(0, 0, W, H);
+  }
+  sc.drawImage(arte, 0, 0);
+  return saida;
 }
