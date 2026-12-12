@@ -52,24 +52,40 @@ export function desenharMarca(
   const w = largura / 2;
   const h = altura;
   if (fonte === "pax" && (marca === "\u0301" || marca === "\u0300")) {
-    // Reconstrução com quatro faces e mesa central; não são pixels da referência.
+    // Tronco de pirâmide (pirâmide maia, sem quina): base larga embaixo, mesa menor em cima.
+    // As quatro faces têm a MESMA espessura em todo o contorno, inclusive junto ao topo.
     ctx.scale(marca === "\u0301" ? 1 : -1, 1);
-    const a = [-0.75 * w, 0.88 * h], b = [0.30 * w, 0.08 * h];
-    const c = [w, 0.08 * h], d = [-0.05 * w, 0.88 * h];
-    const ai = [-0.55 * w, 0.72 * h], bi = [0.17 * w, 0.25 * h];
-    const ci = [0.64 * w, 0.25 * h], di = [-0.12 * w, 0.72 * h];
-    const face = (cor: string | CanvasGradient, ...vertices: number[][]) => {
-      ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(vertices[0][0], vertices[0][1]);
-      for (const vertice of vertices.slice(1)) ctx.lineTo(vertice[0], vertice[1]);
+    const ext: number[][] = [[-0.80 * w, 0.92 * h], [0.30 * w, 0.04 * h], [w, 0.04 * h], [-0.10 * w, 0.92 * h]];
+    const t = h * 0.2;
+    const inset = (pts: number[][], d: number) => {
+      const n = pts.length;
+      const lin = pts.map((p, k) => {
+        const q = pts[(k + 1) % n];
+        const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+        const nx = dy / len, ny = -dx / len; // normal para dentro (polígono horário em tela)
+        return { px: p[0] + nx * d, py: p[1] + ny * d, dx, dy };
+      });
+      return lin.map((_, k) => {
+        const A = lin[(k + n - 1) % n], B = lin[k];
+        const den = A.dx * B.dy - A.dy * B.dx;
+        const u = ((B.px - A.px) * B.dy - (B.py - A.py) * B.dx) / den;
+        return [A.px + A.dx * u, A.py + A.dy * u];
+      });
+    };
+    const int = inset(ext, t);
+    const face = (cor: string, ...v: number[][]) => {
+      ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(v[0][0], v[0][1]);
+      for (const x of v.slice(1)) ctx.lineTo(x[0], x[1]);
       ctx.closePath(); ctx.fill();
     };
-    face("#dfc28a", a, b, bi, ai);
-    face("#eed3a0", b, c, ci, bi);
-    face("#75502c", c, d, di, ci);
-    face("#937047", d, a, ai, di);
-    const centro = ctx.createLinearGradient(0, 0.12 * h, 0, 0.82 * h);
-    centro.addColorStop(0, "#ebd09c"); centro.addColorStop(0.6, "#c6a16c"); centro.addColorStop(1, "#a47a4a");
-    face(centro, ai, bi, ci, di);
+    // ext: 0 base-esq, 1 topo-esq, 2 topo-dir, 3 base-dir
+    face("#e3c88f", ext[0], ext[1], int[1], int[0]); // face esquerda (clara)
+    face("#f2dcab", ext[1], ext[2], int[2], int[1]); // face superior (mais clara)
+    face("#6b4825", ext[2], ext[3], int[3], int[2]); // face direita (escura)
+    face("#8a6638", ext[3], ext[0], int[0], int[3]); // face inferior (média)
+    const centro = ctx.createLinearGradient(0, int[1][1], 0, int[0][1]);
+    centro.addColorStop(0, "#ecd29f"); centro.addColorStop(0.6, "#c8a36e"); centro.addColorStop(1, "#a67c4b");
+    face(centro as unknown as string, int[0], int[1], int[2], int[3]);
     destino.drawImage(peca, centroX - larguraPeca / 2, topo - 4, larguraPeca, alturaPeca);
     return;
   }
