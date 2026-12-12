@@ -573,7 +573,7 @@ export async function renderizarWordmarkPax(
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"
         ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01
-        : iAcentuado ? topo + meta.pad * escala : topo - alturaLetra * 0.18;
+        : iAcentuado ? topo + meta.pad * escala : topo - alturaLetra * 0.21;
       if (marca !== "\u0327") {
         const mw = Math.max(8, Math.ceil(largura + 8));
         const mh = Math.max(8, Math.ceil(hMarca + 8));

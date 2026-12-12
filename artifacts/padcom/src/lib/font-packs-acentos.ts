@@ -62,7 +62,7 @@ export function desenharMarca(
       const lin = pts.map((p, k) => {
         const q = pts[(k + 1) % n];
         const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
-        const nx = dy / len, ny = -dx / len; // normal para dentro (polígono horário em tela)
+        const nx = -dy / len, ny = dx / len; // normal para dentro (polígono horário em tela)
         return { px: p[0] + nx * d, py: p[1] + ny * d, dx, dy };
       });
       return lin.map((_, k) => {
@@ -94,8 +94,10 @@ export function desenharMarca(
     const direcao = marca === "\u0301" ? 1 : -1;
     ctx.moveTo(-direcao * w * 0.9, h * 0.88);
     if (fonte === "cursiva") {
-      ctx.bezierCurveTo(-direcao * w * 0.50, h * 0.46, direcao * w * 0.18, h * 0.08, direcao * w, h * 0.08);
-      ctx.bezierCurveTo(direcao * w * 0.49, h * 0.38, 0, h * 0.68, -direcao * w * 0.60, h * 0.88);
+      // Traço RETO e afilado (ponta fina embaixo, mais grosso em cima); nada de curva ovalada.
+      ctx.lineTo(direcao * w * 0.55, h * 0.06);
+      ctx.lineTo(direcao * w, h * 0.12);
+      ctx.lineTo(-direcao * w * 0.55, h * 0.88);
     } else {
       ctx.lineTo(direcao * w * 0.25, h * 0.08);
       ctx.lineTo(direcao * w, h * 0.08);
