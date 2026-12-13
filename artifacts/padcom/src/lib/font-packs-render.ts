@@ -463,7 +463,7 @@ export async function renderizarWordmarkPax(
     return medidas[Math.floor(medidas.length / 2)] || 1;
   };
 
-  const itens: Array<{ im: ImagemGlifo; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number; marca?: Marca; alturaLetra: number; iAcentuado: boolean }> = [];
+  const itens: Array<{ im: ImagemGlifo; fonte: FontePack; meta: PacoMeta; g: GlifoMeta; x: number; escala: number; marca?: Marca; alturaLetra: number; iAcentuado: boolean; baseLetra: string }> = [];
   const altura = o.altura;
   const distanciaEntreTrechos = altura * 0.06;
   let cursor = 0;
@@ -524,7 +524,7 @@ export async function renderizarWordmarkPax(
             : -(glifoAnterior ? aproximacaoCursiva(glifoAnterior, { im, g }, meta.pad, escalaGlifo) : 0);
       }
       const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escalaGlifo);
-      itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala: escalaGlifo, marca: letra.marca, alturaLetra: alturaMaiuscula, iAcentuado });
+      itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala: escalaGlifo, marca: letra.marca, alturaLetra: alturaMaiuscula, iAcentuado, baseLetra: letra.base });
       cursor += larguraVisivel;
       anterior = ch;
       glifoAnterior = { im, g };
@@ -561,7 +561,7 @@ export async function renderizarWordmarkPax(
     destino.drawImage(im, esquerda, topo, g.w * escala, g.h * escala);
   }
   // Desenhar as marcas por último evita que um floreio vizinho as esconda.
-  for (const { fonte, meta, g, x, escala, marca, alturaLetra, iAcentuado } of itens) {
+  for (const { fonte, meta, g, x, escala, marca, alturaLetra, iAcentuado, baseLetra } of itens) {
     if (marca) {
       const destino = desenhosPorFonte.get(fonte)!.getContext("2d")!;
       const topo = base + (g.dy + meta.pad - g.h) * escala;
@@ -574,7 +574,8 @@ export async function renderizarWordmarkPax(
       const centroBase = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.5 : 0.74);
       // Acento na linha contígua à perna do A (mesma angulação), um pouco afastado do vértice.
       const folga = alturaLetra * 0.056;
-      const deslocaPax = acentoPax ? (marca === "\u0301" ? 1 : -1) * (inclina * hMarca * 0.92 + espessuraH) / 2 : 0;
+      const ehA = baseLetra.toLowerCase() === "a";
+      const deslocaPax = acentoPax && ehA ? (marca === "\u0301" ? 1 : -1) * (inclina * hMarca * 0.92 + espessuraH) / 2 : 0;
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"
         ? base + (g.dy + meta.pad) * escala - alturaLetra * 0.01
@@ -606,7 +607,7 @@ export async function renderizarWordmarkPax(
           y -= Math.max(1, alturaLetra * 0.018);
         }
       }
-      desenharMarca(destino, marca, fonte, centro, y, largura, hMarca, inclina, espessuraH);
+      desenharMarca(destino, marca, fonte, centro, y, largura, hMarca, inclina, espessuraH, !ehA);
     }
   }
   for (const desenho of desenhosPorFonte.values()) originalCtx.drawImage(desenho, 0, 0);

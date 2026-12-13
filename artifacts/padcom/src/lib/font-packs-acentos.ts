@@ -31,6 +31,7 @@ export function desenharMarca(
   altura: number,
   inclina = 0.68,
   espessuraH = 0,
+  chanfroLetra = false,
 ) {
   const peca = document.createElement("canvas");
   const larguraPeca = Math.max(2, Math.ceil(largura + 8));
@@ -60,7 +61,7 @@ export function desenharMarca(
     // Paralelogramo que mantém a angulação da perna do A (inclina = deslocamento horizontal / vertical).
     const L = inclina * h * 0.92, T = espessuraH;
     const ext: number[][] = [[-L / 2 - T / 2, 0.96 * h], [L / 2 - T / 2, 0.04 * h], [L / 2 + T / 2, 0.04 * h], [-L / 2 + T / 2, 0.96 * h]];
-    const t = Math.min(h * 0.07, T * 0.1); // friso fino, como o das letras
+    const t = chanfroLetra ? Math.min(h * 0.16, T * 0.24) : Math.min(h * 0.07, T * 0.1); // friso fino, como o das letras
     const inset = (pts: number[][], d: number) => {
       const n = pts.length;
       const lin = pts.map((p, k) => {
