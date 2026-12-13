@@ -118,8 +118,13 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
   }, [aberto]);
 
-  const rotuloCampo = clinicaFoco ? `Referência: ${clinicaFoco.nome}` : "Visões da Plataforma";
-  const rotuloAria = `${clinicaFoco ? `Visões da Plataforma. Referência visual: ${clinicaFoco.nome}` : "Visões da Plataforma"}${simulando ? ". Há um perfil visual simulado" : ""}`;
+  const perfilAtivo = simulando ? PERFIS_SIMULADOS.find((perfil) => perfil.id === perfilId) ?? null : null;
+  const partesVisao: string[] = [];
+  if (perfilAtivo) partesVisao.push(perfilAtivo.rotulo);
+  if (clinicaFoco) partesVisao.push(`Referência: ${clinicaFoco.nome}`);
+  const visaoAtiva = partesVisao.length > 0;
+  const rotuloCampo = visaoAtiva ? partesVisao.join(" · ") : "Visões da Plataforma";
+  const rotuloAria = `${clinicaFoco ? `Visões da Plataforma. Referência visual: ${clinicaFoco.nome}` : "Visões da Plataforma"}${perfilAtivo ? `. Perfil visual simulado: ${perfilAtivo.rotulo}` : ""}`;
 
   const lingueta = aberto && (
     <div
@@ -192,7 +197,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
           <Repeat className={`h-4 w-4 ${simulando || clinicaFoco ? "text-sidebar-primary" : ""}`} />
         </button>
       ) : (
-        <div className="flex h-8 items-center gap-2 rounded-[5px] border border-sidebar-primary/25 bg-black/20 px-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,.45)] focus-within:border-sidebar-primary/60">
+        <div title={rotuloCampo} data-testid="visao-ativa" data-ativa={visaoAtiva ? "sim" : "nao"} className={`flex h-8 items-center gap-2 rounded-[5px] border ${visaoAtiva ? "border-[#c9a24a] bg-[#c9a24a]/15" : "border-sidebar-primary/25 bg-black/20"} px-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,.45)] focus-within:border-sidebar-primary/60`}>
           <Repeat className={`h-3.5 w-3.5 shrink-0 ${simulando || clinicaFoco ? "text-sidebar-primary" : "text-sidebar-primary/70"}`} />
           <input
             ref={campo}
@@ -214,7 +219,7 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
             aria-controls="visoes-lingueta"
             autoComplete="off"
             data-testid="visoes-busca"
-            className="min-w-0 flex-1 bg-transparent text-[12px] text-sidebar-foreground placeholder:text-sidebar-foreground/60 focus:outline-none"
+            className={`min-w-0 flex-1 truncate bg-transparent text-[12px] focus:outline-none ${visaoAtiva ? "font-semibold text-[#e8c46a] placeholder:text-[#e8c46a]" : "text-sidebar-foreground placeholder:text-sidebar-foreground/60"}`}
           />
         </div>
       )}
