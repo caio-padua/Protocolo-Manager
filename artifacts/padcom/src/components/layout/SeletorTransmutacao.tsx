@@ -122,9 +122,12 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
   const partesVisao: string[] = [];
   if (perfilAtivo) partesVisao.push(perfilAtivo.rotulo);
   if (clinicaFoco) partesVisao.push(`Referência: ${clinicaFoco.nome}`);
-  const visaoAtiva = partesVisao.length > 0;
-  const rotuloCampo = visaoAtiva ? partesVisao.join(" · ") : "Visões da Plataforma";
-  const rotuloAria = `${clinicaFoco ? `Visões da Plataforma. Referência visual: ${clinicaFoco.nome}` : "Visões da Plataforma"}${perfilAtivo ? `. Perfil visual simulado: ${perfilAtivo.rotulo}` : ""}`;
+  // Sem perfil simulado e sem clínica de referência = o CEO opera com autonomia total.
+  const modoCeo = partesVisao.length === 0;
+  if (modoCeo) partesVisao.push("CEO");
+  const visaoAtiva = true;
+  const rotuloCampo = partesVisao.join(" · ");
+  const rotuloAria = `${clinicaFoco ? `Visões da Plataforma. Referência visual: ${clinicaFoco.nome}` : modoCeo ? "Visões da Plataforma. Visão atual: CEO" : "Visões da Plataforma"}${perfilAtivo ? `. Perfil visual simulado: ${perfilAtivo.rotulo}` : ""}`;
 
   const lingueta = aberto && (
     <div
@@ -152,6 +155,17 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
       )}
       {!carregando && !erro && (
         <div className="px-1.5">
+          <button
+            type="button"
+            data-testid="visao-ceo"
+            aria-pressed={modoCeo}
+            onClick={() => { setClinicaFocoId(null); setBusca(""); if (simulando) trocarPerfil("ceo"); else setAberto(false); }}
+            className={`${focoVisivel} mb-1 flex min-h-10 w-full items-center rounded-sm px-2 py-1 text-left text-[12.5px] font-semibold sm:min-h-8 hover:bg-white/5 ${
+              modoCeo ? "bg-[#c9a24a]/15 text-[#e8c46a] outline outline-1 outline-[#c9a24a]" : "text-[#e6ebf7]"
+            }`}
+          >
+            CEO · autonomia total
+          </button>
           <VitrineVisoes clinicas={clinicas} busca={busca} clinicaFocoId={clinicaFocoId} onClinica={setClinicaFocoId} onConfirmar={() => { setBusca(""); setAberto(false); }} />
           <div className="mt-1 border-t border-sidebar-primary/20 px-1.5 pb-1 pt-2">
             <p className="px-1 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/45">Como o colaborador enxerga o sistema</p>

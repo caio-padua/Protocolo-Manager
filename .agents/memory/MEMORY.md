@@ -197,3 +197,4 @@
 - [Alerta de sucesso das campanhas de avatar](avatar-campanha-alerta-config.md) — banco é fonte da verdade; variável de ambiente só inicializa registro ainda ausente.
 - [Nomenclatura multiclínica + comunicação](nomenclatura-cargos-multitenant.md) — termos oficiais (cargo, vaga, teto); reler regras de comunicação do CEO antes de responder.
 - [Governança: teto menos redução por empresa](governanca-teto-menos-reducao.md) — servidor obedece teto−redução; vagas contadas e não impostas; preços simulados; cargo≠coluna da matriz.
+- [CEO x Instituto Pádua x Gênesis](ceo-instituto-padua-genesis-separacao.md) — CEO opera como CEO; Pádua = clínica limitada; Gênesis = clone backup oculto (não construído).
