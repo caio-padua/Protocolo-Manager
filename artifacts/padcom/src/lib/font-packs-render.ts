@@ -574,7 +574,7 @@ export async function renderizarWordmarkPax(
       const centroBase = margem + x + (g.w - meta.pad * 2) * escala * (fonte === "pax" ? 0.5 : 0.74);
       // Acento na linha contígua à perna do A (mesma angulação), um pouco afastado do vértice.
       const folga = alturaLetra * 0.056;
-      const ehA = baseLetra.toLowerCase() === "a";
+      const ehA = false; void baseLetra;
       const deslocaPax = acentoPax && ehA ? (marca === "\u0301" ? 1 : -1) * (inclina * hMarca * 0.92 + espessuraH) / 2 : 0;
       const centro = centroBase + deslocaPax;
       let y = marca === "\u0327"
