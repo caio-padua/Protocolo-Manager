@@ -525,6 +525,8 @@ export function Layout({ children }: LayoutProps) {
   // Navegação filtrada pelos módulos que o servidor autorizou
   const navFiltrada = filtrarNavegacao(navigation, modulosAtivos);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [categoriaReferencia, setCategoriaReferencia] = useState<string | null>(null);
+  const categoriaMarca = categoriaReferencia ?? me?.categoriaEmpresa?.slug;
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -627,7 +629,7 @@ export function Layout({ children }: LayoutProps) {
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* Barra superior — mobile */}
       <div className="md:hidden flex items-center justify-between p-4 border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
-        <PaxterLogo size="sm" categoria={me?.categoriaEmpresa?.slug} />
+        <PaxterLogo size="sm" categoria={categoriaMarca} />
         {!sidebarOpen && (
           <Button
             variant="ghost"
@@ -667,7 +669,7 @@ export function Layout({ children }: LayoutProps) {
 
         <div className="h-full flex flex-col overflow-y-clip">
           <div className="md:hidden flex items-center justify-between p-4 border-b border-sidebar-border">
-            <PaxterLogo size="sm" categoria={me?.categoriaEmpresa?.slug} />
+            <PaxterLogo size="sm" categoria={categoriaMarca} />
             <Button
               variant="ghost"
               size="icon"
@@ -685,7 +687,7 @@ export function Layout({ children }: LayoutProps) {
               collapsed ? "py-5 px-2" : "py-6 px-4"
             }`}
           >
-            <PaxterLogo collapsed={collapsed} categoria={me?.categoriaEmpresa?.slug} />
+            <PaxterLogo collapsed={collapsed} categoria={categoriaMarca} />
           </div>
 
           {/* Seletor de menus: fixo sob o logo, fora da rolagem do menu */}
@@ -700,7 +702,7 @@ export function Layout({ children }: LayoutProps) {
 
           {ehCeo && (
             <div className="shrink-0">
-              <SeletorTransmutacao key={me!.id} perfilId={perfilSimId} compacto={compactMenu} sessaoKey={me!.id} />
+              <SeletorTransmutacao key={me!.id} perfilId={perfilSimId} compacto={compactMenu} sessaoKey={me!.id} onCategoriaReferencia={setCategoriaReferencia} />
             </div>
           )}
 

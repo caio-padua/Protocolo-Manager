@@ -6,7 +6,7 @@ import { filtrarClinicasDaVisao, normalizarBuscaVisao, type ClinicaVisao } from 
 import { VitrineVisoes } from "./VitrineVisoes";
 import { PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
-type Props = { perfilId: string; compacto: boolean; sessaoKey: number };
+type Props = { perfilId: string; compacto: boolean; sessaoKey: number; onCategoriaReferencia?: (slug: string | null) => void };
 
 // Palavras que o Dr. Caio usa na fala e que não aparecem no rótulo do perfil.
 const SINONIMOS: Record<string, string> = {
@@ -32,7 +32,7 @@ const perfisQueCorrespondem = (texto: string) => {
 const focoVisivel = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 /** Seletor visual exclusivo do CEO; clínica de referência nunca troca o contexto operacional. */
-export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
+export function SeletorTransmutacao({ perfilId, compacto, sessaoKey, onCategoriaReferencia }: Props) {
   const qc = useQueryClient();
   const simulando = perfilId !== "ceo";
   const [aberto, setAberto] = useState(false);
@@ -117,6 +117,10 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey }: Props) {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
   }, [aberto]);
+
+  // A marca do canto superior acompanha a categoria da clínica escolhida como referência.
+  const categoriaReferencia = clinicaFoco?.categorias[0]?.slug ?? null;
+  useEffect(() => { onCategoriaReferencia?.(categoriaReferencia); }, [categoriaReferencia, onCategoriaReferencia]);
 
   const perfilAtivo = simulando ? PERFIS_SIMULADOS.find((perfil) => perfil.id === perfilId) ?? null : null;
   const partesVisao: string[] = [];
