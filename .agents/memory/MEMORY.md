@@ -77,7 +77,6 @@
 - [paxter-alert é só glow ring (sem fill)](paxter-alert-sem-fill.md) — paxter-alert dá bevel+halo na cor, NAO pinta fundo; verde usa bevel-3d-ok que já preenche.
 - Padrão lista de clientes (A-Z + scroll) — barra A-Z+busca no panel-3d-sub; scroll infinito PAGE_SIZE=100; card = foto portrait 64×88 + 4 linhas alinhadas.
 - [Tabela nativa da transmutacao ja pode existir](transmutacao-periodos-dia-colisao.md) — antes de criar schema (ex.: periodos_dia), rg no schema/; duplicata = esbuild "Ambiguous import" derruba boot.
-- [recharts connectNulls não compacta o eixo](recharts-connectnulls-eixo-esticado.md) — gráfico de matriz esparsa estica com datas vazias; filtrar a série por curva ANTES do recharts.
 - [SVG id unico + eixos de variante](svg-id-e-eixos-variantes.md) — gradiente SVG repetido colide entre instancias (use useId()); eixo de variante so existe se TODO shell ramifica por ele.
 - [Botoes validados Paxter + armadilha text-gold](paxter-botoes-validados.md) — botao validado = bevel-3d/btn-3d-soft/btn-3d do skill-layout-paxter; .text-gold (clip) some sobre fundo 3D concorrente,
 - [Marca PADCON = desenho oficial recortado](padcon-marca-desenho-oficial.md) — PADCON e a ARTE oficial (PNG transparente, flutuante, sem placa), nunca texto digitado; no PDF a capa e a regua e as int
@@ -205,3 +204,4 @@
 - [Espelho integral DRESTEVES](espelho-esteves.md) — cópia conferida em generated-artifacts/espelho-DRESTEVES; refazer com copiar.py se a fonte mudar.
 - [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado.
 - [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.
+- [Monetização: telas de ensaio sem ressalva](monetizacao-ensaio-laboratorio.md) — CEO quer ver tudo como real, sem avisos; nunca gravar pagamento falso no banco.

@@ -81,6 +81,8 @@ const PaxCareVitrinePage = lazy(() => import("@/pages/paxcare-vitrine"));
 const PaxCarePlanosPage = lazy(() => import("@/pages/paxcare-planos"));
 const TransicaoComercialPage = lazy(() => import("@/pages/transicao-comercial"));
 const TransicaoGovernancaPage = lazy(() => import("@/pages/transicao-governanca"));
+const MonetizacaoPage = lazy(() => import("@/pages/monetizacao"));
+const MonetizacaoPlanejamentoPage = lazy(() => import("@/pages/monetizacao-planejamento"));
 const EcossistemaPaxPage = lazy(() => import("@/pages/ecossistema-pax"));
 const CentralBoloesPage = lazy(() => import("@/pages/boloes"));
 const ConfigEmpresa = lazy(() => import("@/pages/configuracoes/empresa"));
@@ -331,6 +333,8 @@ function Router() {
             <Route path="/paxcare-planos"><CollaboratorGate><PaxCarePlanosPage /></CollaboratorGate></Route>
             <Route path="/transicao-comercial"><CollaboratorGate><TransicaoComercialPage /></CollaboratorGate></Route>
             <Route path="/transicao-comercial/governanca"><CollaboratorGate><TransicaoGovernancaPage /></CollaboratorGate></Route>
+            <Route path="/monetizacao"><CollaboratorGate><MonetizacaoPage /></CollaboratorGate></Route>
+            <Route path="/monetizacao/planejamento"><CollaboratorGate><MonetizacaoPlanejamentoPage /></CollaboratorGate></Route>
             <Route path="/ecossistema/:modulo"><CollaboratorGate><EcossistemaPaxPage /></CollaboratorGate></Route>
             <Route path="/ativar-modulo/:modulo"><CollaboratorGate><AtivarModuloPage /></CollaboratorGate></Route>
             <Route path="/convites-paxmed"><CollaboratorGate><ConvitesPaxmedPage /></CollaboratorGate></Route>
