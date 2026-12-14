@@ -39,6 +39,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
     if (e instanceof ErroOdonto) { res.status(e.status).json({ error: e.message }); return; }
     res.status(500).json({ error: "Falha interna no módulo odontológico." });
   };
+  const texto = (v: unknown, max: number): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
   const corpo = (req: Request): Buffer => (Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
 
   router.get("/odonto/clientes/:clientId/exames", async (req, res) => {
@@ -53,8 +54,10 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
         categoria: typeof req.query.categoria === "string" ? req.query.categoria : undefined,
         notas: typeof req.query.notas === "string" ? req.query.notas.slice(0, 2000) : "", bytes: corpo(req),
         criadoPor: req.collaborator?.professionalId ?? null,
+        nomeOrigem: texto(req.query.nomeOrigem, 300), grupoImportacao: texto(req.query.grupo, 80),
+        dataExame: texto(req.query.dataExame, 20), papel: texto(req.query.papel, 60),
       });
-      res.status(201).json(r);
+      res.status(r.duplicado ? 200 : 201).json(r);
     } catch (e) { falha(res, e); }
   });
   router.get("/odonto/clientes/:clientId/arcada", async (req, res) => {
@@ -70,7 +73,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
       const r = await lerArquivoExame(exec, armazenamento(), emp, inteiro(req.params.id));
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Content-Type", "application/octet-stream");
-      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(r.nome)}"`);
+      res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(r.nome)}`);
       res.send(r.bytes);
     } catch (e) { falha(res, e); }
   });

@@ -8,6 +8,7 @@ import { Download, FileUp, RotateCcw } from "lucide-react";
 import {
   lerGlb, lerStl, provarIdaEVolta, type Arcada, type StlLido,
 } from "./arcadaPrevia";
+import { baixarSalvo, gravarImportacao, listarSalvos, type ExameSalvo } from "./odontoApi";
 import { importarArquivos, type ResultadoImportacao } from "./importacaoArcada";
 
 type Selo = "verificado" | "nao_verificado";
@@ -28,7 +29,23 @@ function baixarBytes(bytes: ArrayBuffer, nome: string, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function MinhaArcadaPrevia({ escuro, clienteNome = "" }: { escuro: boolean; clienteNome?: string }) {
+export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { escuro: boolean; clienteNome?: string; clienteId?: number }) {
+  const [salvos, setSalvos] = useState<ExameSalvo[] | null>(null);
+  const [gravacao, setGravacao] = useState<string | null>(null);
+  const recarregar = () => { if (clienteId) listarSalvos(clienteId).then(setSalvos).catch((e: Error) => setErro(`Não consegui ler os exames gravados: ${e.message}`)); };
+  useEffect(recarregar, [clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function gravar() {
+    if (!clienteId || !importado) return;
+    setErro(null); setGravacao("Gravando 0 de ...");
+    try {
+      const r = await gravarImportacao(clienteId, importado.zipOriginal, importado.itens, (f, t) => setGravacao(`Gravando ${f} de ${t}`));
+      setGravacao(`Gravado: ${r.gravados} novo(s), ${r.jaExistiam} já existia(m).`);
+      recarregar();
+    } catch (e) { setGravacao(null); setErro(`Gravação interrompida: ${(e as Error).message}. O que já foi gravado continua salvo.`); }
+  }
+  async function baixarGravado(x: ExameSalvo) {
+    try { baixarBytes(await baixarSalvo(x.id), x.file_name ?? x.title, "application/octet-stream"); } catch (e) { setErro((e as Error).message); }
+  }
   const [importado, setImportado] = useState<ResultadoImportacao | null>(null);
   const refImp = useRef<HTMLInputElement>(null);
 
@@ -164,7 +181,29 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "" }: { escuro: boolea
           {importado.ignorados.length > 0 && (
             <p className="text-[11px] text-muted-foreground">Não renomeados: {importado.ignorados.join("; ")}.</p>
           )}
-          <p className="text-[11px] text-muted-foreground">Prévia: os arquivos ficam só neste navegador até a gravação definitiva ser ligada.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" data-testid="arcada-gravar" disabled={!clienteId || (gravacao?.startsWith("Gravando") ?? false)} className="btn-3d flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50" onClick={() => void gravar()}>
+              <Download size={14} />Gravar no prontuário deste cliente
+            </button>
+            {gravacao && <span className="text-xs font-bold" data-testid="arcada-gravacao">{gravacao}</span>}
+          </div>
+        </div>
+      )}
+
+      {salvos && salvos.length > 0 && (
+        <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-salvos">
+          <strong className="text-xs uppercase tracking-wide">Já gravados no prontuário ({salvos.length})</strong>
+          <ul className="space-y-2">
+            {salvos.map((x) => (
+              <li key={x.id} data-testid="arcada-salvo" className="concave-3d flex flex-wrap items-center gap-2 p-2">
+                <div className="min-w-0 flex-1">
+                  <div className="break-words text-xs font-black">{x.file_name ?? x.title}</div>
+                  <div className="text-[11px] text-muted-foreground">{x.nome_origem ? `Origem: ${x.nome_origem}` : "Origem: envio direto"}{x.data_exame ? ` — data do exame: ${x.data_exame}` : ""}</div>
+                </div>
+                <button type="button" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs" onClick={() => void baixarGravado(x)}><Download size={12} />Baixar</button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

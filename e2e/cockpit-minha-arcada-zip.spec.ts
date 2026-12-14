@@ -48,7 +48,7 @@ async function preparar(page: Page) {
   });
 }
 
-test.describe.configure({ timeout: 180_000 });
+test.describe.configure({ timeout: 420_000 });
 test.use({ viewport: { width: 1366, height: 900 } });
 
 import { existsSync, readdirSync } from "node:fs";
@@ -57,8 +57,17 @@ const ZIPS = existsSync("attached_assets") ? readdirSync("attached_assets").filt
 test("Minha Arcada: importa ZIP real, desmembra, renomeia, baixa e preserva o ZIP original", async ({ page }) => {
   test.skip(ZIPS.length === 0, "ZIP real do Dr. Caio não está no ambiente.");
   const enviados: string[] = [];
-  page.on("request", (r) => { if (r.method() !== "GET" && /odonto|exame/i.test(r.url())) enviados.push(r.url()); });
+  const gravados: { nome: string; origem: string | null; papel: string | null; data: string | null; bytes: number }[] = [];
   await preparar(page);
+  await page.route("**/api/odonto/clientes/42/exames**", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST") {
+      const u = new URL(req.url());
+      gravados.push({ nome: u.searchParams.get("nome")!, origem: u.searchParams.get("nomeOrigem"), papel: u.searchParams.get("papel"), data: u.searchParams.get("dataExame"), bytes: req.postDataBuffer()?.length ?? 0 });
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: gravados.length, categoria: "scan", sha256: "x", duplicado: false }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ exames: [] }) });
+  });
   await page.goto("/cockpit/42/cadastro", { waitUntil: "domcontentloaded" });
   await page.getByTestId("odonto-grupo-odontograma").click({ timeout: 90_000 });
   const painel = page.getByTestId("arcada-previa");
@@ -77,5 +86,12 @@ test("Minha Arcada: importa ZIP real, desmembra, renomeia, baixa e preserva o ZI
   const dl = page.waitForEvent("download");
   await painel.getByTestId("arcada-baixar-zip").click();
   expect((await dl).suggestedFilename()).toBe(ZIPS[0]);
-  expect(enviados).toEqual([]);
+  expect(gravados).toHaveLength(0); // importar nao grava sozinho
+  await painel.getByTestId("arcada-gravar").click();
+  await expect(painel.getByTestId("arcada-gravacao")).toContainText("Gravado: 7 novo(s), 0 já existia(m).", { timeout: 240_000 });
+  expect(gravados[0]!.nome).toBe(ZIPS[0]);
+  expect(gravados[0]!.bytes).toBeGreaterThan(10_000_000); // zip inteiro
+  expect(gravados.slice(1).map((g) => g.origem?.split(" ")[0])).toEqual(["upper.stl", "lower.stl", "bite1.stl", "bite2.stl", "bite3.stl", "19555_1795810357523_CAIO"]);
+  expect(gravados[1]).toMatchObject({ data: "26.11.28", papel: "ARCADA SUPERIOR" });
+  expect(gravados).toHaveLength(7);
 });

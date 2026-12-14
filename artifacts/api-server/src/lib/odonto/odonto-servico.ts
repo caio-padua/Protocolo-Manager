@@ -37,9 +37,9 @@ export async function medirConsumo(exec: Executor, empresaId: number, exameId: n
     VALUES (${empresaId}, ${exameId}, ${operacao}, ${unidades}, ${chave}) ON CONFLICT (empresa_id, chave_idempotencia) DO NOTHING`);
 }
 
-export interface EntradaExame { clientId: number; nomeArquivo: string; categoria?: string; notas?: string; bytes: Buffer; criadoPor?: number | null }
+export interface EntradaExame { clientId: number; nomeArquivo: string; categoria?: string; notas?: string; bytes: Buffer; criadoPor?: number | null; nomeOrigem?: string; grupoImportacao?: string; dataExame?: string; papel?: string }
 
-export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, e: EntradaExame): Promise<{ id: number; categoria: string; sha256: string }> {
+export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, e: EntradaExame): Promise<{ id: number; categoria: string; sha256: string; duplicado: boolean }> {
   await exigirCliente(exec, empresaId, e.clientId);
   const invalido = validateExamFile(e.nomeArquivo, e.bytes.byteLength);
   if (invalido !== null) throw new ErroOdonto(400, invalido);
@@ -50,21 +50,24 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
     const ascii = e.bytes.subarray(0, 5).toString("latin1").toLowerCase() === "solid" && e.bytes.toString("latin1").includes("endsolid");
     if (!ascii && !validBinaryStl(ab)) throw new ErroOdonto(400, "Arquivo STL incompleto ou corrompido.");
   }
-  const caminho = `odonto/${empresaId}/${e.clientId}/${randomUUID()}.${ext(e.nomeArquivo)}`;
   const hash = sha(e.bytes);
+  // Mesmo conteudo exato, mesmo cliente e mesmo nome: reenvio nao duplica nem regrava.
+  const igual = await exec(sql`SELECT id, categoria FROM odonto_exames WHERE empresa_id = ${empresaId} AND client_id = ${e.clientId} AND sha256 = ${hash} AND nome_arquivo = ${e.nomeArquivo} ORDER BY id LIMIT 1`);
+  if (igual.rows.length > 0) return { id: Number(igual.rows[0].id), categoria: igual.rows[0].categoria, sha256: hash, duplicado: true };
+  const caminho = `odonto/${empresaId}/${e.clientId}/${randomUUID()}.${ext(e.nomeArquivo)}`;
   await arm.gravar(caminho, e.bytes, "application/octet-stream");
-  const r = await exec(sql`INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, notas, criado_por)
-    VALUES (${empresaId}, ${e.clientId}, ${categoria}, ${e.nomeArquivo}, ${e.nomeArquivo}, ${caminho}, ${e.bytes.byteLength}, ${hash}, ${e.notas ?? ""}, ${e.criadoPor ?? null}) RETURNING id`);
+  const r = await exec(sql`INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, notas, criado_por, nome_origem, grupo_importacao, data_exame, papel)
+    VALUES (${empresaId}, ${e.clientId}, ${categoria}, ${e.nomeArquivo}, ${e.nomeArquivo}, ${caminho}, ${e.bytes.byteLength}, ${hash}, ${e.notas ?? ""}, ${e.criadoPor ?? null}, ${e.nomeOrigem ?? null}, ${e.grupoImportacao ?? null}, ${e.dataExame ?? null}, ${e.papel ?? null}) RETURNING id`);
   const id = Number(r.rows[0].id);
   await medirConsumo(exec, empresaId, id, "exame_recebido", `exame:${id}`);
-  return { id, categoria, sha256: hash };
+  return { id, categoria, sha256: hash, duplicado: false };
 }
 
-export async function listarExames(exec: Executor, empresaId: number, clientId: number): Promise<Array<ClinicalExam & { client_id: number }>> {
+export async function listarExames(exec: Executor, empresaId: number, clientId: number): Promise<Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>> {
   await exigirCliente(exec, empresaId, clientId);
-  const r = await exec(sql`SELECT id::text AS id, categoria AS category, titulo AS title, nome_arquivo AS file_name, storage_path, bytes AS byte_size, status, notas AS notes, created_at::text AS created_at, client_id
+  const r = await exec(sql`SELECT id::text AS id, categoria AS category, titulo AS title, nome_arquivo AS file_name, storage_path, bytes AS byte_size, status, notas AS notes, created_at::text AS created_at, client_id, nome_origem, grupo_importacao, data_exame, papel
     FROM odonto_exames WHERE empresa_id = ${empresaId} AND client_id = ${clientId} ORDER BY created_at DESC, id DESC LIMIT 200`);
-  return r.rows as Array<ClinicalExam & { client_id: number }>;
+  return r.rows as Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>;
 }
 
 export async function lerArquivoExame(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, exameId: number): Promise<{ bytes: Buffer; nome: string }> {

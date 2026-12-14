@@ -38,3 +38,10 @@ CREATE TABLE IF NOT EXISTS odonto_consumo (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (empresa_id, chave_idempotencia)
 );
+
+-- Importacao de ZIP: nome original, grupo da importacao, data do exame (AA.MM.DD) e papel do arquivo. Aditivo e repetivel.
+ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS nome_origem text;
+ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS grupo_importacao text;
+ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS data_exame text;
+ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS papel text;
+CREATE INDEX IF NOT EXISTS odonto_exames_sha_idx ON odonto_exames (empresa_id, client_id, sha256);

@@ -102,6 +102,38 @@ describe("PAXMED Odonto — motor no Manager", () => {
     sessaoEmpresa = 1;
   });
 
+  it("importação de ZIP: grava zip inteiro e arquivos renomeados com origem, sem duplicar no reenvio", async () => {
+    const zip = Buffer.from("PK-sintetico-zip-inteiro");
+    const nomeZip = "19555_SINTETICO_STL.zip";
+    const nomeNovo = "26.11.28 ESCANEAMENTO 3D BÁSICO SEM COR ARCADA SUPERIOR CLIENTE SINTÉTICO.STL";
+    const q = (n: string, extra: string) => `/odonto/clientes/3/exames?nome=${encodeURIComponent(n)}&grupo=g1${extra}`;
+    const z = await request(app).post(q(nomeZip, "&categoria=scan&papel=ZIP%20ORIGINAL")).set("Content-Type", "application/octet-stream").send(zip);
+    expect(z.status).toBe(201);
+    const stl = stlBinario(2);
+    const a = await request(app).post(q(nomeNovo, `&nomeOrigem=${encodeURIComponent("upper.stl (dentro de " + nomeZip + ")")}&dataExame=26.11.28&papel=ARCADA%20SUPERIOR`)).set("Content-Type", "application/octet-stream").send(stl);
+    expect(a.status).toBe(201);
+    const repetido = await request(app).post(q(nomeNovo, "&dataExame=26.11.28")).set("Content-Type", "application/octet-stream").send(stl);
+    expect(repetido.status).toBe(200);
+    expect(repetido.body).toMatchObject({ id: a.body.id, duplicado: true });
+    const lista = (await request(app).get("/odonto/clientes/3/exames")).body.exames;
+    expect(lista).toHaveLength(2);
+    const novo = lista.find((x: any) => x.file_name === nomeNovo);
+    expect(novo).toMatchObject({ nome_origem: `upper.stl (dentro de ${nomeZip})`, data_exame: "26.11.28", papel: "ARCADA SUPERIOR", grupo_importacao: "g1" });
+    expect((await request(app).get("/odonto/clientes/3/arcada")).body).toEqual({ estado: "parcial", superior: a.body.id, inferior: null });
+    const baixado = await request(app).get(`/odonto/exames/${z.body.id}/arquivo`).buffer(true).parse((res, cb) => { const p: Buffer[] = []; res.on("data", (d: Buffer) => p.push(d)); res.on("end", () => cb(null, Buffer.concat(p))); });
+    expect(Buffer.compare(baixado.body, zip)).toBe(0);
+    expect(baixado.headers["content-disposition"]).toContain(encodeURIComponent(nomeZip));
+    // reabrir como STL: o arquivo renomeado volta byte a byte
+    const stlVolta = await request(app).get(`/odonto/exames/${a.body.id}/arquivo`).buffer(true).parse((res, cb) => { const p: Buffer[] = []; res.on("data", (d: Buffer) => p.push(d)); res.on("end", () => cb(null, Buffer.concat(p))); });
+    expect(Buffer.compare(stlVolta.body, stl)).toBe(0);
+    // isolamento: outra empresa nao baixa o ZIP nem o STL e nao enxerga a lista
+    sessaoEmpresa = 2;
+    expect((await request(app).get(`/odonto/exames/${z.body.id}/arquivo`)).status).toBe(404);
+    expect((await request(app).get(`/odonto/exames/${a.body.id}/arquivo`)).status).toBe(404);
+    expect((await request(app).get("/odonto/clientes/3/exames")).status).toBe(404);
+    sessaoEmpresa = 1;
+  });
+
   it("planejamento periodontal: valores exatos da especificação de origem", async () => {
     const base = { tooth: "11", probingMm: 3, crownWidthMm: 8.5, crownLengthMm: 9 };
     const um = await request(app).post("/odonto/planejamento/periodontal").send({ ...base, boneSoundingMm: 5, targetLengthMm: 11 });

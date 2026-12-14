@@ -14,6 +14,10 @@ export const odontoExamesTable = pgTable("odonto_exames", {
   status: text("status").notNull().default("received"),
   notas: text("notas").notNull().default(""),
   criadoPor: integer("criado_por"),
+  nomeOrigem: text("nome_origem"),
+  grupoImportacao: text("grupo_importacao"),
+  dataExame: text("data_exame"),
+  papel: text("papel"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
