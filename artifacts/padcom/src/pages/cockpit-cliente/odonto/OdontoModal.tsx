@@ -46,7 +46,7 @@ export function OdontoModal({ grupo, clienteNome, escuro, onClose }: {
             abas={subs.map((s) => ({ value: s.id, label: s.rotulo, Icon: FileText }))} />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4" data-odonto-painel={sub?.id}>
-          {sub?.id === "minha-arcada" && <MinhaArcadaPrevia escuro={escuro} />}
+          {sub?.id === "minha-arcada" && <MinhaArcadaPrevia escuro={escuro} clienteNome={clienteNome} />}
           {sub && sub.id !== "minha-arcada" && <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
         </div>
       </DialogContent>

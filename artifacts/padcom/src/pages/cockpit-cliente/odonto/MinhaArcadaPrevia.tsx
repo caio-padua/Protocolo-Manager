@@ -8,6 +8,7 @@ import { Download, FileUp, RotateCcw } from "lucide-react";
 import {
   lerGlb, lerStl, provarIdaEVolta, type Arcada, type StlLido,
 } from "./arcadaPrevia";
+import { importarArquivos, type ResultadoImportacao } from "./importacaoArcada";
 
 type Selo = "verificado" | "nao_verificado";
 interface Prova { rotulo: string; selo: Selo; detalhe: string }
@@ -20,7 +21,36 @@ function Malha({ geometria, cor }: { geometria: BufferGeometry; cor: string }) {
 }
 function CenaGlb({ cena }: { cena: Object3D }) { return <primitive object={cena} />; }
 
-export function MinhaArcadaPrevia({ escuro }: { escuro: boolean }) {
+function baixarBytes(bytes: ArrayBuffer, nome: string, tipo: string) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function MinhaArcadaPrevia({ escuro, clienteNome = "" }: { escuro: boolean; clienteNome?: string }) {
+  const [importado, setImportado] = useState<ResultadoImportacao | null>(null);
+  const refImp = useRef<HTMLInputElement>(null);
+
+  async function importar(lista: FileList | null) {
+    if (!lista || lista.length === 0) return;
+    setErro(null);
+    try {
+      const r = await importarArquivos([...lista], clienteNome || "CLIENTE");
+      setImportado(r);
+      for (const arc of ["superior", "inferior"] as Arcada[]) {
+        const papel = arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR";
+        const it = r.itens.find((i) => i.papel === papel && i.extensao === "stl");
+        if (!it) continue;
+        try {
+          const lido = lerStl(it.bytes.slice(0));
+          setStl((atual) => { atual[arc]?.geometria.dispose(); return { ...atual, [arc]: { ...lido, nome: it.nomeNovo } }; });
+          setModo("stl");
+        } catch (e) { setErro(`${it.nomeOriginal}: ${(e as Error).message}`); }
+      }
+    } catch (e) { setErro((e as Error).message); }
+  }
+
   const [stl, setStl] = useState<Partial<Record<Arcada, StlLido & { nome: string }>>>({});
   const [glb, setGlb] = useState<{ nome: string; cena: Object3D; temCor: boolean; triangulos: number } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -94,6 +124,8 @@ export function MinhaArcadaPrevia({ escuro }: { escuro: boolean }) {
         <input ref={refSup} type="file" accept=".stl" hidden data-testid="arcada-input-superior" onChange={(e) => { void abrirStl("superior", e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={refInf} type="file" accept=".stl" hidden data-testid="arcada-input-inferior" onChange={(e) => { void abrirStl("inferior", e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={refGlb} type="file" accept=".glb" hidden data-testid="arcada-input-glb" onChange={(e) => { void abrirGlb(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={refImp} type="file" accept=".zip,.stl,.pdf" multiple hidden data-testid="arcada-input-importar" onChange={(e) => { void importar(e.target.files); e.target.value = ""; }} />
+        <button type="button" data-testid="arcada-importar" className="btn-3d flex items-center gap-1 px-3 py-1.5 text-xs" onClick={() => refImp.current?.click()}><FileUp size={14} />Importar ZIP ou STL</button>
         <button type="button" className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs" onClick={() => refSup.current?.click()}><FileUp size={14} />Abrir STL superior</button>
         <button type="button" className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs" onClick={() => refInf.current?.click()}><FileUp size={14} />Abrir STL inferior</button>
         <button type="button" className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs" onClick={() => refGlb.current?.click()}><FileUp size={14} />Abrir GLB</button>
@@ -101,6 +133,40 @@ export function MinhaArcadaPrevia({ escuro }: { escuro: boolean }) {
       </div>
 
       {erro && <div role="alert" data-testid="arcada-erro" className="panel-3d-sub p-3 text-xs font-bold text-red-600">{erro}</div>}
+
+      {importado && (
+        <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-importados">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong className="mr-auto text-xs uppercase tracking-wide">Arquivos importados ({importado.itens.length}) — renomeados no padrão AA.MM.DD</strong>
+            {importado.zipOriginal && (
+              <button type="button" data-testid="arcada-baixar-zip" className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs"
+                onClick={() => baixarBytes(importado.zipOriginal!.bytes, importado.zipOriginal!.nome, "application/zip")}>
+                <Download size={14} />Baixar o ZIP original inteiro
+              </button>
+            )}
+          </div>
+          <ul className="space-y-2">
+            {importado.itens.map((it) => (
+              <li key={it.id} data-testid="arcada-item" className="concave-3d flex flex-wrap items-center gap-2 p-2">
+                <div className="min-w-0 flex-1">
+                  <div className="break-words text-xs font-black" data-testid="arcada-nome-novo">{it.nomeNovo}</div>
+                  <div className="text-[11px] text-muted-foreground" data-testid="arcada-origem">
+                    Origem: {it.nomeOriginal} — dentro de {it.origem} — data do exame: {it.dataExame} ({it.fonteData})
+                  </div>
+                </div>
+                <button type="button" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs"
+                  onClick={() => baixarBytes(it.bytes, it.nomeNovo, it.extensao === "pdf" ? "application/pdf" : "model/stl")}>
+                  <Download size={12} />Baixar
+                </button>
+              </li>
+            ))}
+          </ul>
+          {importado.ignorados.length > 0 && (
+            <p className="text-[11px] text-muted-foreground">Não renomeados: {importado.ignorados.join("; ")}.</p>
+          )}
+          <p className="text-[11px] text-muted-foreground">Prévia: os arquivos ficam só neste navegador até a gravação definitiva ser ligada.</p>
+        </div>
+      )}
 
       {(geometrias.length > 0 && glb) && (
         <div className="flex gap-2 text-xs" role="tablist">
