@@ -1,5 +1,6 @@
 // Font Packs: o CEO digita o texto, escolhe a fonte (PAX geometrica ou cursiva), o acabamento e o fundo,
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
+import { PainelMarcasCategoria } from "./PainelMarcasCategoria";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ACABAMENTOS_ACO,
@@ -226,6 +227,7 @@ export default function FontPacks() {
       </div>
       <button type="button" onClick={baixar} disabled={!pronta || !textoAtual.trim()} data-testid="fp-baixar"
         className="btn-3d min-h-11 px-5 py-3 rounded-[6px] font-bold disabled:cursor-wait">BAIXAR IMAGEM</button>
+      <PainelMarcasCategoria />
       {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
       {possuiSimbolosSemFonte && (
         <p className="text-sm font-bold" role="status">Alguns caracteres não existem neste alfabeto e foram ignorados.</p>

@@ -3,14 +3,13 @@ import { PaxterSymbolGlass } from "./paxter-fx/PaxterSymbolGlass";
 import { PaxterLockup } from "./paxter-fx/PaxterLockup";
 import { PaxterHeadlineArt } from "./paxter-fx/PaxterHeadlineArt";
 import { nomeMarcaTextual, arteDaCategoria } from "@/lib/marca-categoria";
+import { useMarcaRuntime } from "@/lib/use-marca-categoria";
 import { PaxterRasterGlow } from "./paxter-fx/PaxterRasterGlow";
 
 /** Arte oficial por categoria (fonte Pax + cursiva, mesma luz viva do PAXMED). Categorias sem arte usam o texto dourado. */
-function ArteCategoria({ categoria, width }: { categoria?: string | null; width: number }) {
-  const arte = arteDaCategoria(categoria);
-  if (!arte) return null;
+function ArteCategoria({ arte, nome, width }: { arte: { face: string; limpa: string }; nome: string; width: number }) {
   return (
-    <PaxterRasterGlow facePng={arte.face} faceCleanPng={arte.limpa} width={width} tone="dark" cycleDelay={900} alt={`${nomeMarcaTextual(categoria) ?? "PAX"} — Clinical Intelligence System`} />
+    <PaxterRasterGlow facePng={arte.face} faceCleanPng={arte.limpa} width={width} tone="dark" cycleDelay={900} alt={`${nome} — Clinical Intelligence System`} />
   );
 }
 
@@ -72,6 +71,9 @@ export function PaxterLogo({
 }: PaxterLogoProps) {
   let inner: React.ReactNode;
   const marcaTexto = nomeMarcaTextual(categoria);
+  const viva = useMarcaRuntime(categoria);
+  const arteMarca = viva ?? arteDaCategoria(categoria);
+  const nomeMarca = viva ? `PAX ${viva.complemento}` : marcaTexto ?? "PAX";
 
   if (size === "md") {
     // Topo da sidebar: um único conjunto. Recolhido: só o símbolo. Ao expandir, a palavra só aparece
@@ -93,16 +95,16 @@ export function PaxterLogo({
               : "opacity 260ms ease-out 300ms, max-height 300ms ease-in-out, margin-top 300ms ease-in-out",
           }}
         >
-          {arteDaCategoria(categoria) ? <ArteCategoria categoria={categoria} width={WORD_W} /> : marcaTexto ? <MarcaTexto nome={marcaTexto} width={WORD_W} /> : <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />}
+          {arteMarca ? <ArteCategoria arte={arteMarca} nome={nomeMarca} width={WORD_W} /> : marcaTexto ? <MarcaTexto nome={marcaTexto} width={WORD_W} /> : <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />}
         </div>
       </div>
     );
   } else if (size === "sm") {
     // Barra superior mobile: conjunto completo (simbolo + nome + frase), compacto.
-    inner = marcaTexto ? (
+    inner = marcaTexto || arteMarca ? (
       <div className={`flex items-center gap-3 ${className}`}>
         <PaxterSymbolGlass size={40} tone="dark" />
-        {arteDaCategoria(categoria) ? <ArteCategoria categoria={categoria} width={150} /> : <MarcaTexto nome={marcaTexto} width={150} />}
+        {arteMarca ? <ArteCategoria arte={arteMarca} nome={nomeMarca} width={150} /> : <MarcaTexto nome={marcaTexto!} width={150} />}
       </div>
     ) : (
       <PaxterLockup
