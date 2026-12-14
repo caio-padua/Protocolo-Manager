@@ -171,6 +171,7 @@ const navigation: NavEntry[] = [
       { name: "Experiência do Cliente (Admin Preview)", href: "/experiencia-cliente", icon: Sparkles },
       { name: "PaxCare (Direto)", href: "/area", icon: Users },
       { name: "Planos PaxCare", href: "/paxcare-planos", icon: Award },
+      { name: "Transição Comercial", href: "/transicao-comercial", icon: Award },
       { name: "PAXPHARMA (Teste)", href: "/paxcare-vitrine", icon: Sparkles },
       { name: "Convites PAXMED", href: "/convites-paxmed", icon: UserPlus },
       { name: "Convites a Médicos", href: "/paxcare-convites-medico", icon: Users },
