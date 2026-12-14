@@ -1,6 +1,6 @@
 // Conferência do CONTEÚDO real dos arquivos (não só da extensão). Funções puras, testáveis.
 export const LIMITE_IMAGEM = 25 * 1024 * 1024;
-export const LIMITE_VIDEO = 200 * 1024 * 1024;
+export const LIMITE_VIDEO = 100 * 1024 * 1024;
 export const LIMITE_3D = 50 * 1024 * 1024;
 
 const ascii = (b: Uint8Array, de: number, ate: number) => String.fromCharCode(...b.subarray(de, ate));

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -119,5 +121,18 @@ describe("Estúdio Facial: persistência privada e isolamento entre empresas", (
     const l = await (await fetch(`${base}/clients/77/estudio-facial`, { headers: B })).json() as { arquivos: unknown[] };
     expect(l.arquivos.length).toBe(1);
     expect((await fetch(`${base}/clients/77/estudio-facial`, { headers: A })).status).toBe(404);
+  });
+  const VIDEO = "../../attached_assets/WhatsApp_Video_2026-12-12_at_20.35.01_1797261341553.mp4";
+  it.skipIf(!existsSync(VIDEO))("vídeo MP4 real (5,6 MB) é aceito como referência e volta idêntico; como antes é recusado", async () => {
+    const v = readFileSync(VIDEO);
+    expect((await enviar(42, A, { slot: "antes", vista: "frente" }, v, "v.mp4")).status).toBe(400);
+    const r = await enviar(42, A, { slot: "referencia", vista: "unica" }, v, "v.mp4");
+    expect(r.status).toBe(201);
+    const j = await r.json() as { id: number; sha256: string };
+    expect(j.sha256).toBe(createHash("sha256").update(v).digest("hex"));
+    const volta = await fetch(`${base}/clients/42/estudio-facial/${j.id}/arquivo`, { headers: A });
+    expect(volta.headers.get("content-type")).toBe("video/mp4");
+    expect(Buffer.from(await volta.arrayBuffer()).equals(v)).toBe(true);
+    expect((await fetch(`${base}/clients/42/estudio-facial/${j.id}/arquivo`, { headers: B })).status).toBe(404);
   });
 });
