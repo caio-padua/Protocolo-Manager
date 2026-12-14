@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
 import { isPlatformOwner } from "../lib/clinical-access.js";
 import { brtISODate } from "../lib/brt";
-import { centavosOk, ensureMonetizacaoTables, mesOk, METAS, montarMonetizacao, semearPadroes } from "../lib/monetizacao.js";
+import { centavosOk, ensureMonetizacaoTables, mesOk, METAS, montarAportes, montarMonetizacao, semearAportes, semearPadroes } from "../lib/monetizacao.js";
 
 /** Monetização e Retorno: SOMENTE o titular. Configuração e leitura calculada; nunca cria cobrança, link, contrato nem pagamento. */
 const router: IRouter = Router();
@@ -71,6 +71,35 @@ router.put("/monetizacao/base/:empresaId", requireCollaborator, exigeDono, async
     ON CONFLICT (empresa_id) DO UPDATE SET plano_codigo = EXCLUDED.plano_codigo, licenca_codigo = EXCLUDED.licenca_codigo, licenca_centavos = EXCLUDED.licenca_centavos,
       mensalidade_centavos = EXCLUDED.mensalidade_centavos, inicio_mes = EXCLUDED.inicio_mes, atualizado_por = EXCLUDED.atualizado_por, atualizado_em = NOW()`);
   await db.execute(sql`INSERT INTO monetizacao_hist (tipo, referencia, antes, depois, por) VALUES ('base', ${String(id)}, ${antes ? JSON.stringify(antes) : null}::jsonb, ${JSON.stringify(b.data)}::jsonb, ${por(req)})`);
+  res.json({ ok: true });
+});
+
+router.get("/monetizacao/aportes", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  try {
+    const mes = brtISODate().slice(0, 7);
+    await semearAportes(por(req), mes);
+    res.json(await montarAportes(mes));
+  } catch (e) {
+    res.status(500).json({ error: "Não foi possível montar a tela de aportes." });
+    console.error("[monetizacao-aportes]", String(e));
+  }
+});
+
+/** Cria ou ajusta a empresa investidora. Nunca apaga (Regra de Ouro). pctCenti: 4000 = 40,00%. */
+router.put("/monetizacao/aportes/:empresaId", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  const id = Number(req.params.empresaId);
+  const b = z.object({ licencaCodigo: z.string().min(1).max(60), pctCenti: z.number().int().min(0).max(100000), periodicoCentavos: centavos,
+    periodicidadeMeses: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]), inicioMes: z.string().refine(mesOk) }).safeParse(req.body);
+  if (!Number.isSafeInteger(id) || id <= 0 || !b.success) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  await ensureMonetizacaoTables();
+  if (!rows(await db.execute(sql`SELECT 1 FROM empresas WHERE id = ${id} AND status = 'ATIVO'`)).length) { res.status(404).json({ error: "Empresa não encontrada." }); return; }
+  if (!rows(await db.execute(sql`SELECT 1 FROM monetizacao_licencas WHERE codigo = ${b.data.licencaCodigo}`)).length) { res.status(400).json({ error: "Licença inexistente." }); return; }
+  const antes = rows(await db.execute(sql`SELECT * FROM monetizacao_aportes WHERE empresa_id = ${id}`))[0] ?? null;
+  await db.execute(sql`INSERT INTO monetizacao_aportes (empresa_id, licenca_codigo, pct_centi, periodico_centavos, periodicidade_meses, inicio_mes, atualizado_por)
+    VALUES (${id}, ${b.data.licencaCodigo}, ${b.data.pctCenti}, ${b.data.periodicoCentavos}, ${b.data.periodicidadeMeses}, ${b.data.inicioMes}, ${por(req)})
+    ON CONFLICT (empresa_id) DO UPDATE SET licenca_codigo = EXCLUDED.licenca_codigo, pct_centi = EXCLUDED.pct_centi, periodico_centavos = EXCLUDED.periodico_centavos,
+      periodicidade_meses = EXCLUDED.periodicidade_meses, inicio_mes = EXCLUDED.inicio_mes, atualizado_por = EXCLUDED.atualizado_por, atualizado_em = NOW()`);
+  await db.execute(sql`INSERT INTO monetizacao_hist (tipo, referencia, antes, depois, por) VALUES ('aporte', ${String(id)}, ${antes ? JSON.stringify(antes) : null}::jsonb, ${JSON.stringify(b.data)}::jsonb, ${por(req)})`);
   res.json({ ok: true });
 });
 

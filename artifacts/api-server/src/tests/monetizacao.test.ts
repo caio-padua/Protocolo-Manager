@@ -80,3 +80,30 @@ describe("monetização", () => {
     expect((await pool.query("SELECT count(*)::int n FROM monetizacao_hist")).rows[0].n).toBeGreaterThanOrEqual(8);
   });
 });
+
+describe("aportes das empresas", () => {
+  it("semeia 4 investidoras diferentes, idempotente; edita; valida; só titular; nada financeiro criado", async () => {
+    auth.owner = false;
+    expect((await request(app).get("/api/monetizacao/aportes")).status).toBe(403);
+    auth.owner = true;
+    const antes = (await pool.query("SELECT count(*)::int n FROM asaas_cobranca_financeiro")).rows[0].n;
+    let r = await request(app).get("/api/monetizacao/aportes");
+    expect(r.status).toBe(200);
+    expect(r.body.investidoras.map((i: any) => i.empresaId)).toEqual([5, 15, 16, 17]);
+    expect(new Set(r.body.investidoras.map((i: any) => i.pctCenti)).size).toBe(4);
+    expect(r.body.investidoras[0]).toMatchObject({ empresaId: 5, pctCenti: 4000, licencaCentavos: 500000, periodicoCentavos: 100000, periodicidadeMeses: 1 });
+    expect(r.body.candidatas.some((c: any) => c.empresaId === 76)).toBe(true);
+    r = await request(app).get("/api/monetizacao/aportes");
+    expect(r.body.investidoras).toHaveLength(4);
+    const ok = { licencaCodigo: "alta", pctCenti: 5000, periodicoCentavos: 250000, periodicidadeMeses: 3, inicioMes: mes };
+    expect((await request(app).put("/api/monetizacao/aportes/76").send(ok)).status).toBe(200);
+    expect((await request(app).put("/api/monetizacao/aportes/76").send({ ...ok, pctCenti: 6000 })).status).toBe(200);
+    expect((await request(app).put("/api/monetizacao/aportes/76").send({ ...ok, periodicidadeMeses: 5 })).status).toBe(400);
+    expect((await request(app).put("/api/monetizacao/aportes/76").send({ ...ok, pctCenti: 100001 })).status).toBe(400);
+    expect((await request(app).put("/api/monetizacao/aportes/76").send({ ...ok, licencaCodigo: "x" })).status).toBe(400);
+    expect((await request(app).put("/api/monetizacao/aportes/9999").send(ok)).status).toBe(404);
+    r = await request(app).get("/api/monetizacao/aportes");
+    expect(r.body.investidoras.find((i: any) => i.empresaId === 76)).toMatchObject({ pctCenti: 6000, periodicidadeMeses: 3, licencaCentavos: 500000 });
+    expect((await pool.query("SELECT count(*)::int n FROM asaas_cobranca_financeiro")).rows[0].n).toBe(antes);
+  });
+});

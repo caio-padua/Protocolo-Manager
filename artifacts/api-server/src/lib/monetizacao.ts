@@ -49,6 +49,10 @@ export async function ensureMonetizacaoTables(): Promise<void> {
     plano_codigo TEXT NOT NULL, licenca_codigo TEXT NOT NULL, atualizado_por TEXT, atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   await db.execute(sql`CREATE TABLE IF NOT EXISTS monetizacao_hist (
     id BIGSERIAL PRIMARY KEY, tipo TEXT NOT NULL, referencia TEXT, antes JSONB, depois JSONB NOT NULL, por TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS monetizacao_aportes (
+    empresa_id INTEGER PRIMARY KEY, licenca_codigo TEXT NOT NULL, pct_centi INTEGER NOT NULL CHECK (pct_centi >= 0 AND pct_centi <= 100000),
+    periodico_centavos BIGINT NOT NULL CHECK (periodico_centavos >= 0), periodicidade_meses INTEGER NOT NULL CHECK (periodicidade_meses IN (1,3,6,12)),
+    inicio_mes TEXT NOT NULL CHECK (inicio_mes ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'), atualizado_por TEXT, atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
 }
 
 /** Semeia licenças e metas ausentes (idempotente; nunca sobrescreve). */
@@ -160,3 +164,48 @@ export async function montarMonetizacao(mesBase: string) {
 
 type Atual = Awaited<ReturnType<typeof montarMonetizacao>>;
 export type MonetizacaoDados = Atual;
+
+/** Investidoras iniciais: empresas já na base; valores diferentes entre si, todos editáveis na tela. pct em centésimos de por cento (4000 = 40,00%). */
+const APORTES_INICIAIS = [
+  { empresaId: 5, pct: 4000, periodico: 100_000, cada: 1 }, // Instituto Pádua
+  { empresaId: 15, pct: 2500, periodico: 80_000, cada: 1 }, // Odontologia Esteves
+  { empresaId: 16, pct: 3000, periodico: 150_000, cada: 3 }, // Instituto Begônia
+  { empresaId: 17, pct: 1500, periodico: 300_000, cada: 6 }, // Instituto Terra
+];
+
+/** Coloca as investidoras iniciais que ainda não existem (idempotente; nunca sobrescreve edição). */
+export async function semearAportes(por: string, mesBase: string): Promise<number> {
+  await semearPadroes(por);
+  let n = 0;
+  for (const a of APORTES_INICIAIS) {
+    const emp = rows(await db.execute(sql`SELECT 1 FROM empresas WHERE id = ${a.empresaId} AND status = 'ATIVO'`));
+    if (!emp.length) continue;
+    const b = rows(await db.execute(sql`SELECT licenca_codigo, inicio_mes FROM monetizacao_base WHERE empresa_id = ${a.empresaId}`))[0];
+    const r = rows(await db.execute(sql`INSERT INTO monetizacao_aportes (empresa_id, licenca_codigo, pct_centi, periodico_centavos, periodicidade_meses, inicio_mes, atualizado_por)
+      VALUES (${a.empresaId}, ${b ? String(b.licenca_codigo) : "mediana"}, ${a.pct}, ${a.periodico}, ${a.cada}, ${b ? String(b.inicio_mes) : somaMes(mesBase, -11)}, ${por}) ON CONFLICT (empresa_id) DO NOTHING RETURNING empresa_id`));
+    if (r.length) n++;
+  }
+  return n;
+}
+
+/** Aportes: valor da licença vem da base (se a empresa já está nela) ou da tabela de licenças. Aporte inicial = pct da licença. */
+export async function montarAportes(mesBase: string) {
+  await ensureMonetizacaoTables();
+  const licencas = rows(await db.execute(sql`SELECT codigo, nome, valor_centavos FROM monetizacao_licencas ORDER BY ordem, codigo`))
+    .map((l) => ({ codigo: String(l.codigo), nome: String(l.nome), valorCentavos: Number(l.valor_centavos) }));
+  const cats = new Map<number, string>();
+  for (const r of rows(await db.execute(sql`SELECT es.empresa_id, s.nome AS seg FROM empresa_segmentos es JOIN segmentos_catalogo s ON s.id = es.segmento_id ORDER BY es.id`))) {
+    const id = Number(r.empresa_id); if (!cats.has(id)) cats.set(id, String(r.seg));
+  }
+  const nomes = new Map(rows(await db.execute(sql`SELECT id, nome FROM empresas WHERE status = 'ATIVO'`)).map((e) => [Number(e.id), String(e.nome)]));
+  const baseLic = new Map(rows(await db.execute(sql`SELECT empresa_id, licenca_centavos FROM monetizacao_base`)).map((b) => [Number(b.empresa_id), Number(b.licenca_centavos)]));
+  const investidoras = rows(await db.execute(sql`SELECT * FROM monetizacao_aportes ORDER BY inicio_mes, empresa_id`)).filter((a) => nomes.has(Number(a.empresa_id))).map((a) => {
+    const id = Number(a.empresa_id); const cod = String(a.licenca_codigo);
+    const licencaCentavos = baseLic.get(id) ?? licencas.find((l) => l.codigo === cod)?.valorCentavos ?? 0;
+    return { empresaId: id, nome: nomes.get(id)!, categoria: cats.get(id) ?? "Sem categoria", licencaCodigo: cod, licencaCentavos, pctCenti: Number(a.pct_centi),
+      periodicoCentavos: Number(a.periodico_centavos), periodicidadeMeses: Number(a.periodicidade_meses), inicioMes: String(a.inicio_mes) };
+  });
+  const candidatas = [...nomes.entries()].filter(([id]) => !investidoras.some((i) => i.empresaId === id)).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+    .map(([id, nome]) => ({ empresaId: id, nome, categoria: cats.get(id) ?? "Sem categoria", licencaCentavos: baseLic.get(id) ?? null }));
+  return { mesBase, licencas, investidoras, candidatas };
+}

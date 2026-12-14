@@ -190,6 +190,7 @@ const navigation: NavEntry[] = [
       { name: "Planos PaxCare", href: "/paxcare-planos", icon: Award },
       { name: "Monetização e Retorno", href: "/monetizacao", icon: Award },
       { name: "Planejamento de Metas", href: "/monetizacao/planejamento", icon: Award },
+      { name: "Aportes das Empresas", href: "/monetizacao/aportes", icon: Award },
       { name: "Transição Comercial", href: "/transicao-comercial", icon: Award },
       { name: "Governança Comercial", href: "/transicao-comercial/governanca", icon: Award },
       { name: "PAXPHARMA (Teste)", href: "/paxcare-vitrine", icon: Sparkles },
