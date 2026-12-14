@@ -2272,3 +2272,17 @@ mtime_ms = 1797026695287
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/bf7ebb48-523c-494d-aeb1-366b6900977a/0beccf1b-b518-4792-aaed-f77a6f11367b"
 storage_version_token = "1797026700403364"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "U_F3Yo8jNEl8An3gxvFgc"
+uri = "file://generated-artifacts/carta-chatgpt-protetico.zip"
+type = "unspecified"
+title = "Carta ao ChatGPT - integração do protético"
+description = "Carta de boas-vindas com o que existe, o que foi criado hoje, lacunas e 8 perguntas."
+logical_id = "335f80aa-1f04-410e-9a78-751563f0490c"
+content_hash = "sha256:d3f942e7e5a5e3adf3b051e5c9c60acaf3836aabdb2fa7b07f86d6719b2f687e"
+size = 4354
+mtime_ms = 1797218841476
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/335f80aa-1f04-410e-9a78-751563f0490c/47b6a1d6-3d18-434b-8636-d6eca3d9343c"
+storage_version_token = "1797218844683961"
+content_type = "application/octet-stream"
