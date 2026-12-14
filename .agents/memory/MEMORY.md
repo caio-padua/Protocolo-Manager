@@ -199,3 +199,4 @@
 - [Governança: teto menos redução por empresa](governanca-teto-menos-reducao.md) — servidor obedece teto−redução; vagas contadas e não impostas; preços simulados; cargo≠coluna da matriz.
 - [CEO x Instituto Pádua x Gênesis](ceo-instituto-padua-genesis-separacao.md) — CEO opera como CEO; Pádua = clínica limitada; Gênesis = clone backup oculto (não construído).
 - [Regra do P na Fonte Pax](fonte-pax-regra-do-p.md) — P aproxima só A e J (limite de aproximação); logotipos são PNG e precisam ser regerados.
+- [Marca por categoria — registro e gerador](marca-categoria-registro-unico.md) — JSON único + script gera as artes PAX+complemento; categoria nova = 1 linha.

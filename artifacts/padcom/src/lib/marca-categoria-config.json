@@ -1,0 +1,26 @@
+{
+  "_leia": "FONTE UNICA da marca por categoria (decisao do Dr. Caio, 14/12/2026). Padrao = o do PAX Odonto. Para criar ou mudar uma marca: edite aqui e rode `node scripts/marca-categoria/gerar.mjs` (gera as artes em src/assets/brand/marca-<slug>*.png).",
+  "padrao": {
+    "prefixo": "PAX",
+    "acabamento": "ouro-escovado-com-realce",
+    "alturaGerador": 240,
+    "escalaPrefixo": 0.4779,
+    "escalaComplemento": 0.643,
+    "larguraMaximaPx": 940,
+    "subtitulo": "Clinical Intelligence System"
+  },
+  "categorias": {
+    "medicina": { "nome": "PAXMED", "arte": "oficial-paxmed" },
+    "odontologia": { "complemento": "Odonto" },
+    "educacao-fisica": { "complemento": "Fit" },
+    "nutricao": { "complemento": "Nutri" },
+    "fisioterapia": { "complemento": "Fisio" },
+    "biomedicina-estetica": { "complemento": "Biomed" },
+    "psicologia": { "complemento": "Psi" },
+    "fonoaudiologia": { "complemento": "Fono" },
+    "enfermagem": { "complemento": "Enfer" },
+    "farmacia": { "complemento": "Farma" },
+    "terapia-ocupacional": { "complemento": "Terap Ocupa" },
+    "terapias-integrativas": { "complemento": "Terap Integra" }
+  }
+}
