@@ -1,3 +1,4 @@
+- [HOF Antes e Depois](odonto-hof-antes-depois.md) — terceiro botão troca só com odontologia + especialidade HOF; subtela local sem envio.
 - [Odonto: gravação e vitrine de painéis](odonto-gravacao-vitrine.md) — reserva única no banco + ZIP validado; Painel 1/2/3 com divisórias; não portado = indisponível.
 - [Reposição: mínimo/máximo por substância](reposicao-minmax-por-substancia.md) — Real<mínimo dispara compra até o máximo; frete digitado; transferência simulada com rollback.
 - [Operações e canais — índice](operacoes-canais-indice.md) — B2G, compras, homologação, Instagram, atendimento, NFS-e, fila, WhatsApp e redes sociais.

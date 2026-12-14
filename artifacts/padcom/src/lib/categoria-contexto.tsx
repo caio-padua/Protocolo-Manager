@@ -6,8 +6,29 @@ import { createContext, useContext, type ReactNode } from "react";
 
 const CategoriaContexto = createContext<string | null>(null);
 
-export function CategoriaContextoProvider({ slug, children }: { slug: string | null | undefined; children: ReactNode }) {
-  return <CategoriaContexto.Provider value={slug ?? null}>{children}</CategoriaContexto.Provider>;
+// Especialidades (slugs) da mesma clínica de referência; vazio = nenhuma conhecida.
+const EspecialidadesContexto = createContext<readonly string[]>([]);
+
+export function CategoriaContextoProvider({ slug, especialidades, children }: { slug: string | null | undefined; especialidades?: readonly string[]; children: ReactNode }) {
+  return (
+    <CategoriaContexto.Provider value={slug ?? null}>
+      <EspecialidadesContexto.Provider value={especialidades ?? SEM_ESPECIALIDADES}>{children}</EspecialidadesContexto.Provider>
+    </CategoriaContexto.Provider>
+  );
+}
+const SEM_ESPECIALIDADES: readonly string[] = [];
+
+export function useEspecialidadesContexto(): readonly string[] {
+  return useContext(EspecialidadesContexto);
+}
+
+/** Slug oficial de Harmonização Orofacial (HOF) no catálogo de especialidades da Odontologia. */
+export const ESPECIALIDADE_HOF = "harmonizacao-orofacial-hof";
+export const ehContextoHof = (categoria: string | null | undefined, especialidades: readonly string[]): boolean =>
+  categoria === "odontologia" && especialidades.includes(ESPECIALIDADE_HOF);
+
+export function useContextoHof(): boolean {
+  return ehContextoHof(useCategoriaContexto(), useEspecialidadesContexto());
 }
 
 export function useCategoriaContexto(): string | null {

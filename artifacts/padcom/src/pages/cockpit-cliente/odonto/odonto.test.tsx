@@ -4,9 +4,9 @@ import OdontoReguaSegundoAndar from "./OdontoReguaSegundoAndar";
 import { OdontoIndisponivel } from "./OdontoIndisponivel";
 import { ABAS } from "../CockpitTabs";
 import {
-  ODONTO_GRUPOS, ODONTO_IMAGENS, ODONTO_SUBS, selecaoValidaParaCategoria, subsDoGrupo,
+  ODONTO_GRUPOS, ODONTO_IMAGENS, ODONTO_SUBS, selecaoValidaParaCategoria, subsDoGrupo, gruposDaRegua,
 } from "./odontoMapa";
-import { CategoriaContextoProvider, ehCategoriaOdontologia, useCategoriaContexto } from "@/lib/categoria-contexto";
+import { CategoriaContextoProvider, ehCategoriaOdontologia, useCategoriaContexto, ehContextoHof } from "@/lib/categoria-contexto";
 
 describe("segundo andar odontológico", () => {
   it("tem exatamente três botões e os submenus pedidos, na ordem", () => {
@@ -56,5 +56,21 @@ describe("segundo andar odontológico", () => {
     const Leitor = () => <b>{String(useCategoriaContexto())}</b>;
     expect(renderToStaticMarkup(<CategoriaContextoProvider slug="medicina"><Leitor /></CategoriaContextoProvider>)).toContain("medicina");
     expect(renderToStaticMarkup(<Leitor />)).toContain("null");
+  });
+
+  it("HOF troca só o terceiro botão; sem HOF a régua fica igual", () => {
+    expect(gruposDaRegua(false).map((g) => g.rotulo)).toEqual(["Avaliação Odontológica", "Odontograma 3D", "Plano de Tratamento"]);
+    expect(gruposDaRegua(true).map((g) => g.rotulo)).toEqual(["Avaliação Odontológica", "Odontograma 3D", "HOF — Antes e Depois"]);
+    const html = renderToStaticMarkup(<OdontoReguaSegundoAndar grupoAberto={null} onGrupo={() => {}} hof />);
+    expect(html).toContain("HOF — ANTES E DEPOIS");
+    expect(html).not.toContain("PLANO DE TRATAMENTO");
+    expect(html.match(/cc-context-button/g)).toHaveLength(3);
+  });
+
+  it("contexto HOF exige Odontologia e a especialidade HOF", () => {
+    expect(ehContextoHof("odontologia", ["harmonizacao-orofacial-hof"])).toBe(true);
+    expect(ehContextoHof("odontologia", ["estetica-dental"])).toBe(false);
+    expect(ehContextoHof("odontologia", [])).toBe(false);
+    expect(ehContextoHof("medicina", ["harmonizacao-orofacial-hof"])).toBe(false);
   });
 });

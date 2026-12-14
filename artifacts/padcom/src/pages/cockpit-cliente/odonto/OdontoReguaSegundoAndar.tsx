@@ -1,20 +1,22 @@
 // Segundo andar odontológico: três botões abaixo da régua das 13 ferramentas.
 // Só navegação. Cada subitem abre um painel real do cockpit com estado explícito.
-import { ChevronDown, ClipboardList, Smile, ListChecks } from "lucide-react";
-import { ODONTO_GRUPOS, subsDoGrupo, type OdontoGrupoId } from "./odontoMapa";
+import { ChevronDown, ClipboardList, Smile, ListChecks, Images } from "lucide-react";
+import { gruposDaRegua, subsDoGrupo, type OdontoGrupoAbertoId, type OdontoGrupoId } from "./odontoMapa";
 
-const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
+const ICONES: Record<OdontoGrupoAbertoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks, hof: Images };
 
 interface Props {
-  grupoAberto: OdontoGrupoId | null;
-  onGrupo: (grupo: OdontoGrupoId | null) => void;
+  grupoAberto: OdontoGrupoAbertoId | null;
+  onGrupo: (grupo: OdontoGrupoAbertoId | null) => void;
+  /** Contexto HOF: o terceiro botão passa a ser "HOF — Antes e Depois". */
+  hof?: boolean;
 }
 
-export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo }: Props) {
+export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo, hof = false }: Props) {
   return (
     <nav className="cc-odonto-rail" aria-label="Segundo andar odontológico" data-testid="odonto-regua">
       <div className="cc-odonto-botoes" role="group">
-        {ODONTO_GRUPOS.map((grupo) => {
+        {gruposDaRegua(hof).map((grupo) => {
           const Icone = ICONES[grupo.id];
           const aberto = grupoAberto === grupo.id;
           return (
@@ -22,7 +24,7 @@ export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo }: Props)
               data-active={aberto} aria-haspopup="dialog"
               onClick={() => onGrupo(grupo.id)}>
               <Icone size={15} aria-hidden="true" />
-              <span><strong>{grupo.rotulo.toUpperCase()}</strong><small>{subsDoGrupo(grupo.id).length} subtelas</small></span>
+              <span><strong>{grupo.rotulo.toUpperCase()}</strong><small>{grupo.id === "hof" ? "comparar imagens" : `${subsDoGrupo(grupo.id).length} subtelas`}</small></span>
               <ChevronDown size={13} aria-hidden="true" />
             </button>
           );

@@ -6,7 +6,7 @@ import { filtrarClinicasDaVisao, normalizarBuscaVisao, type ClinicaVisao } from 
 import { VitrineVisoes } from "./VitrineVisoes";
 import { PERFIS_SIMULADOS, definirPerfilSimulado } from "@/lib/transmutacao";
 
-type Props = { perfilId: string; compacto: boolean; sessaoKey: number; onCategoriaReferencia?: (slug: string | null) => void };
+type Props = { perfilId: string; compacto: boolean; sessaoKey: number; onCategoriaReferencia?: (slug: string | null, especialidades: string[]) => void };
 
 // Palavras que o Dr. Caio usa na fala e que não aparecem no rótulo do perfil.
 const SINONIMOS: Record<string, string> = {
@@ -120,7 +120,10 @@ export function SeletorTransmutacao({ perfilId, compacto, sessaoKey, onCategoria
 
   // A marca do canto superior acompanha a categoria da clínica escolhida como referência.
   const categoriaReferencia = clinicaFoco?.categorias[0]?.slug ?? null;
-  useEffect(() => { onCategoriaReferencia?.(categoriaReferencia); }, [categoriaReferencia, onCategoriaReferencia]);
+  const especialidadesChave = (clinicaFoco?.categorias[0]?.especialidades ?? []).map((e) => e.slug).join("|");
+  useEffect(() => {
+    onCategoriaReferencia?.(categoriaReferencia, especialidadesChave ? especialidadesChave.split("|") : []);
+  }, [categoriaReferencia, especialidadesChave, onCategoriaReferencia]);
 
   const perfilAtivo = simulando ? PERFIS_SIMULADOS.find((perfil) => perfil.id === perfilId) ?? null : null;
   const partesVisao: string[] = [];

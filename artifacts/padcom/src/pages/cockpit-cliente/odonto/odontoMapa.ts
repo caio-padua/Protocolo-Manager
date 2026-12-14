@@ -2,6 +2,9 @@
 // Somente navegação e rótulos: nenhum dado clínico é lido ou gravado nesta etapa.
 
 export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
+/** Botão exclusivo de HOF: ocupa o lugar do terceiro botão, nunca soma um quarto. */
+export type OdontoGrupoAbertoId = OdontoGrupoId | "hof";
+export const HOF_ROTULO = "HOF — Antes e Depois";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
@@ -83,4 +86,9 @@ export const ODONTO_IMAGENS: readonly OdontoImagemEntrada[] = [
 /** Regra única: só Odontologia mostra o segundo andar; qualquer outra categoria limpa a seleção. */
 export function selecaoValidaParaCategoria<T>(ehOdontologia: boolean, selecao: T | null): T | null {
   return ehOdontologia ? selecao : null;
+}
+
+/** O terceiro botão (último à direita) vira o HOF só no contexto HOF; os dois primeiros nunca mudam e nunca há quarto botão. */
+export function gruposDaRegua(hof: boolean): ReadonlyArray<{ id: OdontoGrupoAbertoId; rotulo: string }> {
+  return hof ? [...ODONTO_GRUPOS.slice(0, 2), { id: "hof", rotulo: HOF_ROTULO }] : ODONTO_GRUPOS;
 }

@@ -25,7 +25,7 @@ export interface Me {
   photoUrl: string | null;
   googleLinked: boolean;
   /** Categoria da empresa do colaborador (define a marca no canto superior esquerdo). */
-  categoriaEmpresa?: { slug: string; nome: string } | null;
+  categoriaEmpresa?: { slug: string; nome: string; especialidades?: string[] } | null;
 }
 
 export interface Permissoes {

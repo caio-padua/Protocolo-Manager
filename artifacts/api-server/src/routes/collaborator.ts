@@ -1321,7 +1321,17 @@ router.get("/collaborator/me", requireCollaborator, async (req, res): Promise<vo
     JOIN segmentos_catalogo s ON s.id = es.segmento_id
     WHERE p.id = ${claims.professionalId}
     ORDER BY s.ordem LIMIT 1`);
-  const categoriaEmpresa = (cat.rows[0] as { slug: string; nome: string } | undefined) ?? null;
+  const categoriaBase = (cat.rows[0] as { slug: string; nome: string } | undefined) ?? null;
+  // Especialidades da empresa dentro dessa mesma categoria (somente leitura; usadas para liberar telas específicas).
+  const esp = categoriaBase ? await db.execute(sql`SELECT DISTINCT e.slug AS slug
+    FROM professionals p
+    JOIN empresa_segmentos es ON es.empresa_id = p.empresa_id
+    JOIN segmentos_catalogo s ON s.id = es.segmento_id AND s.slug = ${categoriaBase.slug}
+    JOIN segmentos_especialidades e ON e.id = es.especialidade_id
+    WHERE p.id = ${claims.professionalId}`) : { rows: [] };
+  const categoriaEmpresa = categoriaBase
+    ? { ...categoriaBase, especialidades: (esp.rows as { slug: string }[]).map((r) => r.slug) }
+    : null;
   res.json({
     professional: {
       ...professional,

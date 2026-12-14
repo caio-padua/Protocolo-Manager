@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, Redirect } from "wouter";
 import { usePermissoes } from "@/lib/permissoes";
@@ -526,8 +526,15 @@ export function Layout({ children }: LayoutProps) {
   // Navegação filtrada pelos módulos que o servidor autorizou
   const navFiltrada = filtrarNavegacao(navigation, modulosAtivos);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [categoriaReferencia, setCategoriaReferencia] = useState<string | null>(null);
+  const [categoriaReferencia, setCategoriaReferenciaBruta] = useState<string | null>(null);
+  const [especialidadesReferencia, setEspecialidadesReferencia] = useState<string[]>([]);
+  const setCategoriaReferencia = useCallback((slug: string | null, especialidades: string[]) => {
+    setCategoriaReferenciaBruta(slug);
+    setEspecialidadesReferencia((atual) => (atual.join("|") === especialidades.join("|") ? atual : especialidades));
+  }, []);
   const categoriaMarca = categoriaReferencia ?? me?.categoriaEmpresa?.slug;
+  // Com clínica de referência escolhida vale a especialidade dela; sem referência, a da própria empresa da sessão.
+  const especialidadesMarca = categoriaReferencia ? especialidadesReferencia : (me?.categoriaEmpresa?.especialidades ?? undefined);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -1110,7 +1117,7 @@ export function Layout({ children }: LayoutProps) {
               <h2 className="font-semibold uppercase">Acesso restrito neste perfil</h2>
               <p className="text-sm text-muted-foreground">Simulação visual de &quot;{perfilAtual.rotulo}&quot;. Esta tela fica bloqueada para esse perfil. Volte ao Dashboard Geral para sair da simulação.</p>
             </div>
-          ) : <CategoriaContextoProvider slug={categoriaMarca}>{children}</CategoriaContextoProvider>}
+          ) : <CategoriaContextoProvider slug={categoriaMarca} especialidades={especialidadesMarca}>{children}</CategoriaContextoProvider>}
         </div>
       </main>
 
