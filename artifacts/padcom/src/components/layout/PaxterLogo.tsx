@@ -3,6 +3,17 @@ import { PaxterSymbolGlass } from "./paxter-fx/PaxterSymbolGlass";
 import { PaxterLockup } from "./paxter-fx/PaxterLockup";
 import { PaxterHeadlineArt } from "./paxter-fx/PaxterHeadlineArt";
 import { nomeMarcaTextual } from "@/lib/marca-categoria";
+import { PaxterRasterGlow } from "./paxter-fx/PaxterRasterGlow";
+import paxOdontoPng from "@/assets/brand/paxodonto-headline.png";
+import paxOdontoCleanPng from "@/assets/brand/paxodonto-headline-clean.png";
+
+/** Arte oficial por categoria (fonte Pax + cursiva, mesma luz viva do PAXMED). Categorias sem arte usam o texto dourado. */
+function ArteCategoria({ categoria, width }: { categoria?: string | null; width: number }) {
+  if (categoria !== "odontologia") return null;
+  return (
+    <PaxterRasterGlow facePng={paxOdontoPng} faceCleanPng={paxOdontoCleanPng} width={width} tone="dark" cycleDelay={900} alt="PAX Odonto — Clinical Intelligence System" />
+  );
+}
 
 interface PaxterLogoProps {
   className?: string;
@@ -83,7 +94,7 @@ export function PaxterLogo({
               : "opacity 260ms ease-out 300ms, max-height 300ms ease-in-out, margin-top 300ms ease-in-out",
           }}
         >
-          {marcaTexto ? <MarcaTexto nome={marcaTexto} width={WORD_W} /> : <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />}
+          {categoria === "odontologia" ? <ArteCategoria categoria={categoria} width={WORD_W} /> : marcaTexto ? <MarcaTexto nome={marcaTexto} width={WORD_W} /> : <PaxterHeadlineArt width={WORD_W} tone="dark" cycleDelay={900} />}
         </div>
       </div>
     );
@@ -92,7 +103,7 @@ export function PaxterLogo({
     inner = marcaTexto ? (
       <div className={`flex items-center gap-3 ${className}`}>
         <PaxterSymbolGlass size={40} tone="dark" />
-        <MarcaTexto nome={marcaTexto} width={150} />
+        {categoria === "odontologia" ? <ArteCategoria categoria={categoria} width={150} /> : <MarcaTexto nome={marcaTexto} width={150} />}
       </div>
     ) : (
       <PaxterLockup
