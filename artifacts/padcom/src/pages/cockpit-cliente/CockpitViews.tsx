@@ -3,6 +3,8 @@ import { ArrowDownToLine, ArrowUpToLine, ChevronDown, LayoutGrid, Rows3, PanelTo
 import CockpitContent, { type CockpitContentProps } from "./CockpitContent";
 import { ABAS, type AbaId } from "./CockpitTabs";
 import { ErroFerramenta } from "./ErroFerramenta";
+import { ODONTO_SUBS, grupoDoSub, type OdontoSubId } from "./odonto/odontoMapa";
+import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
 
 export type ModoCockpit = "abas" | "telas" | "ficha";
 
@@ -13,14 +15,20 @@ interface Props extends Omit<CockpitContentProps, "aba" | "marcarTelegramAoAbrir
   onFerramentaVisivel: (aba: AbaId) => void;
   focoSolicitado: { id: AbaId; sequencia: number } | null;
   clienteVisivel: boolean;
+  /** Segundo andar odontológico: só existe quando o contexto é Odontologia. */
+  odontologia?: boolean;
+  odontoSub?: OdontoSubId | null;
 }
 
 export default function CockpitViews({
-  aba, modo, onModo, onFerramentaVisivel, focoSolicitado, clienteVisivel, ...conteudo
+  aba, modo, onModo, onFerramentaVisivel, focoSolicitado, clienteVisivel, odontologia = false, odontoSub = null, ...conteudo
 }: Props) {
   const listaRef = useRef<HTMLDivElement>(null);
   const [visitadas, setVisitadas] = useState<Set<AbaId>>(() => new Set([aba]));
   const [abertas, setAbertas] = useState<Set<AbaId>>(() => new Set(ABAS.map((item) => item.id)));
+  const [odontoFechadas, setOdontoFechadas] = useState<Set<OdontoSubId>>(() => new Set());
+  // Em modo Abas, uma subtela odontológica selecionada ocupa o lugar da ferramenta aberta.
+  const odontoEmFoco = odontologia && modo === "abas" && odontoSub !== null;
 
   useEffect(() => {
     setVisitadas((atuais) => atuais.has(aba) ? atuais : new Set([...atuais, aba]));
@@ -141,7 +149,7 @@ export default function CockpitViews({
       <div ref={listaRef} className={`cc-panels cc-panels-${modo}`}>
         {ABAS.map((ferramenta, indice) => {
           const aberta = modo === "telas" || (modo === "ficha" ? abertas.has(ferramenta.id) : aba === ferramenta.id);
-          const mostrarSecao = modo !== "abas" || aba === ferramenta.id;
+          const mostrarSecao = modo !== "abas" ? true : aba === ferramenta.id && !odontoEmFoco;
           const mostrarConteudo = clienteVisivel && mostrarSecao && aberta;
           const nomeId = `cc-titulo-${ferramenta.id}`;
           return (
@@ -180,6 +188,44 @@ export default function CockpitViews({
                 ) : (
                   <div className="cc-panel-loading" role="status">A ferramenta será carregada ao se aproximar desta seção.</div>
                 )}
+              </div>
+            </section>
+          );
+        })}
+        {odontologia && ODONTO_SUBS.map((sub) => {
+          const aberta = modo === "telas" || (modo === "ficha" ? !odontoFechadas.has(sub.id) : odontoSub === sub.id);
+          const mostrarSecao = modo !== "abas" || odontoSub === sub.id;
+          const nomeId = `cc-titulo-odonto-${sub.id}`;
+          const grupo = grupoDoSub(sub.id);
+          return (
+            <section key={sub.id} id={`cc-odonto-${sub.id}`} data-odonto-section={sub.id} data-aberta={aberta}
+              className="cc-panel" aria-labelledby={modo === "abas" ? undefined : nomeId} hidden={!mostrarSecao}>
+              {modo !== "abas" && (
+                <div className="cc-panel-heading">
+                  {modo === "ficha" ? (
+                    <button type="button" className="cc-panel-toggle" aria-expanded={aberta}
+                      aria-controls={`cc-odonto-conteudo-${sub.id}`}
+                      onClick={() => setOdontoFechadas((atuais) => {
+                        const proximas = new Set(atuais);
+                        if (proximas.has(sub.id)) proximas.delete(sub.id); else proximas.add(sub.id);
+                        return proximas;
+                      })}>
+                      <span className="cc-panel-index">{grupo.rotulo.toUpperCase()}</span>
+                      <strong id={nomeId}>{sub.rotulo}</strong>
+                      <ChevronDown size={16} className={aberta ? "is-open" : ""} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <div className="cc-panel-title">
+                      <span className="cc-panel-index">{grupo.rotulo.toUpperCase()}</span>
+                      <strong id={nomeId}>{sub.rotulo}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div id={`cc-odonto-conteudo-${sub.id}`} className="cc-panel-body" hidden={!aberta}>
+                <div className="cockpit-content" data-odonto-painel={sub.id}>
+                  <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />
+                </div>
               </div>
             </section>
           );

@@ -100,6 +100,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PaxterLogo } from "./PaxterLogo";
 import { MenuBusca, type ItemBusca } from "./MenuBusca";
 import { AbaTitulo } from "./AbaTitulo";
+import { CategoriaContextoProvider } from "@/lib/categoria-contexto";
 import { RESUMO_ABA } from "./resumosAba";
 import { ClinicalCertificateStatus } from "@/components/ClinicalCertificateStatus";
 
@@ -1109,7 +1110,7 @@ export function Layout({ children }: LayoutProps) {
               <h2 className="font-semibold uppercase">Acesso restrito neste perfil</h2>
               <p className="text-sm text-muted-foreground">Simulação visual de &quot;{perfilAtual.rotulo}&quot;. Esta tela fica bloqueada para esse perfil. Volte ao Dashboard Geral para sair da simulação.</p>
             </div>
-          ) : children}
+          ) : <CategoriaContextoProvider slug={categoriaMarca}>{children}</CategoriaContextoProvider>}
         </div>
       </main>
 

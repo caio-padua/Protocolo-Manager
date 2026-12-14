@@ -9,6 +9,9 @@ import {
 import { AVALIACOES, TIPOS_AVALIACAO } from "@workspace/avaliacoes-corporais";
 import type { TipoAvaliacao } from "@workspace/avaliacoes-corporais";
 import { FotosModal } from "./fotos/FotosModal";
+import { useContextoOdontologico } from "@/lib/categoria-contexto";
+import { ODONTO_IMAGENS } from "./odonto/odontoMapa";
+import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
 import { useFotosCorpo } from "./fotos/api";
 import { AvaliacaoModal } from "./avaliacoes/AvaliacaoModal";
 import { ICONES_AVALIACAO } from "./avaliacoes/icones";
@@ -118,6 +121,8 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
     setEscuro(Boolean(document.querySelector(".cc-shell.dark")));
     setPulsoAberto(true);
   };
+  const odontologia = useContextoOdontologico();
+  const [imagemOdonto, setImagemOdonto] = useState<string | null>(null);
   const fotos = useFotosCorpo(client.id);
   const [fotosAberto, setFotosAberto] = useState(false);
   const abrirFotos = () => {
@@ -220,6 +225,22 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
                 onClick={abrirFotos}>
                 <Camera size={14} aria-hidden="true" /> Fotos de evolução
               </button>
+              {odontologia && (
+                <div className="cc-odonto-imagens" data-testid="odonto-imagens">
+                  <div className="cc-odonto-imagens-lista" role="group" aria-label="Imagens odontológicas">
+                    {ODONTO_IMAGENS.map((entrada) => (
+                      <button key={entrada.id} type="button" className="cc-odonto-sub" data-testid={`odonto-imagem-${entrada.id}`}
+                        data-active={imagemOdonto === entrada.id} aria-pressed={imagemOdonto === entrada.id}
+                        onClick={() => setImagemOdonto((atual) => atual === entrada.id ? null : entrada.id)}>
+                        {entrada.rotulo}
+                      </button>
+                    ))}
+                  </div>
+                  {ODONTO_IMAGENS.filter((entrada) => entrada.id === imagemOdonto).map((entrada) => (
+                    <OdontoIndisponivel key={entrada.id} titulo={entrada.rotulo} pendente={entrada.pendente} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

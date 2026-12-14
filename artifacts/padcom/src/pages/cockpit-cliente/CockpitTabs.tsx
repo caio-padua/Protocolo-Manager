@@ -44,9 +44,11 @@ interface CockpitTabsProps {
   protocolCount?: number;
   paymentCount?: number;
   modo?: "abas" | "telas" | "ficha";
+  /** Quando uma subtela do segundo andar está em foco, a régua original não marca ferramenta ativa. */
+  semDestaque?: boolean;
 }
 
-export default function CockpitTabs({ aba, onAba, protocolCount, paymentCount, modo = "abas" }: CockpitTabsProps) {
+export default function CockpitTabs({ aba, onAba, protocolCount, paymentCount, modo = "abas", semDestaque = false }: CockpitTabsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState({ left: false, right: false });
 
@@ -114,7 +116,7 @@ export default function CockpitTabs({ aba, onAba, protocolCount, paymentCount, m
       </button>
       <div ref={scrollRef} className="cc-rail-list">
         {ABAS.map((tab, indice) => {
-          const ativa = aba === tab.id;
+          const ativa = !semDestaque && aba === tab.id;
           const count = badgeMap[tab.id];
           return (
             <button key={tab.id} type="button" data-tool={tab.id} data-active={ativa}

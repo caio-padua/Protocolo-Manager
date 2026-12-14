@@ -22,6 +22,9 @@ import CockpitHeader from "./CockpitHeader";
 import CockpitTabs, { type AbaId } from "./CockpitTabs";
 import CockpitViews, { type ModoCockpit } from "./CockpitViews";
 import { useProtocoloNavigationGuard } from "./useProtocoloNavigationGuard";
+import OdontoReguaSegundoAndar from "./odonto/OdontoReguaSegundoAndar";
+import { selecaoValidaParaCategoria, type OdontoGrupoId, type OdontoSubId } from "./odonto/odontoMapa";
+import { useContextoOdontologico } from "@/lib/categoria-contexto";
 import "./cockpit-identidade.css";
 
 const API = import.meta.env.VITE_API_URL || "/api";
@@ -50,6 +53,15 @@ export default function CockpitShell({
   const [novoProtocoloAberto, setNovoProtocoloAberto] = useState(false);
   const [protocoloEmAndamento, setProtocoloEmAndamento] = useState(false);
   const [modo, setModo] = useState<ModoCockpit>("abas");
+  const odontologia = useContextoOdontologico();
+  const [odontoGrupoBruto, setOdontoGrupo] = useState<OdontoGrupoId | null>(null);
+  const [odontoSubBruto, setOdontoSub] = useState<OdontoSubId | null>(null);
+  // Fora da Odontologia a seleção odontológica é descartada (Medicina e demais categorias).
+  const odontoGrupo = selecaoValidaParaCategoria(odontologia, odontoGrupoBruto);
+  const odontoSub = selecaoValidaParaCategoria(odontologia, odontoSubBruto);
+  useEffect(() => {
+    if (!odontologia) { setOdontoGrupo(null); setOdontoSub(null); }
+  }, [odontologia]);
   const [abaVisivel, setAbaVisivel] = useState<AbaId>(initialAba);
   const [focoSolicitado, setFocoSolicitado] = useState<{ id: AbaId; sequencia: number } | null>(null);
   const [versaoSessao, setVersaoSessao] = useState(0);
@@ -176,15 +188,33 @@ export default function CockpitShell({
       setNovoProtocoloAberto(false);
     }
     setAbaVisivel(novaAba);
+    setOdontoSub(null);
     if (modo !== "abas") {
       setFocoSolicitado((anterior) => ({ id: novaAba, sequencia: (anterior?.sequencia ?? 0) + 1 }));
     }
     navigate(`/cockpit/${clientId}/${novaAba}`, { replace: true } as any);
   }
 
+  function escolherSubOdonto(sub: OdontoSubId) {
+    if (protocoloEmAndamento) {
+      toast({ title: "Aguarde a conclusão do protocolo antes de trocar de tela." });
+      return;
+    }
+    if (modo === "abas" && novoProtocoloAberto) {
+      if (!window.confirm("Ao trocar de tela, o preenchimento do protocolo será perdido. Continuar?")) return;
+      setNovoProtocoloAberto(false);
+    }
+    setOdontoSub(sub);
+    if (modo !== "abas") {
+      requestAnimationFrame(() =>
+        document.getElementById(`cc-odonto-${sub}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }
+
   function abrirNovoProtocolo() {
     if (!clientReady || !clientId) return;
     setNovoProtocoloAberto(true);
+    setOdontoSub(null);
     setAbaVisivel("protocolos");
     if (modo !== "abas") {
       setFocoSolicitado((anterior) => ({ id: "protocolos", sequencia: (anterior?.sequencia ?? 0) + 1 }));
@@ -260,7 +290,12 @@ export default function CockpitShell({
             protocolCount={protocolCount}
             paymentCount={paymentCount}
             modo={modo}
+            semDestaque={odontologia && modo === "abas" && odontoSub !== null}
           />
+          {odontologia && (
+            <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} subAtivo={odontoSub}
+              onGrupo={setOdontoGrupo} onSub={escolherSubOdonto} />
+          )}
         </div>
       )}
 
@@ -314,6 +349,8 @@ export default function CockpitShell({
               onFerramentaVisivel={setAbaVisivel}
               focoSolicitado={focoSolicitado}
               clienteVisivel={clientReady}
+              odontologia={odontologia}
+              odontoSub={odontoSub}
               novoProtocoloAberto={novoProtocoloAberto}
               protocoloEmAndamento={protocoloEmAndamento}
               onProtocoloEmAndamento={atualizarProtocoloEmAndamento}
