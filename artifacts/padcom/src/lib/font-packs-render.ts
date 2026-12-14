@@ -321,6 +321,34 @@ function aproximacaoCursiva(
   return (avancoAtual - avancoMinimo + 0.5) * escala;
 }
 
+/**
+ * REGRA DO "P" (decisão do Dr. Caio, 13/12/2026): o P tem a barriga só em cima, então a letra seguinte
+ * pode encaixar embaixo dela quando a sua borda esquerda recua no alto (A, J...). Calcula, linha a linha na
+ * escala real, o menor avanço que mantém a folga normal; só aproxima, nunca afasta nem sobrepõe.
+ * Letras de borda reta (E, D, R...) não encaixam: o resultado é o avanço padrão, sem mudança.
+ */
+const LETRAS_COM_ENCAIXE_DO_P = new Set(["P"]);
+function avancoComEncaixe(
+  anterior: { im: ImagemGlifo; g: GlifoMeta; escala: number },
+  atual: { im: ImagemGlifo; g: GlifoMeta; escala: number },
+  pad: number,
+  folga: number,
+  avancoPadrao: number,
+): number {
+  const a = contornosPorLinha(anterior.im, anterior.g, pad);
+  const b = contornosPorLinha(atual.im, atual.g, pad);
+  let minimo = -Infinity;
+  for (const [linha, [, direita]] of a) {
+    const y = linha * anterior.escala;
+    const linhaAtual = Math.round(y / atual.escala);
+    const proxima = b.get(linhaAtual) ?? b.get(linhaAtual - 1) ?? b.get(linhaAtual + 1);
+    if (!proxima) continue;
+    minimo = Math.max(minimo, direita * anterior.escala - proxima[0] * atual.escala + folga);
+  }
+  if (!Number.isFinite(minimo)) return avancoPadrao;
+  return Math.min(avancoPadrao, Math.max(minimo, 0));
+}
+
 function carregarPaco(fonte: FontePack) {
   let p = cachePaco.get(fonte);
   if (!p) {
@@ -482,12 +510,16 @@ export async function renderizarWordmarkPax(
     const alturaDigito = alturasDigitos[Math.floor(alturasDigitos.length / 2)] || 1;
     let anterior = "";
     let glifoAnterior: { im: ImagemGlifo; g: GlifoMeta } | null = null;
+    let anteriorBase = "";
+    let inicioAnterior = 0;
+    let escalaAnterior = 1;
     let temGlifoNesteTrecho = false;
 
     for (const ch of texto) {
       if (ch === " ") {
         cursor += altura * 0.34;
         anterior = "";
+        anteriorBase = "";
         glifoAnterior = null;
         continue;
       }
@@ -517,6 +549,12 @@ export async function renderizarWordmarkPax(
 
       if (!temGlifoNesteTrecho && temTrechoAnterior) cursor += distanciaEntreTrechos;
       if (anterior) {
+        if (trecho.fonte === "pax" && glifoAnterior && LETRAS_COM_ENCAIXE_DO_P.has(anteriorBase) && !simbolo && !eSimboloPax(anterior)) {
+          const folga = altura * 0.025;
+          const padrao = cursor + folga - inicioAnterior;
+          const avanco = avancoComEncaixe({ ...glifoAnterior, escala: escalaAnterior }, { im, g, escala: escalaGlifo }, meta.pad, folga, padrao);
+          cursor = inicioAnterior + avanco;
+        } else
         cursor += trecho.fonte === "pax"
           ? altura * 0.025
           : simbolo || eSimboloPax(anterior)
@@ -525,6 +563,9 @@ export async function renderizarWordmarkPax(
       }
       const larguraVisivel = Math.max(1, (g.w - meta.pad * 2) * escalaGlifo);
       itens.push({ im, fonte: trecho.fonte, meta, g, x: cursor, escala: escalaGlifo, marca: letra.marca, alturaLetra: alturaMaiuscula, iAcentuado, baseLetra: letra.base });
+      inicioAnterior = cursor;
+      escalaAnterior = escalaGlifo;
+      anteriorBase = letra.base;
       cursor += larguraVisivel;
       anterior = ch;
       glifoAnterior = { im, g };
