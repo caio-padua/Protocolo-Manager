@@ -1,0 +1,40 @@
+import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+
+// PAXMED Odonto — espelho Drizzle da migracao scripts/migrations/20261214_odonto_motor.sql.
+export const odontoExamesTable = pgTable("odonto_exames", {
+  id: serial("id").primaryKey(),
+  empresaId: integer("empresa_id").notNull(),
+  clientId: integer("client_id").notNull(),
+  categoria: text("categoria").notNull(),
+  titulo: text("titulo").notNull(),
+  nomeArquivo: text("nome_arquivo").notNull(),
+  storagePath: text("storage_path").notNull().unique(),
+  bytes: integer("bytes").notNull(),
+  sha256: text("sha256").notNull(),
+  status: text("status").notNull().default("received"),
+  notas: text("notas").notNull().default(""),
+  criadoPor: integer("criado_por"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const odontoResultados3dTable = pgTable("odonto_resultados_3d", {
+  id: serial("id").primaryKey(),
+  empresaId: integer("empresa_id").notNull(),
+  exameId: integer("exame_id").notNull(),
+  tipo: text("tipo").notNull(),
+  estado: text("estado").notNull().default("pronto"),
+  storagePath: text("storage_path").notNull().unique(),
+  bytes: integer("bytes").notNull(),
+  sha256: text("sha256").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const odontoConsumoTable = pgTable("odonto_consumo", {
+  id: serial("id").primaryKey(),
+  empresaId: integer("empresa_id").notNull(),
+  exameId: integer("exame_id"),
+  operacao: text("operacao").notNull(),
+  unidades: integer("unidades").notNull(),
+  chaveIdempotencia: text("chave_idempotencia").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
