@@ -39,12 +39,11 @@ describe("segundo andar odontológico", () => {
       ["Fotos Clínicas", "Radiografias", "Tomografia DICOM", "Escaneamentos STL"]);
   });
 
-  it("a régua renderiza os três botões e o submenu aberto", () => {
+  it("a régua renderiza só os três botões; as subtelas abrem na janela", () => {
     const html = renderToStaticMarkup(
-      <OdontoReguaSegundoAndar grupoAberto="odontograma" subAtivo="minha-arcada" onGrupo={() => {}} onSub={() => {}} />);
-    for (const g of ODONTO_GRUPOS) expect(html).toContain(g.rotulo);
-    expect(html).toContain("Estúdio de Lentes");
-    expect(html).not.toContain("Exame Clínico");
+      <OdontoReguaSegundoAndar grupoAberto="odontograma" onGrupo={() => {}} />);
+    for (const g of ODONTO_GRUPOS) expect(html).toContain(g.rotulo.toUpperCase());
+    expect(html).not.toContain("Estúdio de Lentes");
   });
 
   it("estado indisponível nunca mostra número nem sucesso", () => {

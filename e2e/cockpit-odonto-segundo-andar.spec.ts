@@ -57,36 +57,39 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       expect((await regua.allTextContents()).map((t) => t.replace(/^\d+/, "").trim())).toEqual(ROTULOS_REGUA);
 
       const andar = page.getByTestId("odonto-regua");
-      await expect(andar.locator(".cc-odonto-botao")).toHaveCount(3);
-      await expect(andar.locator(".cc-odonto-botao")).toHaveText(["Avaliação Odontológica", "Odontograma 3D", "Plano de Tratamento"]);
-      // posição: abaixo da régua e acima do Espaço de Trabalho
-      const yRegua = (await page.locator(".cc-rail").boundingBox())!.y;
+      await expect(andar.locator(".cc-odonto-botoes > button")).toHaveCount(3);
+      await expect(andar.locator(".cc-odonto-botoes > button strong")).toHaveText(["AVALIAÇÃO ODONTOLÓGICA", "ODONTOGRAMA 3D", "PLANO DE TRATAMENTO"]);
+      // posição: entre o 1º andar (Resumo/Mensagens/Imagens) e o 2º (Bioimpedância...), com o mesmo desenho dos botões
+      const yPrimeiro = (await page.locator(".cc-context-grid > button").first().boundingBox())!.y;
       const yAndar = (await andar.boundingBox())!.y;
-      const yEspaco = (await page.locator(".cc-workspace-bar").boundingBox())!.y;
-      expect(yRegua).toBeLessThan(yAndar);
-      expect(yAndar).toBeLessThan(yEspaco);
+      const ySegundo = (await page.locator(".cc-context-grid > button", { hasText: "BIOIMPEDÂNCIA" }).boundingBox())!.y;
+      expect(yPrimeiro).toBeLessThan(yAndar);
+      expect(yAndar).toBeLessThan(ySegundo);
+      await expect(andar.locator(".cc-odonto-botoes > button.cc-context-button")).toHaveCount(3);
 
+      // clicar abre a subtela interna: janela grande com subtelas deslizantes na horizontal, no alto
       await page.getByTestId("odonto-grupo-odontograma").click();
-      await expect(page.locator(".cc-odonto-submenu .cc-odonto-sub")).toHaveText(
+      const modal = page.getByTestId("odonto-modal");
+      await expect(modal).toBeVisible();
+      await expect(modal.getByTestId("odonto-modal-abas").getByRole("tab")).toHaveText(
         ["Minha Arcada", "Dente Selecionado", "Implantes Dentários", "Estúdio de Lentes", "Marcação dos Dentes"]);
-      await page.getByTestId("odonto-sub-estudio-lentes").click();
-      const painel = page.locator('[data-odonto-painel="estudio-lentes"]');
-      await expect(painel).toBeVisible();
-      await expect(painel.getByTestId("odonto-indisponivel")).toContainText("INDISPONÍVEL NESTA ETAPA");
-      await page.locator(".cc-panel:not([hidden]) [data-cockpit-tab]").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-      expect(await page.locator("[data-cockpit-section]:not([hidden])").count()).toBe(0);
-      await page.screenshot({ path: `generated-artifacts/odonto-abas-${nome}.png` });
+      await modal.getByRole("tab", { name: "Estúdio de Lentes" }).click();
+      await expect(modal.locator('[data-odonto-painel="estudio-lentes"]').getByTestId("odonto-indisponivel")).toContainText("INDISPONÍVEL NESTA ETAPA");
+      await page.screenshot({ path: `generated-artifacts/odonto-modal-${nome}.png` });
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeHidden();
 
       await page.getByTestId("odonto-grupo-plano").click();
-      await expect(page.locator(".cc-odonto-submenu .cc-odonto-sub")).toHaveText(
+      await expect(page.getByTestId("odonto-modal").getByRole("tab")).toHaveText(
         ["Procedimentos e Prioridades", "Simulação de Sorriso e Gengiva", "Evolução por Dente", "Orçamento"]);
+      await page.keyboard.press("Escape");
       await page.getByTestId("odonto-grupo-avaliacao").click();
-      await expect(page.locator(".cc-odonto-submenu .cc-odonto-sub")).toHaveText(
+      await expect(page.getByTestId("odonto-modal").getByRole("tab")).toHaveText(
         ["Anamnese Odontológica", "Exame Clínico", "Periodontia e Sondagem", "Medidas da Coroa"]);
+      await page.keyboard.press("Escape");
 
-      // ferramenta original reaparece ao clicar na régua
+      // ferramenta original continua abrindo pela régua
       await page.locator('.cc-rail-item[data-tool="exames"]').click();
-      await expect(page.locator('[data-odonto-painel="estudio-lentes"]')).toBeHidden();
       await expect(page.locator('#cc-ferramenta-exames')).toBeVisible();
 
       // modos Telas e Ficha mostram as subtelas
@@ -132,8 +135,9 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await page.getByTestId("clinica-foco-99001").click();
       await expect(page.getByTestId("odonto-regua")).toBeVisible();
       await page.getByTestId("odonto-grupo-plano").click();
-      await page.getByTestId("odonto-sub-orcamento").click();
-      await expect(page.locator('[data-odonto-painel="orcamento"]')).toBeVisible();
+      await page.getByRole("tab", { name: "Orçamento" }).click();
+      await expect(page.getByTestId("odonto-modal").locator('[data-odonto-painel="orcamento"]')).toBeVisible();
+      await page.keyboard.press("Escape");
       await page.getByTestId("visoes-busca").click();
       await page.getByTestId("clinica-foco-todas").click();
       await expect(page.getByTestId("odonto-regua")).toHaveCount(0);

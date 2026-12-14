@@ -7,6 +7,7 @@
 //   R-PICKER-4: useListClients() REMOVIDO deste componente
 
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,6 +24,7 @@ import CockpitTabs, { type AbaId } from "./CockpitTabs";
 import CockpitViews, { type ModoCockpit } from "./CockpitViews";
 import { useProtocoloNavigationGuard } from "./useProtocoloNavigationGuard";
 import OdontoReguaSegundoAndar from "./odonto/OdontoReguaSegundoAndar";
+import { OdontoModal } from "./odonto/OdontoModal";
 import { selecaoValidaParaCategoria, type OdontoGrupoId, type OdontoSubId } from "./odonto/odontoMapa";
 import { useContextoOdontologico } from "@/lib/categoria-contexto";
 import "./cockpit-identidade.css";
@@ -54,6 +56,8 @@ export default function CockpitShell({
   const [protocoloEmAndamento, setProtocoloEmAndamento] = useState(false);
   const [modo, setModo] = useState<ModoCockpit>("abas");
   const odontologia = useContextoOdontologico();
+  // Vaga do andar extra: nasce dentro do bloco de ferramentas do cartão (ClientIdentity).
+  const [vagaOdonto, setVagaOdonto] = useState<HTMLElement | null>(null);
   const [odontoGrupoBruto, setOdontoGrupo] = useState<OdontoGrupoId | null>(null);
   const [odontoSubBruto, setOdontoSub] = useState<OdontoSubId | null>(null);
   // Fora da Odontologia a seleção odontológica é descartada (Medicina e demais categorias).
@@ -266,6 +270,13 @@ export default function CockpitShell({
       toast({ title: "Erro ao configurar Drive", description: err.message, variant: "destructive" }),
   });
 
+  useEffect(() => {
+    const achar = () => setVagaOdonto(odontologia ? document.getElementById("cc-odonto-slot") : null);
+    achar();
+    const t = window.setTimeout(achar, 400); // o cartão pode montar depois (cliente carregando)
+    return () => window.clearTimeout(t);
+  }, [odontologia, clientReady, clientId]);
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className={`cc-shell min-h-screen w-full font-sans ${theme === "dark" ? "dark" : ""}`}>
@@ -292,11 +303,13 @@ export default function CockpitShell({
             modo={modo}
             semDestaque={odontologia && modo === "abas" && odontoSub !== null}
           />
-          {odontologia && (
-            <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} subAtivo={odontoSub}
-              onGrupo={setOdontoGrupo} onSub={escolherSubOdonto} />
-          )}
+
         </div>
+      )}
+      {odontologia && vagaOdonto && createPortal(
+        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} />, vagaOdonto)}
+      {odontologia && clientReady && client && (
+        <OdontoModal grupo={odontoGrupo} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
 
       {/* ── Conteúdo principal ───────────────────────────────────────────── */}

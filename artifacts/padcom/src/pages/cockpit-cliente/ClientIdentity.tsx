@@ -141,37 +141,7 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
     return `${lista.length} ${lista.length === 1 ? "medição" : "medições"} · ${dataBr(lista[lista.length - 1].data)}`;
   };
 
-  return (
-    <section className="cc-identity" aria-label="Identificação do cliente">
-      <div className="cc-profile">
-        <div className="cc-portrait">
-          {client.photoUrl ? (
-            <img src={client.photoUrl} alt="" />
-          ) : (
-            <span aria-hidden="true">{iniciais(client.name) || <UserRound size={26} />}</span>
-          )}
-        </div>
-        <div className="cc-grade-plan" aria-label={`Classificação ${classif}, plano ${planoNome}`}>
-          <span title={`Classificação ${classif}`}>{classif}</span>
-          <span title={planoTitulo} data-plano={planoMarca}>{planoNome}</span>
-        </div>
-        <ClinicalCertificateStatus selo />
-      </div>
-
-      <div className="cc-identity-information">
-        <div className="cc-client-code">CÓDIGO CLIENTE: {client.id}</div>
-        <NomeClienteResponsivo nome={tituloProprio(client.name)} />
-        <div className="cc-age">{idade ?? "Data de nascimento não informada ou inválida"}</div>
-        <dl className="cc-client-details">
-          {campos.map((campo) => (
-            <div key={campo.label} className={campo.address ? "cc-detail cc-detail-address" : "cc-detail"}>
-              <dt>{campo.label}</dt>
-              <dd title={campo.value}>{campo.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
+  const contextoBloco = (
       <div className="cc-context">
         <div className="cc-context-grid" role="group" aria-label="Informações do cliente">
           <button type="button" className="cc-context-button" data-active={aberto === "resumo"}
@@ -193,6 +163,8 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
             <span><strong>IMAGENS</strong><small>Foto do cadastro</small></span>
             <ChevronDown size={13} aria-hidden="true" />
           </button>
+          {/* Odontologia: o Cockpit encaixa aqui o andar extra (3 colunas), entre o 1º e o 2º andar. */}
+          {odontologia && <div id="cc-odonto-slot" className="cc-odonto-slot" />}
           {TIPOS_AVALIACAO.map((tipo) => {
             const Icone = ICONES_AVALIACAO[tipo];
             return (
@@ -245,6 +217,40 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
           </div>
         )}
       </div>
+  );
+
+  return (
+    <section className="cc-identity" aria-label="Identificação do cliente">
+      <div className="cc-profile">
+        <div className="cc-portrait">
+          {client.photoUrl ? (
+            <img src={client.photoUrl} alt="" />
+          ) : (
+            <span aria-hidden="true">{iniciais(client.name) || <UserRound size={26} />}</span>
+          )}
+        </div>
+        <div className="cc-grade-plan" aria-label={`Classificação ${classif}, plano ${planoNome}`}>
+          <span title={`Classificação ${classif}`}>{classif}</span>
+          <span title={planoTitulo} data-plano={planoMarca}>{planoNome}</span>
+        </div>
+        <ClinicalCertificateStatus selo />
+      </div>
+
+      <div className="cc-identity-information">
+        <div className="cc-client-code">CÓDIGO CLIENTE: {client.id}</div>
+        <NomeClienteResponsivo nome={tituloProprio(client.name)} />
+        <div className="cc-age">{idade ?? "Data de nascimento não informada ou inválida"}</div>
+        <dl className="cc-client-details">
+          {campos.map((campo) => (
+            <div key={campo.label} className={campo.address ? "cc-detail cc-detail-address" : "cc-detail"}>
+              <dt>{campo.label}</dt>
+              <dd title={campo.value}>{campo.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {contextoBloco}
       <PulsoDiarioModal clientId={client.id} clienteNome={tituloProprio(client.name)} aberto={pulsoAberto} janela={janelaPulso}
         onJanela={setJanelaPulso} escuro={escuro} onClose={() => setPulsoAberto(false)} />
       <FotosModal clientId={client.id} clienteNome={tituloProprio(client.name)} aberto={fotosAberto} escuro={escuro}

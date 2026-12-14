@@ -494,3 +494,11 @@
   .cc-odonto-botoes { grid-template-columns: 1fr; }
   .cc-odonto-submenu .cc-odonto-sub { flex: 1 1 calc(50% - 7px); }
 }
+
+/* Odontologia: o andar extra (3 colunas) entra no bloco de ferramentas do cartão, abaixo da última linha. */
+.cc-odonto-slot { grid-column: 1 / -1; min-width: 0; }
+.cc-odonto-slot .cc-odonto-rail { margin-top: 0; padding: 0; border: 0; }
+.cc-odonto-slot .cc-context-button { width: 100%; }
+.cc-odonto-slot .cc-context-button > svg.is-open { transform: rotate(180deg); }
+.cc-odonto-slot .cc-odonto-botoes { gap: 7px; }
+.cc-odonto-slot .cc-odonto-rail { gap: 7px; }
