@@ -204,3 +204,4 @@
 - [Marca por categoria — registro e gerador](marca-categoria-registro-unico.md) — JSON único + script gera as artes PAX+complemento; categoria nova = 1 linha.
 - [Espelho integral DRESTEVES](espelho-esteves.md) — cópia conferida em generated-artifacts/espelho-DRESTEVES; refazer com copiar.py se a fonte mudar.
 - [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado.
+- [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.

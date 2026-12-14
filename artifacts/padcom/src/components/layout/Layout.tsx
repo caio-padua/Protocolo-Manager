@@ -120,6 +120,23 @@ const navigation: NavEntry[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "B2G: Governo (lembrete)", href: "/b2g", icon: Landmark },
   {
+    name: "Ecossistema PAX",
+    icon: Network,
+    children: [
+      { name: "Visão Corporate", href: "/ecossistema/corporate", icon: Landmark },
+      { name: "PAXMED", href: "/ecossistema/paxmed", icon: Users },
+      { name: "PAXCARE", href: "/ecossistema/paxcare", icon: Award },
+      { name: "PAXHOME", href: "/ecossistema/paxhome", icon: Users },
+      { name: "PAXPRICE", href: "/ecossistema/paxprice", icon: Globe },
+      { name: "PAXPHARMA", href: "/ecossistema/paxpharma", icon: Globe },
+      { name: "PAXLAB", href: "/ecossistema/paxlab", icon: Globe },
+      { name: "PAXINVEST", href: "/ecossistema/paxinvest", icon: Landmark },
+      { name: "PAXONG / PAX IMPACTO", href: "/ecossistema/paxong", icon: Award },
+      { name: "B2G e Indústria", href: "/ecossistema/b2g", icon: Landmark },
+      { name: "Sites e projetos", href: "/ecossistema/sites", icon: Globe },
+    ],
+  },
+  {
     name: "Agenda & Recepção",
     icon: Calendar,
     children: [
