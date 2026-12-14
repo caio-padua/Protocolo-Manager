@@ -5,7 +5,7 @@ export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
-  | "minha-arcada" | "dente-selecionado" | "implantes-dentarios" | "estudio-lentes" | "marcacao-dentes"
+  | "paineis" | "estudio-lentes" | "marcacao-dentes"
   | "procedimentos-prioridades" | "simulacao-sorriso-gengiva" | "evolucao-dente" | "orcamento";
 
 export interface OdontoSub {
@@ -41,15 +41,9 @@ export const ODONTO_SUBS: readonly OdontoSub[] = [
   { id: "medidas-coroa", grupo: "avaliacao", rotulo: "Medidas da Coroa",
     finalidade: "Medidas das coroas dentárias.", pendente: SEM_INTEGRACAO },
 
-  { id: "minha-arcada", grupo: "odontograma", rotulo: "Minha Arcada",
-    finalidade: "Visão geral da arcada dentária do cliente.",
-    pendente: "Ainda não integrado: o motor de odontograma 3D não está ligado e nenhum dado do cliente é lido." },
-  { id: "dente-selecionado", grupo: "odontograma", rotulo: "Dente Selecionado",
-    finalidade: "Detalhe de um dente escolhido na arcada.",
-    pendente: "Ainda não integrado: depende do odontograma 3D e de dados clínicos do cliente." },
-  { id: "implantes-dentarios", grupo: "odontograma", rotulo: "Implantes Dentários",
-    finalidade: "Implantes dentários na arcada (diferente da ferramenta Implantes da primeira régua).",
-    pendente: SEM_INTEGRACAO },
+  { id: "paineis", grupo: "odontograma", rotulo: "Painéis",
+    finalidade: "Vitrine com até três telas (Painel 1, 2 e 3); cada uma escolhe o conteúdo e as opções.",
+    pendente: "Ainda não integrado." },
   { id: "estudio-lentes", grupo: "odontograma", rotulo: "Estúdio de Lentes",
     finalidade: "Planejamento de lentes de contato dentais.",
     pendente: "Ainda não integrado: não há motor 3D, envio de arquivos nem laboratório ligado." },

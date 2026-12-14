@@ -14,10 +14,10 @@ describe("segundo andar odontológico", () => {
     expect(subsDoGrupo("avaliacao").map((s) => s.rotulo)).toEqual(
       ["Anamnese Odontológica", "Exame Clínico", "Periodontia e Sondagem", "Medidas da Coroa"]);
     expect(subsDoGrupo("odontograma").map((s) => s.rotulo)).toEqual(
-      ["Minha Arcada", "Dente Selecionado", "Implantes Dentários", "Estúdio de Lentes", "Marcação dos Dentes"]);
+      ["Painéis", "Estúdio de Lentes", "Marcação dos Dentes"]);
     expect(subsDoGrupo("plano").map((s) => s.rotulo)).toEqual(
       ["Procedimentos e Prioridades", "Simulação de Sorriso e Gengiva", "Evolução por Dente", "Orçamento"]);
-    expect(ODONTO_SUBS).toHaveLength(13);
+    expect(ODONTO_SUBS).toHaveLength(11);
   });
 
   it("não altera a primeira régua: 13 ferramentas na ordem original", () => {
@@ -30,8 +30,8 @@ describe("segundo andar odontológico", () => {
     expect(ehCategoriaOdontologia("odontologia")).toBe(true);
     expect(ehCategoriaOdontologia("medicina")).toBe(false);
     expect(ehCategoriaOdontologia(null)).toBe(false);
-    expect(selecaoValidaParaCategoria(true, "minha-arcada")).toBe("minha-arcada");
-    expect(selecaoValidaParaCategoria(false, "minha-arcada")).toBeNull();
+    expect(selecaoValidaParaCategoria(true, "paineis")).toBe("paineis");
+    expect(selecaoValidaParaCategoria(false, "paineis")).toBeNull();
   });
 
   it("imagens odontológicas têm as quatro entradas", () => {

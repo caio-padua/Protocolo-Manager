@@ -97,7 +97,37 @@ test("Minha Arcada: abre STL, gira, aproxima, exporta GLB e reabre", async ({ pa
   expect(caminho).toBeTruthy();
   await painel.getByTestId("arcada-input-glb").setInputFiles(caminho!);
   await expect(provas).toContainText("Sem cor nem textura no arquivo: não é GLB colorido");
-  await painel.getByRole("tab", { name: "Ver GLB aberto" }).click();
+  // Dois andares: liga Painel 2, escolhe Conteúdo = GLB aberto, divisória muda a proporção
+  const vit = page.getByTestId("vitrine");
+  await vit.getByTestId("vitrine-painel-2").click();
+  await vit.getByTestId("vitrine-conteudo-2").click();
+  await vit.getByTestId("vitrine-c2-glb").click();
+  const p2 = page.getByTestId("vitrine-grade-2");
+  await expect(p2.getByTestId("vitrine-celula-2").locator("canvas")).toBeVisible({ timeout: 30000 });
+  const larg = async () => (await p2.getByTestId("vitrine-celula-1").boundingBox())!.width;
+  const larguraAntes = await larg();
+  await p2.getByLabel("Aumentar esta tela").click();
+  await expect.poll(larg).toBeGreaterThan(larguraAntes);
+  // Opções do Painel 2: "com implante" ainda não existe e é dito com clareza; real x real fica possível
+  await vit.getByTestId("vitrine-c2-real").click(); // a lingueta de Conteúdo continua aberta
+  await vit.getByTestId("vitrine-opcoes-2").click();
+  await vit.getByTestId("vitrine-o2-com-implante").click();
+  await expect(p2.getByTestId("vitrine-indisponivel")).toContainText("INDISPONÍVEL NESTA ETAPA");
+  await vit.getByTestId("vitrine-o2-sem-implante").click();
+  await expect(p2.getByTestId("vitrine-celula-2").locator("canvas")).toBeVisible();
+  // Painel 3 ligado: duas em cima e uma embaixo
+  await vit.getByTestId("vitrine-painel-3").click();
+  const p3 = page.getByTestId("vitrine-grade-3");
+  const c1 = (await p3.getByTestId("vitrine-celula-1").boundingBox())!, c3 = (await p3.getByTestId("vitrine-celula-3").boundingBox())!;
+  expect(c3.y).toBeGreaterThan(c1.y + c1.height - 2);
+  await vit.getByTestId("vitrine-conteudo-3").click();
+  await vit.getByTestId("vitrine-c3-dente").click();
+  await expect(p3.getByTestId("vitrine-celula-3").getByTestId("vitrine-indisponivel")).toBeVisible();
+  await page.screenshot({ path: "generated-artifacts/vitrine-painel3.png" });
+  // volta a um painel só
+  await vit.getByTestId("vitrine-painel-3").click();
+  await vit.getByTestId("vitrine-painel-2").click();
+  await expect(page.getByTestId("vitrine-grade-1")).toBeVisible();
   await page.waitForTimeout(800);
   await page.screenshot({ path: "generated-artifacts/arcada-previa-glb.png" });
   expect(enviados).toEqual([]); // nada saiu do navegador

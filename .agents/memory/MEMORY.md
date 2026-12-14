@@ -1,3 +1,4 @@
+- [Odonto: gravação e vitrine de painéis](odonto-gravacao-vitrine.md) — reserva única no banco + ZIP validado; Painel 1/2/3 com divisórias; não portado = indisponível.
 - [Reposição: mínimo/máximo por substância](reposicao-minmax-por-substancia.md) — Real<mínimo dispara compra até o máximo; frete digitado; transferência simulada com rollback.
 - [Operações e canais — índice](operacoes-canais-indice.md) — B2G, compras, homologação, Instagram, atendimento, NFS-e, fila, WhatsApp e redes sociais.
 - **Pulso** — [uma nota por período](pulso-uma-nota-por-periodo.md) · [padrão do gráfico](grafico-linha-padrao-pulso.md) — janelas manhã/tarde/noite; pendentes reaparecem; setas movem o ponto.

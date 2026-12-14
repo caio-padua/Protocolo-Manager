@@ -45,3 +45,6 @@ ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS grupo_importacao text;
 ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS data_exame text;
 ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS papel text;
 CREATE INDEX IF NOT EXISTS odonto_exames_sha_idx ON odonto_exames (empresa_id, client_id, sha256);
+
+-- Unicidade no banco: reenvios simultaneos do mesmo arquivo nao criam registros duplicados.
+CREATE UNIQUE INDEX IF NOT EXISTS odonto_exames_unico_arquivo_idx ON odonto_exames (empresa_id, client_id, sha256, nome_arquivo);

@@ -25,6 +25,21 @@ function stlBinario(triangulos: number): Buffer {
   return b;
 }
 
+/** ZIP minimo valido (entradas sem compressao), montado a mao para o teste. */
+function zipMinimo(entradas: Record<string, string>): Buffer {
+  const partes: Buffer[] = [], central: Buffer[] = [];
+  let off = 0;
+  for (const [nome, conteudo] of Object.entries(entradas)) {
+    const n = Buffer.from(nome), c = Buffer.from(conteudo);
+    const loc = Buffer.alloc(30); loc.writeUInt32LE(0x04034b50, 0); loc.writeUInt16LE(20, 4); loc.writeUInt32LE(c.length, 18); loc.writeUInt32LE(c.length, 22); loc.writeUInt16LE(n.length, 26);
+    const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt32LE(c.length, 20); cd.writeUInt32LE(c.length, 24); cd.writeUInt16LE(n.length, 28); cd.writeUInt32LE(off, 42);
+    partes.push(loc, n, c); central.push(cd, n); off += 30 + n.length + c.length;
+  }
+  const cdBuf = Buffer.concat(central), fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054b50, 0); fim.writeUInt16LE(Object.keys(entradas).length, 8); fim.writeUInt16LE(Object.keys(entradas).length, 10); fim.writeUInt32LE(cdBuf.length, 12); fim.writeUInt32LE(off, 16);
+  return Buffer.concat([...partes, cdBuf, fim]);
+}
+
 beforeAll(async () => {
   pg = await isolatedPostgres();
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
@@ -103,7 +118,7 @@ describe("PAXMED Odonto — motor no Manager", () => {
   });
 
   it("importação de ZIP: grava zip inteiro e arquivos renomeados com origem, sem duplicar no reenvio", async () => {
-    const zip = Buffer.from("PK-sintetico-zip-inteiro");
+    const zip = zipMinimo({ "upper.stl": "x", "lower.stl": "y" });
     const nomeZip = "19555_SINTETICO_STL.zip";
     const nomeNovo = "26.11.28 ESCANEAMENTO 3D BÁSICO SEM COR ARCADA SUPERIOR CLIENTE SINTÉTICO.STL";
     const q = (n: string, extra: string) => `/odonto/clientes/3/exames?nome=${encodeURIComponent(n)}&grupo=g1${extra}`;
@@ -132,6 +147,37 @@ describe("PAXMED Odonto — motor no Manager", () => {
     expect((await request(app).get(`/odonto/exames/${a.body.id}/arquivo`)).status).toBe(404);
     expect((await request(app).get("/odonto/clientes/3/exames")).status).toBe(404);
     sessaoEmpresa = 1;
+  });
+
+  it("ZIP inválido é recusado com 400 e nada é gravado", async () => {
+    const antes = memoria.size;
+    const post = (nome: string, b: Buffer) => request(app).post(`/odonto/clientes/3/exames?nome=${nome}`).set("Content-Type", "application/octet-stream").send(b);
+    expect((await post("falso.zip", Buffer.from("isto nao e um zip, so tem nome"))).status).toBe(400);
+    const bom = zipMinimo({ "a.stl": "x" });
+    expect((await post("truncado.zip", bom.subarray(0, bom.length - 10))).status).toBe(400);
+    expect((await post("perigoso.zip", zipMinimo({ "../fora.stl": "x" }))).status).toBe(400);
+    expect(memoria.size).toBe(antes);
+  });
+
+  it("reenvios simultâneos do mesmo arquivo criam um único registro e um único objeto", async () => {
+    const antes = memoria.size;
+    const stl = stlBinario(4); stl.writeFloatLE(7.25, 90);
+    const envia = () => request(app).post("/odonto/clientes/1/exames?nome=concorrente.stl").set("Content-Type", "application/octet-stream").send(stl);
+    const rs = await Promise.all([envia(), envia(), envia(), envia(), envia()]);
+    expect(rs.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(rs.filter((r) => r.status === 200 && r.body.duplicado)).toHaveLength(4);
+    expect(new Set(rs.map((r) => r.body.id)).size).toBe(1);
+    expect((await pg.pool.query("SELECT count(*)::int AS n FROM odonto_exames WHERE nome_arquivo='concorrente.stl'")).rows[0].n).toBe(1);
+    expect(memoria.size).toBe(antes + 1);
+  });
+
+  it("falha ao gravar o objeto não deixa registro órfão", async () => {
+    const original = armazenamento.gravar;
+    armazenamento.gravar = async () => { throw new Error("disco indisponivel"); };
+    const r = await request(app).post("/odonto/clientes/1/exames?nome=falha.stl").set("Content-Type", "application/octet-stream").send(stlBinario(1));
+    armazenamento.gravar = original;
+    expect(r.status).toBeGreaterThanOrEqual(500);
+    expect((await pg.pool.query("SELECT count(*)::int AS n FROM odonto_exames WHERE nome_arquivo='falha.stl'")).rows[0].n).toBe(0);
   });
 
   it("planejamento periodontal: valores exatos da especificação de origem", async () => {

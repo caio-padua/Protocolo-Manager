@@ -16,6 +16,35 @@ export class ErroOdonto extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
+const ZIP_MAX_ENTRADAS = 60;
+const ZIP_MAX_DESCOMPACTADO = 300 * 1024 * 1024;
+
+/** Confere a estrutura do ZIP sem descompactar: diretorio central legivel, limites e nomes seguros. */
+export function validarZip(b: Buffer): void {
+  const recusa = (m: string): never => { throw new ErroOdonto(400, `ZIP inválido: ${m}`); };
+  if (b.byteLength < 22 || b.readUInt32LE(0) !== 0x04034b50) recusa("assinatura não reconhecida.");
+  let eocd = -1;
+  for (let i = b.byteLength - 22; i >= Math.max(0, b.byteLength - 22 - 65535); i--) if (b.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) recusa("fim do arquivo ausente ou truncado.");
+  const total = b.readUInt16LE(eocd + 10), tamCd = b.readUInt32LE(eocd + 12), offCd = b.readUInt32LE(eocd + 16);
+  if (total === 0 || total > ZIP_MAX_ENTRADAS) recusa(`número de entradas fora do limite (máximo ${ZIP_MAX_ENTRADAS}).`);
+  if (offCd + tamCd > eocd) recusa("diretório central fora dos limites.");
+  let pos = offCd, soma = 0;
+  for (let n = 0; n < total; n++) {
+    if (pos + 46 > b.byteLength || b.readUInt32LE(pos) !== 0x02014b50) recusa("diretório central corrompido.");
+    const flags = b.readUInt16LE(pos + 8), comp = b.readUInt32LE(pos + 20), desc = b.readUInt32LE(pos + 24);
+    const nl = b.readUInt16LE(pos + 28), el = b.readUInt16LE(pos + 30), cl = b.readUInt16LE(pos + 32), off = b.readUInt32LE(pos + 42);
+    if (pos + 46 + nl > b.byteLength) recusa("nome de entrada truncado.");
+    const nome = b.subarray(pos + 46, pos + 46 + nl).toString("utf8");
+    if (flags & 1) recusa("arquivo protegido por senha.");
+    if (nome.startsWith("/") || /(^|[\\/])\.\.([\\/]|$)/.test(nome) || /^[a-z]:/i.test(nome)) recusa("caminho de entrada inseguro.");
+    if (off + comp > offCd) recusa("entrada fora dos limites.");
+    soma += desc;
+    if (soma > ZIP_MAX_DESCOMPACTADO) recusa("tamanho descompactado acima do limite.");
+    pos += 46 + nl + el + cl;
+  }
+}
+
 const TIPOS_3D = new Set(["glb", "stl_derivado", "segmentacao", "marcacao"]);
 const sha = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
 const ext = (nome: string): string => (nome.split(".").at(-1) ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
@@ -50,15 +79,25 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
     const ascii = e.bytes.subarray(0, 5).toString("latin1").toLowerCase() === "solid" && e.bytes.toString("latin1").includes("endsolid");
     if (!ascii && !validBinaryStl(ab)) throw new ErroOdonto(400, "Arquivo STL incompleto ou corrompido.");
   }
+  if (/\.zip$/i.test(e.nomeArquivo)) validarZip(e.bytes);
   const hash = sha(e.bytes);
-  // Mesmo conteudo exato, mesmo cliente e mesmo nome: reenvio nao duplica nem regrava.
-  const igual = await exec(sql`SELECT id, categoria FROM odonto_exames WHERE empresa_id = ${empresaId} AND client_id = ${e.clientId} AND sha256 = ${hash} AND nome_arquivo = ${e.nomeArquivo} ORDER BY id LIMIT 1`);
-  if (igual.rows.length > 0) return { id: Number(igual.rows[0].id), categoria: igual.rows[0].categoria, sha256: hash, duplicado: true };
   const caminho = `odonto/${empresaId}/${e.clientId}/${randomUUID()}.${ext(e.nomeArquivo)}`;
-  await arm.gravar(caminho, e.bytes, "application/octet-stream");
+  // Reserva primeiro no banco (indice unico empresa+cliente+sha+nome): reenvio, inclusive simultaneo,
+  // nao duplica e nao grava objeto novo; o objeto so e gravado por quem ganhou a reserva.
   const r = await exec(sql`INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, notas, criado_por, nome_origem, grupo_importacao, data_exame, papel)
-    VALUES (${empresaId}, ${e.clientId}, ${categoria}, ${e.nomeArquivo}, ${e.nomeArquivo}, ${caminho}, ${e.bytes.byteLength}, ${hash}, ${e.notas ?? ""}, ${e.criadoPor ?? null}, ${e.nomeOrigem ?? null}, ${e.grupoImportacao ?? null}, ${e.dataExame ?? null}, ${e.papel ?? null}) RETURNING id`);
+    VALUES (${empresaId}, ${e.clientId}, ${categoria}, ${e.nomeArquivo}, ${e.nomeArquivo}, ${caminho}, ${e.bytes.byteLength}, ${hash}, ${e.notas ?? ""}, ${e.criadoPor ?? null}, ${e.nomeOrigem ?? null}, ${e.grupoImportacao ?? null}, ${e.dataExame ?? null}, ${e.papel ?? null})
+    ON CONFLICT (empresa_id, client_id, sha256, nome_arquivo) DO NOTHING RETURNING id`);
+  if (r.rows.length === 0) {
+    const igual = await exec(sql`SELECT id, categoria FROM odonto_exames WHERE empresa_id = ${empresaId} AND client_id = ${e.clientId} AND sha256 = ${hash} AND nome_arquivo = ${e.nomeArquivo} ORDER BY id LIMIT 1`);
+    return { id: Number(igual.rows[0].id), categoria: igual.rows[0].categoria, sha256: hash, duplicado: true };
+  }
   const id = Number(r.rows[0].id);
+  try {
+    await arm.gravar(caminho, e.bytes, "application/octet-stream");
+  } catch (erro) {
+    await exec(sql`DELETE FROM odonto_exames WHERE id = ${id} AND empresa_id = ${empresaId}`); // sem registro sem objeto
+    throw erro;
+  }
   await medirConsumo(exec, empresaId, id, "exame_recebido", `exame:${id}`);
   return { id, categoria, sha256: hash, duplicado: false };
 }

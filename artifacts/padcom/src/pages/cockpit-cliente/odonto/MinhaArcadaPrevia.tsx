@@ -1,10 +1,9 @@
 // Prévia privada do Odontograma 3D em "Minha Arcada". Roda 100% no navegador do Dr. Caio:
 // o STL escolhido NÃO é enviado, copiado nem gravado. Fundo = risca de giz oficial do Paxter.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Bounds, OrbitControls } from "@react-three/drei";
-import { Box3, type BufferGeometry, type Object3D, Vector3 } from "three";
-import { Download, FileUp, RotateCcw } from "lucide-react";
+import type { Object3D } from "three";
+import { Download, FileUp } from "lucide-react";
+import { VitrineGrade } from "./VitrineGrade";
 import {
   lerGlb, lerStl, provarIdaEVolta, type Arcada, type StlLido,
 } from "./arcadaPrevia";
@@ -16,11 +15,6 @@ interface Prova { rotulo: string; selo: Selo; detalhe: string }
 
 const fmt = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const lerArquivo = (f: File): Promise<ArrayBuffer> => f.arrayBuffer();
-
-function Malha({ geometria, cor }: { geometria: BufferGeometry; cor: string }) {
-  return <mesh geometry={geometria}><meshStandardMaterial color={cor} roughness={0.55} metalness={0.05} /></mesh>;
-}
-function CenaGlb({ cena }: { cena: Object3D }) { return <primitive object={cena} />; }
 
 function baixarBytes(bytes: ArrayBuffer, nome: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
@@ -46,6 +40,16 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
   async function baixarGravado(x: ExameSalvo) {
     try { baixarBytes(await baixarSalvo(x.id), x.file_name ?? x.title, "application/octet-stream"); } catch (e) { setErro((e as Error).message); }
   }
+  async function abrirGravado(x: ExameSalvo) {
+    setErro(null);
+    const nome = (x.file_name ?? x.title).toUpperCase();
+    const arc: Arcada | null = /SUPERIOR|UPPER/.test(nome) ? "superior" : /INFERIOR|LOWER/.test(nome) ? "inferior" : null;
+    if (!/\.STL$/.test(nome) || !arc) { setErro("Só abro do prontuário um STL de arcada superior ou inferior."); return; }
+    try {
+      const lido = lerStl(await baixarSalvo(x.id));
+      setStl((atual) => { atual[arc]?.geometria.dispose(); return { ...atual, [arc]: { ...lido, nome: x.file_name ?? x.title } }; });
+    } catch (e) { setErro(`${x.file_name}: ${(e as Error).message}`); }
+  }
   const [importado, setImportado] = useState<ResultadoImportacao | null>(null);
   const refImp = useRef<HTMLInputElement>(null);
 
@@ -62,7 +66,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
         try {
           const lido = lerStl(it.bytes.slice(0));
           setStl((atual) => { atual[arc]?.geometria.dispose(); return { ...atual, [arc]: { ...lido, nome: it.nomeNovo } }; });
-          setModo("stl");
         } catch (e) { setErro(`${it.nomeOriginal}: ${(e as Error).message}`); }
       }
     } catch (e) { setErro((e as Error).message); }
@@ -72,8 +75,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
   const [glb, setGlb] = useState<{ nome: string; cena: Object3D; temCor: boolean; triangulos: number } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ida, setIda] = useState<Awaited<ReturnType<typeof provarIdaEVolta>> | null>(null);
-  const [modo, setModo] = useState<"stl" | "glb">("stl");
-  const [reinicio, setReinicio] = useState(0);
   const refSup = useRef<HTMLInputElement>(null);
   const refInf = useRef<HTMLInputElement>(null);
   const refGlb = useRef<HTMLInputElement>(null);
@@ -97,7 +98,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
     try {
       const lido = lerStl(await lerArquivo(f));
       setStl((atual) => { atual[arcada]?.geometria.dispose(); return { ...atual, [arcada]: { ...lido, nome: f.name } }; });
-      setModo("stl");
     } catch (e) { setErro(`${f.name}: ${(e as Error).message}`); }
   }
   async function abrirGlb(f: File | undefined) {
@@ -106,7 +106,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
     try {
       const { cena, info } = await lerGlb(await lerArquivo(f));
       setGlb({ nome: f.name, cena, temCor: info.temCor, triangulos: info.estatistica.triangulos });
-      setModo("glb");
     } catch (e) { setErro(`${f.name}: ${(e as Error).message}`); }
   }
   function baixarGlb() {
@@ -131,8 +130,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
     ? { rotulo: "GLB aberto", selo: "verificado", detalhe: `${glb.nome}: ${fmt(glb.triangulos)} triângulos. ${glb.temCor ? "Traz cor ou textura no arquivo." : "Sem cor nem textura no arquivo: não é GLB colorido."}` }
     : { rotulo: "GLB aberto", selo: "nao_verificado", detalhe: "Nenhum GLB aberto." });
   provas.push({ rotulo: "Acabamento colorido, lentes, gengiva, implantes, IA", selo: "nao_verificado", detalhe: "Ainda não portados: dependem do restante da integração e, no caso da IA, de decisão e créditos." });
-
-  const temModelo = modo === "glb" ? glb !== null : geometrias.length > 0;
 
   return (
     <div className="space-y-3" data-testid="arcada-previa">
@@ -201,47 +198,14 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
                   <div className="text-[11px] text-muted-foreground">{x.nome_origem ? `Origem: ${x.nome_origem}` : "Origem: envio direto"}{x.data_exame ? ` — data do exame: ${x.data_exame}` : ""}</div>
                 </div>
                 <button type="button" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs" onClick={() => void baixarGravado(x)}><Download size={12} />Baixar</button>
+                {/\.stl$/i.test(x.file_name ?? "") && <button type="button" data-testid="arcada-abrir-gravado" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs" onClick={() => void abrirGravado(x)}><FileUp size={12} />Abrir</button>}
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {(geometrias.length > 0 && glb) && (
-        <div className="flex gap-2 text-xs" role="tablist">
-          {(["stl", "glb"] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={modo === m} onClick={() => setModo(m)}
-              className={`btn-3d-soft px-3 py-1 ${modo === m ? "font-black" : ""}`}>{m === "stl" ? "Ver STL" : "Ver GLB aberto"}</button>
-          ))}
-        </div>
-      )}
-
-      <div className={`panel-3d-sub relative isolate h-[46vh] min-h-[280px] overflow-hidden ${escuro ? "dark" : ""}`} data-testid="arcada-visualizador">
-        <div className="leva-fabric" aria-hidden="true" />
-        {temModelo ? (
-          <Canvas className="!absolute inset-0 z-10" key={`${modo}-${reinicio}`} camera={{ position: [0, 0, 120], fov: 40 }} gl={{ alpha: true, preserveDrawingBuffer: true }} style={{ background: "transparent" }}>
-            <ambientLight intensity={0.9} />
-            <directionalLight position={[40, 60, 80]} intensity={1.6} />
-            <directionalLight position={[-40, -20, -60]} intensity={0.6} />
-            <Bounds fit clip observe margin={1.3}>
-              {modo === "glb" && glb ? <CenaGlb cena={glb.cena} /> : (
-                <group>
-                  {stl.superior && <Malha geometria={stl.superior.geometria} cor="#e7e1d2" />}
-                  {stl.inferior && <Malha geometria={stl.inferior.geometria} cor="#d6d0c0" />}
-                </group>
-              )}
-            </Bounds>
-            <OrbitControls makeDefault enablePan enableZoom enableRotate />
-          </Canvas>
-        ) : (
-          <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm font-bold" data-testid="arcada-vazio">
-            Nenhum exame aberto. Use "Abrir STL superior" ou "Abrir STL inferior" para escolher a sua própria cópia. Nenhuma arcada genérica é exibida.
-          </div>
-        )}
-        {temModelo && (
-          <button type="button" className="btn-3d-soft absolute right-2 top-2 z-20 flex items-center gap-1 px-2 py-1 text-xs" onClick={() => setReinicio((n) => n + 1)}><RotateCcw size={12} />Recentrar</button>
-        )}
-      </div>
+      <VitrineGrade escuro={escuro} dados={{ stl, glb }} />
       <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar.</p>
 
       <div className="panel-3d-sub overflow-x-auto p-0" data-testid="arcada-provas">
