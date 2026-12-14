@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Dados SINTÉTICOS: clínica e cliente fictícios; nenhuma imagem real. PNG de 1 pixel gerado em memória.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
+const store = new Map<number, { meta: Record<string, unknown> & { mime: string }; bin: Buffer }>();
 async function preparar(page: Page, categoria: string, especialidades: string[], escuro = false) {
   await page.addInitScript((dark) => {
     localStorage.setItem("padcom_collab_token", "sessao-sintetica");
@@ -16,11 +17,33 @@ async function preparar(page: Page, categoria: string, especialidades: string[],
     classificacao: "D", plano: "ouro", createdAt: "2026-01-01T12:00:00Z", updatedAt: "2026-01-01T12:00:00Z",
   };
   const posts: string[] = [];
+  let seq = 0;
+  const guardados = store;
   page.on("request", (r) => { if (r.method() !== "GET" && /odonto|hof|exame|foto/i.test(r.url())) posts.push(r.url()); });
   await page.route("**/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     if (pathname === "/api/collaborator/me") return json({ professional: { id: 101, name: "Profissional Sintético", role: "admin", category: "admin", isPrimaryDoctor: false, isPlatformOwner: false, cpf: null, photoUrl: null, googleLinked: false, categoriaEmpresa: { slug: categoria, nome: categoria, especialidades } } });
+    const m = pathname.match(/^\/api\/clients\/42\/estudio-facial(?:\/(\d+))?(\/arquivo)?$/);
+    if (m) {
+      const met = route.request().method();
+      if (!m[1] && met === "GET") return json({ arquivos: [...guardados.values()].map((g) => g.meta) });
+      if (!m[1] && met === "POST") {
+        const corpo = route.request().postDataBuffer()!.toString("latin1");
+        const campo = (n: string) => corpo.match(new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)`))?.[1] ?? "";
+        const nome = corpo.match(/filename="([^"]*)"/)?.[1] ?? "x";
+        const id = ++seq;
+        const bin = corpo.slice(corpo.indexOf("\r\n\r\n", corpo.indexOf("filename=")) + 4, corpo.lastIndexOf("\r\n--"));
+        const mime = bin.startsWith("\x89PNG") ? "image/png" : "application/octet-stream";
+        const tipo = campo("slot") === "modelo" || campo("slot") === "implante" ? "modelo3d" : "imagem";
+        const meta = { id, slot: campo("slot"), vista: campo("vista"), tipo, mime, nome, tomadaEm: null, origem: "Importação local", bytes: bin.length, sha256: "x" };
+        guardados.set(id, { meta, bin: Buffer.from(bin, "latin1") });
+        return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(meta) });
+      }
+      if (m[1] && m[2]) { const g = guardados.get(Number(m[1])); return route.fulfill({ status: 200, contentType: g!.meta.mime, body: g!.bin }); }
+      if (m[1] && met === "DELETE") { guardados.delete(Number(m[1])); return json({ ok: true }); }
+      if (m[1] && met === "PATCH") return json({});
+    }
     if (pathname === "/api/ceo/visoes/clinicas") return json({ clinicas: [] });
     if (pathname === "/api/clients/42") return json(cliente);
     if (pathname === "/api/clients") return json([cliente]);
@@ -38,6 +61,7 @@ const ABAS_HOF = ["Painéis", "Capturas e Arquivos", "Face 3D", "Simulação HOF
 const ABAS_BUCO = ["Painéis", "Exames e Arquivos", "Face 3D", "Implantes Faciais", "Histórico"];
 
 test("HOF: botão, faixa, painéis, importação local e modelo de demonstração", async ({ page }) => {
+  store.clear();
   const posts = await preparar(page, "odontologia", ["harmonizacao-orofacial-hof"]);
   await page.goto("/cockpit/42/cadastro", { waitUntil: "domcontentloaded" });
   const regua = page.getByTestId("odonto-regua");
@@ -62,6 +86,8 @@ test("HOF: botão, faixa, painéis, importação local e modelo de demonstraçã
   // importa só o antes frontal
   await abas.nth(1).click();
   await page.getByTestId("input-antes-frente").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("estudio-persistencia")).toContainText("Guardado com segurança: a.png");
+  expect(store.size).toBe(1);
   await page.getByTestId("input-antes-perfil_dir").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("texto") });
   await expect(page.getByTestId("estudio-erro")).toContainText("não é JPG, PNG ou WEBP");
   await page.getByTestId("input-referencia").setInputFiles({ name: "v.mp4", mimeType: "video/mp4", buffer: Buffer.from("00000018667479706d703432", "hex").length ? Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypmp42"), Buffer.alloc(20)]) : Buffer.alloc(0) });
@@ -120,6 +146,10 @@ test("HOF: botão, faixa, painéis, importação local e modelo de demonstraçã
   await expect(abas.first()).toHaveAttribute("aria-selected", "true");
   await abas.nth(1).click();
   await expect(page.getByTestId("slot-nome-antes-frente")).toHaveText("a.png");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByTestId("odonto-grupo-hof").click({ timeout: 90_000 });
+  await page.getByTestId("estudio-abas").getByRole("tab").nth(1).click();
+  await expect(page.getByTestId("slot-nome-antes-frente")).toHaveText("a.png", { timeout: 20_000 });
   expect(posts).toEqual([]);
 });
 

@@ -16,10 +16,10 @@ export const ABAS_FACIAIS: Record<EspecialidadeFacial, ReadonlyArray<{ id: strin
   bucomaxilo: [{ id: "paineis", rotulo: "Painéis" }, { id: "arquivos", rotulo: "Exames e Arquivos" }, { id: "face3d", rotulo: "Face 3D" }, { id: "implantes", rotulo: "Implantes Faciais" }, { id: "historico", rotulo: "Histórico" }],
 };
 
-export function EstudioFacial({ especialidade, aberto, clienteNome, escuro, onClose }: {
-  especialidade: EspecialidadeFacial; aberto: boolean; clienteNome: string; escuro: boolean; onClose: () => void;
+export function EstudioFacial({ especialidade, aberto, clienteId, clienteNome, escuro, onClose }: {
+  especialidade: EspecialidadeFacial; aberto: boolean; clienteId: number; clienteNome: string; escuro: boolean; onClose: () => void;
 }) {
-  const e = useEstudio();
+  const e = useEstudio(clienteId, aberto);
   const [aba, setAba] = useState("paineis");
   const [maximizado, setMaximizado] = useState(false);
   useEffect(() => { if (aberto) setAba("paineis"); }, [aberto]); // Painéis é sempre a primeira aba ao abrir
@@ -44,6 +44,9 @@ export function EstudioFacial({ especialidade, aberto, clienteNome, escuro, onCl
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
           {e.erro && <div role="alert" data-testid="estudio-erro" className="panel-3d-sub mb-2 p-3 text-xs font-bold text-red-600">{e.erro}</div>}
+          {e.persist.mensagem && (
+            <div data-testid="estudio-persistencia" data-estado={e.persist.estado} className={`panel-3d-sub mb-2 p-2 text-[11px] font-bold ${e.persist.estado === "falha" ? "text-red-600" : ""}`}>{e.persist.mensagem}</div>
+          )}
           {e.aviso && !e.erro && <div data-testid="estudio-aviso" className="panel-3d-sub mb-2 p-2 text-[11px] font-bold">{e.aviso}</div>}
           {aba === "paineis" && <Paineis e={e} esp={especialidade} escuro={escuro} irAba={setAba} />}
           {aba === "arquivos" && <Arquivos e={e} esp={especialidade} />}

@@ -19,9 +19,9 @@ export const conteudosDe = (esp: EspecialidadeFacial): ConteudoDef[] =>
   [...BASE, ...(esp === "bucomaxilo" ? [{ id: "exame" as const, rotulo: "Exame importado" }, { id: "implante" as const, rotulo: "Camada de implante" }] : []),
     { id: "vazio", rotulo: "Deixar o painel vazio" }];
 
-export interface Midia { nome: string; url: string; tipo: "imagem" | "video"; data: string; origem: string }
+export interface Midia { id?: number; nome: string; url: string; tipo: "imagem" | "video"; data: string; origem: string }
 export type FotosPorVista = Partial<Record<Vista, Midia>>;
-export interface Modelo3d { nome: string; objeto: Object3D; formato: string; triangulos: number; origem: "cliente" | "demonstracao"; detalhe?: string }
+export interface Modelo3d { id?: number; nome: string; objeto: Object3D; formato: string; triangulos: number; origem: "cliente" | "demonstracao"; detalhe?: string }
 
 export interface ConfigPainel { ativo: boolean; conteudo: Conteudo; vista: Vista; zoom: number; reinicio: number }
 export interface Implante { opacidade: number; modo: "ambos" | "face" | "implante"; lateralidade: "nao_informada" | "direita" | "esquerda" | "bilateral" }

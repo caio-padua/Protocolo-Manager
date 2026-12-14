@@ -49,7 +49,7 @@ export function Arquivos({ e, esp }: { e: Estudio; esp: EspecialidadeFacial }) {
   const { est } = e;
   return (
     <div className="space-y-3" data-testid="estudio-arquivos">
-      <Aviso id="estudio-local">Prévia local: os arquivos ficam só neste navegador. Nada é enviado, gravado no prontuário ou criado como registro. A persistência no prontuário está pendente.</Aviso>
+      <Aviso id="estudio-local">Cada arquivo válido é guardado em armazenamento privado, só desta clínica e deste cliente; o original é preservado. Se a gravação falhar, o arquivo continua apenas na prévia e a tela avisa. O modelo de demonstração nunca é gravado.</Aviso>
       <GrupoFotos e={e} chave="antes" titulo="Antes real" nota="Três fotos padronizadas. Cada vista é importada separadamente." />
       <GrupoFotos e={e} chave="depois" titulo="Depois real" nota="Não aceita a foto do antes: cada slot é independente." />
       <GrupoFotos e={e} chave="cenario" titulo={esp === "hof" ? "Cenário visual (simulação)" : "Cenário visual"} nota="Imagem de simulação importada. Fica sempre identificada como simulação." />
@@ -220,7 +220,7 @@ export function Implantes({ e, escuro }: { e: Estudio; escuro: boolean }) {
 export function Historico() {
   return (
     <div className="space-y-2" data-testid="estudio-historico">
-      <Aviso>Nenhum registro gravado. A gravação no prontuário (leitura e escrita autorizadas por empresa e cliente no servidor) está pendente nesta etapa; nada foi escrito em prontuário.</Aviso>
+      <Aviso>Os arquivos guardados aparecem em Painéis e Arquivos. O histórico por data e a linha do tempo clínica ainda não estão conectados.</Aviso>
     </div>
   );
 }

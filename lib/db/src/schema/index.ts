@@ -76,6 +76,7 @@ export * from "./agent-integration-log";
 export * from "./client-avaliacoes";
 export * from "./antropometria-figuras";
 export * from "./client-body-photos";
+export * from "./estudio-facial-arquivos";
 export * from "./evolution-accounts";
 export * from "./professional-papeis-empresa";
 export * from "./odonto";

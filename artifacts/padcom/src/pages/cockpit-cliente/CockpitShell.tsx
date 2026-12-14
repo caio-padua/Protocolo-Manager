@@ -315,7 +315,7 @@ export default function CockpitShell({
         <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
       {odontologia && facial && clientReady && client && (
-        <EstudioFacial key={`${client.id}-${facial}`} especialidade={facial} aberto={odontoGrupo === facial} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+        <EstudioFacial key={`${client.id}-${facial}`} especialidade={facial} aberto={odontoGrupo === facial} clienteId={client.id} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
 
       {/* ── Conteúdo principal ───────────────────────────────────────────── */}

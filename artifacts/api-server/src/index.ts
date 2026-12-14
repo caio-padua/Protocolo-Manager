@@ -26,6 +26,7 @@ import { ensureMeusJogosTables } from "./lib/meus-jogos.js";
 import { ensureTelegramInboxTable } from "./lib/ensure-telegram-inbox.js";
 import { garantirTabelasComunicacao } from "./lib/comunicacao-migracao.js";
 import { ensureClientBodyPhotosTable } from "./lib/ensure-client-body-photos.js";
+import { ensureEstudioFacialTable } from "./lib/ensure-estudio-facial.js";
 import { runSeedSiteContent } from "./lib/seed-site-content";
 import { runSeedMensageriaPaxmed } from "./lib/seed-mensageria-paxmed";
 import { runSeedDemoRogerio } from "./lib/seed-demo-rogerio";
@@ -232,6 +233,13 @@ if (Number.isNaN(port) || port <= 0) {
     await ensureClientBodyPhotosTable();
   } catch (e) {
     logger.error({ err: e }, "Falha crítica ao criar tabela client_body_photos — abortando boot");
+    process.exit(1);
+  }
+
+  try {
+    await ensureEstudioFacialTable();
+  } catch (e) {
+    logger.error({ err: e }, "Falha crítica ao criar tabela estudio_facial_arquivos — abortando boot");
     process.exit(1);
   }
 
