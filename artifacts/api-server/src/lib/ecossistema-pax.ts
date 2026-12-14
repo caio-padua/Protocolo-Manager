@@ -8,7 +8,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { brtISODate } from "./brt";
-import { montarTransicao } from "./transicao-comercial";
+import { montarTransicao, somaMes } from "./transicao-comercial";
 
 type Linha = Record<string, unknown>;
 async function uma(q: ReturnType<typeof sql>): Promise<Linha | null> {
@@ -77,7 +77,7 @@ export const SITES = [
 
 export async function montarEcossistema() {
   const base = brtISODate().slice(0, 7);
-  const transicao = await montarTransicao(base);
+  const transicao = await montarTransicao(somaMes(base, 1));
   const emp = await varias(sql`SELECT COALESCE(tipo_unidade,'SEM TIPO') AS tipo, count(*)::int AS q FROM empresas WHERE COALESCE(ativa,TRUE) AND status='ATIVO' GROUP BY 1 ORDER BY 2 DESC`);
   const c = async (tabela: string, where = "") => n((await uma(sql.raw(`SELECT count(*)::int AS q FROM ${tabela} ${where}`)))?.q);
   const asaas = await uma(sql`SELECT count(*)::int AS q, COALESCE(sum(bruto_centavos),0)::bigint AS bruto,

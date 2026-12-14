@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { Valor } from "@/components/numeral/Numeral";
 
@@ -82,6 +83,7 @@ export default function TransicaoComercial() {
         <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Transição comercial</h1>
         <p className="text-muted-foreground text-xs mt-1">PaxMed B2B por empresa. Os planos PaxCare B2C Silver, Gold, Platinum e Diamond continuam em Planos PaxCare, sem assinantes inventados.</p>
       </header>
+      <Link href="/transicao-comercial/governanca"><span className="btn-3d min-h-[44px] px-4 inline-flex items-center text-xs font-black uppercase tracking-widest cursor-pointer">Governança por empresa e 12 meses</span></Link>
       <div role="note" className="paxter-alert paxter-alert-amber p-4 text-sm" data-testid="aviso-transicao">
         CONFIGURAÇÃO INTERNA DE TRANSIÇÃO. Proposta não é contrato, cobrança nem recebimento. Cobrança automática e links de pagamento estão DESLIGADOS. Nada aqui altera contratos assinados, pacientes ou permissões clínicas.
       </div>

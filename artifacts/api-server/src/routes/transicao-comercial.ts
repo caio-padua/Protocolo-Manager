@@ -5,7 +5,8 @@ import { db } from "@workspace/db";
 import { requireCollaborator } from "./collaborator.js";
 import { isPlatformOwner } from "../lib/clinical-access.js";
 import { brtISODate } from "../lib/brt";
-import { centavosValidos, ensureTransicaoTables, mesValido, montarTransicao } from "../lib/transicao-comercial.js";
+import { distribuirPlanos, montarGovernanca } from "../lib/transicao-governanca.js";
+import { centavosValidos, ensureTransicaoTables, mesValido, montarTransicao, somaMes } from "../lib/transicao-comercial.js";
 
 /** Transição comercial: SOMENTE o titular. Configuração interna; nunca cria cobrança, link, contrato ou toca em paciente. */
 const router: IRouter = Router();
@@ -21,7 +22,7 @@ const centavos = z.number().refine(centavosValidos, "valor em centavos inválido
 router.get("/paxcare/transicao-comercial", requireCollaborator, exigeDono, async (_req, res): Promise<void> => {
   try {
     await ensureTransicaoTables();
-    res.json(await montarTransicao(brtISODate().slice(0, 7)));
+    res.json(await montarTransicao(somaMes(brtISODate().slice(0, 7), 1))); // a projeção começa no próximo mês
   } catch (e) {
     res.status(500).json({ error: "Não foi possível montar a visão de transição comercial." });
     console.error("[transicao-comercial]", String(e));
@@ -68,6 +69,26 @@ router.put("/paxcare/transicao-comercial/empresas/:id", requireCollaborator, exi
   await db.execute(sql`INSERT INTO transicao_comercial_hist (empresa_id, antes, depois, por)
     VALUES (${id}, ${antes ? JSON.stringify(antes) : null}::jsonb, ${JSON.stringify(d)}::jsonb, ${por(req)})`);
   res.json({ ok: true });
+});
+
+router.get("/paxcare/transicao-comercial/governanca", requireCollaborator, exigeDono, async (_req, res): Promise<void> => {
+  try {
+    await ensureTransicaoTables();
+    res.json(await montarGovernanca(brtISODate().slice(0, 7)));
+  } catch (e) {
+    res.status(500).json({ error: "Não foi possível montar a governança comercial." });
+    console.error("[transicao-governanca]", String(e));
+  }
+});
+
+/** Atribui plano às empresas ainda sem configuração. Nunca sobrescreve edição; não cria cobrança, link, contrato nem recebimento. */
+router.post("/paxcare/transicao-comercial/distribuir", requireCollaborator, exigeDono, async (req, res): Promise<void> => {
+  try {
+    res.json(await distribuirPlanos(por(req)));
+  } catch (e) {
+    res.status(500).json({ error: "Não foi possível distribuir os planos." });
+    console.error("[transicao-distribuir]", String(e));
+  }
 });
 
 export default router;
