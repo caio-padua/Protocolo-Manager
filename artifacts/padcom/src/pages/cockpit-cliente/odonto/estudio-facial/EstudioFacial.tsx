@@ -28,7 +28,7 @@ export function EstudioFacial({ especialidade, aberto, clienteId, clienteNome, e
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) { setMaximizado(false); onClose(); } }}>
       <DialogContent data-testid="estudio-facial" data-especialidade={especialidade}
-        className={`${escuro ? "dark " : ""}panel-3d flex max-h-[94vh] flex-col gap-0 overflow-hidden border-none p-0 text-foreground transition-[width,max-width,height] duration-200 ${
+        className={`${escuro ? "dark " : ""}estudio-facial-janela panel-3d flex max-h-[94vh] flex-col gap-0 overflow-hidden border-none p-0 text-foreground transition-[width,max-width,height] duration-200 ${
           maximizado ? "h-[96vh] w-[98vw] max-w-none" : "h-[84vh] w-[min(96vw,1200px)] max-w-none"}`}>
         <header className="flex flex-wrap items-center gap-3 border-b border-border/60 py-3 pl-5 pr-24">
           <span className="concave-3d flex h-10 w-10 shrink-0 items-center justify-center text-primary"><Images className="h-5 w-5" /></span>
