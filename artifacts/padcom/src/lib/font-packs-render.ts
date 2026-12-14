@@ -328,12 +328,15 @@ function aproximacaoCursiva(
  * Letras de borda reta (E, D, R...) não encaixam: o resultado é o avanço padrão, sem mudança.
  */
 const LETRAS_COM_ENCAIXE_DO_P = new Set(["P"]);
+/** Só A e J encaixam (decisão do Dr. Caio); as demais mantêm o espaçamento normal. */
+const LETRAS_QUE_ENCAIXAM_NO_P = new Set(["A", "J"]);
 function avancoComEncaixe(
   anterior: { im: ImagemGlifo; g: GlifoMeta; escala: number },
   atual: { im: ImagemGlifo; g: GlifoMeta; escala: number },
   pad: number,
   folga: number,
   avancoPadrao: number,
+  maximoAproximar: number,
 ): number {
   const a = contornosPorLinha(anterior.im, anterior.g, pad);
   const b = contornosPorLinha(atual.im, atual.g, pad);
@@ -346,7 +349,7 @@ function avancoComEncaixe(
     minimo = Math.max(minimo, direita * anterior.escala - proxima[0] * atual.escala + folga);
   }
   if (!Number.isFinite(minimo)) return avancoPadrao;
-  return Math.min(avancoPadrao, Math.max(minimo, 0));
+  return Math.min(avancoPadrao, Math.max(minimo, avancoPadrao - maximoAproximar, 0));
 }
 
 function carregarPaco(fonte: FontePack) {
@@ -549,10 +552,10 @@ export async function renderizarWordmarkPax(
 
       if (!temGlifoNesteTrecho && temTrechoAnterior) cursor += distanciaEntreTrechos;
       if (anterior) {
-        if (trecho.fonte === "pax" && glifoAnterior && LETRAS_COM_ENCAIXE_DO_P.has(anteriorBase) && !simbolo && !eSimboloPax(anterior)) {
+        if (trecho.fonte === "pax" && glifoAnterior && LETRAS_COM_ENCAIXE_DO_P.has(anteriorBase) && LETRAS_QUE_ENCAIXAM_NO_P.has(letra.base) && !simbolo && !eSimboloPax(anterior)) {
           const folga = altura * 0.025;
           const padrao = cursor + folga - inicioAnterior;
-          const avanco = avancoComEncaixe({ ...glifoAnterior, escala: escalaAnterior }, { im, g, escala: escalaGlifo }, meta.pad, folga, padrao);
+          const avanco = avancoComEncaixe({ ...glifoAnterior, escala: escalaAnterior }, { im, g, escala: escalaGlifo }, meta.pad, altura * 0.05, padrao, altura * 0.085);
           cursor = inicioAnterior + avanco;
         } else
         cursor += trecho.fonte === "pax"
