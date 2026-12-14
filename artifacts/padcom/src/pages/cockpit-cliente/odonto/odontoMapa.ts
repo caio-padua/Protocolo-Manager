@@ -3,8 +3,9 @@
 
 export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
 /** Botão exclusivo de HOF: ocupa o lugar do terceiro botão, nunca soma um quarto. */
-export type OdontoGrupoAbertoId = OdontoGrupoId | "hof";
+export type OdontoGrupoAbertoId = OdontoGrupoId | "hof" | "bucomaxilo";
 export const HOF_ROTULO = "HOF — Antes e Depois";
+export const BUCOMAXILO_ROTULO = "Bucomaxilo — Face e Implantes";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
@@ -88,7 +89,9 @@ export function selecaoValidaParaCategoria<T>(ehOdontologia: boolean, selecao: T
   return ehOdontologia ? selecao : null;
 }
 
-/** O terceiro botão (último à direita) vira o HOF só no contexto HOF; os dois primeiros nunca mudam e nunca há quarto botão. */
-export function gruposDaRegua(hof: boolean): ReadonlyArray<{ id: OdontoGrupoAbertoId; rotulo: string }> {
-  return hof ? [...ODONTO_GRUPOS.slice(0, 2), { id: "hof", rotulo: HOF_ROTULO }] : ODONTO_GRUPOS;
+/** O terceiro botão (último à direita) vira o da especialidade facial; os dois primeiros nunca mudam e nunca há quarto botão. */
+export function gruposDaRegua(facial: "hof" | "bucomaxilo" | null | boolean): ReadonlyArray<{ id: OdontoGrupoAbertoId; rotulo: string }> {
+  const f = facial === true ? "hof" : facial || null;
+  if (!f) return ODONTO_GRUPOS;
+  return [...ODONTO_GRUPOS.slice(0, 2), f === "hof" ? { id: "hof", rotulo: HOF_ROTULO } : { id: "bucomaxilo", rotulo: BUCOMAXILO_ROTULO }];
 }

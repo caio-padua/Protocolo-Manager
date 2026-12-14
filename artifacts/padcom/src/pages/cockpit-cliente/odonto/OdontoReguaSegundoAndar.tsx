@@ -3,13 +3,13 @@
 import { ChevronDown, ClipboardList, Smile, ListChecks, Images } from "lucide-react";
 import { gruposDaRegua, subsDoGrupo, type OdontoGrupoAbertoId, type OdontoGrupoId } from "./odontoMapa";
 
-const ICONES: Record<OdontoGrupoAbertoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks, hof: Images };
+const ICONES: Record<OdontoGrupoAbertoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks, hof: Images, bucomaxilo: Images };
 
 interface Props {
   grupoAberto: OdontoGrupoAbertoId | null;
   onGrupo: (grupo: OdontoGrupoAbertoId | null) => void;
   /** Contexto HOF: o terceiro botão passa a ser "HOF — Antes e Depois". */
-  hof?: boolean;
+  hof?: boolean | "hof" | "bucomaxilo" | null;
 }
 
 export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo, hof = false }: Props) {
@@ -24,7 +24,7 @@ export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo, hof = fa
               data-active={aberto} aria-haspopup="dialog"
               onClick={() => onGrupo(grupo.id)}>
               <Icone size={15} aria-hidden="true" />
-              <span><strong>{grupo.rotulo.toUpperCase()}</strong><small>{grupo.id === "hof" ? "comparar imagens" : `${subsDoGrupo(grupo.id).length} subtelas`}</small></span>
+              <span><strong>{grupo.rotulo.toUpperCase()}</strong><small>{grupo.id === "hof" || grupo.id === "bucomaxilo" ? "5 subtelas" : `${subsDoGrupo(grupo.id).length} subtelas`}</small></span>
               <ChevronDown size={13} aria-hidden="true" />
             </button>
           );

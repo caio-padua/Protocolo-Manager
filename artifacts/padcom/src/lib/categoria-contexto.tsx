@@ -27,6 +27,20 @@ export const ESPECIALIDADE_HOF = "harmonizacao-orofacial-hof";
 export const ehContextoHof = (categoria: string | null | undefined, especialidades: readonly string[]): boolean =>
   categoria === "odontologia" && especialidades.includes(ESPECIALIDADE_HOF);
 
+/** Slug oficial de Cirurgia Bucomaxilofacial no catálogo de especialidades da Odontologia. */
+export const ESPECIALIDADE_BUCOMAXILO = "cirurgia-bucomaxilofacial";
+export type EspecialidadeFacial = "hof" | "bucomaxilo";
+/** Um único botão ocupa o terceiro slot. Clínica com as duas especialidades: HOF vence (decisão registrada). */
+export function especialidadeFacialDe(categoria: string | null | undefined, especialidades: readonly string[]): EspecialidadeFacial | null {
+  if (categoria !== "odontologia") return null;
+  if (especialidades.includes(ESPECIALIDADE_HOF)) return "hof";
+  if (especialidades.includes(ESPECIALIDADE_BUCOMAXILO)) return "bucomaxilo";
+  return null;
+}
+export function useEspecialidadeFacial(): EspecialidadeFacial | null {
+  return especialidadeFacialDe(useCategoriaContexto(), useEspecialidadesContexto());
+}
+
 export function useContextoHof(): boolean {
   return ehContextoHof(useCategoriaContexto(), useEspecialidadesContexto());
 }

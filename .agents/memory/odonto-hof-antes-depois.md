@@ -1,7 +1,8 @@
 ---
-name: HOF Antes e Depois no andar odontológico
-description: Como o terceiro botão vira HOF e de onde vem a especialidade
+name: Estúdio Facial (HOF e Bucomaxilo) no andar odontológico
+description: Como o terceiro botão vira HOF ou Bucomaxilo e como funciona o Estúdio Facial local
 ---
-Contexto HOF = categoria odontologia + especialidade de slug harmonizacao-orofacial-hof. Vem da clínica de referência escolhida em Visões da Plataforma; sem referência, da empresa da sessão (/collaborator/me, categoriaEmpresa.especialidades). O botão HOF substitui o terceiro botão (nunca quarto) e abre subtela local sem envio.
-**Why:** pedido do Dr. Caio; a especialidade já existe no catálogo, não criar outra classificação.
-**How to apply:** nova tela HOF lê useContextoHof; a seleção "hof" é descartada fora do contexto. No tema escuro o corpo da janela odontológica já aparece claro (comportamento herdado do modal, não corrigido).
+Terceiro botão do segundo andar: odontologia + especialidade harmonizacao-orofacial-hof => HOF; cirurgia-bucomaxilofacial => Bucomaxilo. Se a clínica tiver as duas, HOF vence. Nunca quarto botão. Especialidades vêm da clínica de referência (Visões da Plataforma) ou de /collaborator/me.
+Estúdio Facial: modal próprio (pasta odonto/estudio-facial), estado só local (URLs temporárias), validação por conteúdo (bytes), modelo de demonstração = canonical_face_model.obj do MediaPipe (Apache 2.0, SHA-256 conferido antes de abrir, em public/demo). Persistência no prontuário e leitor DICOM: pendentes. Fornecedores (Perfect/YouCam, KeenFace, Crisalix): não conectados.
+**Why:** pedido do Dr. Caio; sem APIs externas, sem registros reais, implante só como camada sem registro de alinhamento.
+**How to apply:** persistir só via fluxo privado do prontuário com autorização por empresa e cliente no servidor; moldura escura do modal herda o visual claro do Odontograma.

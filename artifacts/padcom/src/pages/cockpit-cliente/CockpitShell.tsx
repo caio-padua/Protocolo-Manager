@@ -25,8 +25,9 @@ import CockpitViews, { type ModoCockpit } from "./CockpitViews";
 import { useProtocoloNavigationGuard } from "./useProtocoloNavigationGuard";
 import OdontoReguaSegundoAndar from "./odonto/OdontoReguaSegundoAndar";
 import { OdontoModal } from "./odonto/OdontoModal";
+import { EstudioFacial } from "./odonto/estudio-facial/EstudioFacial";
 import { selecaoValidaParaCategoria, type OdontoGrupoAbertoId, type OdontoSubId } from "./odonto/odontoMapa";
-import { useContextoOdontologico, useContextoHof } from "@/lib/categoria-contexto";
+import { useContextoOdontologico, useEspecialidadeFacial } from "@/lib/categoria-contexto";
 import "./cockpit-identidade.css";
 
 const API = import.meta.env.VITE_API_URL || "/api";
@@ -56,14 +57,14 @@ export default function CockpitShell({
   const [protocoloEmAndamento, setProtocoloEmAndamento] = useState(false);
   const [modo, setModo] = useState<ModoCockpit>("abas");
   const odontologia = useContextoOdontologico();
-  const contextoHof = useContextoHof();
+  const facial = useEspecialidadeFacial();
   // Vaga do andar extra: nasce dentro do bloco de ferramentas do cartão (ClientIdentity).
   const [vagaOdonto, setVagaOdonto] = useState<HTMLElement | null>(null);
   const [odontoGrupoBruto, setOdontoGrupo] = useState<OdontoGrupoAbertoId | null>(null);
   const [odontoSubBruto, setOdontoSub] = useState<OdontoSubId | null>(null);
   // Fora da Odontologia a seleção odontológica é descartada (Medicina e demais categorias).
   // O botão HOF só existe no contexto HOF; fora dele a seleção "hof" é descartada.
-  const odontoGrupo = selecaoValidaParaCategoria(odontologia, odontoGrupoBruto === "hof" && !contextoHof ? null : odontoGrupoBruto);
+  const odontoGrupo = selecaoValidaParaCategoria(odontologia, (odontoGrupoBruto === "hof" || odontoGrupoBruto === "bucomaxilo") && odontoGrupoBruto !== facial ? null : odontoGrupoBruto);
   const odontoSub = selecaoValidaParaCategoria(odontologia, odontoSubBruto);
   useEffect(() => {
     if (!odontologia) { setOdontoGrupo(null); setOdontoSub(null); }
@@ -309,9 +310,12 @@ export default function CockpitShell({
         </div>
       )}
       {odontologia && vagaOdonto && createPortal(
-        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={contextoHof} />, vagaOdonto)}
+        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} />, vagaOdonto)}
       {odontologia && clientReady && client && (
-        <OdontoModal grupo={odontoGrupo} clienteNome={client.name} clienteId={client.id} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+      )}
+      {odontologia && facial && clientReady && client && (
+        <EstudioFacial key={`${client.id}-${facial}`} especialidade={facial} aberto={odontoGrupo === facial} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
 
       {/* ── Conteúdo principal ───────────────────────────────────────────── */}

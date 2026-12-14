@@ -1,0 +1,6 @@
+canonical_face_model.obj
+Origem: https://github.com/google-ai-edge/mediapipe  (caminho: mediapipe/modules/face_geometry/data/canonical_face_model.obj)
+Licença do repositório: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+Copyright The MediaPipe Authors.
+Arquivo copiado sem alteração (468 vértices, 898 faces; SHA-256 8bac80443397e113f41a8b565ea72c59390bc031d9defab289dba7bc0c54e618).
+Uso aqui: SOMENTE modelo de demonstração da interface. Não é anatomia de nenhum cliente e não entra em exames clínicos.
