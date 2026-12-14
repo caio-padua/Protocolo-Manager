@@ -44,6 +44,14 @@ const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+// Entrada por senha aceita CPF (11 dígitos) ou e-mail; devolve "" se não for nenhum dos dois.
+function identificadorSenha(valor: string): string {
+  const v = valor.trim();
+  if (v.includes("@")) return v;
+  const d = v.replace(/\D/g, "");
+  return d.length === 11 ? d : "";
+}
+
 function formatCpf(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
   if (digits.length <= 3) return digits;
@@ -736,8 +744,8 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
   // CPF + senha (Bloco D). Se a senha for provisoria, o backend responde
   // { mustChangePassword: true } SEM token e caimos na tela de troca.
   const handlePasswordLogin = useCallback(async () => {
-    const cleanCpf = cpf.replace(/\D/g, "");
-    if (cleanCpf.length !== 11) { setError("Digite os 11 dígitos do CPF"); return; }
+    const cleanCpf = identificadorSenha(cpf);
+    if (!cleanCpf) { setError("Digite os 11 dígitos do CPF ou o e-mail"); return; }
     if (!password) { setError("Digite sua senha"); return; }
     setLoading(true); setError("");
     try {
@@ -769,7 +777,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cpf: cpf.replace(/\D/g, ""),
+          cpf: identificadorSenha(cpf),
           currentPassword: password,
           newPassword,
         }),
@@ -978,7 +986,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
                 {porSenha ? "ENTRAR COM SENHA" : "IDENTIFICAÇÃO"}
               </h2>
               <p className="text-muted-foreground text-xs mt-0.5">
-                {porSenha ? "CPF + senha para entrar" : "CPF + data de nascimento para entrar"}
+                {porSenha ? "CPF ou e-mail + senha para entrar" : "CPF + data de nascimento para entrar"}
               </p>
             </div>
           </div>
@@ -986,10 +994,11 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
 
         <div className="login-card-body p-5 space-y-4">
           <div>
-            <label className={LABEL_CLS}>CPF</label>
+            <label className={LABEL_CLS}>{porSenha ? "CPF OU E-MAIL" : "CPF"}</label>
             <input
-              type="tel" inputMode="numeric" placeholder="000.000.000-00" value={cpf}
-              onChange={(e) => { setCpf(formatCpf(e.target.value)); setError(""); }}
+              type={porSenha ? "text" : "tel"} inputMode={porSenha ? "email" : "numeric"}
+              placeholder={porSenha ? "CPF ou e-mail" : "000.000.000-00"} value={cpf}
+              onChange={(e) => { setCpf(porSenha && /[A-Za-z@]/.test(e.target.value) ? e.target.value : formatCpf(e.target.value)); setError(""); }}
               className={INPUT_CLS}
             />
           </div>

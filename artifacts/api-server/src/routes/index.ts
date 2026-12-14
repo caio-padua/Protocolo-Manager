@@ -25,6 +25,7 @@ import matrizCategoriasRouter from "./matriz-categorias";
 import insumosRouter from "./insumos";
 import kitInsumosRouter from "./kit-insumos";
 import professionalsRouter from "./professionals";
+import acessoLoginRouter from "./acesso-login";
 import professionalsEquipeClinicasRouter from "./professionals-equipe-clinicas";
 import locationsRouter from "./locations";
 import locationsAgendaGoogleRouter from "./locations-agenda-google";
@@ -303,6 +304,7 @@ router.use(matrizCategoriasRouter);
 router.use(insumosRouter);
 router.use(kitInsumosRouter);
 router.use(professionalsEquipeClinicasRouter); // antes de /professionals/:id
+router.use(acessoLoginRouter);
 router.use(professionalsRouter);
 router.use(locationsRouter);
 router.use(locationsAgendaGoogleRouter);

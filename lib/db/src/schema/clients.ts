@@ -31,6 +31,9 @@ export const clientsTable = pgTable("clients", {
   // Acesso leve do paciente a /area (Bloco D): senha com HASH forte (nunca texto puro),
   // troca obrigatoria no 1o acesso, e um token de definicao/reset com validade.
   passwordHash: text("password_hash"),
+  // Quais identificadores valem para entrar na Área do Cliente (CPF e/ou e-mail).
+  loginPorCpf: boolean("login_por_cpf").notNull().default(true),
+  loginPorEmail: boolean("login_por_email").notNull().default(true),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
   failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),

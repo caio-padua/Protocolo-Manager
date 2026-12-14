@@ -781,10 +781,12 @@ async function findProfessionalsByIdentifier(identifier: string) {
     .where(sql`
       (
         ${normalizedIdentifier} <> ''
+        AND ${professionalsTable.loginPorEmail} = true
         AND lower(btrim(coalesce(${professionalsTable.email}, ''))) = ${normalizedIdentifier}
       )
       OR (
         ${cpfDigits} <> ''
+        AND ${professionalsTable.loginPorCpf} = true
         AND regexp_replace(coalesce(${professionalsTable.cpf}, ''), '[^0-9]', '', 'g') = ${cpfDigits}
       )
       OR (

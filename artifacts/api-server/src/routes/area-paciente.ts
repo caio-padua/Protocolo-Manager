@@ -128,13 +128,25 @@ function semSenhaCadastrada(res: Response) {
 
 // Acha o cadastro por CPF comparando so DIGITOS (independe de mascara). Retorna
 // o primeiro; colisao de CPF (2+ cadastros) e tratada na triagem, nao aqui.
-async function findClientByCpf(cpfRaw: string) {
-  const digits = (cpfRaw ?? "").replace(/\D/g, "");
+// Identificador da Área do Cliente: CPF (11 dígitos) ou e-mail, conforme os métodos ativos da conta.
+// E-mail repetido em mais de um cadastro nunca identifica ninguém (evita entrar na conta errada).
+async function findClientByCpf(identificador: string) {
+  const bruto = (identificador ?? "").trim();
+  if (bruto.includes("@")) {
+    const email = bruto.toLowerCase();
+    const achados = await db
+      .select()
+      .from(clientsTable)
+      .where(sql`lower(btrim(coalesce(${clientsTable.email}, ''))) = ${email} AND ${clientsTable.loginPorEmail} = true`)
+      .limit(2);
+    return achados.length === 1 ? achados[0] : null;
+  }
+  const digits = bruto.replace(/\D/g, "");
   if (digits.length !== 11) return null;
   const [client] = await db
     .select()
     .from(clientsTable)
-    .where(sql`regexp_replace(coalesce(${clientsTable.cpf}, ''), '[^0-9]', '', 'g') = ${digits}`)
+    .where(sql`regexp_replace(coalesce(${clientsTable.cpf}, ''), '[^0-9]', '', 'g') = ${digits} AND ${clientsTable.loginPorCpf} = true`)
     .limit(1);
   return client ?? null;
 }

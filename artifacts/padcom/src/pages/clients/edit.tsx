@@ -11,7 +11,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2, KeyRound } from "lucide-react";
+import { AcessoLoginPainel } from "@/components/AcessoLoginPainel";
 import RedesSociaisCampos from "@/components/RedesSociaisCampos";
 import { AbasRolaveis } from "@/components/AbasRolaveis";
 import CategoriaCliente from "@/components/clients/categoria-cliente";
@@ -146,7 +147,7 @@ export default function EditClient() {
     } catch (e) { setCanalErro((e as Error).message); }
     finally { setCanalSalvando(false); }
   }
-  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "canal" | "notas" | "redes" | "cadastro">("dados");
+  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "acesso" | "canal" | "notas" | "redes" | "cadastro">("dados");
   const [loadingCep, setLoadingCep] = useState(false);
   const [saveError, setSaveError] = useState("");
   const loadedClientId = useRef<number | null>(null);
@@ -363,6 +364,7 @@ export default function EditClient() {
           { value: "preferencias", label: "PREFERÊNCIAS", Icon: Crown },
           { value: "endereco", label: "ENDEREÇO", Icon: MapPin },
           { value: "midia", label: "FOTO E ASSINATURA", Icon: Camera },
+          { value: "acesso", label: "ACESSO", Icon: KeyRound },
           ...(canalQuery.data ? [{ value: "canal", label: "CANAL OFICIAL", Icon: Building2 }] : []),
           { value: "notas", label: "ADICIONAIS E NOTAS", Icon: Plus },
           { value: "redes", label: "REDES SOCIAIS", Icon: Share2 },
@@ -620,6 +622,10 @@ export default function EditClient() {
                   )} />
                 </div>
               </div>
+              </div>
+
+              <div className={aba === "acesso" ? "space-y-8" : "hidden"}>
+                {aba === "acesso" && <AcessoLoginPainel alvo="clients" id={id} />}
               </div>
 
               <div className={aba === "midia" ? "space-y-8" : "hidden"}>

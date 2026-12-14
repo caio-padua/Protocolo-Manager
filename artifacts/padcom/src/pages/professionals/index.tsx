@@ -72,6 +72,7 @@ import { AgendasSemLocal, agendasSemLocalDaEmpresa, nomeDaAgendaDoLocal } from "
 import { vinculoDoLocal, type VinculoDoLocal } from "./vinculo-do-local";
 import { formatCpfInput } from "@/lib/cpf";
 import AccountAccessPanel from "./AccountAccessPanel";
+import { AcessoLoginPainel } from "@/components/AcessoLoginPainel";
 import ColaboradoresClinicas, { type GrupoCategoria } from "./ColaboradoresClinicas";
 import { definirClinicaDoCadastro } from "@/lib/contexto-clinica-fetch";
 import ProfessionalHistoryPanel from "./ProfessionalHistoryPanel";
@@ -1362,7 +1363,7 @@ export default function Professionals() {
               <div className="mb-4 shrink-0">
                 <AbasRolaveis ativa={activeTab} onChange={setActiveTab} abas={[
                   { value: "dados", label: "DADOS", Icon: User },
-                  ...(isSelfEditing
+                  ...(isSelfEditing || (editingId !== null && sessionIsPlatformOwner)
                     ? [{ value: "acesso", label: "ACESSO", Icon: KeyRound }]
                     : []),
                   { value: "vinculos", label: "VÍNCULOS", Icon: Link2, disabled: !editingId || ehAdmin },
@@ -1739,6 +1740,9 @@ export default function Professionals() {
                       }));
                     }}
                   />
+                ) : null}
+                {editingId !== null && sessionIsPlatformOwner ? (
+                  <AcessoLoginPainel key={`login-${editingId}`} alvo="professionals" id={editingId} />
                 ) : null}
               </TabsContent>
 

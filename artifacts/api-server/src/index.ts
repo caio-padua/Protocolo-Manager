@@ -41,6 +41,7 @@ import { ensureVisitConfirmations } from "./lib/ensure-visit-confirmations";
 import { ensureFilaMensagens } from "./lib/ensure-fila-mensagens.js";
 import { ensureClienteMedicacoes } from "./lib/ensure-cliente-medicacoes.js";
 import { ensureClientRubricas } from "./lib/client-rubrica";
+import { ensureLoginMetodosSchema } from "./lib/ensure-login-metodos-schema";
 import { ensureProfessionalClerkIdentitySchema } from "./lib/ensure-professional-clerk-identity-schema";
 import { ensureProfessionalEmpresasSchema } from "./lib/ensure-professional-empresas-schema";
 import { ensurePaxFinanceSchema } from "./pax-finance/schema";
@@ -82,6 +83,14 @@ if (Number.isNaN(port) || port <= 0) {
     logger.info("identidades Google por ambiente: schema pronto antes do listen");
   } catch (e) {
     logger.error({ err: e }, "Falha crítica ao garantir identidades Google — abortando boot");
+    process.exit(1);
+  }
+
+  try {
+    await ensureLoginMetodosSchema();
+    logger.info("métodos de login (CPF/e-mail): schema pronto antes do listen");
+  } catch (e) {
+    logger.error({ err: e }, "Falha crítica ao garantir métodos de login — abortando boot");
     process.exit(1);
   }
 

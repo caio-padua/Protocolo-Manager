@@ -39,6 +39,9 @@ export const professionalsTable = pgTable(
     // para permitir auditoria de quem entrou e fez o que. Senha SEMPRE em hash
     // (scrypt+salt), nunca texto puro. Nulo = colaborador ainda sem acesso.
     loginUsername: text("login_username"),
+    // Quais identificadores valem para entrar (CPF e/ou e-mail). Pelo menos um fica ativo.
+    loginPorCpf: boolean("login_por_cpf").notNull().default(true),
+    loginPorEmail: boolean("login_por_email").notNull().default(true),
     passwordHash: text("password_hash"),
     // Senha provisoria: exige troca antes de liberar a sessao. Bloqueio temporario por tentativas erradas.
     mustChangePassword: boolean("must_change_password").notNull().default(false),
