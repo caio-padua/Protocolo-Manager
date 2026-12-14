@@ -5,7 +5,7 @@ export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
-  | "paineis" | "estudio-lentes" | "marcacao-dentes"
+  | "paineis" | "arquivos" | "estudio-lentes" | "marcacao-dentes"
   | "procedimentos-prioridades" | "simulacao-sorriso-gengiva" | "evolucao-dente" | "orcamento";
 
 export interface OdontoSub {
@@ -43,6 +43,9 @@ export const ODONTO_SUBS: readonly OdontoSub[] = [
 
   { id: "paineis", grupo: "odontograma", rotulo: "Painéis",
     finalidade: "Vitrine com até três telas (Painel 1, 2 e 3); cada uma escolhe o conteúdo e as opções.",
+    pendente: "Ainda não integrado." },
+  { id: "arquivos", grupo: "odontograma", rotulo: "Arquivos",
+    finalidade: "Importar ZIP ou STL, abrir arquivos, baixar, gravar no prontuário e ver as provas.",
     pendente: "Ainda não integrado." },
   { id: "estudio-lentes", grupo: "odontograma", rotulo: "Estúdio de Lentes",
     finalidade: "Planejamento de lentes de contato dentais.",

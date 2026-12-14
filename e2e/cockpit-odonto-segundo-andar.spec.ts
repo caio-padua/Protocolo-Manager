@@ -72,7 +72,7 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       const modal = page.getByTestId("odonto-modal");
       await expect(modal).toBeVisible();
       await expect(modal.getByTestId("odonto-modal-abas").getByRole("tab")).toHaveText(
-        ["Painéis", "Estúdio de Lentes", "Marcação dos Dentes"]);
+        ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes"]);
       await modal.getByRole("tab", { name: "Estúdio de Lentes" }).click();
       await expect(modal.locator('[data-odonto-painel="estudio-lentes"]').getByTestId("odonto-indisponivel")).toContainText("INDISPONÍVEL NESTA ETAPA");
       await page.screenshot({ path: `generated-artifacts/odonto-modal-${nome}.png` });
@@ -94,9 +94,9 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
 
       // modos Telas e Ficha mostram as subtelas
       await page.getByRole("button", { name: /TELAS · TODAS ABERTAS/ }).click();
-      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(11);
+      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(12);
       await page.getByRole("button", { name: /FICHA CONTÍNUA/ }).click();
-      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(11);
+      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(12);
       await page.screenshot({ path: `generated-artifacts/odonto-ficha-${nome}.png` });
       await page.getByRole("button", { name: /^.*ABAS$/ }).first().click();
     });

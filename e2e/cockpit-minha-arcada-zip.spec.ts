@@ -83,6 +83,7 @@ test("Minha Arcada: importa ZIP real, desmembra, renomeia, baixa e preserva o ZI
   await expect(painel.getByTestId("arcada-provas").locator('tr[data-selo="verificado"]')).toHaveCount(3, { timeout: 60_000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: "generated-artifacts/arcada-importada-zip.png" });
+  await page.getByTestId("odonto-modal").getByRole("tab", { name: "Arquivos" }).click();
   const dl = page.waitForEvent("download");
   await painel.getByTestId("arcada-baixar-zip").click();
   expect((await dl).suggestedFilename()).toBe(ZIPS[0]);

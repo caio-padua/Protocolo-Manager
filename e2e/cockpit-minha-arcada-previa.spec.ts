@@ -58,6 +58,7 @@ test("Minha Arcada: abre STL, gira, aproxima, exporta GLB e reabre", async ({ pa
   await page.goto("/cockpit/42/cadastro", { waitUntil: "domcontentloaded" });
   await page.getByTestId("odonto-grupo-odontograma").click({ timeout: 90_000 });
   const painel = page.getByTestId("arcada-previa");
+  const aba = (n: string) => page.getByTestId("odonto-modal").getByRole("tab", { name: n }).click();
   await expect(painel).toBeVisible();
   await expect(painel.getByTestId("arcada-vazio")).toContainText("Nenhuma arcada genérica");
 
@@ -90,6 +91,7 @@ test("Minha Arcada: abre STL, gira, aproxima, exporta GLB e reabre", async ({ pa
   await page.screenshot({ path: "generated-artifacts/arcada-previa-girado-zoom.png" });
 
   // GLB: baixa o exportado e reabre pelo botão "Abrir GLB"
+  await aba("Arquivos");
   const dlp = page.waitForEvent("download", { timeout: 20000 });
   await painel.getByRole("button", { name: /Baixar GLB sem acabamento/ }).click({ timeout: 10000 });
   const download = await dlp;
@@ -97,6 +99,7 @@ test("Minha Arcada: abre STL, gira, aproxima, exporta GLB e reabre", async ({ pa
   expect(caminho).toBeTruthy();
   await painel.getByTestId("arcada-input-glb").setInputFiles(caminho!);
   await expect(provas).toContainText("Sem cor nem textura no arquivo: não é GLB colorido");
+  await aba("Painéis");
   // Dois andares: liga Painel 2, escolhe Conteúdo = GLB aberto, divisória muda a proporção
   const vit = page.getByTestId("vitrine");
   await vit.getByTestId("vitrine-painel-2").click();

@@ -23,7 +23,7 @@ function baixarBytes(bytes: ArrayBuffer, nome: string, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { escuro: boolean; clienteNome?: string; clienteId?: number }) {
+export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista = "paineis" }: { escuro: boolean; clienteNome?: string; clienteId?: number; vista?: "paineis" | "arquivos" }) {
   const [salvos, setSalvos] = useState<ExameSalvo[] | null>(null);
   const [gravacao, setGravacao] = useState<string | null>(null);
   const recarregar = () => { if (clienteId) listarSalvos(clienteId).then(setSalvos).catch((e: Error) => setErro(`Não consegui ler os exames gravados: ${e.message}`)); };
@@ -131,8 +131,10 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
     : { rotulo: "GLB aberto", selo: "nao_verificado", detalhe: "Nenhum GLB aberto." });
   provas.push({ rotulo: "Acabamento colorido, lentes, gengiva, implantes, IA", selo: "nao_verificado", detalhe: "Ainda não portados: dependem do restante da integração e, no caso da IA, de decisão e créditos." });
 
+  const emArquivos = vista === "arquivos";
   return (
     <div className="space-y-3" data-testid="arcada-previa">
+      <div className={emArquivos ? "space-y-3" : "hidden"} data-testid="arquivos-grupo">
       <div className="panel-3d-sub flex flex-wrap items-center gap-2 p-3">
         <strong className="mr-auto text-xs uppercase tracking-wide">Prévia privada — roda só neste navegador, nada é enviado</strong>
         <input ref={refSup} type="file" accept=".stl" hidden data-testid="arcada-input-superior" onChange={(e) => { void abrirStl("superior", e.target.files?.[0]); e.target.value = ""; }} />
@@ -146,8 +148,10 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
         <button type="button" disabled={!ida?.ok} className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50" onClick={baixarGlb}><Download size={14} />Baixar GLB sem acabamento</button>
       </div>
 
+      </div>
       {erro && <div role="alert" data-testid="arcada-erro" className="panel-3d-sub p-3 text-xs font-bold text-red-600">{erro}</div>}
 
+      <div className={emArquivos ? "space-y-3" : "hidden"} data-testid="arquivos-grupo-2">
       {importado && (
         <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-importados">
           <div className="flex flex-wrap items-center gap-2">
@@ -205,10 +209,14 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId }: { esc
         </div>
       )}
 
-      <VitrineGrade escuro={escuro} dados={{ stl, glb }} />
-      <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar.</p>
+      </div>
 
-      <div className="panel-3d-sub overflow-x-auto p-0" data-testid="arcada-provas">
+      <div className={emArquivos ? "hidden" : "space-y-2"} data-testid="paineis-grupo">
+        <VitrineGrade escuro={escuro} dados={{ stl, glb }} />
+        <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar. Importar, abrir e baixar arquivos fica na aba Arquivos.</p>
+      </div>
+
+      <div className={emArquivos ? "panel-3d-sub overflow-x-auto p-0" : "hidden"} data-testid="arcada-provas">
         <table className="w-full text-left text-xs">
           <thead><tr><th className="p-2">Item</th><th className="p-2">Situação</th><th className="p-2">O que foi visto</th></tr></thead>
           <tbody>
