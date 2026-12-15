@@ -50,8 +50,7 @@
 - **Webhooks de assinatura** — [idempotência](webhook-assinatura-idempotencia.md) · [órfãos e vínculo](assinatura-webhook-orfao-e-cobranca-bolao-titular.md) — invalidade não marca processado; órfão fica pendente até casar com envelope.
 - **Concierge** — [pagamento](concierge-pagamento-gate-servidor.md) · [trava CPF](concierge-penalidade.md) · [peso](concierge-penalidade-arquitetura.md) · [fila](concierge-janela-natural.md).
 - [Cockpit DTO burro + mensageria](onda-e-cockpit-mensageria.md) — cockpit re-deriva doenças com gatilhoBate (não toca motor); agendarLembretes apaga todo status=agendado do cliente (escopar por orige
-- [Inicialização do preview e da API](api-preview-startup-race.md) — serviços independentes podem deixar o login sem API no primeiro instante; aguardar saúde antes de enviar credenciais, sem repetir o
-- [Reinício seguro e importações](boot-servidor-efeitos-importacao.md) — inicialização também ocorre ao importar rotas; teste isolado da migração não comprova todo o reinício.
+- **Boot e preview** — [Inicialização do preview e da API](api-preview-startup-race.md) · [Reinício seguro e importações](boot-servidor-efeitos-importacao.md) — serviços independentes podem deixar o login sem API no primeiro instante; aguardar saúde antes de enviar crede
 - [Webhook vincula canal a paciente](webhook-vinculo-canal-paciente.md) — 3 camadas: segredo de origem fail-closed + prova de posse + match ÚNICO (colisão nunca vincula).
 - [Cadastro público por voz + CEP auto](cadastro-publico-voz-cep.md) — voz em campo mascarado normaliza fala→dígitos (pt-BR); auto-fill (ViaCEP) passa valor EXPLÍCITO, guarda corrida por seq.
 - [Painel de status honesto (erro != desligado)](comunicacao-status-honesto.md) — console de status real distingue 3 estados (pending/erro/on); status=null por fetch falho NÃO pode virar "não configur
@@ -62,8 +61,7 @@
 - [Tela autossuficiente p/ credenciais](config-tela-autossuficiente.md) — toda chave/token tem campo na própria tela; GET só metadado mascarado; rota que vaza máscara exige requireCollaborator + Beare
 - [Marcacao de consulta: pele por tema](marcacao-pele-por-tema.md) — travado 01/07/2026: CLARO=Editorial (marcacao-fusao), ESCURO=Carteira concierge (marcacao-concierge); detalhe em specs/marcacao-con
 - [Idempotencia doc clinico por paciente](idempotencia-documento-clinico-por-paciente.md) — hash global mistura prontuarios: chave e (cliente,hash); consumo clinico so le docs conferidos.
-- [Segurança de acesso](collab-token-curl-regen.md) · [senha](acesso-profissional-senha-nao-reversivel.md) · [política](politica-global-senhas.md).
-- [Histórico de acesso](historico-acesso-profissional.md) — credenciais e dados pessoais protegidos.
+- **Acesso** — [Segurança de acesso](collab-token-curl-regen.md) · [Histórico de acesso](historico-acesso-profissional.md) — · [senha](acesso-profissional-senha-nao-reversivel.md) · [política](politica-global-senhas.md).
 - [Emissão de documento substitui variáveis no servidor](emissao-documento-variaveis-servidor.md) — /emitir aplica {{...}} e grava corpo final no back (idempotente); rotas gêmeas com contrato idêntico
 - [Fusão mestre-detalhe (exames)](fusao-mestre-detalhe-exames.md) — detalhe async exige guard de corrida por reqId em useRef; lista por merge tem de ser UNIÃO (left-join esconde linhas).
 - [Postgres upper() não remove acento](postgres-upper-nao-remove-acento.md) — match por nome entre rotas gêmeas exige normalização igual dos 2 lados (removeDiacritics em JS); upper() cru vs valor sem
@@ -94,9 +92,7 @@
 - [Substâncias e ofertas](substancia-mestre-apresentacoes-ofertas.md) — dose e forma definem cadastro; concentrações podem variar em apresentações separadas.
 - [Portao-captacao das vitrines + push GitHub](vitrine-gate-leads.md) — login do gate E o lead (contrato só adiciona campo); push git falha sem credencial: usar painel Git do Replit.
 - [Dicionário — fonte única e sync automático](dicionario-fonte-unica.md) — GLOSSARIO em slack-glossario.ts é a lei; boot + rota sync propagam para Sheets sem tocar CEO edits.
-- [Slack Monitor de LLMs — canal padaxor-projeto](slack-monitor-llms.md) — canal #padaxor-projeto ID=C0BLW5S7GQL; PADAXOR_SLACK_CHANNEL_ID=env var shared; googledrive.files.create exige Readable strea
-- [Slack Report Formato V2 — cabeçalho + tabela + handoff](slack-report-formato-v2.md) — 3 blocos novos: contexto com quem preencheu; tabela emoldurada de CONCLUÍDOS (cols A:I); handoffs inter-LLM via
-- [LLM Monitor dispatch — padrão de histórico dual-canal](llm-monitor-dispatch-padrao.md) — telegramSkipped NÃO é ambosOk; early return removido para step 4 sempre rodar; chatId TEST_FORCE_FAIL testa
+- **Slack e LLM Monitor** — [Slack Monitor de LLMs — canal padaxor-projeto](slack-monitor-llms.md) · [Slack Report Formato V2 — cabeçalho + tabela + handoff](slack-report-formato-v2.md) · [LLM Monitor dispatch — padrão de histórico dual-canal](llm-monitor-dispatch-padrao.md) — canal #padaxor-projeto ID=C0BLW5S7GQL; PADAXOR_SLACK_CHANNEL_ID=env var shared; googledrive.files.create exige
 - [Carga Railway via tunel SSH](railway-carga-tunel.md) — BEGIN/COMMIT embutidos no dump ANULAM --single-transaction; tunel+psql na MESMA chamada bash; RAILWAY_API_TOKEN (conta), nunca project token p
 - [Entrada do Licenciado — regras comerciais](entrada-licenciado-regras.md) — 2 logins (CEO x licenciado); adesao promo 48h, 10% so na adesao por indicacao, mensalidade fixa; valores placeholders.
 - [Motor de Avatar — Tier system + metering](avatar-motor-tiers.md) — 3 tiers (texto/voz/video) com módulos contratados; avatar_uso_log mede chars+segundos; audio-temp cache serve MP3 p/ Twilio.
@@ -142,14 +138,12 @@
 - [Campo ligado + legenda de origem](campo-ligado-legenda-origem.md) — dado não digitado = título Saliente + resposta Côncava + chip C/M/E; horário padrão lido de agenda_windows.
 - [Locais externos da clínica](locais-externos-cadastro.md) — aba dentro do cadastro da empresa, tabela própria com campos da empresa (CNPJ fictício, sem integrações); agenda EXTERNA copia o endereço;
 - [Vínculo profissional×agenda: três origens](agenda-vinculo-tres-origens.md) — titular + location_professionals + preferidos; tela que lê uma só mente; auditoria em /agenda/auditoria-vinculos.
-- [Conflito Google: marca + decisão humana](google-conflito-marca-fingerprint.md) — marca paxterFp bloqueia sobrescrita (409); UI sem window.confirm (iframe bloqueia).
-- [Filtro único de agendas](agenda-filtro-unico-chaves.md) — chave r{id} compartilhada entre sessão e Google; estado vive no index.tsx, views só recebem `ocultas`.
+- **Agenda Google/filtro** — [Conflito Google: marca + decisão humana](google-conflito-marca-fingerprint.md) · [Filtro único de agendas](agenda-filtro-unico-chaves.md) — marca paxterFp bloqueia sobrescrita (409); UI sem window.confirm (iframe bloqueia).
 - [Marcação → evento Google completo](marcacao-agenda-evento-google-completo.md) — marcar/remarcar usa syncBookedSession (fora da transação); nunca montar evento em agenda-booking; Home Care sem ender
 - [Consulta avulsa (sem protocolo)](consulta-avulsa-sem-protocolo.md) — protocol_id NULL só por caminho explícito; consumidores recusam/toleram NULL; nova rota de marcação precisa entrar no agendaWrit
 - [Travas de agenda por profissional e cliente](agenda-travas-profissional-cliente.md) — trava 19872026 é por clínica; ordem clínica→profissional(asc)→cliente; conflito por intervalo; irmãs de equipe
 - [Agenda — tela da consulta avulsa](agenda-consulta-avulsa-tela.md) — período do motor, resultado incerto nunca repete, campos separados; armadilhas do e2e (viewport, CDP) e do codegen (barrel api-zo
-- [Encaixe rápido interno (Quick Book)](agenda-encaixe-interno.md) — canal decidido no servidor (rota+Governança), antecedência em minutos no app_settings, mesma decisão no seletor e na confirmação, s
-- [Agenda — barra congelada e cartão rápido](agenda-barra-congelada.md) — sticky precisa de top negativo = padding do Layout; sem scroll-snap na faixa; e2e do filtro clica o + antes; goto lento no dev
+- **Agenda encaixe/barra** — [Encaixe rápido interno (Quick Book)](agenda-encaixe-interno.md) · [Agenda — barra congelada e cartão rápido](agenda-barra-congelada.md) — ](agenda-encaixe-interno.md) — canal decidido no servidor (rota+Governança), antecedência em minutos no app_se
 - [Testes de auth x tenantContext](telegram-testes-mocks-tenantcontext.md) — falhas vieram de mocks defasados; nunca afrouxar a auth para passar teste.
 - [Avaliações corporais do Cockpit](avaliacoes-corporais-cockpit.md) — catálogo único; campos vazios; limites e cautelas da referência de índice de massa corporal.
 - [Avatar corporal híbrido](avatar-corporal-hibrido.md) — modelo único, quatro vistas, representação aproximada; licença e viabilidade primeiro.
@@ -159,8 +153,7 @@
 - [Exames avulsos — entrada separada](exames-avulsos-entrada.md) — escolha não é prescrição; preço só do titular, editável até o aceite; cobrança/emissão pendentes.
 - [Meus Bolões — base mínima + automação de recibos](meus-boloes-base-minima.md) — quarentena + casamento determinístico + aprovação humana; auto-aprovar desligado; 3 estados distintos; sem API/login
 - [Conciliação Asaas por leitura + extrato real](asaas-conciliacao-leitura-extrato.md) — webhook interrompido; job só lê; líquido real vem do extrato (taxa de mensageria fora do netValue); legado só p
-- [Club VIP x Minha Categoria](club-vip-minha-categoria-separacao.md) — categoria comercial NUNCA no Club VIP; Conexão Milionária = convite de bolões que só navega para Meus Bolões.
-- [Grupo VIP e Conexão Milionária](grupo-vip-conexao-milionaria.md) — independente da categoria; convite só registro; efetivado só com comprovante; cobrança Asaas só leitura; CAIXA pendente.
+- **Club VIP e Grupo VIP** — [Club VIP x Minha Categoria](club-vip-minha-categoria-separacao.md) · [Grupo VIP e Conexão Milionária](grupo-vip-conexao-milionaria.md) — categoria comercial NUNCA no Club VIP; Conexão Milionária = convite de bolões que só navega para Meus Bolões.
 - [Meus Jogos individuais](meus-jogos-individuais.md) — separado dos bolões; sem aposta/pagamento real automático; Caixa só com canal oficial autorizado; calendário por concurso e margem de quatro hor
 - [Código de Renomeação de Exames](codigo-renomeacao-exames.md) — regra única aprovada: `LABOR`, siglas históricas, cintilografia por extenso e preservação contra homônimos.
 - [Conversa unificada WWP+TG](comunicacao-unificada-wwp-tg.md) — conversa única, backup e categorias versionadas; trilhas financeiras separadas.
@@ -169,11 +162,9 @@
 - [Identidades empresariais](identidades-empresariais.md) — canal da clínica, referência, papéis.
 - [Pedido médico — linha de produção](pedido-medico-linha-producao.md) — prévia pelo motor, assinar-e-enviar num clique, benefício Member isenta só cobrança.
 - [Anamnese de retorno — identidade e cirurgias](anamnese-retorno-identidade-cirurgias.md) — ids 1/2/41 = cadastro; cirurgias 8/9/88/315 só crescem; caso BETE BOQUETE era herança, não mistura.
-- [Anamnese — seletor sem opções vira texto](anamnese-seletor-sem-opcoes.md) — LISTA sem `opcoes` degrada para texto; sexo do cadastro não editável; gênero separado.
-- [Anamnese — seletor pesquisável e tema](anamnese-combobox-tema-portal.md) — portal na raiz tematica; filtro sem acento; correcao de sexo com historico.
+- **Anamnese seletor** — [Anamnese — seletor sem opções vira texto](anamnese-seletor-sem-opcoes.md) · [Anamnese — seletor pesquisável e tema](anamnese-combobox-tema-portal.md) — LISTA sem `opcoes` degrada para texto; sexo do cadastro não editável; gênero separado.
 - **Pulso Diário** — [níveis](pulso-diario-niveis-area-cliente.md) · [frequência](pulso-frequencia-cardiaca-niveis.md) — limites centrais; dados de demonstração excepcionados.
-- [Ajuda "?" da antropometria exige referências](antropometria-ajuda-referencias.md) — nacionais+internacionais, mais recente marcada; lista única em .ts; spec em specs/.
-- [Molde do "?" de ajuda](molde-botao-ajuda-pulso.md) — copiar DiretrizesDialog do Pulso; molde escrito na skill-layout-paxter/references/botao-ajuda-interrogacao.md.
+- **Ajuda ?** — [Ajuda "?" da antropometria exige referências](antropometria-ajuda-referencias.md) · [Molde do "?" de ajuda](molde-botao-ajuda-pulso.md) — nacionais+internacionais, mais recente marcada; lista única em .ts; spec em specs/.
 - [Painel Emissão de receitas](painel-emissao-receitas.md) — destinos retangulares, sem caixa de confirmação, prévia PDF, histórico comparável, nome Drive AA.MM.DD.
 - [Cascata de 3 IAs (isolada)](cascata-sinapses-ia-isolada.md) — desativada; só liga após testes reais Dayana/Carlúcia; ratificar exige validação e conflito zero.
 - [Negociação extraordinária + cadência 30 min](negociacao-extraordinaria-orcamento.md) — centavos inteiros, trava de margem, cadência desligada por padrão, trilha em budget_eventos/cascata_eventos.
@@ -205,3 +196,4 @@
 - [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado.
 - [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.
 - [Monetização: telas de ensaio sem ressalva](monetizacao-ensaio-laboratorio.md) — CEO quer ver tudo como real, sem avisos; nunca gravar pagamento falso no banco.
+- [Kit de Marca para LLM](kit-marca-llm.md) — /kit-marca gera ZIPs com código real (?raw); tone light=pastel, espresso à parte; prop respiro.

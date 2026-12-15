@@ -25,6 +25,8 @@ type Props = {
   /** atraso do ciclo (para a palavra/simbolo entrarem em sequencia) */
   cycleDelay?: number;
   className?: string;
+  /** Fundo CLARO (pastel): o metal entra em mistura normal; no escuro usa screen. */
+  fundoClaro?: boolean;
 };
 
 export function PaxterSymbolPremium({
@@ -34,6 +36,7 @@ export function PaxterSymbolPremium({
   glintWidth = 5,
   cycleDelay = 0,
   className,
+  fundoClaro = false,
 }: Props) {
   const uid = useId().replace(/:/g, "");
   return (
@@ -64,7 +67,9 @@ export function PaxterSymbolPremium({
         alt=""
         className="absolute inset-0 w-full h-full object-contain"
         draggable={false}
-        style={{ mixBlendMode: "screen", filter: "contrast(1.1) saturate(1.16) brightness(1.05)" }}
+        style={fundoClaro
+          ? { filter: "contrast(1.05) saturate(1.1) drop-shadow(0 1px 1.5px rgba(60,40,10,0.35))" }
+          : { mixBlendMode: "screen", filter: "contrast(1.1) saturate(1.16) brightness(1.05)" }}
       />
 
       {/* faixa de luz + faisca correndo o contorno */}
