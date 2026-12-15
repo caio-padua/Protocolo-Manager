@@ -9,7 +9,7 @@
 - PAX FINANCE: [domínio](pax-finance-dominio.md), [tributos](pax-finance-painel-tributario-credito.md), [prioridades](pax-finance-pausa-e-prioridades.md), [docs](pax-finance-documentos-oficiais.md).
 - [Anexos de mensagem + Curadoria Clínica](anexos-mensagem-curadoria-clinica.md) — biblioteca com interruptor; aviso de pedido + oferta do PAM (modo teste por padrão).
 - [Homologação com participantes presentes](homologacao-presenca-dr-caio.md) — Dr. Caio ao lado do participante = identidade validada; não repetir confirmação.
-- **Fotos** — [upload e histórico](foto-upload-historico.md) · [nome no Drive](drive-foto-nomenclatura.md) · [arquivo vazio](multer-zero-bytes.md).
+- **Fotos** — [histórico](foto-upload-historico.md) · [Drive](drive-foto-nomenclatura.md) · [vazio](multer-zero-bytes.md) · [JPEG seguro](jpeg-upload-decode-reencode.md).
 - [Previa de link — padrao Receituario](previa-link-padrao-receituario.md) — cartao aprovado; ler skill-layout-paxter/references/previa-de-link.md; nome novo + ?v=N; og:image URL absoluta.
 - [Drive: watcher e importação](drive-watcher-index.md) · [escopo de proteções por rota](drive-watcher-guard-global.md) — identidade e reprocessamento; cada sub-roteador limita a proteção aos próprios caminhos.
 - [Filtros nulos em SQL drizzle — fragmentos condicionais](sql-null-int-filter.md) — ${null}::int explode no Postgres; usar frag condicional: `faseMin !== null ? sql\`AND col >= ${faseMin}\` : sql\`\`
@@ -111,7 +111,6 @@
 - [Sheets :append desloca colunas](sheets-append-desloca-colunas.md) — célula solta fora da col A ancora a tabela e a linha sai em F:O com 200 OK; usar PUT em faixa explícita (scripts/planilha-adicion
 - [Canvas — suggestedActions só no update](canvas-suggestedactions-so-no-update.md) — "procedure init failed validation" não diz o campo; suggestedActions reprova no create, fontSize não existe, color
 - [Bundle ESM no Node 24](api-worker-esm-node24.md) — build verde não detecta incompatibilidade CommonJS; sempre executar um smoke test do artefato gerado.
-- [JPEG enviado — decodificar e regravar sem EXIF](jpeg-upload-decode-reencode.md) — validar pixels com decoder JavaScript puro; regravar remove EXIF/GPS; decoder nativo pode derrubar o Node 24.
 - [Prescrição — vínculo seguro](prescricao-vinculo-seguro.md) — nunca inferir por nome; conflito CPF/e-mail exige seleção humana, não primeiro resultado.
 - [Entrada em operação clínica](entrada-operacao-clinica.md) — primeiro uso real em paralelo ao sistema anterior; receitas e exames são prioridades, sem pressupor migração.
 - **Rascunhos clínicos** — [revalidação transitória](rascunho-revalidacao-transitoria.md) · [recuperação e emissão incerta](rascunhos-clinicos-recuperacao.md).

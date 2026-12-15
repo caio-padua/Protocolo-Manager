@@ -17,6 +17,7 @@ Exemplo: `2026-06-15_IHE_formulas-faltantes.md`
 
 | Data | Destino | Assunto | Arquivo | Estado |
 |------|---------|---------|---------|--------|
+| 15/12/2026 | Dr. Chat | Matrix 4D: arquitetura implementada, limites, testes e pedido de Kaizen | `2026-12-15_DR-CHAT_matrix4d-arquitetura-e-kaizen.md` | Preparada localmente; envio externo nao realizado |
 | 15/06/2026 | Dr. Replit IHE | Fórmulas faltantes (catálogo) | `2026-06-15_IHE_formulas-faltantes.md` | Enviada |
 | 17/06/2026 | Dr. Replit IHE | CARTA_08 — RAS FAP corrigido | `2026-06-17_IHE_carta-08-ras-fap.md` | Recebida |
 | 26/06/2026 | Dr. Code | Pagamentos (Asaas + Stripe) — coordenadas e limites | `2026-06-26_DRCODE_pagamentos-asaas-stripe.md` | Rascunho |

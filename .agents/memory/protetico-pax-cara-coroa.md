@@ -7,7 +7,9 @@ Tela "Protético Pax" (menu esquerdo, rota /protetico-pax) é só simulação lo
 - Modelo comercial dito pelo Dr. Caio em 15/12/2026: "Cara e Coroa". Cara = PAX Odonto do dentista (gera o STL); Coroa = PAX Odonto do protético (recebe pedidos, inclusive de outros dentistas, e exige licença Coroa). A plataforma monetiza (5% ou valor por lente: ainda NÃO decidido).
 - Tempo manual informado pelo Dr. Caio: 30 a 40 min por dente no Exocad. Meta de automação 91% veio do ChatGPT: é objetivo, nunca resultado medido.
 - Valores em reais (hora do protético, preço por lente) são exemplos editáveis e rotulados; receita da plataforma fica atrás do botão "Visão do dono" (oculta na apresentação ao protético).
-- O que significa "4D" ainda não foi definido: aguarda resposta do ChatGPT trazida pelo Dr. Caio.
+- No protótipo Matrix, a quarta dimensão representa movimento mandibular sintético; não confundir com registro real de movimento do cliente.
+- A representação por colunas é uma simplificação didática; não equivale a uma malha tridimensional arbitrária nem demonstra substituição do Exocad.
+- A prova do foguete demonstra métodos numéricos em dois problemas separados: retorno livre e descida lunar; não apresentar como missão espacial integrada.
 
-**Why:** o protético não pode ter mais trabalho do que já tem; a apresentação não pode prometer o que o motor não mede (motor atual não calcula mordida nem margem em décimos de mm).
+**Why:** o protético não pode ter mais trabalho do que já tem; resultados de modelos sintéticos não comprovam precisão em anatomia, fabricação ou missão espacial reais.
 **How to apply:** ao evoluir a tela, manter rótulos de fonte (informado/meta/exemplo) e não afirmar que substitui o Exocad.
