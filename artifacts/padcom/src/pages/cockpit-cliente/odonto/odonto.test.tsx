@@ -74,3 +74,24 @@ describe("segundo andar odontológico", () => {
     expect(ehContextoHof("medicina", ["harmonizacao-orofacial-hof"])).toBe(false);
   });
 });
+
+describe("terceiro botão do painel: Projeto", () => {
+  it("lista implante, coroa, ponte e lente, sem prometer o que não existe", async () => {
+    const { FERRAMENTAS_PROJETO, SAIDAS_PROJETO, ferramentaProjeto } = await import("./projetoOdonto");
+    expect(FERRAMENTAS_PROJETO.map((f) => f.rotulo)).toEqual(["Implante", "Coroa", "Ponte", "Lente"]);
+    expect(SAIDAS_PROJETO.map((s) => s.rotulo)).toEqual(["Apresentar ao cliente", "Enviar ao protético"]);
+    for (const f of FERRAMENTAS_PROJETO) expect(f.pendente.length).toBeGreaterThan(20);
+    expect(ferramentaProjeto("lente")?.rotulo).toBe("Lente");
+    expect(ferramentaProjeto(null)).toBeNull();
+  });
+
+  it("cada painel tem Conteúdo, Opções e Projeto", async () => {
+    const { VitrineGrade } = await import("./VitrineGrade");
+    const html = renderToStaticMarkup(<VitrineGrade dados={{ stl: {}, glb: null }} escuro={false} />);
+    for (const i of [1, 2, 3]) {
+      expect(html).toContain(`data-testid="vitrine-conteudo-${i}"`);
+      expect(html).toContain(`data-testid="vitrine-opcoes-${i}"`);
+      expect(html).toContain(`data-testid="vitrine-projeto-${i}"`);
+    }
+  });
+});

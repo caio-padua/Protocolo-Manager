@@ -1,5 +1,6 @@
 // Vitrine do Odontograma 3D. Dois andares de botões: no 1º, Painel 1, 2 e 3 (liga e desliga cada retângulo);
-// no 2º, embaixo de cada painel, dois botõezinhos: "Conteúdo" (o que aparece ali) e "Opções" (como aparece).
+// no 2º, embaixo de cada painel, três botõezinhos: "Conteúdo" (o que aparece ali), "Opções" (como aparece)
+// e "Projeto" (implante, coroa, ponte e lente; ver specs/odonto-estudio-projeto.md).
 // Só exibe o que existe de verdade (STL/GLB do cliente). O que ainda não foi portado fica INDISPONÍVEL,
 // nunca como arcada genérica. Trocar conteúdo, opção ou painel não processa nem cobra nada.
 import { useRef, useState, type ReactNode } from "react";
@@ -8,11 +9,12 @@ import { Bounds, OrbitControls } from "@react-three/drei";
 import type { BufferGeometry, Object3D } from "three";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { Arcada, StlLido } from "./arcadaPrevia";
+import { FERRAMENTAS_PROJETO, SAIDAS_PROJETO, ferramentaProjeto, type FerramentaProjeto } from "./projetoOdonto";
 
 export type Conteudo = "real" | "glb" | "atlas" | "dente";
 export type Parte = "ambas" | "superior" | "inferior";
 export type Com = "sem" | "com";
-export interface ConfigPainel { ativo: boolean; conteudo: Conteudo; parte: Parte; implante: Com; lente: Com }
+export interface ConfigPainel { ativo: boolean; conteudo: Conteudo; parte: Parte; implante: Com; lente: Com; projeto: FerramentaProjeto | null }
 
 export const CONTEUDOS: ReadonlyArray<{ id: Conteudo; rotulo: string; pendente?: string }> = [
   { id: "real", rotulo: "Arcada real do cliente (STL)" },
@@ -26,9 +28,9 @@ type StlMap = Partial<Record<Arcada, StlLido & { nome: string }>>;
 export interface DadosVitrine { stl: StlMap; glb: { nome: string; cena: Object3D; temCor: boolean } | null }
 
 const INICIAL: ConfigPainel[] = [
-  { ativo: true, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem" },
-  { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem" },
-  { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem" },
+  { ativo: true, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
+  { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
+  { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
 ];
 const clamp = (n: number) => Math.min(85, Math.max(15, n));
 
@@ -39,6 +41,8 @@ function Malha({ geometria, cor }: { geometria: BufferGeometry; cor: string }) {
 function pendenteDe(c: ConfigPainel): string | null {
   const def = CONTEUDOS.find((o) => o.id === c.conteudo)!;
   if (def.pendente) return def.pendente;
+  const proj = ferramentaProjeto(c.projeto);
+  if (proj) return `${proj.rotulo}: ${proj.pendente}`;
   if (c.implante === "com") return "Arcada com implante: implantes ainda não foram portados.";
   if (c.lente === "com") return "Arcada com lente: lentes ainda não foram portadas.";
   return null;
@@ -108,7 +112,7 @@ function Opcao({ ativo, onClick, children, testid }: { ativo: boolean; onClick: 
 
 export function VitrineGrade({ dados, escuro }: { dados: DadosVitrine; escuro: boolean }) {
   const [cfgs, setCfgs] = useState<ConfigPainel[]>(INICIAL);
-  const [aberta, setAberta] = useState<{ i: number; aba: "conteudo" | "opcoes" } | null>(null);
+  const [aberta, setAberta] = useState<{ i: number; aba: "conteudo" | "opcoes" | "projeto" } | null>(null);
   const [h, setH] = useState(50);
   const [v, setV] = useState(60);
   const refLinha = useRef<HTMLDivElement>(null);
@@ -129,18 +133,31 @@ export function VitrineGrade({ dados, escuro }: { dados: DadosVitrine; escuro: b
           <div key={i} className="relative flex flex-col gap-1" data-testid={`vitrine-coluna-${i + 1}`}>
             <button type="button" data-testid={`vitrine-painel-${i + 1}`} aria-pressed={c.ativo} onClick={() => alterna(i)}
               className={`px-2 py-2 text-xs uppercase tracking-wide ${c.ativo ? "bvl-active btn-3d font-black" : "btn-3d-soft"}`}>Painel {i + 1}</button>
-            <div className="grid grid-cols-2 gap-1">
-              {(["conteudo", "opcoes"] as const).map((aba) => (
+            <div className="grid grid-cols-3 gap-1">
+              {(["conteudo", "opcoes", "projeto"] as const).map((aba) => (
                 <button key={aba} type="button" disabled={!c.ativo} data-testid={`vitrine-${aba}-${i + 1}`} aria-expanded={aberta?.i === i && aberta.aba === aba}
                   onClick={() => setAberta((a) => (a?.i === i && a.aba === aba ? null : { i, aba }))}
-                  className={`px-1 py-1 text-[10px] font-bold uppercase disabled:opacity-40 ${aberta?.i === i && aberta.aba === aba ? "bvl-active btn-3d" : "btn-3d-soft"}`}>{aba === "conteudo" ? "Conteúdo" : "Opções"}</button>
+                  className={`px-1 py-1 text-[10px] font-bold uppercase disabled:opacity-40 ${aberta?.i === i && aberta.aba === aba ? "bvl-active btn-3d" : "btn-3d-soft"}`}>{aba === "conteudo" ? "Conteúdo" : aba === "opcoes" ? "Opções" : "Projeto"}</button>
               ))}
             </div>
             {aberta?.i === i && c.ativo && (
               <div className="panel-3d-sub absolute inset-x-0 top-full z-30 mt-1 flex flex-col gap-1 p-2 shadow-xl" data-testid={`vitrine-lingueta-${i + 1}`}>
                 {aberta.aba === "conteudo" ? CONTEUDOS.map((o) => (
                   <Opcao key={o.id} testid={`vitrine-c${i + 1}-${o.id}`} ativo={c.conteudo === o.id} onClick={() => muda(i, { conteudo: o.id })}>{o.rotulo}{o.pendente ? " — indisponível" : ""}</Opcao>
-                )) : (
+                )) : aberta.aba === "projeto" ? (
+                  <>
+                    <strong className="text-[10px] uppercase">Ferramenta do projeto</strong>
+                    <Opcao testid={`vitrine-p${i + 1}-nenhuma`} ativo={c.projeto === null} onClick={() => muda(i, { projeto: null })}>Nenhuma (só ver)</Opcao>
+                    {FERRAMENTAS_PROJETO.map((f) => (
+                      <Opcao key={f.id} testid={`vitrine-p${i + 1}-${f.id}`} ativo={c.projeto === f.id} onClick={() => muda(i, { projeto: f.id })}>{f.rotulo} — indisponível</Opcao>
+                    ))}
+                    <strong className="text-[10px] uppercase">Saídas</strong>
+                    {SAIDAS_PROJETO.map((o) => (
+                      <button key={o.id} type="button" disabled title={o.pendente} data-testid={`vitrine-saida-${i + 1}-${o.id}`}
+                        className="btn-3d-soft px-2 py-1 text-left text-[11px] opacity-60">{o.rotulo} — indisponível</button>
+                    ))}
+                  </>
+                ) : (
                   <>
                     <strong className="text-[10px] uppercase">Parte da arcada</strong>
                     <div className="flex flex-wrap gap-1">{PARTES.map((o) => <Opcao key={o.id} testid={`vitrine-o${i + 1}-${o.id}`} ativo={c.parte === o.id} onClick={() => muda(i, { parte: o.id })}>{o.rotulo}</Opcao>)}</div>
