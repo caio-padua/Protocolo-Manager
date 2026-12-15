@@ -36,3 +36,10 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 - Periodo da arcada se escolhe em CASCATA dentro do botao CONTEUDO de cada painel (Arcada real > periodo > arcada), NUNCA em um quarto botao. Pensamento top-down: a tela define a arquitetura.
 - Upload: desmembrar uma vez, gravar tudo; entrar no prontuario ja abre a arcada atual; novo upload = novo periodo, o anterior nunca some.
 - Estado: so o ZIP original do cliente 1924 esta gravado; desmembrados e data_exame ainda vazios.
+
+## Decisões de desenho 15/12/2026 (blueprint, nada programado)
+- 2º andar = 5 botões de MESMA largura: ARQUIVO, EXIBIR (substituiu VER), ESPECIFICAÇÃO, PROJETO, ENVIAR; cabeçalho congelado por painel (linha 1 botão do painel com ícones; linha 2 os 5 botões); imagem limpa.
+- Um único botão ampliar/restaurar (sem "+" e "-"); ícone 360 no lugar do texto APRESENTAÇÃO; balão de leitura ao passar o mouse no estilo SeletorTransmutacao; painéis redimensionáveis.
+- NÃO mexer na movimentação da arcada. **Why:** o CEO a considera perfeita. Hoje existem duas: OrbitControls nos Painéis reais e viewer-navigation.ts só no protótipo; qual ele chama de perfeita está em aberto — congelar as duas.
+- Botão "Recentrar" existe sobre a imagem (VitrineGrade); conflita com imagem limpa; decisão pendente.
+- Dossiê v2 em generated-artifacts/pacote-pax-odonto-v2-magnanimo(.zip); v1 preservada. Hash correto do Manager no dossiê: o git local, nunca o a4a50a7f da v1.

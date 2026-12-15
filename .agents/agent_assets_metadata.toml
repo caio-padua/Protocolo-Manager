@@ -2384,3 +2384,115 @@ mtime_ms = 1797354748952
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/fc8c48b6-9c33-4deb-9503-667b37ff6ba2/f4c021e6-7b0a-45a6-9740-8e860957c16c"
 storage_version_token = "1797354754647980"
 content_type = "image/png"
+
+[[outputs]]
+id = "E2gpV0iswJDKVCYdWphMp"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo.zip"
+type = "unspecified"
+title = "Pacote PAX Odonto v2 magnânimo (ZIP)"
+description = "Dossiê com 7 imagens novas, 40 Kaizens, databind, código anexo e prompts para Gemini e ChatGPT."
+logical_id = "41b0b929-c109-486a-9918-f1f2c34fb7f4"
+content_hash = "sha256:0de4fb148666f580028194016aa4ba50dcd0315be9daeb00a579949930f97456"
+size = 1302329
+mtime_ms = 1797355614464
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/41b0b929-c109-486a-9918-f1f2c34fb7f4/b9ef5eb0-3700-4fcd-9137-56aaf137a5ce"
+storage_version_token = "1797355621169538"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "cGE57iMAfN3DspJJPteH4"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-A-cabecalho-congelado-3-paineis.png"
+type = "image"
+title = "A. Cabeçalho congelado nos 3 painéis"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "dccc7f9d-eaf1-4e3b-9684-8a20b2969278"
+content_hash = "sha256:f9da72e96f1ec8134f17382b1a723f8f5c2e48f9ae0828655e4c86674a1414ea"
+size = 123746
+mtime_ms = 1797355454702
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/dccc7f9d-eaf1-4e3b-9684-8a20b2969278/685a5dfe-b4c3-4993-b8d2-4c15b0ee2fea"
+storage_version_token = "1797355621573066"
+content_type = "image/png"
+
+[[outputs]]
+id = "nir_wyMixJ3XKPprzKFH-"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-B-balao-dos-5-botoes.png"
+type = "image"
+title = "B. Balão dos 5 botões"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "4cbcd58d-9c65-4dc2-ad6d-71e9dbcbfd9a"
+content_hash = "sha256:267da16353f9a0396cd5bfe50ce4d42d7a0c61efa6eb3ce368e788499bf64a29"
+size = 130091
+mtime_ms = 1797355454718
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4cbcd58d-9c65-4dc2-ad6d-71e9dbcbfd9a/1e6e18ac-9641-4697-9de7-29079a20ce64"
+storage_version_token = "1797355621986616"
+content_type = "image/png"
+
+[[outputs]]
+id = "5ZLtt2eiT80Z2lP2OhaHW"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-C-paineis-redimensionados.png"
+type = "image"
+title = "C. Painéis redimensionados"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "810b6408-19c9-46e2-bfeb-ea714e09d4ae"
+content_hash = "sha256:8a178d0c46a2150485881aeadb178d40bc04bd7062fb4a4d62d38c7f0c75c771"
+size = 175653
+mtime_ms = 1797355454733
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/810b6408-19c9-46e2-bfeb-ea714e09d4ae/45f1bcc9-2459-481d-b16a-d70bd59a8651"
+storage_version_token = "1797355622526754"
+content_type = "image/png"
+
+[[outputs]]
+id = "h17qTaaDsRMP_iAiKt8Pq"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-D-fluxo-do-dente.png"
+type = "image"
+title = "D. Fluxo do dente"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "095a0d69-51fa-4a7a-8eca-8678168b084c"
+content_hash = "sha256:5c7b3f20ab27f9a950212abcf35c224721f8829d97d0dccf932159a98a253f0a"
+size = 100674
+mtime_ms = 1797355454749
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/095a0d69-51fa-4a7a-8eca-8678168b084c/f9eda6b0-5829-4511-a4ef-0e289ef66153"
+storage_version_token = "1797355622914416"
+content_type = "image/png"
+
+[[outputs]]
+id = "E-4-oPE8W62DYpNpx--1x"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-E-mapa-de-codigo.png"
+type = "image"
+title = "E. Mapa de código"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "349c1f1a-27a3-41c9-bfa3-4c281e6749c5"
+content_hash = "sha256:3c018505b2e2a9ec456dc6c2c59be3a8ea18f27f967e0a473c28747e098c371d"
+size = 121287
+mtime_ms = 1797355454765
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/349c1f1a-27a3-41c9-bfa3-4c281e6749c5/a170ab2a-7a6f-489e-a805-138ba9949462"
+storage_version_token = "1797355623361152"
+content_type = "image/png"
+
+[[outputs]]
+id = "EBORiTAPE6bynLdg58Nlm"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-F-camadas-STL-e-lente.png"
+type = "image"
+title = "F. Camadas STL e lente"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "cbbfa335-e964-43d9-a683-c321be2251af"
+content_hash = "sha256:52d01c6f11ecdb5eb5e3cdb6dd447c082b66ad1a8aadc55ea4ee4806e5813de0"
+size = 80844
+mtime_ms = 1797355454779
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/cbbfa335-e964-43d9-a683-c321be2251af/5f6a34a5-a655-498f-a277-faee9736733c"
+storage_version_token = "1797355623769927"
+content_type = "image/png"
+
+[[outputs]]
+id = "xECgZw82AfQZI9QdyPHFO"
+uri = "file://generated-artifacts/pacote-pax-odonto-v2-magnanimo/imagens/imagem-G-laboratorio-do-protetico.png"
+type = "image"
+title = "G. Laboratório do protético"
+description = "Desenho de proposta (HTML), não é a tela real."
+logical_id = "f85c9231-017f-43e5-8e4b-0d0d0888ab2a"
+content_hash = "sha256:6671c8c26052b42bdc8854b0b499c9d09b6fd3f7ddb3f6a7ebe1105433d7bdeb"
+size = 89241
+mtime_ms = 1797355454791
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f85c9231-017f-43e5-8e4b-0d0d0888ab2a/30bc70a4-a424-49b9-8cc7-c5f9cbaa8489"
+storage_version_token = "1797355624195777"
+content_type = "image/png"
