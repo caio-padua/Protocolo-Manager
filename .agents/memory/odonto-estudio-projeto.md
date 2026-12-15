@@ -27,7 +27,7 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 ## Etapa 0 do PAXODONTO (ordem do ChatGPT, 15/12/2026) — protótipo isolado
 - Remoto DRESTEVES estava 1 documento à frente do espelho local (respostas do Lovable); código idêntico. Números do Lovable nunca foram verificados aqui.
 - Protótipo 3 painéis x 3 linguetas vive em `odonto/prototipo/`, montado em `OdontoModal` só em DEV, recolhido, dentro da sub "paineis". NÃO criar sub nova: teste exige exatamente 12.
-- Transferir entre painéis = mover REFERÊNCIA FDI (Alt = copiar); interpretação minha da ordem, ainda sem aceite explícito do CEO. Fixture sintética nunca entra nas vitrines reais (regra "nenhuma arcada genérica").
+- Transferir entre painéis = mover REFERÊNCIA FDI (Alt = copiar); decisão A confirmada pelo CEO em 15/12/2026 (soltar move a referência; Alt copia). Fixture sintética nunca entra nas vitrines reais (regra "nenhuma arcada genérica").
 **Why:** a ordem exige fatia reversível e isolada, sem banco real nem dado de paciente.
 **How to apply:** Etapa 1 (arcada principal) só após aceite escrito do CEO; a prova de ida e volta por DISTÂNCIA (provasMalha.ts) substitui a contagem de triângulos de arcadaPrevia.provarIdaEVolta quando houver STL real.
 - Armadilha: capturar o ponteiro (setPointerCapture) já no pointerdown impede o onClick do R3F; capturar só depois de arrasto > 3 px. E2E com visor abaixo da dobra: scrollIntoViewIfNeeded antes de usar coordenadas do mouse.
