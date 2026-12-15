@@ -33,7 +33,8 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
     setErro(null); setGravacao("Gravando 0 de ...");
     try {
       const r = await gravarImportacao(clienteId, importado.zipOriginal, importado.itens, (f, t) => setGravacao(`Gravando ${f} de ${t}`));
-      setGravacao(`Gravado: ${r.gravados} novo(s), ${r.jaExistiam} já existia(m).`);
+      setGravacao(`Gravado: ${r.gravados} novo(s), ${r.jaExistiam} já existia(m).${r.falhas.length ? ` NÃO gravados (${r.falhas.length}).` : ""}`);
+      if (r.falhas.length) setErro(`Estes arquivos não foram gravados: ${r.falhas.join(" | ")}`);
       recarregar();
     } catch (e) { setGravacao(null); setErro(`Gravação interrompida: ${(e as Error).message}. O que já foi gravado continua salvo.`); }
   }
@@ -57,8 +58,12 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
     if (!lista || lista.length === 0) return;
     setErro(null);
     try {
-      const r = await importarArquivos([...lista], clienteNome || "CLIENTE");
-      setImportado(r);
+      aplicarImportacao(await importarArquivos([...lista], clienteNome || "CLIENTE"));
+    } catch (e) { setErro((e as Error).message); }
+  }
+  function aplicarImportacao(r: ResultadoImportacao) {
+    setImportado(r);
+    {
       for (const arc of ["superior", "inferior"] as Arcada[]) {
         const papel = arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR";
         const it = r.itens.find((i) => i.papel === papel && i.extensao === "stl");
@@ -68,8 +73,32 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
           setStl((atual) => { atual[arc]?.geometria.dispose(); return { ...atual, [arc]: { ...lido, nome: it.nomeNovo } }; });
         } catch (e) { setErro(`${it.nomeOriginal}: ${(e as Error).message}`); }
       }
-    } catch (e) { setErro((e as Error).message); }
+    }
   }
+
+  // Carga automática: o que já foi gravado no prontuário volta sozinho para a ferramenta.
+  const cargaFeita = useRef<number | null>(null);
+  useEffect(() => {
+    if (!clienteId || !salvos || salvos.length === 0 || cargaFeita.current === clienteId) return;
+    cargaFeita.current = clienteId;
+    void (async () => {
+      try {
+        const casa = (x: ExameSalvo, arc: Arcada) => /\.stl$/i.test(x.file_name ?? "") && (x.papel === (arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR") || new RegExp(arc === "superior" ? "SUPERIOR|UPPER" : "INFERIOR|LOWER", "i").test(x.file_name ?? ""));
+        let achou = false;
+        for (const arc of ["superior", "inferior"] as Arcada[]) {
+          const x = salvos.find((s) => casa(s, arc));
+          if (x) { achou = true; await abrirGravado(x); }
+        }
+        if (achou) return;
+        const zip = salvos.find((s) => s.papel === "ZIP ORIGINAL" || /\.zip$/i.test(s.file_name ?? ""));
+        if (!zip) return;
+        const nome = zip.file_name ?? zip.title;
+        const bytes = await baixarSalvo(zip.id);
+        aplicarImportacao(await importarArquivos([new File([bytes], nome, { type: "application/zip" })], clienteNome || "CLIENTE"));
+        setGravacao("Os STL deste ZIP não estavam gravados separados. Abri o ZIP gravado; aperte \"Gravar no prontuário deste cliente\" para gravar cada arquivo com o nome padrão.");
+      } catch (e) { setErro(`Não consegui reabrir o que já estava gravado: ${(e as Error).message}`); }
+    })();
+  }, [salvos, clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [stl, setStl] = useState<Partial<Record<Arcada, StlLido & { nome: string }>>>({});
   const [glb, setGlb] = useState<{ nome: string; cena: Object3D; temCor: boolean; triangulos: number } | null>(null);

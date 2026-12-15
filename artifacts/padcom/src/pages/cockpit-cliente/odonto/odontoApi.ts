@@ -45,17 +45,21 @@ export async function baixarSalvo(id: string): Promise<ArrayBuffer> {
 export async function gravarImportacao(
   clientId: number, zip: { nome: string; bytes: ArrayBuffer } | null, itens: ItemImportado[],
   progresso: (feito: number, total: number) => void,
-): Promise<{ gravados: number; jaExistiam: number }> {
+): Promise<{ gravados: number; jaExistiam: number; falhas: string[] }> {
   const grupo = crypto.randomUUID();
   const total = itens.length + (zip ? 1 : 0);
   let feito = 0, gravados = 0, jaExistiam = 0;
+  const falhas: string[] = [];
   const conta = (d: boolean) => { if (d) jaExistiam++; else gravados++; progresso(++feito, total); };
   if (zip) conta((await gravarArquivo(clientId, { nome: zip.nome, bytes: zip.bytes, categoria: "scan", grupo, nomeOrigem: zip.nome, papel: "ZIP ORIGINAL" })).duplicado);
   for (const it of itens) {
-    conta((await gravarArquivo(clientId, {
-      nome: it.nomeNovo, bytes: it.bytes, categoria: it.extensao === "pdf" ? "request" : "scan",
-      grupo, nomeOrigem: `${it.nomeOriginal} (dentro de ${it.origem})`, dataExame: it.dataExame, papel: it.papel,
-    })).duplicado);
+    // Uma falha não aborta os demais: cada arquivo é tentado e a falha é declarada, nunca engolida.
+    try {
+      conta((await gravarArquivo(clientId, {
+        nome: it.nomeNovo, bytes: it.bytes, categoria: it.extensao === "pdf" ? "request" : "scan",
+        grupo, nomeOrigem: `${it.nomeOriginal} (dentro de ${it.origem})`, dataExame: it.dataExame, papel: it.papel,
+      })).duplicado);
+    } catch (e) { falhas.push(`${it.nomeNovo}: ${(e as Error).message}`); progresso(++feito, total); }
   }
-  return { gravados, jaExistiam };
+  return { gravados, jaExistiam, falhas };
 }

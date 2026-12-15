@@ -74,7 +74,7 @@ function simularDescida(altitudeIgnicaoM: number, registrar: boolean): {
   let t = tempoIgnicaoS;
   let h = altitudeIgnicaoM;
   let v = vIgnicao;
-  let m = massaInicialKg;
+  let m: number = massaInicialKg;
 
   for (let step = 0; step < 60000; step += 1) {
     const motorLigado = m > massaSecaKg;

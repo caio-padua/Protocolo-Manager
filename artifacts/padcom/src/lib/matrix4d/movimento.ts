@@ -37,13 +37,13 @@ export const ANTAGONISTA = {
 export function calcularAlturaContato(xc: number, yl: number): number {
   const meiaLargura = ANTAGONISTA.largura / 2;
   const colunas = 28;
-  let zMin = ANTAGONISTA.zMicTeto;
+  let zMin: number = ANTAGONISTA.zMicTeto;
 
   for (let i = 0; i <= colunas; i += 1) {
     const x = xc - meiaLargura + (ANTAGONISTA.largura * i) / colunas;
     // Busca a menor altura z >= 0 onde o dente 11 natural existe e sua face lingual é <= yl + espessura
     // (ou seja, o antagonista [yl, yl + espessura] encostaria na face lingual do 11).
-    let zParada = ANTAGONISTA.zMicTeto;
+    let zParada: number = ANTAGONISTA.zMicTeto;
     for (let z = 0; z <= ANTAGONISTA.zMicTeto; z += 0.01) {
       const nat = dente11Natural(x, z);
       if (nat && nat.yMax >= yl) {
