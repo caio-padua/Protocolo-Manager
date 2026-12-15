@@ -8,3 +8,5 @@ Tela /kit-marca (menu "Kit de Marca para LLM") gera ZIPs no navegador: código v
 **Why:** o símbolo usa mix-blend screen e some em miolo claro; no pastel o metal entra em mistura normal. Dr. Caio pediu tela clara com vidro e mais espaço (14/12/2026).
 **How to apply:** nunca usar screen sobre miolo claro; o medalhão em canvas (kit-marca/desenho.ts) replica o CSS de PaxterSymbolGlass.css — mexeu num, mexa no outro.
 - Pacote do flutuante fatia styles.css e Home.tsx da vitrine por marcadores de texto; se a vitrine mudar esses comentários, o ZIP 05 falha explicitamente.
+- Local: o Kit vive DENTRO da tela Fonte Pax (/font-packs, abaixo de "Marcas por categoria"); /kit-marca só redireciona. Sem item próprio no menu.
+**Why:** Dr. Caio mandou colocar a página no Font Packs (14/12/2026). Medalhões: cada situação (tom x apertado/folga ampla, e cada brilho do símbolo puro) é um download separado.

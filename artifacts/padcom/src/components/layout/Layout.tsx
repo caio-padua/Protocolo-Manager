@@ -303,7 +303,6 @@ const navigation: NavEntry[] = [
       { name: "Agendas Google", href: "/cadastros/agendas-google", icon: CalendarDays },
       { name: "Listas (Categorias/Tipos)", href: "/cadastros/listas", icon: Library },
       { name: "Fonte Pax (Gerador de Letras)", href: "/font-packs", icon: Library },
-      { name: "Kit de Marca para LLM", href: "/kit-marca", icon: Library },
       { name: "Textos & Vídeos", href: "/cadastros/textos", icon: MessageSquareText },
       { name: "Auditoria", href: "/cadastros/auditoria", icon: ClipboardListIcon },
       { name: "Central de Erros", href: "/cadastros/central-erros", icon: ShieldCheck },

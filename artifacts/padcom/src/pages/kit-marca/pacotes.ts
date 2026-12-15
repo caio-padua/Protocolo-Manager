@@ -312,3 +312,48 @@ export async function gerarPacote(id: IdPacote, prog: Progresso): Promise<Blob> 
 export const TEXTO_PROMPT_BRILHO = PROMPT_BRILHO;
 export const TEXTO_PROMPT_FLUTUANTE = PROMPT_FLUTUANTE;
 export const TEXTO_PROMPT_MESTRE = PROMPT_MESTRE;
+
+/* ------------------------------------------------------------------ situações do painel 04 (cada uma = um download) */
+export interface SituacaoMedalhao {
+  id: string;
+  rotulo: string;
+  detalhe: string;
+  tipo: "medalhao" | "puro";
+  tom?: TomMedalhao;
+  respiro?: number;
+  brilho?: number;
+}
+
+export const SITUACOES_MEDALHAO: SituacaoMedalhao[] = [
+  { id: "escuro-apertado", rotulo: "Escuro · apertado", detalhe: "Miolo azul-marinho, símbolo colado na moldura (padrão da marca)", tipo: "medalhao", tom: "escuro", respiro: 0 },
+  { id: "escuro-folga-ampla", rotulo: "Escuro · folga ampla", detalhe: "Miolo azul-marinho, mais espaço entre símbolo e moldura", tipo: "medalhao", tom: "escuro", respiro: RESPIRO_AMPLO },
+  { id: "claro-pastel-apertado", rotulo: "Claro pastel · apertado", detalhe: "Miolo creme com vidro, símbolo colado na moldura", tipo: "medalhao", tom: "claro-pastel", respiro: 0 },
+  { id: "claro-pastel-folga-ampla", rotulo: "Claro pastel · folga ampla", detalhe: "Miolo creme com vidro, mais espaço", tipo: "medalhao", tom: "claro-pastel", respiro: RESPIRO_AMPLO },
+  { id: "espresso-apertado", rotulo: "Espresso · apertado", detalhe: "Miolo marrom-café, símbolo colado na moldura", tipo: "medalhao", tom: "espresso", respiro: 0 },
+  { id: "espresso-folga-ampla", rotulo: "Espresso · folga ampla", detalhe: "Miolo marrom-café, mais espaço", tipo: "medalhao", tom: "espresso", respiro: RESPIRO_AMPLO },
+  { id: "puro-fosco", rotulo: "Símbolo puro · fosco", detalhe: "Só o símbolo, brilho 0,8", tipo: "puro", brilho: 0.8 },
+  { id: "puro-normal", rotulo: "Símbolo puro · normal", detalhe: "Só o símbolo, brilho 1,0", tipo: "puro", brilho: 1 },
+  { id: "puro-brilhante", rotulo: "Símbolo puro · brilhante", detalhe: "Só o símbolo, brilho 1,2", tipo: "puro", brilho: 1.2 },
+  { id: "puro-extra", rotulo: "Símbolo puro · extra", detalhe: "Só o símbolo, brilho 1,4", tipo: "puro", brilho: 1.4 },
+];
+
+export async function canvasSituacao(s: SituacaoMedalhao, lado: number, fundo: Parameters<typeof desenharMedalhao>[0]["fundo"]): Promise<HTMLCanvasElement> {
+  if (s.tipo === "medalhao") return desenharMedalhao({ tamanho: lado, tom: s.tom!, respiro: s.respiro ?? 0, fundo });
+  return simboloQuadrado(await simboloComAcabamento(null, s.brilho ?? 1), lado, fundo);
+}
+
+export async function pngSituacao(s: SituacaoMedalhao, lado: number, fundo: Parameters<typeof desenharMedalhao>[0]["fundo"]): Promise<Blob> {
+  return canvasParaPng(await canvasSituacao(s, lado, fundo));
+}
+
+export async function zipSituacao(s: SituacaoMedalhao, prog: Progresso): Promise<Blob> {
+  const zip = new JSZip();
+  zip.file("LEIA-ME.md", `# ${s.rotulo}\n\n${s.detalhe}.\n\nArquivos: PNG em 3 fundos (transparente, branco, preto) e ${TAMANHOS_MEDALHAO.join(", ")} pixels.\nO símbolo é arte oficial: nunca redesenhar, só usar estes arquivos.\nPara o código do medalhão, baixe o pacote do painel 01 (brilho com raio).\n`);
+  for (const fundo of FUNDOS_KIT) {
+    for (const lado of TAMANHOS_MEDALHAO) {
+      prog(`${s.rotulo} · ${fundo} · ${lado}px`);
+      zip.file(`${fundo}/${s.id}-${fundo}-${lado}px.png`, await pngSituacao(s, lado, fundo));
+    }
+  }
+  return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+}

@@ -1,6 +1,7 @@
 // Font Packs: o CEO digita o texto, escolhe a fonte (PAX geometrica ou cursiva), o acabamento e o fundo,
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
 import { PainelMarcasCategoria } from "./PainelMarcasCategoria";
+import { KitMarcaPaineis } from "../kit-marca";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ACABAMENTOS_ACO,
@@ -150,7 +151,7 @@ export default function FontPacks() {
     : { background: "#e9e7e0" };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-6 max-w-6xl mx-auto space-y-5">
       <div>
         <h1 className="text-2xl font-extrabold tracking-wide">FONTE PAX (GERADOR DE LETRAS)</h1>
         <p className="text-sm text-muted-foreground">Monte novas marcas PAX com as letras geométricas e cursivas extraídas das referências.</p>
@@ -228,6 +229,8 @@ export default function FontPacks() {
       <button type="button" onClick={baixar} disabled={!pronta || !textoAtual.trim()} data-testid="fp-baixar"
         className="btn-3d min-h-11 px-5 py-3 rounded-[6px] font-bold disabled:cursor-wait">BAIXAR IMAGEM</button>
       <PainelMarcasCategoria />
+      <hr className="border-border" />
+      <KitMarcaPaineis />
       {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
       {possuiSimbolosSemFonte && (
         <p className="text-sm font-bold" role="status">Alguns caracteres não existem neste alfabeto e foram ignorados.</p>

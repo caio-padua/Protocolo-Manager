@@ -196,4 +196,4 @@
 - [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado.
 - [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.
 - [Monetização: telas de ensaio sem ressalva](monetizacao-ensaio-laboratorio.md) — CEO quer ver tudo como real, sem avisos; nunca gravar pagamento falso no banco.
-- [Kit de Marca para LLM](kit-marca-llm.md) — /kit-marca gera ZIPs com código real (?raw); tone light=pastel, espresso à parte; prop respiro.
+- [Kit de Marca para LLM](kit-marca-llm.md) — vive dentro de /font-packs; cada medalhão = download próprio; tone light=pastel, espresso à parte.
