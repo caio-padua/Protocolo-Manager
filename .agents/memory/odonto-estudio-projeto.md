@@ -31,3 +31,8 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 **Why:** a ordem exige fatia reversível e isolada, sem banco real nem dado de paciente.
 **How to apply:** Etapa 1 (arcada principal) só após aceite escrito do CEO; a prova de ida e volta por DISTÂNCIA (provasMalha.ts) substitui a contagem de triângulos de arcadaPrevia.provarIdaEVolta quando houver STL real.
 - Armadilha: capturar o ponteiro (setPointerCapture) já no pointerdown impede o onClick do R3F; capturar só depois de arrasto > 3 px. E2E com visor abaixo da dobra: scrollIntoViewIfNeeded antes de usar coordenadas do mouse.
+
+## Seletor de periodo (15/12/2026, decisao do CEO)
+- Periodo da arcada se escolhe em CASCATA dentro do botao CONTEUDO de cada painel (Arcada real > periodo > arcada), NUNCA em um quarto botao. Pensamento top-down: a tela define a arquitetura.
+- Upload: desmembrar uma vez, gravar tudo; entrar no prontuario ja abre a arcada atual; novo upload = novo periodo, o anterior nunca some.
+- Estado: so o ZIP original do cliente 1924 esta gravado; desmembrados e data_exame ainda vazios.
