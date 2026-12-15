@@ -1,7 +1,7 @@
 // Conferência de identidade dos arquivos de exame, no SERVIDOR (autoridade final).
 // Evidência = nomes dos arquivos + texto extraído dos PDFs. Espelha o módulo da tela do cockpit
 // (artifacts/padcom/.../odonto/conferenciaIdentidade.ts); a tela só mostra, quem decide é este.
-export type Rigor = "nome" | "completo";
+export type Rigor = "nome" | "nome_cpf" | "completo";
 export interface Fonte { nome: string; texto?: string }
 export interface EntradaConferencia { fontes: Fonte[]; clienteNome: string; clienteCpf?: string | null; clienteNascimento?: string | null; rigor: Rigor }
 export interface ResultadoConferencia {
@@ -95,8 +95,9 @@ export function conferirIdentidade(e: EntradaConferencia): ResultadoConferencia 
     motivos.push(parcial ? "Só o ano de nascimento foi encontrado, não a data completa." : "Data de nascimento não encontrada nos arquivos.");
   }
 
-  const ok = e.rigor === "completo" ? nomeOk && cpfIgual && nascIgual : nomeOk && !cpfDiverge;
+  const ok = e.rigor === "completo" ? nomeOk && cpfIgual && nascIgual : e.rigor === "nome_cpf" ? nomeOk && cpfIgual : nomeOk && !cpfDiverge;
   if (e.rigor === "completo" && !ok) motivos.unshift("Rigor COMPLETO exige nome, CPF e data de nascimento iguais ao cadastro.");
+  if (e.rigor === "nome_cpf" && !ok) motivos.unshift("Rigor NOME E CPF exige nome e CPF iguais ao cadastro.");
   return {
     status: ok ? "confirmado" : "nao_confirmado", rigor: e.rigor,
     nomeNoArquivo: melhor && melhor.n > 0 ? melhor.rotulo : null,

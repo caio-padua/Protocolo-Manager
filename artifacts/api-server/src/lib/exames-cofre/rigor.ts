@@ -2,19 +2,11 @@ import { createHash, createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import type { Rigor } from "./conferencia-identidade";
+export { VERSAO_TERMO } from "./termo";
 
 export type Perfil = "medico" | "odontologico";
 export const PERFIS: Perfil[] = ["medico", "odontologico"];
 export const RIGOR_PADRAO: Rigor = "nome";
-export const VERSAO_TERMO = "2026-12-15.1";
-
-export const TERMO_RIGOR_NOME = `DECLARAÇÃO DE ENVIO COM CONFERÊNCIA MÍNIMA (versão ${VERSAO_TERMO})
-1. Estou enviando arquivos para o MEU cofre pessoal de exames no PaxCare.
-2. O nível de conferência de identidade aplicado a este envio é o MÍNIMO: o sistema confere apenas o NOME. Não exige CPF nem data de nascimento nos arquivos.
-3. Esse nível foi definido pela regra da plataforma ou da clínica, e eu sou informado dele antes do envio.
-4. Declaro que os arquivos enviados são meus, ou de pessoa que represento legalmente, e assumo a responsabilidade pela titularidade e pela correção do que envio.
-5. Fica registrado o dia, a hora, o endereço de rede e o texto desta declaração.`;
-
 export interface RegraRigor { rigor: Rigor; origem: "ceo" | "empresa" | "padrao_ceo" | "padrao" }
 
 type Linha = { escopo: string; empresa_id: number | null; rigor: Rigor; forcado: boolean };
@@ -59,7 +51,7 @@ export function lerSelo(t: string): Selo | null {
     const p = partes.slice(0, 7).join("|");
     if (assinar(p) !== partes[7]) return null;
     const [clientId, perfil, grupo, status, rigor, consentimentoId, exp] = partes;
-    if (Date.now() > Number(exp) || !PERFIS.includes(perfil as Perfil) || !["confirmado", "nao_confirmado"].includes(status) || !["nome", "completo"].includes(rigor)) return null;
+    if (Date.now() > Number(exp) || !PERFIS.includes(perfil as Perfil) || !["confirmado", "nao_confirmado"].includes(status) || !["nome", "nome_cpf", "completo"].includes(rigor)) return null;
     return { clientId: Number(clientId), perfil: perfil as Perfil, grupo, status: status as Selo["status"], rigor: rigor as Rigor, consentimentoId: Number(consentimentoId), exp: Number(exp) };
   } catch { return null; }
 }

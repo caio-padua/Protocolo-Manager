@@ -9,7 +9,7 @@ const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type OdontoRow = { id: number; subtipo: string | null; categoria: string; papel: string | null; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; bytes: number };
 type MedicoRow = { fonte: "cofre" | "doc"; id: number; tipo: string; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; tem_arquivo: boolean };
-type Regra = { rigor: "nome" | "completo"; origem: string };
+type Regra = { rigor: "nome" | "nome_cpf" | "completo"; origem: string };
 type Lista = { odontologico: OdontoRow[]; medico: MedicoRow[]; regras: { medico: Regra; odontologico: Regra } };
 type PerfilSit = { efetiva: Regra; clinica: string | null; global: { rigor: string; forcado: boolean } | null };
 type Situacao = { isCeo: boolean; podeEditarClinica: boolean; empresaId: number; perfis: { medico: PerfilSit; odontologico: PerfilSit } };
@@ -20,7 +20,7 @@ const TIPOS_MEDICOS: Record<string, string> = {
 };
 const ROTULO_ODONTO = Object.fromEntries(SUBTIPOS_ODONTO.map((s) => [s.id, s.rotulo]));
 const ORIGEM_REGRA: Record<string, string> = { ceo: "CEO (forçado)", empresa: "CLÍNICA", padrao_ceo: "PADRÃO DO CEO", padrao: "PADRÃO DO SISTEMA" };
-const RIGOR_ROTULO = { nome: "MÍNIMO — SÓ O NOME", completo: "COMPLETO — NOME + CPF + NASCIMENTO" } as const;
+const RIGOR_ROTULO = { nome: "NÍVEL 1 — SÓ O NOME", nome_cpf: "NÍVEL 2 — NOME + CPF", completo: "NÍVEL 3 — NOME + CPF + NASCIMENTO" } as const;
 const brData = (iso: string) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
 
 async function baixar(url: string, nome: string) {
@@ -55,6 +55,7 @@ function SeletorRigor({ perfil, rotulo, sit, recarregar }: { perfil: "medico" | 
           className="concave-3d h-10 px-3 text-sm rounded-lg disabled:opacity-50">
           <option value="" disabled>— não definido —</option>
           <option value="nome">{RIGOR_ROTULO.nome}</option>
+          <option value="nome_cpf">{RIGOR_ROTULO.nome_cpf}</option>
           <option value="completo">{RIGOR_ROTULO.completo}</option>
         </select>
       </div>
@@ -66,10 +67,12 @@ function SeletorRigor({ perfil, rotulo, sit, recarregar }: { perfil: "medico" | 
               onChange={(e) => { const [rigor, f] = e.target.value.split("|"); void enviar("/api/exames-rigor/config", "PUT", { escopo: "global", perfil, rigor, forcado: f === "true" }); }}
               className="concave-3d h-10 px-3 text-sm rounded-lg">
               <option value="" disabled>— sem regra do CEO —</option>
-              <option value="nome|false">MÍNIMO — padrão (clínica pode mudar)</option>
-              <option value="completo|false">COMPLETO — padrão (clínica pode mudar)</option>
-              <option value="nome|true">MÍNIMO — FORÇADO (vence a clínica)</option>
-              <option value="completo|true">COMPLETO — FORÇADO (vence a clínica)</option>
+              <option value="nome|false">NÍVEL 1 — padrão (clínica pode mudar)</option>
+              <option value="nome_cpf|false">NÍVEL 2 — padrão (clínica pode mudar)</option>
+              <option value="completo|false">NÍVEL 3 — padrão (clínica pode mudar)</option>
+              <option value="nome|true">NÍVEL 1 — FORÇADO (vence a clínica)</option>
+              <option value="nome_cpf|true">NÍVEL 2 — FORÇADO (vence a clínica)</option>
+              <option value="completo|true">NÍVEL 3 — FORÇADO (vence a clínica)</option>
             </select>
           </div>
         </div>
@@ -87,6 +90,7 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [aviso, setAviso] = useState("");
+  const [termos, setTermos] = useState<Array<{ id: number; rigor_aplicado: string; versao_termo: string; aceito_em: string; nome_digitado: string | null; codigo_autenticidade: string | null }>>([]);
 
   const carregar = useCallback(async () => {
     setErro("");
@@ -99,6 +103,10 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
       if (!a.ok) throw new Error(da.error || "Não consegui listar os exames.");
       if (!b.ok) throw new Error(db.error || "Não consegui ler o rigor.");
       setLista(da); setSit(db);
+      const t = await fetch(`${API_BASE}/api/clients/${clientId}/cofre-exames/termos`, { headers: collabAuthHeaders() });
+      const dt = await t.json();
+      if (!t.ok) throw new Error(dt.error || "Não consegui listar os termos assinados.");
+      setTermos(dt.termos);
     } catch (e) { setErro((e as Error).message); }
   }, [clientId]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -138,6 +146,20 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
         <UploadOdontologico clienteId={clientId} clienteNome={clienteNome} onEnviado={() => { setAviso("Arquivos gravados no cofre do cliente."); void carregar(); }} />
         {aviso && <p className="text-xs text-green-700">{aviso}</p>}
         <p className="text-[11px] text-muted-foreground">Exame médico (sangue, ultrassom…) segue pelo envio do cliente no PaxCare ou pelo fluxo de exames do cockpit.</p>
+      </div>
+
+      <div className="panel-3d rounded-xl p-4 space-y-3">
+        <p className="text-primary text-xs font-black uppercase tracking-widest">TERMOS ASSINADOS PELO CLIENTE ({termos.length})</p>
+        {termos.length === 0 && <p className="text-sm text-muted-foreground">— nenhum termo assinado ainda —</p>}
+        {termos.map((t) => (
+          <div key={t.id} className="bevel-3d rounded-lg p-3 grid gap-1 sm:grid-cols-[1fr_auto] items-center">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-primary">{RIGOR_ROTULO[t.rigor_aplicado as keyof typeof RIGOR_ROTULO] ?? t.rigor_aplicado}</p>
+              <p className="text-[11px] text-muted-foreground">ASSINADO EM: {brData(t.aceito_em)} · POR: {t.nome_digitado ?? "—"} · VERSÃO: {t.versao_termo} · CÓDIGO: {t.codigo_autenticidade ?? "—"}</p>
+            </div>
+            <button onClick={() => void baixar(`${API_BASE}/api/clients/${clientId}/cofre-exames/termos/${t.id}/pdf`, `TERMO COFRE ${t.id}.pdf`).catch((e: Error) => setErro(e.message))} className="btn-3d-soft h-9 px-3 text-[11px] font-black uppercase flex items-center gap-1"><Download className="w-4 h-4" /> BAIXAR PDF</button>
+          </div>
+        ))}
       </div>
 
       <div className="panel-3d rounded-xl p-4 space-y-3">

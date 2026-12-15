@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
 import { AlertCircle, CheckCircle, Loader2, Upload } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import { PainelTermo, ROTULO_RIGOR, type RegraCofre } from "./TermoCofre";
 import { classificarArquivo, formatarDataAAMMDD, montarNomePadrao } from "@/pages/cockpit-cliente/odonto/importacaoArcada";
 
 // Upload de exames ODONTOLÓGICOS do PaxCare (B2C) para o cofre do cliente (liga ao PaxMed, B2B).
@@ -24,10 +25,10 @@ export const SUBTIPOS_ODONTO = [
 
 type Item = { id: string; nomeOriginal: string; origem: string; nomeNovo: string; papel: string; data: string; bytes: ArrayBuffer; ext: string };
 type Resultado = {
-  status: "confirmado" | "nao_confirmado" | "sem_arquivo"; rigor: "nome" | "completo";
+  status: "confirmado" | "nao_confirmado" | "sem_arquivo"; rigor: "nome" | "nome_cpf" | "completo";
   nomeNoArquivo: string | null; cpfNoArquivo: string | null; nascimentoNoArquivo: string | null; nascimentoParcial: string | null; motivos: string[];
 };
-type Regra = { rigor: "nome" | "completo"; origem: string; termo: { versao: string; texto: string } | null };
+type Regra = RegraCofre;
 type Conferencia = { resultado: Resultado; regra: Regra; selo: string | null; bloqueado: boolean; pdfsLidos: string[]; pdfsNaoLidos: string[] };
 
 const ORIGEM_REGRA: Record<string, string> = { ceo: "DEFINIDO PELA PLATAFORMA", empresa: "DEFINIDO PELA CLÍNICA", padrao_ceo: "PADRÃO DA PLATAFORMA", padrao: "PADRÃO DO SISTEMA" };
@@ -105,6 +106,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
   const [regra, setRegra] = useState<Regra | null>(null);
   const [conf, setConf] = useState<Conferencia | null>(null);
   const [aceite, setAceite] = useState(false);
+  const [assinatura, setAssinatura] = useState("");
   const [ocupado, setOcupado] = useState<"" | "lendo" | "conferindo" | "enviando">("");
   const [erro, setErro] = useState("");
   const [final, setFinal] = useState<{ gravados: number; duplicados: number; falhas: string[]; conferencia: string } | null>(null);
@@ -117,7 +119,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     fetch(clinica ? `${API_BASE}/api/exames-rigor/situacao` : `${API_BASE}/api/client-portal/cofre/regra?perfil=odontologico`, { headers: cab })
       .then(async (r) => {
         const d = await r.json(); if (!r.ok) throw new Error(d.error || "Falha ao ler a regra de conferência.");
-        if (vivo) setRegra(clinica ? { rigor: d.perfis.odontologico.efetiva.rigor, origem: d.perfis.odontologico.efetiva.origem, termo: null } : d);
+        if (vivo) setRegra(clinica ? { rigor: d.perfis.odontologico.efetiva.rigor, origem: d.perfis.odontologico.efetiva.origem, termo: null, assinado: null } : d);
       })
       .catch((e: Error) => vivo && setErro(e.message));
     return () => { vivo = false; };
@@ -144,6 +146,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     fd.append("perfil", "odontologico");
     fd.append("grupo", grupoRef.current);
     fd.append("aceite", String(comAceite));
+    if (comAceite && assinatura.trim()) fd.append("assinatura", assinatura.trim());
     // Evidência = nomes ORIGINAIS (e dos ZIPs). O nome novo já leva o nome do cliente e provaria nada.
     const nomes = [...new Set(itens.flatMap((i) => [i.nomeOriginal, ...(i.origem !== "arquivo solto" ? [i.origem] : [])]))];
     fd.append("nomes", JSON.stringify(nomes));
@@ -153,7 +156,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     if (!r.ok) throw new Error(d.error || "Não consegui conferir a identidade.");
     return d as Conferencia;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itens, pdfs, token]);
+  }, [itens, pdfs, token, assinatura]);
 
   const soConferir = async () => {
     setOcupado("conferindo"); setErro("");
@@ -166,7 +169,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     try {
       const c = await conferir(true);
       setConf(c);
-      if (!c || c.bloqueado || !c.selo) { setErro(c?.bloqueado ? "Rigor completo: a identidade não foi confirmada. Nada foi enviado." : "Conferência sem selo. Nada foi enviado."); return; }
+      if (!c || c.bloqueado || !c.selo) { setErro(c?.bloqueado ? "Neste nível de conferência a identidade não foi confirmada. Nada foi enviado." : "Conferência sem selo. Nada foi enviado."); return; }
       setOcupado("enviando");
       let gravados = 0, duplicados = 0; const falhas: string[] = [];
       for (const it of itens) {
@@ -178,6 +181,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
         } catch { falhas.push(`${it.nomeNovo}: erro de conexão`); }
       }
       setFinal({ gravados, duplicados, falhas, conferencia: c.resultado.status });
+      if (!clinica) fetch(`${API_BASE}/api/client-portal/cofre/regra?perfil=odontologico`, { headers: cab }).then((r) => r.json()).then((d) => d?.rigor && setRegra(d)).catch(() => undefined);
       if (gravados + duplicados > 0) onEnviado?.();
     } catch (e) { setErro((e as Error).message); } finally { setOcupado(""); }
   };
@@ -192,7 +196,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
           <Campo titulo="GRAVADOS" valor={String(final.gravados)} />
           <Campo titulo="JÁ EXISTIAM" valor={String(final.duplicados)} />
           <Campo titulo="FALHAS" valor={String(final.falhas.length)} />
-          <Campo titulo="IDENTIDADE" valor={final.conferencia === "confirmado" ? "CONFIRMADA" : (clinica ? "NÃO CONFIRMADA (enviado com o rigor mínimo)" : "NÃO CONFIRMADA (enviado com o rigor mínimo, com seu aceite)")} />
+          <Campo titulo="IDENTIDADE" valor={final.conferencia === "confirmado" ? "CONFIRMADA" : (clinica ? "NÃO CONFIRMADA (enviado no nível 1)" : "NÃO CONFIRMADA (enviado no nível 1, com o termo que você assinou)")} />
         </div>
         {final.falhas.map((f) => <p key={f} className="text-red-600 text-xs">{f}</p>)}
         <button onClick={reiniciar} className="btn-3d-soft w-full h-12 text-sm font-black uppercase tracking-wider">ENVIAR OUTROS ARQUIVOS</button>
@@ -200,8 +204,8 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     );
   }
 
-  const exigeAceite = regra?.rigor === "nome" && !clinica;
-  const podeEnviar = itens.length > 0 && !ocupado && (!exigeAceite || aceite);
+  const exigeAceite = !clinica && !!regra && !regra.assinado;
+  const podeEnviar = itens.length > 0 && !ocupado && (!exigeAceite || (aceite && assinatura.trim().length >= 5));
 
   return (
     <div className="space-y-4" id="upload-odontologico">
@@ -245,7 +249,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
       {regra && (
         <div className="bevel-3d rounded-xl p-4 space-y-2">
           <p className="text-primary text-xs font-black uppercase tracking-widest">CONFERÊNCIA DE IDENTIDADE</p>
-          <Campo titulo="RIGOR APLICADO" valor={regra.rigor === "completo" ? "COMPLETO (nome, CPF e nascimento)" : "MÍNIMO (somente o nome)"} />
+          <Campo titulo="RIGOR APLICADO" valor={ROTULO_RIGOR[regra.rigor]} />
           <Campo titulo="QUEM DEFINIU" valor={ORIGEM_REGRA[regra.origem] ?? regra.origem} />
           {conf && (
             <>
@@ -255,17 +259,15 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
               <Campo titulo="PDFs LIDOS" valor={conf.pdfsLidos.length ? String(conf.pdfsLidos.length) : null} />
               <Campo titulo="RESULTADO" valor={conf.resultado.status === "confirmado" ? "IDENTIDADE CONFIRMADA" : "NÃO CONFIRMADA"} />
               {conf.resultado.motivos.length > 0 && <p className="text-[11px] text-muted-foreground">{conf.resultado.motivos.join(" ")}</p>}
-              {conf.bloqueado && <p className="text-red-600 text-xs font-bold">Com o rigor completo, este envio fica bloqueado até a identidade ser confirmada.</p>}
+              {conf.bloqueado && <p className="text-red-600 text-xs font-bold">Neste nível, este envio fica bloqueado até a identidade ser confirmada.</p>}
             </>
           )}
         </div>
       )}
 
-      {exigeAceite && regra?.termo && itens.length > 0 && (
-        <label className="concave-3d rounded-xl p-4 flex gap-3 items-start cursor-pointer">
-          <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-1 h-5 w-5" />
-          <span className="text-[11px] text-primary whitespace-pre-line leading-snug">{regra.termo.texto}</span>
-        </label>
+      {!clinica && regra && itens.length > 0 && (
+        <PainelTermo regra={regra} aceite={aceite} setAceite={setAceite} assinatura={assinatura} setAssinatura={setAssinatura}
+          urlPdf={(id) => `${API_BASE}/api/client-portal/cofre/termos/${id}/pdf`} cab={cab} />
       )}
 
       {erro && (

@@ -11,7 +11,8 @@ import { extractPdfText } from "../lib/exam-extraction/pdf-text";
 import { driveDownloadFile } from "../lib/google-drive";
 import { ErroOdonto, exigirCliente, registrarExame, type Executor } from "../lib/odonto/odonto-servico";
 import { conferirIdentidade, type Fonte, type Rigor } from "../lib/exames-cofre/conferencia-identidade";
-import { PERFIS, TERMO_RIGOR_NOME, VERSAO_TERMO, criarSelo, gravarConfig, hashTexto, lerSelo, regraEfetiva, type Perfil } from "../lib/exames-cofre/rigor";
+import { PERFIS, criarSelo, gravarConfig, lerSelo, regraEfetiva, type Perfil } from "../lib/exames-cofre/rigor";
+import { assinarTermo, assinaturaVigente, listarTermos, lerPdfTermo, mesmoNome, termoDoCliente } from "../lib/exames-cofre/termo-servico";
 
 // Cofre de exames do cliente (PaxCare, B2C) ligado ao cadastro da clínica (PaxMed, B2B).
 // O cliente envia; o SERVIDOR confere a identidade conforme o rigor vigente e carimba (selo) o resultado.
@@ -45,7 +46,10 @@ async function clienteDaClinica(req: Request, res: Response): Promise<Quem | nul
   return { ...c, empresaId: emp, birthDate: c.birthDate as unknown as string | null, origem: "clinica" };
 }
 
-const textoRegra = (rigor: Rigor, origem: string) => ({ rigor, origem, termo: rigor === "nome" ? { versao: VERSAO_TERMO, texto: TERMO_RIGOR_NOME } : null });
+const textoRegra = async (c: Quem, rigor: Rigor, origem: string) => {
+  const assinado = c.origem === "paciente" ? await assinaturaVigente(c.id, rigor) : null;
+  return { rigor, origem, termo: c.origem === "paciente" ? await termoDoCliente(c, rigor) : null, assinado: assinado ? { id: assinado.id, aceitoEm: assinado.aceito_em } : null };
+};
 
 // ---- Cliente: regra vigente ----
 router.get("/client-portal/cofre/regra", async (req, res) => {
@@ -53,7 +57,7 @@ router.get("/client-portal/cofre/regra", async (req, res) => {
   const perfil = perfilDe(req.query.perfil);
   if (!perfil) { res.status(400).json({ error: "Perfil inválido." }); return; }
   const r = await regraEfetiva(perfil, c.empresaId);
-  res.json(textoRegra(r.rigor, r.origem));
+  res.json(await textoRegra({ ...c, origem: "paciente" }, r.rigor, r.origem));
 });
 
 // ---- Cliente: conferir (e, com aceite, carimbar) ----
@@ -74,16 +78,20 @@ const conferirHandler = (resolver: (req: Request, res: Response) => Promise<Quem
     }
     const regra = await regraEfetiva(perfil, c.empresaId);
     const resultado = conferirIdentidade({ fontes, clienteNome: c.name, clienteCpf: c.cpf, clienteNascimento: c.birthDate, rigor: regra.rigor });
-    const base = { resultado, regra: textoRegra(regra.rigor, regra.origem), grupo, pdfsLidos: lidos, pdfsNaoLidos: naoLidos };
+    const base = { resultado, regra: await textoRegra(c, regra.rigor, regra.origem), grupo, pdfsLidos: lidos, pdfsNaoLidos: naoLidos };
     const aceite = String(req.body.aceite) === "true";
-    const bloqueado = regra.rigor === "completo" && resultado.status !== "confirmado";
+    const bloqueado = regra.rigor !== "nome" && resultado.status !== "confirmado";
     if (!aceite || bloqueado || resultado.status === "sem_arquivo") { res.json({ ...base, selo: null, bloqueado }); return; }
     let consentimentoId = 0;
-    // Declaração do cliente só vale para envio do próprio cliente; envio feito pela equipe da clínica não gera declaração em nome dele.
-    if (regra.rigor === "nome" && c.origem === "paciente") {
-      const r = await db.execute(sql`INSERT INTO exame_upload_consentimento (client_id, empresa_id, perfil, rigor_aplicado, origem_regra, versao_termo, texto_termo, texto_hash, ip, user_agent)
-        VALUES (${c.id}, ${c.empresaId}, ${perfil}, ${regra.rigor}, ${regra.origem}, ${VERSAO_TERMO}, ${TERMO_RIGOR_NOME}, ${hashTexto(TERMO_RIGOR_NOME)}, ${req.ip ?? null}, ${txt(req.headers["user-agent"], 300) ?? null}) RETURNING id`);
-      consentimentoId = Number((r as unknown as { rows: Array<{ id: number }> }).rows[0].id);
+    // O termo é do próprio cliente: só ele assina. Envio feito pela equipe da clínica não gera termo em nome dele.
+    if (c.origem === "paciente") {
+      const vigente = await assinaturaVigente(c.id, regra.rigor);
+      if (vigente) consentimentoId = vigente.id;
+      else {
+        const digitado = txt(req.body.assinatura, 200);
+        if (!digitado || !mesmoNome(digitado, c.name)) { res.status(400).json({ error: "Para assinar o termo, digite o seu nome completo exatamente como está no cadastro." }); return; }
+        consentimentoId = await assinarTermo({ cliente: c, perfil, rigor: regra.rigor, origemRegra: regra.origem, nomeDigitado: digitado, ip: req.ip ?? null, dispositivo: txt(req.headers["user-agent"], 300) ?? null });
+      }
     }
     const selo = criarSelo({ clientId: c.id, perfil, grupo, status: resultado.status as "confirmado" | "nao_confirmado", rigor: regra.rigor, consentimentoId, exp: Date.now() + 30 * 60 * 1000 });
     res.json({ ...base, selo, bloqueado: false, consentimentoId });
@@ -101,8 +109,9 @@ const odontoHandler = (resolver: (req: Request, res: Response) => Promise<Quem |
     const grupo = txt(req.query.grupo, 80);
     if (!selo || selo.clientId !== c.id || selo.perfil !== "odontologico" || selo.grupo !== grupo) { res.status(403).json({ error: "Conferência ausente, vencida ou de outro envio. Confira os arquivos de novo." }); return; }
     const regra = await regraEfetiva("odontologico", c.empresaId);
-    if (regra.rigor === "completo" && selo.status !== "confirmado") { res.status(422).json({ error: "Identidade não confirmada no rigor completo. Arquivo não gravado." }); return; }
-    if (regra.rigor === "nome" && c.origem === "paciente" && selo.consentimentoId === 0) { res.status(422).json({ error: "Falta o aceite da declaração de conferência mínima." }); return; }
+    if (regra.rigor !== "nome" && selo.status !== "confirmado") { res.status(422).json({ error: "Identidade não confirmada no nível de conferência vigente. Arquivo não gravado." }); return; }
+    if (selo.rigor !== regra.rigor) { res.status(409).json({ error: "O nível de conferência mudou. Confira os arquivos de novo." }); return; }
+    if (c.origem === "paciente" && selo.consentimentoId === 0) { res.status(422).json({ error: "Falta a assinatura do termo de responsabilidade." }); return; }
     const corpo = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const r = await registrarExame(exec, arm, c.empresaId, {
       clientId: c.id, nomeArquivo: String(req.query.nome ?? ""), categoria: txt(req.query.categoria, 40), bytes: corpo, criadoPor: null,
@@ -118,6 +127,30 @@ const odontoHandler = (resolver: (req: Request, res: Response) => Promise<Quem |
 };
 router.post("/client-portal/cofre/odonto", bruto, odontoHandler(comoPaciente));
 router.post("/clients/:clientId/cofre-exames/odonto", bruto, odontoHandler(clienteDaClinica));
+
+// ---- Termos assinados: download pelo cliente (PaxCare) e pela clínica (PaxMed) ----
+const enviarPdf = (res: Response, t: { pdf: Buffer; nome: string }) =>
+  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(t.nome)}`).type("application/pdf").send(t.pdf);
+router.get("/client-portal/cofre/termos", async (req, res) => {
+  const c = await pacienteAutenticado(req, res); if (!c) return;
+  res.json({ termos: await listarTermos(c.id, null) });
+});
+router.get("/client-portal/cofre/termos/:id/pdf", async (req, res) => {
+  const c = await pacienteAutenticado(req, res); if (!c) return;
+  const t = await lerPdfTermo(Number(req.params.id), c.id, null);
+  if (!t) { res.status(404).json({ error: "Termo não encontrado." }); return; }
+  enviarPdf(res, t);
+});
+router.get("/clients/:clientId/cofre-exames/termos", async (req, res) => {
+  const c = await clienteDaClinica(req, res); if (!c) return;
+  res.json({ termos: await listarTermos(c.id, c.empresaId) });
+});
+router.get("/clients/:clientId/cofre-exames/termos/:id/pdf", async (req, res) => {
+  const c = await clienteDaClinica(req, res); if (!c) return;
+  const t = await lerPdfTermo(Number(req.params.id), c.id, c.empresaId);
+  if (!t) { res.status(404).json({ error: "Termo não encontrado." }); return; }
+  enviarPdf(res, t);
+});
 
 // ---- Clínica: lista unificada do cofre do cliente (aba EXAMES do cadastro) ----
 router.get("/clients/:clientId/cofre-exames", async (req, res) => {
@@ -164,7 +197,7 @@ router.get("/exames-rigor/config", requirePlatformOwner, async (_req, res) => {
 router.put("/exames-rigor/config", requirePlatformOwner, express.json({ limit: "5kb" }), async (req, res) => {
   const b = req.body as { escopo?: string; empresaId?: number | null; perfil?: string; rigor?: string; forcado?: boolean };
   const perfil = perfilDe(b.perfil);
-  if (!perfil || (b.rigor !== "nome" && b.rigor !== "completo") || (b.escopo !== "global" && b.escopo !== "empresa")) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  if (!perfil || (b.rigor !== "nome" && b.rigor !== "nome_cpf" && b.rigor !== "completo") || (b.escopo !== "global" && b.escopo !== "empresa")) { res.status(400).json({ error: "Dados inválidos." }); return; }
   const empresaId = b.escopo === "empresa" ? Number(b.empresaId) : null;
   if (b.escopo === "empresa" && (!Number.isSafeInteger(empresaId) || (empresaId as number) <= 0)) { res.status(400).json({ error: "Empresa inválida." }); return; }
   await gravarConfig({ escopo: b.escopo, empresaId, perfil, rigor: b.rigor, forcado: b.escopo === "global" && b.forcado === true, por: "CEO" });
@@ -190,7 +223,7 @@ router.put("/exames-rigor/clinica", express.json({ limit: "5kb" }), async (req, 
   if (!ctx.isPlatformOwner && ctx.perfilPlataforma !== "admin") { res.status(403).json({ error: "Só o administrador da clínica ou o CEO altera o rigor." }); return; }
   const b = req.body as { perfil?: string; rigor?: string };
   const perfil = perfilDe(b.perfil);
-  if (!perfil || (b.rigor !== "nome" && b.rigor !== "completo")) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  if (!perfil || (b.rigor !== "nome" && b.rigor !== "nome_cpf" && b.rigor !== "completo")) { res.status(400).json({ error: "Dados inválidos." }); return; }
   const g = (await db.execute(sql`SELECT forcado FROM exame_rigor_config WHERE escopo = 'global' AND perfil = ${perfil}`) as unknown as { rows: Array<{ forcado: boolean }> }).rows[0];
   if (g?.forcado && !ctx.isPlatformOwner) { res.status(409).json({ error: "O CEO forçou o rigor deste perfil. A clínica não pode alterá-lo." }); return; }
   await gravarConfig({ escopo: "empresa", empresaId: emp, perfil, rigor: b.rigor, forcado: false, por: ctx.isPlatformOwner ? "CEO" : `admin:${ctx.professionalId ?? "?"}` });
