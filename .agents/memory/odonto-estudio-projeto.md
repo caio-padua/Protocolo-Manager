@@ -12,3 +12,8 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 - Dr. Caio quer blindar o motor (mover geometria para o servidor, INPI): combina com liberação validada no servidor.
 - Erro meu corrigido: afirmei que a regra de rugosidade não existia; existe em tooth-fill.ts (surfaceRoughness), usada só para tom da cervical.
 **How to apply:** ZIP de STL real do Dr. Caio está no Drive (nome com CAIO_HENRIQUE_FERNANDES_STL); é o caso de teste natural para medir a origem.
+
+## Método combinado com o CEO (15/12/2026)
+- Passo a passo: o Dr. Replit audita o espelho do Esteves, escreve UM arquivo de perguntas (generated-artifacts/pergunta-unificada/) para o CEO colar no Lovable e no chat; só programa depois das respostas.
+- **Why:** o CEO desenhou as decisões-chave (cervical=raiz exposta, preencher antes de cortar, vizinhos esq/dir, 3 STLs); sozinho o Replit não chegaria ao estado atual.
+- **How to apply:** não programar o motor de STL sem resposta colada; ordem real hoje = segmentar e dar dono ao triângulo, depois preencher (inverso de R5) — confirmar com o Lovable.

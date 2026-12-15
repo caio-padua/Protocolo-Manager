@@ -2286,3 +2286,17 @@ mtime_ms = 1797218841476
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/335f80aa-1f04-410e-9a78-751563f0490c/47b6a1d6-3d18-434b-8636-d6eca3d9343c"
 storage_version_token = "1797218844683961"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "WgzwVWFMXuV5gSA4PAk6Z"
+uri = "file://generated-artifacts/pergunta-unificada/PERGUNTA-UNIFICADA-LOVABLE-E-CHAT.md"
+type = "text"
+title = "Pergunta unificada para o Lovable e o chat (STL odontológico)"
+description = "Arquivo para copiar e colar: contexto, regras do Dr. Caio, mapa do código, dúvidas por função, tabela de números, perguntas ao chat e hipóteses."
+logical_id = "b1c10648-15f3-461e-b6a8-41c10429f33d"
+content_hash = "sha256:feddf5fb7a6ab67d39bb27e7549742a0a048dce9423d7756464ac7965ad08fb2"
+size = 33137
+mtime_ms = 1797320850823
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b1c10648-15f3-461e-b6a8-41c10429f33d/eba8d3ac-7092-49a1-9c48-38cb8f9a4a84"
+storage_version_token = "1797320858911284"
+content_type = "text/markdown"
