@@ -34,3 +34,6 @@ GET/POST `/odonto/clientes/:id/exames`, GET `/odonto/clientes/:id/arcada`, GET `
 3. Telas do Cockpit (janela Odontograma 3D, Plano de Tratamento) hoje mostram "indisponivel nesta etapa"; ligar a estas rotas.
 4. Governanca por camada (matriz Ferramenta x Papel) e permissao clinica por papel nas rotas.
 5. IA, orcamento, PDF e geometria 3D: ver tabela acima.
+
+## 6. Atualizacao por hash (15/12/2026)
+Remoto DRESTEVES main = 74d411dc; espelho local = 45f11ac; diferenca = 1 documento. Detalhe e Etapa 0 em `INVENTARIO-DELTA-ETAPA0.md`. Esta secao apenas acrescenta; nada acima foi alterado.

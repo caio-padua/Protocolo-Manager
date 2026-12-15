@@ -7,6 +7,8 @@ import { AbasRolaveis } from "@/components/AbasRolaveis";
 import { ODONTO_GRUPOS, subsDoGrupo, type OdontoGrupoId } from "./odontoMapa";
 import { OdontoIndisponivel } from "./OdontoIndisponivel";
 import { MinhaArcadaPrevia } from "./MinhaArcadaPrevia";
+import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
+import { PrototipoArcadaSintetica } from "./prototipo/PrototipoArcadaSintetica";
 
 const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
 
@@ -47,6 +49,13 @@ export function OdontoModal({ grupo, clienteNome, clienteId, escuro, onClose }: 
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4" data-odonto-painel={sub?.id}>
           {(sub?.id === "paineis" || sub?.id === "arquivos") && <MinhaArcadaPrevia vista={sub.id} escuro={escuro} clienteNome={clienteNome} clienteId={clienteId} />}
+          {import.meta.env.DEV && sub?.id === "paineis" && (
+            <div className="mt-4">
+              <PainelRecolhivel chave="odonto-prototipo-etapa0" titulo="PROTÓTIPO DE INTERFACE (ETAPA 0, SÓ DESENVOLVIMENTO)" padraoAberto={false} testId="proto-recolhivel">
+                <PrototipoArcadaSintetica />
+              </PainelRecolhivel>
+            </div>
+          )}
           {sub && sub.id !== "paineis" && sub.id !== "arquivos" && <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
         </div>
       </DialogContent>
