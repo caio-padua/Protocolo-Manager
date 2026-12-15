@@ -2319,12 +2319,40 @@ content_type = "application/octet-stream"
 id = "sewSeJWD3PWpxdAjE8Xf2"
 uri = "file://generated-artifacts/pacote-pax-odonto.zip"
 type = "unspecified"
-title = "Pacote PAX Odonto: telas, código e Kaizens"
-description = "8 arquivos .md: organogramas das telas atuais e propostas, código conectado, código parado, 24 melhorias e rascunho da pergunta para Gemini e ChatGPT."
+title = "Pacote PAX Odonto (versão 2, corrigida)"
+description = "ZIP refeito com o arquivo 04 corrigido e as duas imagens."
 logical_id = "f6e2c76a-1064-47bd-9e58-324c2895b4ca"
-content_hash = "sha256:4f33261de578dd820725f13ee18a2c1b4a93f6f34542ef17859075db61842d18"
-size = 17797
-mtime_ms = 1797353705073
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6e2c76a-1064-47bd-9e58-324c2895b4ca/d1343864-a6a8-4cdb-8590-875912a506ba"
-storage_version_token = "1797353709096270"
+content_hash = "sha256:54ecfd306e6087458ea99812a0e0202c0754e17d48ca9b0ebd6bca6dcc99814a"
+size = 336375
+mtime_ms = 1797354274620
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6e2c76a-1064-47bd-9e58-324c2895b4ca/fccc3185-7228-4760-8bf3-25b406476c58"
+storage_version_token = "1797354279987429"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "LeFal6NNiYZiL5TYButW5"
+uri = "file://generated-artifacts/pacote-pax-odonto/imagens/imagem-1-painel-1.png"
+type = "image"
+title = "Imagem 1: Painel 1 com 5 botões e 3 botõezinhos"
+description = "Painel 1 por inteiro: linha dos painéis, visor, botões no canto e segundo andar com 5 botões."
+logical_id = "d12c3153-1a42-48ba-8026-36951ca45494"
+content_hash = "sha256:e49e26179b9cfac2d481260f5324be9b35a57153bc7d3d516b2162c2be291a7b"
+size = 160317
+mtime_ms = 1797354273668
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/d12c3153-1a42-48ba-8026-36951ca45494/b9ff6865-9e3f-4578-a483-1d4eb69bebe9"
+storage_version_token = "1797354279098480"
+content_type = "image/png"
+
+[[outputs]]
+id = "bAKs5DsPJo1n7jloVMaky"
+uri = "file://generated-artifacts/pacote-pax-odonto/imagens/imagem-2-subdivisao-dos-botoes.png"
+type = "image"
+title = "Imagem 2: subdivisão interna de cada botão"
+description = "O que cada um dos 5 botões do segundo andar abre por dentro. Verde = função nova."
+logical_id = "dc7d7984-97da-428a-850e-9bcd1b67f7b6"
+content_hash = "sha256:7db9d7cd1376fc563693f44ced81c62a9e833b0bef8fdfda936cfcd6d929416d"
+size = 171239
+mtime_ms = 1797354247764
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/dc7d7984-97da-428a-850e-9bcd1b67f7b6/4db230d8-5d91-422d-a2bb-6d761fdf952d"
+storage_version_token = "1797354279531750"
+content_type = "image/png"
