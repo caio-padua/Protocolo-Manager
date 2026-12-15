@@ -312,7 +312,7 @@ export default function CockpitShell({
       {odontologia && vagaOdonto && createPortal(
         <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} />, vagaOdonto)}
       {odontologia && clientReady && client && (
-        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
       {odontologia && facial && clientReady && client && (
         <EstudioFacial key={`${client.id}-${facial}`} especialidade={facial} aberto={odontoGrupo === facial} clienteId={client.id} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />

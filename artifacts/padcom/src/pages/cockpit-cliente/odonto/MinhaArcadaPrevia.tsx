@@ -9,6 +9,7 @@ import {
 } from "./arcadaPrevia";
 import { baixarSalvo, gravarImportacao, listarSalvos, type ExameSalvo } from "./odontoApi";
 import { importarArquivos, type ResultadoImportacao } from "./importacaoArcada";
+import { conferirIdentidade, formatarCpf, formatarDataBr, normalizarNascimento } from "./conferenciaIdentidade";
 
 type Selo = "verificado" | "nao_verificado";
 interface Prova { rotulo: string; selo: Selo; detalhe: string }
@@ -23,16 +24,16 @@ function baixarBytes(bytes: ArrayBuffer, nome: string, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista = "paineis" }: { escuro: boolean; clienteNome?: string; clienteId?: number; vista?: "paineis" | "arquivos" }) {
+export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, clienteCpf = null, clienteNascimento = null, vista = "paineis" }: { escuro: boolean; clienteNome?: string; clienteId?: number; clienteCpf?: string | null; clienteNascimento?: string | null; vista?: "paineis" | "arquivos" }) {
   const [salvos, setSalvos] = useState<ExameSalvo[] | null>(null);
   const [gravacao, setGravacao] = useState<string | null>(null);
   const recarregar = () => { if (clienteId) listarSalvos(clienteId).then(setSalvos).catch((e: Error) => setErro(`Não consegui ler os exames gravados: ${e.message}`)); };
   useEffect(recarregar, [clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function gravar() {
-    if (!clienteId || !importado) return;
+  async function gravar(alvo: ResultadoImportacao | null = importado) {
+    if (!clienteId || !alvo) return;
     setErro(null); setGravacao("Gravando 0 de ...");
     try {
-      const r = await gravarImportacao(clienteId, importado.zipOriginal, importado.itens, (f, t) => setGravacao(`Gravando ${f} de ${t}`));
+      const r = await gravarImportacao(clienteId, alvo.zipOriginal, alvo.itens, (f, t) => setGravacao(`Gravando ${f} de ${t}`));
       setGravacao(`Gravado: ${r.gravados} novo(s), ${r.jaExistiam} já existia(m).${r.falhas.length ? ` NÃO gravados (${r.falhas.length}).` : ""}`);
       if (r.falhas.length) setErro(`Estes arquivos não foram gravados: ${r.falhas.join(" | ")}`);
       recarregar();
@@ -52,6 +53,7 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
     } catch (e) { setErro(`${x.file_name}: ${(e as Error).message}`); }
   }
   const [importado, setImportado] = useState<ResultadoImportacao | null>(null);
+  const [conferencia, setConferencia] = useState<ReturnType<typeof conferirIdentidade> | null>(null);
   const refImp = useRef<HTMLInputElement>(null);
 
   async function importar(lista: FileList | null) {
@@ -63,6 +65,11 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
   }
   function aplicarImportacao(r: ResultadoImportacao) {
     setImportado(r);
+    // Conferência de identidade: confirmado = grava sozinho, sem botão. Não confirmado = segue o processo e avisa.
+    const c = conferirIdentidade({ nomesArquivos: [...r.itens.map((i) => i.nomeOriginal), ...(r.zipOriginal ? [r.zipOriginal.nome] : [])], clienteNome, clienteCpf, clienteNascimento });
+    setConferencia(c);
+    if (c.status === "confirmado" && clienteId) void gravar(r);
+    else if (c.status === "nao_confirmado") setGravacao("Arcada NÃO confirmada para este cliente: não gravei sozinho.");
     {
       for (const arc of ["superior", "inferior"] as Arcada[]) {
         const papel = arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR";
@@ -95,7 +102,6 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
         const nome = zip.file_name ?? zip.title;
         const bytes = await baixarSalvo(zip.id);
         aplicarImportacao(await importarArquivos([new File([bytes], nome, { type: "application/zip" })], clienteNome || "CLIENTE"));
-        setGravacao("Os STL deste ZIP não estavam gravados separados. Abri o ZIP gravado; aperte \"Gravar no prontuário deste cliente\" para gravar cada arquivo com o nome padrão.");
       } catch (e) { setErro(`Não consegui reabrir o que já estava gravado: ${(e as Error).message}`); }
     })();
   }, [salvos, clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -181,20 +187,44 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
       {erro && <div role="alert" data-testid="arcada-erro" className="panel-3d-sub p-3 text-xs font-bold text-red-600">{erro}</div>}
 
       <div className={emArquivos ? "space-y-3" : "hidden"} data-testid="arquivos-grupo-2">
-      {importado && (
-        <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-importados">
-          <div className="flex flex-wrap items-center gap-2">
-            <strong className="mr-auto text-xs uppercase tracking-wide">Arquivos importados ({importado.itens.length}) — renomeados no padrão AA.MM.DD</strong>
-            {importado.zipOriginal && (
-              <button type="button" data-testid="arcada-baixar-zip" className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs"
-                onClick={() => baixarBytes(importado.zipOriginal!.bytes, importado.zipOriginal!.nome, "application/zip")}>
-                <Download size={14} />Baixar o ZIP original inteiro
-              </button>
-            )}
-          </div>
+      <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-conferencia">
+        <strong className="text-xs uppercase tracking-wide">Conferência de identidade do exame</strong>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Nome no arquivo", conferencia?.nomeNoArquivo ?? null, "cf-nome-arquivo"],
+            ["CPF no arquivo", conferencia?.cpfNoArquivo ?? null, "cf-cpf-arquivo"],
+            ["Nascimento no arquivo", conferencia?.nascimentoNoArquivo ?? null, "cf-nasc-arquivo"],
+            ["Resultado da conferência", conferencia ? (conferencia.status === "confirmado" ? "CONFIRMADA" : conferencia.status === "nao_confirmado" ? "NÃO CONFIRMADA" : null) : null, "cf-resultado"],
+            ["Nome no cadastro", clienteNome || null, "cf-nome-cadastro"],
+            ["CPF no cadastro", formatarCpf(clienteCpf), "cf-cpf-cadastro"],
+            ["Nascimento no cadastro", formatarDataBr(normalizarNascimento(clienteNascimento)), "cf-nasc-cadastro"],
+            ["Gravação no prontuário", gravacao, "cf-gravacao"],
+          ].map(([titulo, valor, id]) => (
+            <div key={id} className="bevel-3d flex min-h-[64px] flex-col gap-1 p-2" data-testid={id}>
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{titulo}</span>
+              <span className={`break-words text-xs font-black ${id === "cf-resultado" && valor === "NÃO CONFIRMADA" ? "text-red-600" : ""}`}>{valor ?? "—"}</span>
+            </div>
+          ))}
+        </div>
+        {conferencia && conferencia.motivos.length > 0 && (
+          <div className="bevel-3d p-2 text-[11px] font-bold" data-testid="cf-motivos">{conferencia.motivos.join(" ")}</div>
+        )}
+      </div>
+
+      <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-importados">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="mr-auto text-xs uppercase tracking-wide">Arquivos importados ({importado?.itens.length ?? 0}) — renomeados no padrão AA.MM.DD</strong>
+          <button type="button" data-testid="arcada-baixar-zip" disabled={!importado?.zipOriginal} className="btn-3d-soft flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50"
+            onClick={() => importado?.zipOriginal && baixarBytes(importado.zipOriginal.bytes, importado.zipOriginal.nome, "application/zip")}>
+            <Download size={14} />Baixar o ZIP original inteiro
+          </button>
+        </div>
+        {!importado || importado.itens.length === 0 ? (
+          <div className="bevel-3d p-2 text-xs text-muted-foreground">Nenhum arquivo importado nesta sessão.</div>
+        ) : (
           <ul className="space-y-2">
             {importado.itens.map((it) => (
-              <li key={it.id} data-testid="arcada-item" className="concave-3d flex flex-wrap items-center gap-2 p-2">
+              <li key={it.id} data-testid="arcada-item" className="bevel-3d flex flex-wrap items-center gap-2 p-2">
                 <div className="min-w-0 flex-1">
                   <div className="break-words text-xs font-black" data-testid="arcada-nome-novo">{it.nomeNovo}</div>
                   <div className="text-[11px] text-muted-foreground" data-testid="arcada-origem">
@@ -208,24 +238,26 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
               </li>
             ))}
           </ul>
-          {importado.ignorados.length > 0 && (
-            <p className="text-[11px] text-muted-foreground">Não renomeados: {importado.ignorados.join("; ")}.</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" data-testid="arcada-gravar" disabled={!clienteId || (gravacao?.startsWith("Gravando") ?? false)} className="btn-3d flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50" onClick={() => void gravar()}>
-              <Download size={14} />Gravar no prontuário deste cliente
-            </button>
-            {gravacao && <span className="text-xs font-bold" data-testid="arcada-gravacao">{gravacao}</span>}
-          </div>
+        )}
+        {importado && importado.ignorados.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">Não renomeados: {importado.ignorados.join("; ")}.</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" data-testid="arcada-gravar" disabled={!clienteId || !importado || (gravacao?.startsWith("Gravando") ?? false)} className="btn-3d flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50" onClick={() => void gravar()}>
+            <Download size={14} />Gravar no prontuário deste cliente
+          </button>
+          <span className="text-xs font-bold" data-testid="arcada-gravacao">{gravacao ?? ""}</span>
         </div>
-      )}
+      </div>
 
-      {salvos && salvos.length > 0 && (
-        <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-salvos">
-          <strong className="text-xs uppercase tracking-wide">Já gravados no prontuário ({salvos.length})</strong>
+      <div className="panel-3d-sub space-y-2 p-3" data-testid="arcada-salvos">
+        <strong className="text-xs uppercase tracking-wide">Já gravados no prontuário ({salvos?.length ?? 0})</strong>
+        {!salvos || salvos.length === 0 ? (
+          <div className="bevel-3d p-2 text-xs text-muted-foreground">Nada gravado ainda para este cliente.</div>
+        ) : (
           <ul className="space-y-2">
             {salvos.map((x) => (
-              <li key={x.id} data-testid="arcada-salvo" className="concave-3d flex flex-wrap items-center gap-2 p-2">
+              <li key={x.id} data-testid="arcada-salvo" className="bevel-3d flex flex-wrap items-center gap-2 p-2">
                 <div className="min-w-0 flex-1">
                   <div className="break-words text-xs font-black">{x.file_name ?? x.title}</div>
                   <div className="text-[11px] text-muted-foreground">{x.nome_origem ? `Origem: ${x.nome_origem}` : "Origem: envio direto"}{x.data_exame ? ` — data do exame: ${x.data_exame}` : ""}</div>
@@ -235,8 +267,8 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, vista =
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
 
       </div>
 
