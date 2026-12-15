@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
 import { PaxterSymbolGlass } from "@/components/layout/paxter-fx/PaxterSymbolGlass";
 import { PaxterWordmarkArt } from "@/components/layout/paxter-fx/PaxterWordmarkArt";
 import { renderizarWordmarkPax } from "@/lib/font-packs-render";
@@ -65,10 +66,6 @@ function Painel({ numero, titulo, funcao, previa, acoes, estado, largo = false }
 }) {
   const cabeca = (
     <div className="space-y-2 min-w-0 lg:flex-1">
-      <div className="flex items-center gap-3">
-        <span className="bevel-3d inline-flex h-10 w-10 items-center justify-center rounded-[6px] font-extrabold">{numero}</span>
-        <h3 className="text-base font-extrabold uppercase tracking-wide leading-tight">{titulo}</h3>
-      </div>
       <p className="text-sm text-muted-foreground">{funcao}</p>
     </div>
   );
@@ -79,20 +76,21 @@ function Painel({ numero, titulo, funcao, previa, acoes, estado, largo = false }
       {estado?.erro && <p className="text-xs font-bold text-red-600" role="alert">Erro: {estado.erro}</p>}
     </div>
   );
-  if (largo) {
-    return (
-      <section className="panel-3d-sub p-4 flex flex-col gap-4" data-testid={`km-painel-${numero}`}>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">{cabeca}{botoes}</div>
-        <div className="min-w-0">{previa}</div>
-      </section>
-    );
-  }
   return (
-    <section className="panel-3d-sub p-4 flex flex-col gap-4 lg:flex-row lg:items-center" data-testid={`km-painel-${numero}`}>
-      <div className="lg:w-60 shrink-0">{cabeca}</div>
-      <div className="flex-1 min-w-0 overflow-x-auto">{previa}</div>
-      {botoes}
-    </section>
+    <PainelRecolhivel chave={`kit-marca-${numero}`} titulo={`${numero} · ${titulo}`} testId={`km-painel-${numero}`}>
+      {largo ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">{cabeca}{botoes}</div>
+          <div className="min-w-0">{previa}</div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+          <div className="lg:w-60 shrink-0">{cabeca}</div>
+          <div className="flex-1 min-w-0 overflow-x-auto">{previa}</div>
+          {botoes}
+        </div>
+      )}
+    </PainelRecolhivel>
   );
 }
 

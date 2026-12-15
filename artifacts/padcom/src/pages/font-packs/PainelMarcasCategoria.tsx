@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import { carregarParametrosMarca, type ParametrosSalvos } from "@/lib/use-marca-categoria";
 import { comporMarca } from "@/lib/marca-categoria-render";
+import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
 
 const ACABAMENTOS: Array<[string, string]> = [
   ["ouro-escovado-com-realce", "OURO ESCOVADO COM REALCE"],
@@ -54,8 +55,8 @@ export function PainelMarcasCategoria() {
   };
 
   return (
-    <div className="panel-3d-sub p-4 space-y-3" data-testid="painel-marcas-categoria">
-      <h2 className="text-lg font-extrabold tracking-wide">MARCAS POR CATEGORIA (PARÂMETROS)</h2>
+    <PainelRecolhivel chave="marcas-categoria" titulo="Marcas por categoria (parâmetros)" testId="painel-marcas-categoria">
+    <div className="space-y-3">
       <p className="text-sm text-muted-foreground">Cada linha é uma categoria. Escalas entre 0,20 e 1,00 (padrão do Odonto: PAX 0,4779 e complemento 0,643). Só o CEO consegue salvar.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
@@ -101,5 +102,6 @@ export function PainelMarcasCategoria() {
       </div>
       {msg && <p role="status" className={`text-sm font-bold ${msg.ok ? "text-emerald-600" : "text-red-600"}`}>{msg.t}</p>}
     </div>
+    </PainelRecolhivel>
   );
 }

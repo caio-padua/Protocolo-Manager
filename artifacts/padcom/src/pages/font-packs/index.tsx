@@ -2,6 +2,7 @@
 // e baixa a imagem renderizada (PNG com bordas suaves; transparente tem canal alfa real).
 import { PainelMarcasCategoria } from "./PainelMarcasCategoria";
 import { KitMarcaPaineis } from "../kit-marca";
+import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ACABAMENTOS_ACO,
@@ -157,8 +158,10 @@ export default function FontPacks() {
         <p className="text-sm text-muted-foreground">Monte novas marcas PAX com as letras geométricas e cursivas extraídas das referências.</p>
         <p className="mt-1 text-xs text-muted-foreground">Este gerador não substitui a arte oficial do PAXMED nem publica uma marca automaticamente.</p>
       </div>
+      <PainelRecolhivel chave="font-packs-gerador" titulo="Gerador de letras" testId="painel-gerador-letras">
+      <div className="space-y-5">
       <Escolha id="fp-modo" rotulo="Composição" itens={MODOS} valor={modo} onChange={trocarModo} />
-      <div className="panel-3d-sub p-4 space-y-4">
+      <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
           A fonte, o espaçamento e o relevo permanecem iguais ao alternar entre aço e ouro; muda apenas a aparência do material.
         </p>
@@ -228,9 +231,11 @@ export default function FontPacks() {
       </div>
       <button type="button" onClick={baixar} disabled={!pronta || !textoAtual.trim()} data-testid="fp-baixar"
         className="btn-3d min-h-11 px-5 py-3 rounded-[6px] font-bold disabled:cursor-wait">BAIXAR IMAGEM</button>
-      <PainelMarcasCategoria />
+      </div>
+      </PainelRecolhivel>
       <hr className="border-border" />
       <KitMarcaPaineis />
+      <PainelMarcasCategoria />
       {erro && <p className="text-sm font-bold text-red-600" role="alert">Erro: {erro}</p>}
       {possuiSimbolosSemFonte && (
         <p className="text-sm font-bold" role="status">Alguns caracteres não existem neste alfabeto e foram ignorados.</p>
