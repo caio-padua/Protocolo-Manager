@@ -94,6 +94,7 @@ import {
   Lock,
   UserPlus,
   Megaphone,
+  Smile,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -136,6 +137,7 @@ const navigation: NavEntry[] = [
       { name: "Sites e projetos", href: "/ecossistema/sites", icon: Globe },
     ],
   },
+  { name: "Protético Pax", href: "/protetico-pax", icon: Smile },
   {
     name: "Agenda & Recepção",
     icon: Calendar,

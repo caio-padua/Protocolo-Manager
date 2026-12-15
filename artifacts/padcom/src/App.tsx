@@ -85,6 +85,7 @@ const MonetizacaoPage = lazy(() => import("@/pages/monetizacao"));
 const MonetizacaoPlanejamentoPage = lazy(() => import("@/pages/monetizacao-planejamento"));
 const MonetizacaoAportesPage = lazy(() => import("@/pages/monetizacao-aportes"));
 const EcossistemaPaxPage = lazy(() => import("@/pages/ecossistema-pax"));
+const ProteticoPaxPage = lazy(() => import("@/pages/protetico-pax"));
 const CentralBoloesPage = lazy(() => import("@/pages/boloes"));
 const ConfigEmpresa = lazy(() => import("@/pages/configuracoes/empresa"));
 const ConfigCertificados = lazy(() => import("@/pages/configuracoes/certificados"));
@@ -339,6 +340,7 @@ function Router() {
             <Route path="/monetizacao/aportes"><CollaboratorGate><MonetizacaoAportesPage /></CollaboratorGate></Route>
             <Route path="/monetizacao/planejamento"><CollaboratorGate><MonetizacaoPlanejamentoPage /></CollaboratorGate></Route>
             <Route path="/ecossistema/:modulo"><CollaboratorGate><EcossistemaPaxPage /></CollaboratorGate></Route>
+            <Route path="/protetico-pax"><CollaboratorGate><ProteticoPaxPage /></CollaboratorGate></Route>
             <Route path="/ativar-modulo/:modulo"><CollaboratorGate><AtivarModuloPage /></CollaboratorGate></Route>
             <Route path="/convites-paxmed"><CollaboratorGate><ConvitesPaxmedPage /></CollaboratorGate></Route>
             <Route path="/paxcare-convite/:token"><CollaboratorGate><PaxcareConviteRecebidoPage /></CollaboratorGate></Route>

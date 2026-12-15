@@ -1,4 +1,4 @@
-- [Odonto Etapa 0: protótipo 3 painéis isolado](odonto-estudio-projeto.md) — só DEV, referência FDI, sem sub nova; ver seção Etapa 0.
+- [Odonto Etapa 0: protótipo 3 painéis isolado](odonto-estudio-projeto.md) — só DEV, referência FDI; tela de apresentação: [Protético Pax](protetico-pax-cara-coroa.md).
 - [HOF Antes e Depois](odonto-hof-antes-depois.md) — terceiro botão troca só com odontologia + especialidade HOF; subtela local sem envio.
 - [Odonto: gravação e vitrine de painéis](odonto-gravacao-vitrine.md) — reserva única no banco + ZIP validado; Painel 1/2/3 com divisórias; não portado = indisponível. Estúdio de Projeto: [odonto-estudio-projeto.md](odonto-estudio-projeto.md).
 - [Reposição: mínimo/máximo por substância](reposicao-minmax-por-substancia.md) — Real<mínimo dispara compra até o máximo; frete digitado; transferência simulada com rollback.

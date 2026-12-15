@@ -2,6 +2,7 @@
 export const RESUMO_ABA: Record<string, string> = {
   "/": "Visão geral da clínica hoje",
   "/dashboard": "Visão geral da clínica hoje",
+  "/protetico-pax": "PAX Odonto 4D: tempo devolvido ao protético",
   "/agendar": "Marcar consulta para o cliente",
   "/agendar-antigo": "Marcação no modelo anterior",
   "/agenda": "Sessões do dia, por agenda",
