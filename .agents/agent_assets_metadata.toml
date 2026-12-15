@@ -2319,14 +2319,14 @@ content_type = "application/octet-stream"
 id = "sewSeJWD3PWpxdAjE8Xf2"
 uri = "file://generated-artifacts/pacote-pax-odonto.zip"
 type = "unspecified"
-title = "Pacote PAX Odonto (versão 2, corrigida)"
-description = "ZIP refeito com o arquivo 04 corrigido e as duas imagens."
+title = "Pacote PAX Odonto (versão 3)"
+description = "ZIP com o arquivo 04 e as imagens da versão 2 do cabeçalho congelado."
 logical_id = "f6e2c76a-1064-47bd-9e58-324c2895b4ca"
-content_hash = "sha256:54ecfd306e6087458ea99812a0e0202c0754e17d48ca9b0ebd6bca6dcc99814a"
-size = 336375
-mtime_ms = 1797354274620
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6e2c76a-1064-47bd-9e58-324c2895b4ca/fccc3185-7228-4760-8bf3-25b406476c58"
-storage_version_token = "1797354279987429"
+content_hash = "sha256:34c2c2d887de348332a0d93313bed094b10e14885e3f49cd863c8dcc91c88277"
+size = 563331
+mtime_ms = 1797354749672
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6e2c76a-1064-47bd-9e58-324c2895b4ca/c361e951-6d17-48db-8070-54a47e401285"
+storage_version_token = "1797354755070799"
 content_type = "application/octet-stream"
 
 [[outputs]]
@@ -2355,4 +2355,32 @@ size = 171239
 mtime_ms = 1797354247764
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/dc7d7984-97da-428a-850e-9bcd1b67f7b6/4db230d8-5d91-422d-a2bb-6d761fdf952d"
 storage_version_token = "1797354279531750"
+content_type = "image/png"
+
+[[outputs]]
+id = "IgH-xOLgTog3lDeR2zXWs"
+uri = "file://generated-artifacts/pacote-pax-odonto/imagens/imagem-1-cabecalho-congelado.png"
+type = "image"
+title = "Imagem 1: cabeçalho congelado, só a imagem embaixo"
+description = "Três painéis; botão do painel com apresentação, menos e mais dentro; 5 botões logo abaixo; linguetas de baixo e da direita."
+logical_id = "0307a1f6-3ed8-4f28-a830-a2f80d0c7ce9"
+content_hash = "sha256:09aad8b7bc75e22c7a9c3695cd209d956a594a88a927b94f5fe0a92cd3ca372d"
+size = 147055
+mtime_ms = 1797354745200
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/0307a1f6-3ed8-4f28-a830-a2f80d0c7ce9/8eb3a1bf-a0bc-49c1-a34c-f09cbbbd8ba7"
+storage_version_token = "1797354754197500"
+content_type = "image/png"
+
+[[outputs]]
+id = "9S17Zn5Z20LjsN0ZWC3ey"
+uri = "file://generated-artifacts/pacote-pax-odonto/imagens/imagem-2-zoom-cabecalho.png"
+type = "image"
+title = "Imagem 2: zoom do cabeçalho de um painel"
+description = "As duas linhas de botões e a lingueta de baixo."
+logical_id = "fc8c48b6-9c33-4deb-9503-667b37ff6ba2"
+content_hash = "sha256:df215db256c85370ca18e5079748b17fbd489d10db6cf3f714f9b6a204d7b37a"
+size = 88728
+mtime_ms = 1797354748952
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/fc8c48b6-9c33-4deb-9503-667b37ff6ba2/f4c021e6-7b0a-45a6-9740-8e860957c16c"
+storage_version_token = "1797354754647980"
 content_type = "image/png"
