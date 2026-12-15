@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, jsonb } from "drizzle-orm/pg-core";
 
 // PAXMED Odonto — espelho Drizzle da migracao scripts/migrations/20261214_odonto_motor.sql.
 export const odontoExamesTable = pgTable("odonto_exames", {
@@ -18,6 +18,12 @@ export const odontoExamesTable = pgTable("odonto_exames", {
   grupoImportacao: text("grupo_importacao"),
   dataExame: text("data_exame"),
   papel: text("papel"),
+  perfil: text("perfil").notNull().default("odontologico"),
+  subtipo: text("subtipo"),
+  origem: text("origem").notNull().default("clinica"),
+  conferencia: text("conferencia"),
+  conferenciaDetalhe: jsonb("conferencia_detalhe"),
+  consentimentoId: integer("consentimento_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

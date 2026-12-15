@@ -276,6 +276,16 @@ router.post(
         }
       }
 
+      // Cofre do cliente (aba EXAMES do cadastro): todo envio do PaxCare fica registrado, com falha declarada.
+      let cofreRegistrado = true;
+      try {
+        await db.execute(sql`INSERT INTO paciente_exames_cofre (client_id, empresa_id, perfil, tipo, nome_arquivo, nome_original, drive_file_id, exam_documento_id, data_exame, origem)
+          VALUES (${client.id}, ${client.empresaId ?? null}, 'medico', ${String(fileType)}, ${fileName}, ${nomeOriginalLegivel(file.originalname)}, ${result.fileId}, ${exameDocumentoId}, ${dateStr}, 'paciente')`);
+      } catch (cofreErr: any) {
+        cofreRegistrado = false;
+        console.error("[Portal] Arquivo enviado ao Drive, mas NÃO registrado no cofre:", cofreErr.message);
+      }
+
       res.json({
         success: true,
         fileName,
@@ -283,6 +293,7 @@ router.post(
         fileId: result.fileId,
         exameDocumentoId,
         processamento,
+        cofreRegistrado,
       });
     } catch (err: any) {
       console.error("[Portal] Erro no upload:", err.message);

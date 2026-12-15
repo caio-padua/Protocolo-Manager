@@ -24,6 +24,7 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
+import UploadOdontologico from "@/components/area/UploadOdontologico";
 import PaxStore, { SiteEmbutido } from "@/pages/paxstore";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
@@ -2315,6 +2316,7 @@ function UploadStatusPoller({
 const TYPES_NEED_DATE = ["exame_sangue", "ultrassom", "tomografia", "ressonancia", "densitometria", "laudo", "outro"];
 
 function EnviarTabForm({ client }: { client: ClientInfo }) {
+  const [perfil, setPerfil]           = useState<"medico" | "odontologico">("medico");
   const [fileType, setFileType]       = useState("");
   const [bodyRegion, setBodyRegion]   = useState("");
   const [description, setDescription] = useState("");
@@ -2373,6 +2375,19 @@ function EnviarTabForm({ client }: { client: ClientInfo }) {
         <h2 className="text-primary font-black text-sm uppercase tracking-widest">UPLOAD DE EXAMES</h2>
       </div>
       <div className="p-5 space-y-4">
+        <div>
+          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">PERFIL DO EXAME</label>
+          <div className="grid grid-cols-2 gap-3">
+            {([["medico", "EXAMES MÉDICOS"], ["odontologico", "EXAMES ODONTOLÓGICOS"]] as const).map(([v, r]) => (
+              <button key={v} type="button" onClick={() => { setPerfil(v); setError(""); }} aria-pressed={perfil === v}
+                className={`${perfil === v ? "btn-3d" : "btn-3d-soft"} h-12 text-xs font-black uppercase tracking-wider`}>{r}</button>
+            ))}
+          </div>
+        </div>
+
+        {perfil === "odontologico" && <UploadOdontologico token={client.token} clienteNome={client.name} />}
+
+        {perfil === "medico" && <>
         <div>
           <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">TIPO DO ARQUIVO</label>
           <select
@@ -2464,6 +2479,7 @@ function EnviarTabForm({ client }: { client: ClientInfo }) {
         >
           {uploading ? <><Loader2 className="w-5 h-5 animate-spin" /> ENVIANDO...</> : <><Upload className="w-5 h-5" /> ENVIAR ARQUIVO</>}
         </button>
+        </>}
       </div>
     </div>
   );

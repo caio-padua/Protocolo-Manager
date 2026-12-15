@@ -11,8 +11,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2, KeyRound } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Search, User, MapPin, Plus, Building2, Crown, Camera, Share2, KeyRound, FileText } from "lucide-react";
 import { AcessoLoginPainel } from "@/components/AcessoLoginPainel";
+import ExamesCofreAba from "@/components/clients/exames-cofre-aba";
 import RedesSociaisCampos from "@/components/RedesSociaisCampos";
 import { AbasRolaveis } from "@/components/AbasRolaveis";
 import CategoriaCliente from "@/components/clients/categoria-cliente";
@@ -147,7 +148,7 @@ export default function EditClient() {
     } catch (e) { setCanalErro((e as Error).message); }
     finally { setCanalSalvando(false); }
   }
-  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "acesso" | "canal" | "notas" | "redes" | "cadastro">("dados");
+  const [aba, setAba] = useState<"dados" | "vinculo" | "preferencias" | "endereco" | "midia" | "acesso" | "canal" | "notas" | "redes" | "cadastro" | "exames">("dados");
   const [loadingCep, setLoadingCep] = useState(false);
   const [saveError, setSaveError] = useState("");
   const loadedClientId = useRef<number | null>(null);
@@ -368,6 +369,7 @@ export default function EditClient() {
           ...(canalQuery.data ? [{ value: "canal", label: "CANAL OFICIAL", Icon: Building2 }] : []),
           { value: "notas", label: "ADICIONAIS E NOTAS", Icon: Plus },
           { value: "redes", label: "REDES SOCIAIS", Icon: Share2 },
+          { value: "exames", label: "EXAMES", Icon: FileText },
           { value: "cadastro", label: "CADASTRO", Icon: Crown },
       ]} />
 
@@ -379,13 +381,17 @@ export default function EditClient() {
         </Card>
       )}
 
+      {aba === "exames" && (
+        <ExamesCofreAba clientId={id} clienteNome={client.name} />
+      )}
+
       {aba === "redes" && (
         <Card className="panel-3d border-none"><CardContent className="p-6">
           <RedesSociaisCampos tipo="clients" id={id} aoSalvar={() => queryClient.invalidateQueries({ queryKey: getGetClientQueryKey(id) })} />
         </CardContent></Card>
       )}
 
-      <Card className={`panel-3d border-none ${aba === "cadastro" || aba === "redes" ? "hidden" : ""}`}>
+      <Card className={`panel-3d border-none ${aba === "cadastro" || aba === "redes" || aba === "exames" ? "hidden" : ""}`}>
         <CardContent className="p-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit, (erros) => {
