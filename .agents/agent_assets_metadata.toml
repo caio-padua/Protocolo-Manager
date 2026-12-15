@@ -2510,3 +2510,17 @@ mtime_ms = 1797369232171
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/7923c644-e875-439e-8d89-1c610d16d01c/a7c5accc-5674-49b7-9b64-6717b61d3c4b"
 storage_version_token = "1797369263481288"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "JRMGkGw7I_h2orDLfvjZk"
+uri = "file://generated-artifacts/pacote-matrix4d-kaizen.zip"
+type = "unspecified"
+title = "Pacote Matrix 4D para o Dr. Chat (Kaizen)"
+description = "Motores Matrix 4D, prova do foguete e carta de revisão."
+logical_id = "45b6b6f7-0705-41c2-8c9d-b2f697a95927"
+content_hash = "sha256:71ce02118ae809313d9bc40c75d3b339594196eca99068112914fa30fde40db0"
+size = 32606
+mtime_ms = 1797369316952
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/45b6b6f7-0705-41c2-8c9d-b2f697a95927/5197f080-c2ba-4b97-9e11-51064ea7a5f0"
+storage_version_token = "1797369344272816"
+content_type = "application/octet-stream"
