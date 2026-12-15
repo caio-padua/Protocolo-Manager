@@ -2314,3 +2314,17 @@ mtime_ms = 1797322077575
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/8c91a4eb-f217-4c67-9e97-f5c3f0f45d00/05691f3b-541b-4953-bb63-e7b6682afd0f"
 storage_version_token = "1797322081260663"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "sewSeJWD3PWpxdAjE8Xf2"
+uri = "file://generated-artifacts/pacote-pax-odonto.zip"
+type = "unspecified"
+title = "Pacote PAX Odonto: telas, código e Kaizens"
+description = "8 arquivos .md: organogramas das telas atuais e propostas, código conectado, código parado, 24 melhorias e rascunho da pergunta para Gemini e ChatGPT."
+logical_id = "f6e2c76a-1064-47bd-9e58-324c2895b4ca"
+content_hash = "sha256:4f33261de578dd820725f13ee18a2c1b4a93f6f34542ef17859075db61842d18"
+size = 17797
+mtime_ms = 1797353705073
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6e2c76a-1064-47bd-9e58-324c2895b4ca/d1343864-a6a8-4cdb-8590-875912a506ba"
+storage_version_token = "1797353709096270"
+content_type = "application/octet-stream"
