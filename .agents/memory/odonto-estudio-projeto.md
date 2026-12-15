@@ -17,3 +17,9 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 - Passo a passo: o Dr. Replit audita o espelho do Esteves, escreve UM arquivo de perguntas (generated-artifacts/pergunta-unificada/) para o CEO colar no Lovable e no chat; só programa depois das respostas.
 - **Why:** o CEO desenhou as decisões-chave (cervical=raiz exposta, preencher antes de cortar, vizinhos esq/dir, 3 STLs); sozinho o Replit não chegaria ao estado atual.
 - **How to apply:** não programar o motor de STL sem resposta colada; ordem real hoje = segmentar e dar dono ao triângulo, depois preencher (inverso de R5) — confirmar com o Lovable.
+
+## Carta do CEO de 15/12/2026 (alinhamento de equipe) + fluxograma das 3 rotas
+- Visão do CEO: não é CRUD nem visualizador; elimina o gargalo do protético (Exocad 30 a 50 min por dente + resina + revestimento + injeção). Ideia central do CEO: preencher o volume sólido primeiro e cortar depois (malha 100% fechada). Cockpit: 1 GLB leve (gengiva translúcida, dentes separados, implante alternável) + spline cervical com alças; backend recalcula e exporta 3 STLs (original intacto, peça técnica fechada, modelo/guia).
+- Três rotas de fabricação da lente: 1 premium (fresagem de bloco e.max), 2 custo-benefício = rota atual do Anderson (impressão em resina calcinável + injeção de pastilha BL1), 3 ultra-rápida (resina cerâmica híbrida impressa). Todas começam no STL da lente fechada + arcada completa para conferência.
+**Why:** a carta pede alinhamento; o repositório NÃO prova que o worker privado e a validação em bancada já existem — não afirmar como feito.
+**How to apply:** continuar o método combinado acima; só programar após respostas do Lovable/chat.
