@@ -2300,3 +2300,17 @@ mtime_ms = 1797320850823
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b1c10648-15f3-461e-b6a8-41c10429f33d/eba8d3ac-7092-49a1-9c48-38cb8f9a4a84"
 storage_version_token = "1797320858911284"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "ePveouSuCypT4UMIRO6U7"
+uri = "file://generated-artifacts/pergunta-unificada/PERGUNTA-UNIFICADA-LOVABLE-E-CHAT.zip"
+type = "unspecified"
+title = "Pergunta unificada (ZIP para baixar)"
+description = "ZIP com o arquivo de perguntas para colar no Lovable, no ChatGPT e no Gemini."
+logical_id = "8c91a4eb-f217-4c67-9e97-f5c3f0f45d00"
+content_hash = "sha256:696fd934f56157d9a717e3b850b9a699f03fe7a532917156048c10fb4d0c24e1"
+size = 13888
+mtime_ms = 1797322077575
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/8c91a4eb-f217-4c67-9e97-f5c3f0f45d00/05691f3b-541b-4953-bb63-e7b6682afd0f"
+storage_version_token = "1797322081260663"
+content_type = "application/octet-stream"
