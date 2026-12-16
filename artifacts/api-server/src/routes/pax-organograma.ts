@@ -32,9 +32,9 @@ const Corpo = z.object({
   blocos: z.array(z.object({
     id: z.string().max(80), tipo: z.enum(["card", "faixa"]), x: z.number(), y: z.number(), w: z.number(),
     titulo: z.string().max(200), subtitulo: z.string().max(400),
-    vantagens: z.tuple([z.string().max(300), z.string().max(300), z.string().max(300)]), setor: z.string().max(80),
+    vantagens: z.tuple([z.string().max(300), z.string().max(300), z.string().max(300)]), setor: z.string().max(80), recolhido: z.boolean().optional(),
   })).max(400),
-  ligacoes: z.array(z.object({ id: z.string().max(80), de: z.string().max(80), para: z.string().max(80), tipo: z.enum(["governanca", "integracao"]), rotulo: z.string().max(80).optional() })).max(800),
+  ligacoes: z.array(z.object({ id: z.string().max(80), de: z.string().max(80), para: z.string().max(80), tipo: z.enum(["governanca", "integracao"]), rotulo: z.string().max(80).optional(), cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), espessura: z.number().min(1).max(8).optional(), forma: z.enum(["reta", "l-h", "l-v", "degrau"]).optional(), dobra: z.number().min(0).max(1).optional() })).max(800),
   legenda: z.array(z.object({ id: z.string().max(80), tipo: z.enum(["governanca", "integracao"]), texto: z.string().max(200) })).max(30).optional(),
 });
 

@@ -2,9 +2,9 @@
 export type Setor = { id: string; nome: string; cor: string };
 export type Bloco = {
   id: string; tipo: "card" | "faixa"; x: number; y: number; w: number;
-  titulo: string; subtitulo: string; vantagens: [string, string, string]; setor: string;
+  titulo: string; subtitulo: string; vantagens: [string, string, string]; setor: string; recolhido?: boolean;
 };
-export type Ligacao = { id: string; de: string; para: string; tipo: "governanca" | "integracao"; rotulo?: string };
+export type Ligacao = { id: string; de: string; para: string; tipo: "governanca" | "integracao"; rotulo?: string; cor?: string; espessura?: number; forma?: "reta" | "l-h" | "l-v" | "degrau"; dobra?: number };
 export type ItemLegenda = { id: string; tipo: "governanca" | "integracao"; texto: string };
 export type Organograma = { titulo: string; setores: Setor[]; blocos: Bloco[]; ligacoes: Ligacao[]; legenda?: ItemLegenda[] };
 export const LEGENDA_INICIAL: ItemLegenda[] = [
