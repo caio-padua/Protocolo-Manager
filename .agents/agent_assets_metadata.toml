@@ -2524,3 +2524,17 @@ mtime_ms = 1797369316952
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/45b6b6f7-0705-41c2-8c9d-b2f697a95927/5197f080-c2ba-4b97-9e11-51064ea7a5f0"
 storage_version_token = "1797369344272816"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "EdWXeoPJ2IoQJdgBl56Pa"
+uri = "file://artifacts/padcom/public/documentos/PAX-MEMBER-TERMO-UNICO-v4.0.pdf"
+type = "pdf"
+title = "PAX MEMBER — Termo único v4.0 (PDF)"
+description = "Texto completo do termo v4.0 que está na caixa de rolagem do aceite, com o Anexo I."
+logical_id = "5337e43d-c635-4bc4-8920-cc0360f83b00"
+content_hash = "sha256:0a2c2ad972fcfe940dd824f741472459551c8990011d8da8ae1ed7d0be2bb2c8"
+size = 23875
+mtime_ms = 1797427482735
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5337e43d-c635-4bc4-8920-cc0360f83b00/bdf808ff-e0fe-4926-b4fa-af62bbb3059b"
+storage_version_token = "1797427498511280"
+content_type = "application/pdf"

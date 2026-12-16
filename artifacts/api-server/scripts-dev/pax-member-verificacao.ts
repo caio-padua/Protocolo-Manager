@@ -96,8 +96,8 @@ t("titular de outro cliente nao decide pedido alheio", (await falha(() => R.deci
 await R.revogarVinculoUnidade({ clientId: idE, unidadeId: "paxlab" });
 t("revogacao do vinculo da unidade", (await q(sql`SELECT estado FROM pax_member_unidade_vinculos WHERE id=${v1.pedidoId}`))[0].estado === "revogado");
 t("decisoes de vinculo ficam registradas (append-only)", (await q(sql`SELECT COUNT(*)::int n FROM pax_member_decisoes WHERE client_id=${idE} AND item='vinculo_unidade'`))[0].n >= 2);
-t("termo versoes: v0.1 registrada e v1.1 vigente", (await q(sql`SELECT versao, vigente FROM pax_member_termo_versoes ORDER BY registrado_em`)).some((x: any) => x.versao === "PAXMEMBER-TERMO-0.1-DEV" && !x.vigente) && (await q(sql`SELECT 1 FROM pax_member_termo_versoes WHERE versao='PAXMEMBER-TERMO-1.1-DEV' AND vigente`)).length === 1);
-t("termo v1.1 tem clausula 9 de reconhecimento e mantem as 8 anteriores", TERMO_VERSAO.endsWith("1.1-DEV") && CLAUSULAS.length === 9 && CLAUSULAS[8]!.includes("confirme minha condição de membro"));
+t("termo versoes: v0.1 e v1.1 preservadas, v4.0 vigente", (await q(sql`SELECT versao, vigente FROM pax_member_termo_versoes ORDER BY registrado_em`)).some((x: any) => x.versao === "PAXMEMBER-TERMO-0.1-DEV" && !x.vigente) && (await q(sql`SELECT 1 FROM pax_member_termo_versoes WHERE versao='PAXMEMBER-TERMO-4.0' AND vigente`)).length === 1);
+t("termo v4.0 vigente, com 4 promessas, parte de pedidos por funcao e fecho de bem-estar", TERMO_VERSAO === "PAXMEMBER-TERMO-4.0" && CLAUSULAS.filter((c) => c.startsWith("!! ")).length === 5 && CLAUSULAS.some((c) => c.startsWith("5.6 Caso alguma empresa")) && CLAUSULAS.some((c) => c.includes("bem-estar, qualidade de vida e facilidade")));
 // limite anti-enumeracao por identidade
 R._zerarLimitesParaTeste();
 for (let i = 0; i < 5; i++) await R.reconhecer({ unidadeId: "paxlab", cpf: E.cpf, nascimento: "0" + (i + 1) + "/01/1970", contexto: "checkout", operador: "verif" + i });

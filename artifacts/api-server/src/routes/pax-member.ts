@@ -23,6 +23,8 @@ import { semearSinteticos } from "../lib/pax-member/sinteticos";
 import { statusTolerante } from "../lib/pax-member/conector";
 import * as PO from "../lib/pax-member/paxone";
 import * as CAD from "../lib/cadastro-titular";
+import { gerarPdfTermoVigente } from "../lib/pax-member/termo-pdf";
+import { CLAUSULAS, TERMO_TITULO, TERMO_VERSAO, DECLARACAO, anexoMarcas } from "../lib/pax-member/termo";
 
 const router: IRouter = Router();
 
@@ -199,6 +201,20 @@ router.put("/area-paciente/pax-member/cadastro", exigePaciente, (req, res): void
   const corpo = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
   void CAD.alterarCadastroTitular(cid(req), corpo).then((d) => res.json(d)).catch((e) => tratarCad(res, e));
 });
+// ------------------------------------------------------------ 2b. TERMO VIGENTE (público, sem dado de pessoa)
+router.get("/pax-member/termo-vigente", envolve(async (req, res) => {
+  if (!limite(`tv:${ip(req)}`, 60, 60_000)) { res.status(429).json({ error: "Muitas consultas. Aguarde um minuto." }); return; }
+  res.setHeader("Cache-Control", "public, max-age=60");
+  res.json({ versao: TERMO_VERSAO, titulo: TERMO_TITULO, clausulas: CLAUSULAS, declaracao: DECLARACAO, anexo: anexoMarcas([]) });
+}));
+router.get("/pax-member/termo-vigente.pdf", envolve(async (req, res) => {
+  if (!limite(`tp:${ip(req)}`, 20, 60_000)) { res.status(429).json({ error: "Muitas consultas. Aguarde um minuto." }); return; }
+  const pdf = await gerarPdfTermoVigente();
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="PAX-MEMBER-TERMO-UNICO-${TERMO_VERSAO}.pdf"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(pdf);
+}));
 // ------------------------------------------------------------ 3. LINK / TERMINAL
 router.get("/pax-member/aceite/:token", envolve(async (req, res) => {
   if (!limite(`g:${ip(req)}`, 60, 60_000)) { res.status(429).json({ error: "Muitas consultas. Aguarde um minuto." }); return; }

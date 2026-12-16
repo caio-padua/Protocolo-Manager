@@ -4,10 +4,12 @@
  */
 import { createHash } from "node:crypto";
 import { MARCAS, GRUPOS, MARCADOR_SEM_CNPJ } from "./catalogo";
+import { CLAUSULAS_V4 } from "./termo-v4";
 
 export const TERMO_VERSAO_ANTERIOR = "PAXMEMBER-TERMO-0.1-DEV";
-export const TERMO_VERSAO = "PAXMEMBER-TERMO-1.1-DEV";
-export const TERMO_TITULO = "TERMO DE ADESÃO GRATUITA AO PAX MEMBER, IDENTIDADE CADASTRAL E AUTORIZAÇÕES ESPECÍFICAS";
+export const TERMO_VERSAO_V11 = "PAXMEMBER-TERMO-1.1-DEV";
+export const TERMO_VERSAO = "PAXMEMBER-TERMO-4.0";
+export const TERMO_TITULO = "TERMO ÚNICO DE ADESÃO GRATUITA AO PAX MEMBER, CADASTRO ÚNICO E PRIVACIDADE";
 
 export const CLAUSULAS_V01: string[] = [
   "1. O PAX Member é um programa de identidade cadastral e benefícios que permite o reconhecimento por uma identidade única, a solicitação de vínculos com prestadores e a consulta a condições diferenciadas. A adesão pela clínica de origem é gratuita e facultativa, sem mensalidade, obrigação de compra, dívida, investimento, doação ou contratação automática. Cada serviço eventualmente escolhido terá condições e preços apresentados antes da contratação.",
@@ -21,15 +23,18 @@ export const CLAUSULAS_V01: string[] = [
 ];
 export const CLAUSULA_RECONHECIMENTO =
   "9. Ao confirmar a opção de reconhecimento neste termo, autorizo que o PAX Member confirme minha condição de membro e a elegibilidade a benefícios perante qualquer unidade PAX participante e juridicamente identificada quando eu solicitar atendimento ou utilização de benefício, informar meu CPF e comprovar minha identidade, pelos canais disponibilizados. O reconhecimento se limita à condição de membro, identificador necessário e benefícios próprios da unidade; não informa origem clínica, outras relações ou dados de saúde.";
-/** v1.1 = v0.1 integral + cláusula 9 (reconhecimento transversal). As demais cláusulas não mudam. */
-export const CLAUSULAS: string[] = [...CLAUSULAS_V01, CLAUSULA_RECONHECIMENTO];
+/** v1.1 = v0.1 integral + cláusula 9 (reconhecimento transversal). Preservada, não vigente. */
+export const CLAUSULAS_V11: string[] = [...CLAUSULAS_V01, CLAUSULA_RECONHECIMENTO];
+/** v4.0 = termo único vigente (substitui v1.1; ver termo-v4.ts). */
+export const CLAUSULAS: string[] = CLAUSULAS_V4;
 export const hashVersao = (versao: string, clausulas: string[]): string => createHash("sha256").update(versao + clausulas.join("|")).digest("hex");
 export const VERSOES_TERMO = [
   { versao: TERMO_VERSAO_ANTERIOR, clausulas: CLAUSULAS_V01, vigente: false },
+  { versao: TERMO_VERSAO_V11, clausulas: CLAUSULAS_V11, vigente: false },
   { versao: TERMO_VERSAO, clausulas: CLAUSULAS, vigente: true },
 ];
-export const DECLARACAO = "Declaro que li, compreendi e que as escolhas acima refletem a minha manifestação. Posso recusar ou revogar a qualquer momento, sem prejuízo do meu atendimento.";
-export const BASES = "Bases: LGPD arts. 6–9, 11, 18, 37, 46; MP 2.200-2 art. 10; CDC. Texto é minuta para teste em DEV.";
+export const DECLARACAO = "Declaro que li, compreendi e que as escolhas acima refletem a minha manifestação. Posso recusar ou revogar a qualquer momento, sem prejuízo do meu atendimento. O objetivo do grupo PAX é sempre proporcionar bem-estar, qualidade de vida e facilidade.";
+export const BASES = "Bases: LGPD arts. 6–9, 11, 18, 37, 46; MP 2.200-2 art. 10; CDC. Termo único versão 4.0.";
 
 export type EmpresaTermo = {
   id: number; razaoSocial: string | null; nome: string; cnpj: string | null;
