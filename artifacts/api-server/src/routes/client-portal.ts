@@ -106,7 +106,8 @@ router.post("/client-portal/identify", async (req: Request, res: Response) => {
       .from(clientsTable)
       .where(sql`regexp_replace(coalesce(${clientsTable.cpf}, ''), '[^0-9]', '', 'g') = ${cleanCpf}`);
 
-    if (clients.length === 0) {
+    // Zero ou mais de um cadastro com o mesmo CPF: nunca entra no "primeiro".
+    if (clients.length !== 1) {
       res.status(401).json({ error: "CPF errado." });
       return;
     }

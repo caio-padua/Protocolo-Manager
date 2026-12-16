@@ -125,6 +125,7 @@ const navigation: NavEntry[] = [
     icon: Network,
     children: [
       { name: "Visão Corporate", href: "/ecossistema/corporate", icon: Landmark },
+      { name: "PAX Member (Corporate)", href: "/pax-member/corporate", icon: Landmark },
       { name: "PAXMED", href: "/ecossistema/paxmed", icon: Users },
       { name: "PAXCARE", href: "/ecossistema/paxcare", icon: Award },
       { name: "PAXHOME", href: "/ecossistema/paxhome", icon: Users },
@@ -198,6 +199,7 @@ const navigation: NavEntry[] = [
       { name: "PAXPHARMA (Teste)", href: "/paxcare-vitrine", icon: Sparkles },
       { name: "Convites PAXMED", href: "/convites-paxmed", icon: UserPlus },
       { name: "Convites a Médicos", href: "/paxcare-convites-medico", icon: Users },
+      { name: "PAX Member (Recepção)", href: "/pax-member/recepcao", icon: UserPlus },
       { name: "Acolhimento", href: "/acolhimento", icon: Users },
       { name: "Convites de Pacientes (Médico)", href: "/paxcare-convite", icon: Stethoscope },
     ],

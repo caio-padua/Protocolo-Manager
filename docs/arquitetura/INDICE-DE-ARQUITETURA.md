@@ -54,3 +54,5 @@ Verificado em 28/11/2026. Aponta para documentos que já existem. Nada aqui subs
 2. Rode `pnpm run check:catalogo` e `pnpm run test:catalogo`.
 3. Nunca escreva segredo, CPF, e-mail ou nome de paciente nestes arquivos.
 4. Plano continua marcado como `pretendido`; só vira `observado` quando alguém conferir na fonte, com data.
+
+- [PAX MEMBER — especificação e organograma](PAX-MEMBER.md)

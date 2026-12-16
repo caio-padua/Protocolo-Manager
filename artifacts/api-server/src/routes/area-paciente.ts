@@ -143,12 +143,13 @@ async function findClientByCpf(identificador: string) {
   }
   const digits = bruto.replace(/\D/g, "");
   if (digits.length !== 11) return null;
-  const [client] = await db
+  const achadosCpf = await db
     .select()
     .from(clientsTable)
     .where(sql`regexp_replace(coalesce(${clientsTable.cpf}, ''), '[^0-9]', '', 'g') = ${digits} AND ${clientsTable.loginPorCpf} = true`)
-    .limit(1);
-  return client ?? null;
+    .limit(2);
+  // CPF em mais de um cadastro nunca identifica ninguém (mesma regra do e-mail): vai para conferência humana.
+  return achadosCpf.length === 1 ? achadosCpf[0] : null;
 }
 
 // --- BLOCO D: ACESSO POR CPF + SENHA ---------------------------------------

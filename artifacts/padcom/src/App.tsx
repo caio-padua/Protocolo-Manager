@@ -110,6 +110,9 @@ const LoginPage = lazy(() => import("@/pages/login"));
 const Portal = lazy(() => import("@/pages/portal"));
 const ConsultaReceituario = lazy(() => import("@/pages/consulta-receituario"));
 const PagarPage = lazy(() => import("@/pages/pagar"));
+const PaxMemberAceitePage = lazy(() => import("@/pages/pax-member/aceite"));
+const PaxMemberRecepcaoPage = lazy(() => import("@/pages/pax-member/recepcao"));
+const PaxMemberCorporatePage = lazy(() => import("@/pages/pax-member/corporate"));
 const Foto = lazy(() => import("@/pages/foto"));
 const Cadastro = lazy(() => import("@/pages/cadastro"));
 const Agendar = lazy(() => import("@/pages/agendar"));
@@ -215,6 +218,7 @@ function Router() {
       <Route path="/portal"><Redirect to="/area" replace /></Route>
       <Route path="/consulta-receituario" component={ConsultaReceituario} />
       <Route path="/pagar/:token" component={PagarPage} />
+      <Route path="/pax-member/aceite/:token" component={PaxMemberAceitePage} />
       <Route path="/documento-clinico-receita/:token">
         <CollaboratorGate><ReceitaProtegida /></CollaboratorGate>
       </Route>
@@ -339,6 +343,8 @@ function Router() {
             <Route path="/monetizacao"><CollaboratorGate><MonetizacaoPage /></CollaboratorGate></Route>
             <Route path="/monetizacao/aportes"><CollaboratorGate><MonetizacaoAportesPage /></CollaboratorGate></Route>
             <Route path="/monetizacao/planejamento"><CollaboratorGate><MonetizacaoPlanejamentoPage /></CollaboratorGate></Route>
+            <Route path="/pax-member/recepcao"><CollaboratorGate><PaxMemberRecepcaoPage /></CollaboratorGate></Route>
+            <Route path="/pax-member/corporate"><CollaboratorGate><PaxMemberCorporatePage /></CollaboratorGate></Route>
             <Route path="/ecossistema/:modulo"><CollaboratorGate><EcossistemaPaxPage /></CollaboratorGate></Route>
             <Route path="/protetico-pax"><CollaboratorGate><ProteticoPaxPage /></CollaboratorGate></Route>
             <Route path="/ativar-modulo/:modulo"><CollaboratorGate><AtivarModuloPage /></CollaboratorGate></Route>

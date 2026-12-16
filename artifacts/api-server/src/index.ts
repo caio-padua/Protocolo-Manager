@@ -13,6 +13,7 @@ import { ensurePedidosMedicosTable } from "./lib/ensure-pedidos-medicos.js";
 import { ensureCeoDocumentosTable } from "./lib/ensure-ceo-documentos.js";
 import { ensurePapeisIniciais } from "./lib/ensure-papeis-iniciais.js";
 import { ensurePaxcareTables } from "./lib/ensure-paxcare.js";
+import { garantirPaxMember } from "./lib/pax-member/schema";
 import { ensurePaxcarePlanosTables } from "./lib/paxcare-planos.js";
 import { ensureClinicalDocumentReissuesTable } from "./lib/ensure-clinical-document-reissues.js";
 import { ensureExamesAvulsosTable } from "./lib/exames-avulsos.js";
@@ -173,6 +174,7 @@ if (Number.isNaN(port) || port <= 0) {
     await ensurePedidosMedicosTable();
     await ensureCeoDocumentosTable();
     await ensurePaxcareTables();
+    await garantirPaxMember();
     await ensurePaxcarePlanosTables();
     await ensureClinicalDocumentReissuesTable();
   } catch (e) {
