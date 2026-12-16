@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { collabAuthHeaders } from "@/lib/collab-auth";
 import { ALTURA_CARD, ALTURA_FAIXA, CHAVE, GRADE, ORGANOGRAMA_INICIAL, type Bloco, type Ligacao, type Organograma, type Setor } from "./pax-organograma-dados";
 
 // PAX Organograma (montador): o Dr. Caio arrasta, edita, cria e apaga blocos sem pedir à IA. Salva neste navegador (DEV).
@@ -28,7 +29,31 @@ export default function PaxOrganogramaMontadorPage() {
   const arraste = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
 
+  const [servidor, setServidor] = useState<"lendo" | "pronto" | "erro">("lendo");
+  const [statusSrv, setStatusSrv] = useState("Lendo do servidor...");
+  const mexeu = useRef(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${import.meta.env.BASE_URL}api/ceo/pax-organograma`, { headers: collabAuthHeaders(), cache: "no-store" })
+      .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<{ organograma: Organograma | null; versao: number | null }>; })
+      .then((d) => { if (!vivo) return; if (d.organograma && !mexeu.current) { setOrg(d.organograma); setStatusSrv(`Servidor: versão ${d.versao}`); } else setStatusSrv(d.organograma ? "Servidor lido" : "Servidor: ainda sem versão salva"); setServidor("pronto"); })
+      .catch(() => { if (vivo) { setServidor("erro"); setStatusSrv("ERRO ao ler do servidor. Salvando só neste navegador."); } });
+    return () => { vivo = false; };
+  }, []);
   useEffect(() => { try { localStorage.setItem(CHAVE, JSON.stringify(org)); setSalvoEm(new Date().toLocaleTimeString("pt-BR")); } catch { setSalvoEm("ERRO ao salvar"); } }, [org]);
+  const primeira = useRef(true);
+  useEffect(() => {
+    if (primeira.current) { primeira.current = false; return; }
+    mexeu.current = true;
+    if (servidor !== "pronto") return;
+    setStatusSrv("Salvando no servidor...");
+    const t = setTimeout(() => {
+      fetch(`${import.meta.env.BASE_URL}api/ceo/pax-organograma`, { method: "PUT", headers: collabAuthHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(org) })
+        .then(async (r) => { if (!r.ok) throw new Error(); const d = (await r.json()) as { versao: number }; setStatusSrv(`Salvo no servidor: versão ${d.versao} às ${new Date().toLocaleTimeString("pt-BR")}`); })
+        .catch(() => setStatusSrv("ERRO ao salvar no servidor. Está salvo só neste navegador; use Exportar arquivo."));
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [org, servidor]);
   const porId = useMemo(() => new Map(org.blocos.map((b) => [b.id, b])), [org.blocos]);
   const setorDe = (id: string): Setor => org.setores.find((s) => s.id === id) ?? { id, nome: "Sem setor", cor: "#6B7280" };
   const atual = sel ? porId.get(sel) ?? null : null;
@@ -73,7 +98,7 @@ export default function PaxOrganogramaMontadorPage() {
         <div>
           <p className="text-accent text-[9px] font-black uppercase tracking-widest">ECOSSISTEMA PAX · MONTADOR</p>
           <input aria-label="Título do organograma" value={org.titulo} onChange={(e) => setOrg({ ...org, titulo: e.target.value })} className="bg-transparent text-primary font-black text-2xl w-full outline-none" style={{ fontFamily: "'EB Garamond', serif" }} />
-          <p className="text-muted-foreground text-xs">Arraste os blocos. Clique num bloco para editar à direita. Salvo automaticamente neste navegador {salvoEm && `(${salvoEm})`}.</p>
+          <p className="text-muted-foreground text-xs">Arraste os blocos. Clique num bloco para editar à direita. {statusSrv}. Cópia neste navegador {salvoEm && `(${salvoEm})`}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btn} onClick={() => novo("card")}>+ Bloco</button>
