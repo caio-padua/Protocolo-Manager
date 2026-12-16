@@ -120,6 +120,7 @@ function isGroup(e: NavEntry): e is NavGroup {
 const navigation: NavEntry[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "B2G: Governo (lembrete)", href: "/b2g", icon: Landmark },
+  { name: "PAX Organograma", href: "/pax-organograma", icon: Network },
   {
     name: "Ecossistema PAX",
     icon: Network,

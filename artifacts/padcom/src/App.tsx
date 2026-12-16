@@ -112,6 +112,7 @@ const ConsultaReceituario = lazy(() => import("@/pages/consulta-receituario"));
 const PagarPage = lazy(() => import("@/pages/pagar"));
 const PaxMemberAceitePage = lazy(() => import("@/pages/pax-member/aceite"));
 const PaxMemberRecepcaoPage = lazy(() => import("@/pages/pax-member/recepcao"));
+const PaxOrganogramaPage = lazy(() => import("@/pages/pax-organograma"));
 const PaxMemberCorporatePage = lazy(() => import("@/pages/pax-member/corporate"));
 const Foto = lazy(() => import("@/pages/foto"));
 const Cadastro = lazy(() => import("@/pages/cadastro"));
@@ -344,6 +345,7 @@ function Router() {
             <Route path="/monetizacao/aportes"><CollaboratorGate><MonetizacaoAportesPage /></CollaboratorGate></Route>
             <Route path="/monetizacao/planejamento"><CollaboratorGate><MonetizacaoPlanejamentoPage /></CollaboratorGate></Route>
             <Route path="/pax-member/recepcao"><CollaboratorGate><PaxMemberRecepcaoPage /></CollaboratorGate></Route>
+            <Route path="/pax-organograma"><CollaboratorGate><PaxOrganogramaPage /></CollaboratorGate></Route>
             <Route path="/pax-member/corporate"><CollaboratorGate><PaxMemberCorporatePage /></CollaboratorGate></Route>
             <Route path="/ecossistema/:modulo"><CollaboratorGate><EcossistemaPaxPage /></CollaboratorGate></Route>
             <Route path="/protetico-pax"><CollaboratorGate><ProteticoPaxPage /></CollaboratorGate></Route>
