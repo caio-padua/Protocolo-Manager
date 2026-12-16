@@ -4,8 +4,13 @@ export type Bloco = {
   id: string; tipo: "card" | "faixa"; x: number; y: number; w: number;
   titulo: string; subtitulo: string; vantagens: [string, string, string]; setor: string;
 };
-export type Ligacao = { id: string; de: string; para: string; tipo: "governanca" | "integracao" };
-export type Organograma = { titulo: string; setores: Setor[]; blocos: Bloco[]; ligacoes: Ligacao[] };
+export type Ligacao = { id: string; de: string; para: string; tipo: "governanca" | "integracao"; rotulo?: string };
+export type ItemLegenda = { id: string; tipo: "governanca" | "integracao"; texto: string };
+export type Organograma = { titulo: string; setores: Setor[]; blocos: Bloco[]; ligacoes: Ligacao[]; legenda?: ItemLegenda[] };
+export const LEGENDA_INICIAL: ItemLegenda[] = [
+  { id: "g1", tipo: "governanca", texto: "Governança" },
+  { id: "i1", tipo: "integracao", texto: "Integração" },
+];
 
 export const CHAVE = "pax-organograma-montador-v1";
 export const GRADE = 10;

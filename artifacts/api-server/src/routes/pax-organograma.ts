@@ -34,7 +34,8 @@ const Corpo = z.object({
     titulo: z.string().max(200), subtitulo: z.string().max(400),
     vantagens: z.tuple([z.string().max(300), z.string().max(300), z.string().max(300)]), setor: z.string().max(80),
   })).max(400),
-  ligacoes: z.array(z.object({ id: z.string().max(80), de: z.string().max(80), para: z.string().max(80), tipo: z.enum(["governanca", "integracao"]) })).max(800),
+  ligacoes: z.array(z.object({ id: z.string().max(80), de: z.string().max(80), para: z.string().max(80), tipo: z.enum(["governanca", "integracao"]), rotulo: z.string().max(80).optional() })).max(800),
+  legenda: z.array(z.object({ id: z.string().max(80), tipo: z.enum(["governanca", "integracao"]), texto: z.string().max(200) })).max(30).optional(),
 });
 
 async function soTitular(req: Request, res: Response): Promise<boolean> {
@@ -50,6 +51,29 @@ router.get("/ceo/pax-organograma", requireCollaborator, (req, res) => {
     const r = await rows<{ id: number; dados: unknown; criado_em: string }>(sql`SELECT id, dados, criado_em FROM pax_organograma_versoes ORDER BY id DESC LIMIT 1`);
     res.json({ organograma: r[0]?.dados ?? null, versao: r[0]?.id ?? null, salvoEm: r[0]?.criado_em ?? null });
   })().catch(() => res.status(500).json({ error: "Falha ao ler o organograma salvo." }));
+});
+
+router.get("/ceo/pax-organograma/versoes", requireCollaborator, (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  void (async () => {
+    if (!(await soTitular(req, res))) return;
+    await garantir();
+    const r = await rows<{ id: number; criado_em: string; blocos: number }>(sql`SELECT id, criado_em, jsonb_array_length(dados->'blocos') AS blocos FROM pax_organograma_versoes ORDER BY id DESC LIMIT 100`);
+    res.json({ versoes: r });
+  })().catch(() => res.status(500).json({ error: "Falha ao listar versões." }));
+});
+
+router.get("/ceo/pax-organograma/versoes/:id", requireCollaborator, (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  void (async () => {
+    if (!(await soTitular(req, res))) return;
+    const id = Number(req.params["id"]);
+    if (!Number.isInteger(id) || id < 1) { res.status(400).json({ error: "Versão inválida." }); return; }
+    await garantir();
+    const r = await rows<{ id: number; dados: unknown; criado_em: string }>(sql`SELECT id, dados, criado_em FROM pax_organograma_versoes WHERE id = ${id}`);
+    if (!r[0]) { res.status(404).json({ error: "Versão não encontrada." }); return; }
+    res.json({ organograma: r[0].dados, versao: r[0].id, salvoEm: r[0].criado_em });
+  })().catch(() => res.status(500).json({ error: "Falha ao ler a versão." }));
 });
 
 router.put("/ceo/pax-organograma", requireCollaborator, (req, res) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
-import { ALTURA_CARD, ALTURA_FAIXA, CHAVE, GRADE, ORGANOGRAMA_INICIAL, type Bloco, type Ligacao, type Organograma, type Setor } from "./pax-organograma-dados";
+import { ALTURA_CARD, ALTURA_FAIXA, CHAVE, GRADE, ORGANOGRAMA_INICIAL, LEGENDA_INICIAL, type Bloco, type Ligacao, type Organograma, type Setor } from "./pax-organograma-dados";
 
 // PAX Organograma (montador): o Dr. Caio arrasta, edita, cria e apaga blocos sem pedir à IA. Salva neste navegador (DEV).
 const clonar = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
@@ -26,6 +26,11 @@ export default function PaxOrganogramaMontadorPage() {
   const [org, setOrg] = useState<Organograma>(carregar);
   const [sel, setSel] = useState<string | null>(null);
   const [salvoEm, setSalvoEm] = useState("");
+  const [livre, setLivre] = useState(false);
+  const [versoes, setVersoes] = useState<Array<{ id: number; criado_em: string; blocos: number }> | null>(null);
+  const [painelVersoes, setPainelVersoes] = useState(false);
+  const [antiga, setAntiga] = useState<{ versao: number; org: Organograma; salvoEm: string } | null>(null);
+  const [msgVersao, setMsgVersao] = useState("");
   const arraste = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
 
@@ -67,8 +72,9 @@ export default function PaxOrganogramaMontadorPage() {
   };
   const mover = (e: React.PointerEvent) => {
     const a = arraste.current; if (!a) return;
+    const passo = livre ? 1 : GRADE;
     const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-    const x = Math.max(0, Math.round((e.clientX - r.left - a.dx) / GRADE) * GRADE), y = Math.max(0, Math.round((e.clientY - r.top - a.dy) / GRADE) * GRADE);
+    const x = Math.max(0, Math.round((e.clientX - r.left - a.dx) / passo) * passo), y = Math.max(0, Math.round((e.clientY - r.top - a.dy) / passo) * passo);
     mudar(a.id, { x, y });
   };
   const soltar = () => { arraste.current = null; };
@@ -83,12 +89,42 @@ export default function PaxOrganogramaMontadorPage() {
     if (!window.confirm(`Apagar o bloco "${b.titulo}" e as ligações dele? Dá para voltar com o botão DESFAZER TUDO só se você tiver exportado antes.`)) return;
     setOrg((o) => ({ ...o, blocos: o.blocos.filter((x) => x.id !== b.id), ligacoes: o.ligacoes.filter((l) => l.de !== b.id && l.para !== b.id) })); setSel(null);
   };
-  const ligar = (de: string, para: string, tipo: Ligacao["tipo"]) => { if (!para || de === para) return; setOrg((o) => ({ ...o, ligacoes: [...o.ligacoes, { id: `l${Date.now()}`, de, para, tipo }] })); };
+  const ligar = (de: string, para: string, tipo: Ligacao["tipo"], rotulo?: string) => { if (!para || de === para) return; setOrg((o) => ({ ...o, ligacoes: [...o.ligacoes, { id: `l${Date.now()}`, de, para, tipo, ...(rotulo ? { rotulo } : {}) }] })); };
   const novoSetor = () => { const nome = window.prompt("Nome do novo setor:"); if (!nome?.trim()) return; const cor = window.prompt("Cor em formato #RRGGBB (exemplo: #1F4E79):", "#1F4E79") ?? "#1F4E79"; setOrg((o) => ({ ...o, setores: [...o.setores, { id: `s${Date.now()}`, nome: nome.trim(), cor: /^#[0-9a-fA-F]{6}$/.test(cor) ? cor : "#1F4E79" }] })); };
   const exportar = useCallback(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(org, null, 2)], { type: "application/json" })); a.download = "pax-organograma.json"; a.click(); }, [org]);
   const importar = async (f?: File) => { if (!f) return; try { const o = JSON.parse(await f.text()) as Organograma; if (!Array.isArray(o.blocos) || !Array.isArray(o.setores) || !Array.isArray(o.ligacoes)) throw new Error(); setOrg(o); setSel(null); } catch { window.alert("Arquivo inválido. Nada foi alterado."); } };
   const restaurar = () => { if (window.confirm("Voltar ao desenho inicial (o que foi definido em 16/12/2026)? O desenho atual será substituído. Exporte antes se quiser guardar.")) { setOrg(clonar(ORGANOGRAMA_INICIAL)); setSel(null); } };
 
+  const abrirVersoes = () => {
+    setPainelVersoes((v) => !v); setMsgVersao("Lendo versões...");
+    fetch(`${import.meta.env.BASE_URL}api/ceo/pax-organograma/versoes`, { headers: collabAuthHeaders(), cache: "no-store" })
+      .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<{ versoes: Array<{ id: number; criado_em: string; blocos: number }> }>; })
+      .then((d) => { setVersoes(d.versoes); setMsgVersao(d.versoes.length ? "" : "Ainda não há versões salvas."); })
+      .catch(() => setMsgVersao("ERRO ao ler as versões."));
+  };
+  const verAntiga = (id: number) => {
+    setMsgVersao("Lendo a versão...");
+    fetch(`${import.meta.env.BASE_URL}api/ceo/pax-organograma/versoes/${id}`, { headers: collabAuthHeaders(), cache: "no-store" })
+      .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<{ organograma: Organograma; versao: number; salvoEm: string }>; })
+      .then((d) => { setAntiga({ versao: d.versao, org: d.organograma, salvoEm: d.salvoEm }); setMsgVersao(""); })
+      .catch(() => setMsgVersao("ERRO ao ler a versão."));
+  };
+  const restaurarAntiga = () => { if (antiga && window.confirm(`Trocar o desenho atual pela versão ${antiga.versao}? O atual continua guardado como versão anterior.`)) { setOrg(clonar(antiga.org)); setAntiga(null); setSel(null); } };
+  const diff = useMemo(() => {
+    if (!antiga) return null;
+    const ant = new Map(antiga.org.blocos.map((b) => [b.id, b]));
+    let movidos = 0, editados = 0, novos = 0;
+    for (const b of org.blocos) { const o = ant.get(b.id); if (!o) { novos++; continue; } if (o.x !== b.x || o.y !== b.y || o.w !== b.w) movidos++; if (o.titulo !== b.titulo || o.subtitulo !== b.subtitulo || o.vantagens.join("|") !== b.vantagens.join("|") || o.setor !== b.setor) editados++; }
+    const atuaisIds = new Set(org.blocos.map((b) => b.id));
+    return { movidos, editados, novos, removidos: antiga.org.blocos.filter((b) => !atuaisIds.has(b.id)).length };
+  }, [antiga, org.blocos]);
+  const filho = (p: Bloco) => {
+    const id = `b${Date.now()}`;
+    const bloco: Bloco = { id, tipo: "card", x: p.x + 40, y: p.y + altura(p) + 50, w: 230, titulo: "NOVO RAMO", subtitulo: "Descrição curta", vantagens: ["Vantagem 1", "Vantagem 2", "Vantagem 3"], setor: p.setor };
+    setOrg((o) => ({ ...o, blocos: [...o.blocos, bloco], ligacoes: [...o.ligacoes, { id: `l${Date.now()}`, de: p.id, para: id, tipo: "governanca" }] })); setSel(id);
+  };
+  const legenda = org.legenda ?? LEGENDA_INICIAL;
+  const setLegenda = (l: NonNullable<Organograma["legenda"]>) => setOrg((o) => ({ ...o, legenda: l }));
   const largura = Math.max(1300, ...org.blocos.map((b) => b.x + b.w + 40)), alturaTotal = Math.max(900, ...org.blocos.map((b) => b.y + altura(b) + 60));
   const btn = "btn-3d-soft min-h-[40px] px-3 text-[10px] font-black uppercase tracking-widest";
 
@@ -106,19 +142,44 @@ export default function PaxOrganogramaMontadorPage() {
           <button type="button" className={btn} onClick={novoSetor}>+ Setor</button>
           <button type="button" className={btn} onClick={exportar}>Exportar arquivo</button>
           <button type="button" className={btn} onClick={() => arquivo.current?.click()}>Importar arquivo</button>
+          <button type="button" className={btn} onClick={() => setLivre((v) => !v)}>{livre ? "Posição: livre" : "Posição: grade"}</button>
+          <button type="button" className={btn} onClick={abrirVersoes}>Versões (antiga x atual)</button>
           <button type="button" className={btn} onClick={restaurar}>Desfazer tudo</button>
           <input ref={arquivo} type="file" accept="application/json" className="hidden" onChange={(e) => { void importar(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </div></header>
 
+      {painelVersoes && (
+        <div className="panel-3d rounded-xl p-3 text-xs space-y-2" aria-label="Versões do organograma">
+          <p className="font-black uppercase tracking-widest text-[10px]">Versões salvas no servidor (a atual é a que você está editando)</p>
+          {msgVersao && <p className="text-muted-foreground">{msgVersao}</p>}
+          <div className="flex flex-wrap gap-2">
+            {versoes?.map((v) => <button key={v.id} type="button" className={btn} onClick={() => verAntiga(v.id)}>Versão {v.id} · {new Date(v.criado_em).toLocaleString("pt-BR")} · {v.blocos} blocos</button>)}
+          </div>
+          {antiga && diff && (<div className="border border-[#B39865]/50 rounded p-2 space-y-1">
+            <p><b>Comparando:</b> versão antiga {antiga.versao} (cinza tracejado) contra a atual (colorida). Blocos movidos: {diff.movidos} · editados: {diff.editados} · novos na atual: {diff.novos} · removidos da atual: {diff.removidos}.</p>
+            <p className="text-muted-foreground">Uma linha cinza tracejada mostra de onde cada bloco saiu.</p>
+            <div className="flex gap-2"><button type="button" className={btn} onClick={restaurarAntiga}>Usar esta versão antiga como atual</button><button type="button" className={btn} onClick={() => setAntiga(null)}>Fechar comparação</button></div>
+          </div>)}
+        </div>)}
+
+      <div className="panel-3d rounded-xl px-3 py-2 text-xs flex flex-wrap items-center gap-4" aria-label="Legenda">
+        <span className="font-black uppercase tracking-widest text-[10px]">Legenda</span>
+        {legenda.map((l) => <span key={l.id} className="flex items-center gap-1"><svg width="34" height="8" aria-hidden><line x1="0" y1="4" x2="34" y2="4" stroke={l.tipo === "governanca" ? "#8A6D3B" : "#1F7A6B"} strokeWidth="2" strokeDasharray={l.tipo === "integracao" ? "6 5" : undefined} /></svg>{l.texto}</span>)}
+      </div>
+
       <div className="grid lg:grid-cols-[1fr_300px] gap-3 items-start">
         <div className="panel-3d rounded-xl overflow-auto max-h-[78vh]" aria-label="Quadro do organograma">
-          <div className="relative bg-[#F6F3EC]" style={{ width: largura, height: alturaTotal }} onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+          <div className="relative bg-white" style={{ width: largura, height: alturaTotal, backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)", backgroundSize: "20px 20px" }} onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
             <svg className="absolute inset-0 pointer-events-none" width={largura} height={alturaTotal} aria-hidden>
               <defs><marker id="seta" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8A6D3B" /></marker></defs>
+              {antiga && org.blocos.map((b) => { const o = antiga.org.blocos.find((x) => x.id === b.id); if (!o || (o.x === b.x && o.y === b.y)) return null;
+                return <line key={`m${b.id}`} x1={o.x + o.w / 2} y1={o.y + altura(o) / 2} x2={b.x + b.w / 2} y2={b.y + altura(b) / 2} stroke="#94A3B8" strokeWidth={1.5} strokeDasharray="3 4" />; })}
               {org.ligacoes.map((l) => { const a = porId.get(l.de), z = porId.get(l.para); if (!a || !z) return null;
                 return <path key={l.id} d={caminho(a, z)} fill="none" stroke={l.tipo === "governanca" ? "#8A6D3B" : "#1F7A6B"} strokeWidth={2} strokeDasharray={l.tipo === "integracao" ? "6 5" : undefined} markerEnd="url(#seta)" />; })}
+              {org.ligacoes.map((l) => { if (!l.rotulo) return null; const a = porId.get(l.de), z = porId.get(l.para); if (!a || !z) return null; return <text key={`t${l.id}`} x={(a.x + a.w / 2 + z.x + z.w / 2) / 2} y={(a.y + altura(a) / 2 + z.y + altura(z) / 2) / 2 - 4} fontSize="11" textAnchor="middle" fill="#334155" stroke="#fff" strokeWidth="3" paintOrder="stroke">{l.rotulo}</text>; })}
             </svg>
+            {antiga?.org.blocos.map((o) => <div key={`g${o.id}`} className="absolute rounded-lg border-2 border-dashed border-slate-400 bg-slate-100/60 pointer-events-none text-center" style={{ left: o.x, top: o.y, width: o.w, height: altura(o) }}><p className="text-[10px] font-black text-slate-500 px-1 pt-1 leading-tight">{o.titulo}</p><p className="text-[9px] text-slate-400">versão {antiga.versao}</p></div>)}
             {org.blocos.map((b) => { const s = setorDe(b.setor), ativo = sel === b.id;
               return (
                 <div key={b.id} role="button" tabIndex={0} aria-label={`Bloco ${b.titulo}`} data-testid={`bloco-${b.id}`}
@@ -145,8 +206,12 @@ export default function PaxOrganogramaMontadorPage() {
             <p className="text-muted-foreground">Clique num bloco para editar título, descrição, três vantagens e setor. Arraste para mudar de lugar.</p>
             <p className="font-black uppercase tracking-widest text-[10px] pt-2">Setores (cor da base de cada bloco)</p>
             {org.setores.map((s) => <p key={s.id} className="flex items-center gap-2"><span className="inline-block w-4 h-4 rounded" style={{ background: s.cor }} />{s.nome} <span className="text-muted-foreground">({org.blocos.filter((b) => b.setor === s.id).length})</span></p>)}
-            <p className="font-black uppercase tracking-widest text-[10px] pt-2">Legenda das linhas</p>
-            <p><span className="text-[#8A6D3B] font-black">━━▶</span> governança · <span className="text-[#1F7A6B] font-black">╌╌▶</span> integração</p>
+            <p className="font-black uppercase tracking-widest text-[10px] pt-2">Legenda das linhas (editável)</p>
+            {legenda.map((l) => <div key={l.id} className="flex gap-1 items-center">
+              <select aria-label="Tipo da linha da legenda" className={campo + " !w-24"} value={l.tipo} onChange={(e) => setLegenda(legenda.map((x) => x.id === l.id ? { ...x, tipo: e.target.value as Ligacao["tipo"] } : x))}><option value="governanca">cheia</option><option value="integracao">tracejada</option></select>
+              <input aria-label="Texto da legenda" className={campo} value={l.texto} onChange={(e) => setLegenda(legenda.map((x) => x.id === l.id ? { ...x, texto: e.target.value } : x))} />
+              <button type="button" aria-label="Remover item da legenda" className="font-black px-2" onClick={() => setLegenda(legenda.filter((x) => x.id !== l.id))}>x</button></div>)}
+            <button type="button" className={btn} onClick={() => setLegenda([...legenda, { id: `lg${Date.now()}`, tipo: "governanca", texto: "Novo item" }])}>+ Item da legenda</button>
           </div>) : (<div>
             <p className="font-black uppercase tracking-widest text-[10px]">Editar bloco</p>
             <label className={rotulo} htmlFor="o-t">Título</label><input id="o-t" className={campo} value={atual.titulo} onChange={(e) => mudar(atual.id, { titulo: e.target.value })} />
@@ -160,7 +225,7 @@ export default function PaxOrganogramaMontadorPage() {
               <span>{porId.get(l.de)?.titulo} → {porId.get(l.para)?.titulo} ({l.tipo === "governanca" ? "governança" : "integração"})</span>
               <button type="button" aria-label="Remover ligação" className="font-black px-2" onClick={() => setOrg((o) => ({ ...o, ligacoes: o.ligacoes.filter((x) => x.id !== l.id) }))}>x</button></p>)}
             <LigarCom atual={atual} blocos={org.blocos} ligar={ligar} />
-            <div className="flex gap-2 mt-3"><button type="button" className={btn} onClick={() => duplicar(atual)}>Duplicar</button><button type="button" className={btn} onClick={() => apagar(atual)}>Apagar</button></div>
+            <div className="flex flex-wrap gap-2 mt-3"><button type="button" className={btn} onClick={() => filho(atual)}>+ Filho</button><button type="button" className={btn} onClick={() => duplicar(atual)}>Duplicar</button><button type="button" className={btn} onClick={() => apagar(atual)}>Apagar</button></div>
           </div>)}
         </aside>
       </div>
@@ -168,12 +233,13 @@ export default function PaxOrganogramaMontadorPage() {
   );
 }
 
-function LigarCom({ atual, blocos, ligar }: { atual: Bloco; blocos: Bloco[]; ligar: (de: string, para: string, tipo: Ligacao["tipo"]) => void }) {
-  const [alvo, setAlvo] = useState(""); const [tipo, setTipo] = useState<Ligacao["tipo"]>("governanca");
+function LigarCom({ atual, blocos, ligar }: { atual: Bloco; blocos: Bloco[]; ligar: (de: string, para: string, tipo: Ligacao["tipo"], rotulo?: string) => void }) {
+  const [alvo, setAlvo] = useState(""); const [tipo, setTipo] = useState<Ligacao["tipo"]>("governanca"); const [rotulo, setRotulo] = useState("");
   return (<div className="mt-1 space-y-1">
     <label className={rotulo} htmlFor="o-lig">Ligar este bloco a</label>
     <select id="o-lig" className={campo} value={alvo} onChange={(e) => setAlvo(e.target.value)}><option value="">Escolher bloco</option>{blocos.filter((b) => b.id !== atual.id).map((b) => <option key={b.id} value={b.id}>{b.titulo}</option>)}</select>
     <select aria-label="Tipo da linha" className={campo} value={tipo} onChange={(e) => setTipo(e.target.value as Ligacao["tipo"])}><option value="governanca">Governança (linha cheia)</option><option value="integracao">Integração (linha tracejada)</option></select>
-    <button type="button" className="btn-3d-soft min-h-[36px] px-3 text-[10px] font-black uppercase tracking-widest" onClick={() => { ligar(atual.id, alvo, tipo); setAlvo(""); }}>Criar ligação</button>
+    <input aria-label="Texto sobre a linha (opcional)" placeholder="Texto sobre a linha (opcional)" className={campo} value={rotulo} onChange={(e) => setRotulo(e.target.value)} />
+    <button type="button" className="btn-3d-soft min-h-[36px] px-3 text-[10px] font-black uppercase tracking-widest" onClick={() => { ligar(atual.id, alvo, tipo, rotulo.trim() || undefined); setAlvo(""); setRotulo(""); }}>Criar ligação</button>
   </div>);
 }
