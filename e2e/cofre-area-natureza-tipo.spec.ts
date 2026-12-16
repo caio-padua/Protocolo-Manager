@@ -61,7 +61,11 @@ for (const vp of [{ nome: "celular", width: 390, height: 844 }, { nome: "desktop
       const area = page.locator("#upload-cofre select").first();
       await expect(area).toBeVisible({ timeout: 20000 });
       await expect(area.locator("option", { hasText: "Psicologia" })).toBeDisabled();
-      await expect(page.getByText("QUEM PODE VER ESTE ENVIO")).toHaveCount(0);
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
+      // Os dois painéis usam a mesma faixa superior; "QUEM PODE VER" mora no painel de baixo.
+      await expect(page.locator(".login-card-topbar")).toHaveCount(2);
+      await expect(page.locator("#upload-cofre").getByText("QUEM PODE VER ESTE ENVIO")).toHaveCount(0);
+      await expect(page.locator("#quem-pode-ver")).toBeVisible();
       await area.selectOption("medicina");
       await page.getByRole("button", { name: "DOCUMENTO", exact: true }).click();
       const tipo = page.locator("#upload-cofre select").nth(1);

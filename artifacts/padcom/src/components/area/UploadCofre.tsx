@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle, Loader2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle, FileUp, Loader2, ShieldCheck, Upload } from "lucide-react";
 import UploadOdontologico from "./UploadOdontologico";
 import { PainelTermo, ROTULO_RIGOR, type RegraCofre } from "./TermoCofre";
 
@@ -49,20 +49,27 @@ function useCofre(token: string) {
   return { cab, catalogo, clinicas, liberados, erro, recarregarLiberacao };
 }
 
-/** Quem pode ver: caixas por clínica. Já vem marcado o que o cliente liberou antes para esta área e natureza (ou a clínica de origem). */
-function QuemVe({ clinicas, marcadas, setMarcadas }: { clinicas: Clinica[]; marcadas: number[]; setMarcadas: (v: number[]) => void }) {
-  if (clinicas.length === 0) return null;
+/** Quem pode ver: caixas por clínica. Já vem marcado o que o cliente liberou antes para esta área e natureza (ou a clínica de origem). O lugar é fixo: sem escolha feita, o bloco continua aqui, só orientando. */
+function QuemVe({ clinicas, marcadas, setMarcadas, ativo }: { clinicas: Clinica[]; marcadas: number[]; setMarcadas: (v: number[]) => void; ativo: boolean }) {
   return (
-    <div className="bevel-3d rounded-xl p-4 space-y-2" id="quem-pode-ver">
-      <p className="text-primary text-xs font-black uppercase tracking-widest">QUEM PODE VER ESTE ENVIO</p>
-      {clinicas.map((c) => (
-        <label key={c.empresaId} className="flex gap-3 items-center cursor-pointer min-h-[44px]">
-          <input type="checkbox" className="h-5 w-5" checked={marcadas.includes(c.empresaId)}
-            onChange={(e) => setMarcadas(e.target.checked ? [...marcadas, c.empresaId] : marcadas.filter((x) => x !== c.empresaId))} />
-          <span className="text-sm text-primary font-semibold">{c.nome}{c.origem ? " (clínica do seu cadastro)" : ""}</span>
-        </label>
-      ))}
-      <p className="text-[10px] text-muted-foreground">Nenhuma marcada = só você vê. Você muda isso a qualquer hora, em LIBERAÇÃO POR CLÍNICA E ÁREA.</p>
+    <div id="quem-pode-ver">
+      <label className={rotuloCls}>QUEM PODE VER ESTE ENVIO</label>
+      {!ativo ? (
+        <p className="text-[11px] text-muted-foreground">Escolha a área, a natureza e o tipo no painel de cima. Aqui você marca quais clínicas poderão ver o arquivo.</p>
+      ) : clinicas.length === 0 ? (
+        <p className="text-sm text-primary">Nenhuma clínica vinculada ao seu cadastro. Só você vê este envio.</p>
+      ) : (
+        <div className="concave-3d rounded-lg px-4 py-2 space-y-1">
+          {clinicas.map((c) => (
+            <label key={c.empresaId} className="flex gap-3 items-center cursor-pointer min-h-[44px]">
+              <input type="checkbox" className="h-5 w-5" checked={marcadas.includes(c.empresaId)}
+                onChange={(e) => setMarcadas(e.target.checked ? [...marcadas, c.empresaId] : marcadas.filter((x) => x !== c.empresaId))} />
+              <span className="text-sm text-primary font-semibold">{c.nome}{c.origem ? " (clínica do seu cadastro)" : ""}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {ativo && <p className="text-[10px] text-muted-foreground mt-1">Nenhuma marcada = só você vê. Você muda isso a qualquer hora, na grade abaixo.</p>}
     </div>
   );
 }
@@ -189,13 +196,10 @@ function EnvioGenerico(p: { token: string; cab: Record<string, string>; clienteN
 }
 
 /** Matriz: para cada clínica, quais áreas e naturezas ela enxerga. Vale na próxima leitura da clínica. */
-export function PainelLiberacao({ token }: { token: string }) {
-  const { cab, catalogo, clinicas, liberados, erro, recarregarLiberacao } = useCofre(token);
+function MatrizLiberacao({ cab, catalogo, clinicas, liberados, recarregarLiberacao }: { cab: Record<string, string>; catalogo: Catalogo; clinicas: Clinica[]; liberados: Liberado[]; recarregarLiberacao: () => Promise<void> }) {
   const [salvando, setSalvando] = useState("");
   const [falha, setFalha] = useState("");
   const [aberta, setAberta] = useState<number | null>(null);
-  if (erro) return <p className="text-red-600 text-xs">{erro}</p>;
-  if (!catalogo) return <p className="text-xs text-muted-foreground">Carregando…</p>;
   const alvo = aberta ?? clinicas[0]?.empresaId ?? null;
   const ligado = (e: number, a: string, n: string) => liberados.some((l) => l.empresaId === e && l.area === a && l.natureza === n);
   const alternar = async (empresaId: number, area: string, natureza: string, liberado: boolean) => {
@@ -207,8 +211,8 @@ export function PainelLiberacao({ token }: { token: string }) {
     } catch (e) { setFalha((e as Error).message); } finally { setSalvando(""); }
   };
   return (
-    <div className="bevel-3d rounded-xl p-4 space-y-3" id="liberacao-clinica-area">
-      <p className="text-primary text-xs font-black uppercase tracking-widest">LIBERAÇÃO POR CLÍNICA E ÁREA</p>
+    <div id="liberacao-clinica-area" className="space-y-3">
+      <label className={rotuloCls}>LIBERAÇÃO POR CLÍNICA E ÁREA</label>
       <p className="text-[11px] text-muted-foreground">Escolha a clínica e marque o que ela pode ver. Exame de uma área (por exemplo odontologia) não aparece para a equipe de outra área enquanto você não liberar.</p>
       {clinicas.length === 0 ? <p className="text-sm text-primary">Nenhuma clínica vinculada ao seu cadastro.</p> : (<>
         <div className="flex flex-wrap gap-2">
@@ -237,6 +241,19 @@ export function PainelLiberacao({ token }: { token: string }) {
   );
 }
 
+/** Painel de faixa superior padrão do PaxCare: o mesmo molde para os dois painéis da aba. */
+function PainelPadrao({ icone, titulo, children }: { icone: React.ReactNode; titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="panel-3d rounded-xl overflow-hidden">
+      <div className="login-card-topbar px-5 py-4 flex items-center gap-3">
+        {icone}
+        <h2 className="text-primary font-black text-sm uppercase tracking-widest">{titulo}</h2>
+      </div>
+      <div className="p-5">{children}</div>
+    </div>
+  );
+}
+
 export default function UploadCofre({ token, clienteNome, onConcluido }: { token: string; clienteNome: string; onConcluido: (d: EnvioConcluido) => void }) {
   const { cab, catalogo, clinicas, liberados, erro, recarregarLiberacao } = useCofre(token);
   const ultima = useMemo(() => { try { return JSON.parse(localStorage.getItem(CHAVE_ULTIMA) ?? "{}") as { area?: string; natureza?: string }; } catch { return {}; } }, []);
@@ -260,10 +277,11 @@ export default function UploadCofre({ token, clienteNome, onConcluido }: { token
   const escolherArea = (id: string) => { setAreaId(id); setTipoId(""); };
   const lembrar = (a: string, n: string) => { try { localStorage.setItem(CHAVE_ULTIMA, JSON.stringify({ area: a, natureza: n })); } catch { /* sem armazenamento: ignora */ } };
 
-  if (erro) return <p className="text-red-600 text-sm">{erro}</p>;
-  if (!catalogo) return <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin" /></div>;
-
-  return (
+  const envioAtivo = !!area && !!natureza && (trilhaOdonto || !!tipo);
+  let envio: React.ReactNode;
+  if (erro) envio = <p className="text-red-600 text-sm">{erro}</p>;
+  else if (!catalogo) envio = <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+  else envio = (
     <div className="space-y-4" id="upload-cofre">
       <div>
         <label className={rotuloCls}>ÁREA</label>
@@ -297,12 +315,24 @@ export default function UploadCofre({ token, clienteNome, onConcluido }: { token
         </div>
       )}
 
-      {area && natureza && (trilhaOdonto || tipo) && <QuemVe clinicas={clinicas} marcadas={marcadas} setMarcadas={setMarcadas} />}
-
       {trilhaOdonto && <UploadOdontologico token={token} clienteNome={clienteNome} libera={marcadas} onEnviado={() => void recarregarLiberacao()} />}
       {area && tipo && !trilhaOdonto && (
         <EnvioGenerico key={`${area.id}|${tipo.id}`} token={token} cab={cab} clienteNome={clienteNome} area={area} tipo={tipo} libera={marcadas} onConcluido={onConcluido} onEnviado={() => void recarregarLiberacao()} />
       )}
     </div>
+  );
+
+  return (
+    <>
+      <PainelPadrao icone={<FileUp className="w-5 h-5 text-accent" />} titulo="UPLOAD DE EXAMES, LAUDOS E DOCUMENTOS">{envio}</PainelPadrao>
+      <PainelPadrao icone={<ShieldCheck className="w-5 h-5 text-accent" />} titulo="QUEM VÊ SEUS EXAMES">
+        {catalogo && !erro ? (
+          <div className="space-y-6">
+            <QuemVe clinicas={clinicas} marcadas={marcadas} setMarcadas={setMarcadas} ativo={envioAtivo} />
+            <MatrizLiberacao cab={cab} catalogo={catalogo} clinicas={clinicas} liberados={liberados} recarregarLiberacao={recarregarLiberacao} />
+          </div>
+        ) : <p className="text-xs text-muted-foreground">{erro || "Carregando…"}</p>}
+      </PainelPadrao>
+    </>
   );
 }

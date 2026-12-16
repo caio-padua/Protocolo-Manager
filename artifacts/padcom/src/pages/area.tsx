@@ -24,7 +24,7 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
-import UploadCofre, { PainelLiberacao } from "@/components/area/UploadCofre";
+import UploadCofre from "@/components/area/UploadCofre";
 import PaxStore, { SiteEmbutido } from "@/pages/paxstore";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
@@ -2334,16 +2334,7 @@ function EnviarTabForm({ client }: { client: ClientInfo }) {
 
   return (
     <div id="formulario-upload-exame" className="space-y-4">
-      <div className="panel-3d rounded-xl overflow-hidden">
-        <div className="login-card-topbar px-5 py-4 flex items-center gap-3">
-          <FileUp className="w-5 h-5 text-accent" />
-          <h2 className="text-primary font-black text-sm uppercase tracking-widest">UPLOAD DE EXAMES, LAUDOS E DOCUMENTOS</h2>
-        </div>
-        <div className="p-5">
-          <UploadCofre token={client.token} clienteNome={client.name} onConcluido={setDone} />
-        </div>
-      </div>
-      <PainelLiberacao token={client.token} />
+      <UploadCofre token={client.token} clienteNome={client.name} onConcluido={setDone} />
     </div>
   );
 }

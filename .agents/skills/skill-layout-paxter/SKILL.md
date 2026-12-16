@@ -1168,7 +1168,8 @@ Aplicação: `UploadCofre.tsx` (upload) e `PainelLiberacao` (liberação por cl�
 |---|---|
 | ÁREA e TIPO | Campo de seleção côncavo (`concave-3d`), título em maiúsculas com `tracking-widest`; área indisponível aparece desativada com o motivo. |
 | NATUREZA | Três botões lado a lado (EXAME, LAUDO, DOCUMENTO): escolhido = `btn-3d`, demais = `btn-3d-soft`; `aria-pressed` obrigatório. |
-| QUEM PODE VER | Placa Saliente (`bevel-3d`) com uma caixa de marcação por clínica; a clínica do cadastro já vem marcada; alvo de toque mínimo 44 px. |
+| Faixa superior | Os DOIS painéis da aba usam o mesmo molde: `panel-3d` + `login-card-topbar` com ícone e título. Nunca um painel com faixa e outro com placa. |
+| QUEM PODE VER | Mora no painel de BAIXO (QUEM VÊ SEUS EXAMES), junto da grade de liberação, em campo côncavo (`concave-3d`), nunca em placa Saliente dentro do painel de envio; a clínica do cadastro já vem marcada; alvo de toque mínimo 44 px; sem escolha feita o bloco fica no lugar, só orientando. |
 | Matriz de liberação | Linhas = áreas, colunas = naturezas; cada célula é um botão SIM (`btn-3d`) ou NÃO (`btn-3d-soft`) com `aria-label` "Área Natureza"; sem rolagem horizontal no celular. |
 | Fonte do catálogo | Sempre o servidor (`/client-portal/cofre/catalogo`); a tela nunca lista área ou tipo por conta própria. |
 
