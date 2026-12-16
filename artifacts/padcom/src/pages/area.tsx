@@ -33,6 +33,7 @@ const MeusJogosCliente = lazy(() => import("@/components/meus-jogos/MeusJogosCli
 const MinhaCategoriaCliente = lazy(() => import("@/components/MinhaCategoriaCliente"));
 const FotosCorpoCliente = lazy(() => import("@/components/FotosCorpoCliente"));
 const PaxCareCofre = lazy(() => import("@/components/PaxCareCofre"));
+const PaxCareDadosCadastrais = lazy(() => import("@/components/pax-member/PaxCareDadosCadastrais"));
 const PaxMemberCarteira = lazy(() => import("@/components/pax-member/PaxMemberCarteira"));
 const MeuPulsoCliente = lazy(() => import("@/components/MeuPulsoCliente"));
 const MeusMedicamentos = lazy(() => import("@/components/MeusMedicamentos"));
@@ -350,6 +351,7 @@ export default function Area() {
         {tab === "paxcare" && (
           <div className="space-y-6">
             <MeusMedicamentos token={client.token} somenteLeitura={adminMode} />
+            <PaxCareDadosCadastrais token={client.token} somenteLeitura={adminMode} />
             <PaxMemberCarteira token={client.token} somenteLeitura={adminMode} />
             <PaxCareCofre token={client.token} />
           </div>

@@ -21,6 +21,9 @@ import * as R from "../lib/pax-member/reconhecimento";
 import { UNIDADES_RECONHECIMENTO } from "../lib/pax-member/catalogo";
 import { semearSinteticos } from "../lib/pax-member/sinteticos";
 import { statusTolerante } from "../lib/pax-member/conector";
+import * as CAD from "../lib/cadastro-titular";
+
+void CAD.garantirHistoricoCadastro().catch((e) => console.error("[cadastro] gatilho de histórico não criado", e));
 
 const router: IRouter = Router();
 
@@ -160,6 +163,30 @@ router.post("/area-paciente/pax-member/unidade-pedidos/:id/decidir", exigePacien
   res.json(await R.decidirVinculoUnidade({ clientId: cid(req), pedidoId: Number(req.params["id"]), decisao: b.data.decisao, ip: ip(req) }));
 }));
 router.post("/area-paciente/pax-member/unidade-vinculos/:unidade/revogar", exigePaciente, envolve(async (req, res) => { res.json(await R.revogarVinculoUnidade({ clientId: cid(req), unidadeId: String(req.params["unidade"]) })); }));
+
+// ------------------------------------------------------------ cadastro único (PAXCARE <-> PAXMED)
+const tratarCad = (res: Response, e: unknown): void => { if (e instanceof CAD.ErroCadastro) { res.status(e.http).json({ error: e.message }); return; } res.status(500).json({ error: "Falha interna no cadastro." }); };
+router.get("/area-paciente/pax-member/cadastro", exigePaciente, (req, res): void => {
+  res.setHeader("Cache-Control", "private, no-store");
+  void CAD.lerCadastro(cid(req)).then((d) => res.json(d)).catch((e) => tratarCad(res, e));
+});
+router.put("/area-paciente/pax-member/cadastro", exigePaciente, (req, res): void => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const corpo = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
+  void CAD.alterarCadastroTitular(cid(req), corpo).then((d) => res.json(d)).catch((e) => tratarCad(res, e));
+});
+// PAXMED: histórico de alterações cadastrais (somente leitura; o registro antigo nunca é apagado)
+router.get("/clients/:id/cadastro-historico", requireCollaborator, (req, res): void => {
+  res.setHeader("Cache-Control", "private, no-store");
+  void (async () => {
+    const ctx = req.tenantContext;
+    if (!ctx?.authenticated || ctx.professionalId !== req.collaborator?.professionalId) { res.status(401).json({ error: "Entre com seu acesso profissional." }); return; }
+    const id = Number(req.params["id"]);
+    const ok = Number.isInteger(id) && (await rows(sql`SELECT 1 FROM clients WHERE id=${id} AND empresa_id=${ctx.empresaId}`)).length > 0;
+    if (!ok) { res.status(404).json({ error: "Cliente não encontrado." }); return; }
+    res.json({ historico: await CAD.historicoCadastro(id) });
+  })().catch((e) => tratarCad(res, e));
+});
 
 // ------------------------------------------------------------ 3. LINK / TERMINAL
 router.get("/pax-member/aceite/:token", envolve(async (req, res) => {
