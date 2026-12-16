@@ -5,6 +5,7 @@ import { TERMO_VERSAO, CLAUSULAS } from "../src/lib/pax-member/termo";
 import * as M from "../src/lib/pax-member/servico";
 import { garantirPaxMember } from "../src/lib/pax-member/schema";
 import { semearSinteticos } from "../src/lib/pax-member/sinteticos";
+import * as PO from "../src/lib/pax-member/paxone";
 import { statusTolerante } from "../src/lib/pax-member/conector";
 const ok: string[] = []; const bad: string[] = [];
 const t = (n: string, c: boolean, x?: unknown) => (c ? ok : bad).push(n + (c ? "" : " :: " + JSON.stringify(x)));
@@ -105,6 +106,37 @@ R._zerarLimitesParaTeste();
 const cofreDepois = await q(sql`SELECT (SELECT COUNT(*) FROM paxcare_vinculos)::int v, (SELECT COUNT(*) FROM clients)::int c, (SELECT COUNT(*) FROM cliente_clinicas_vinculadas)::int cv`);
 t("reconhecimento nao criou cadastro, vinculo clinico nem acesso ao cofre", cofreAntes[0].v === cofreDepois[0].v && cofreAntes[0].c === cofreDepois[0].c && cofreAntes[0].cv === cofreDepois[0].cv, [cofreAntes, cofreDepois]);
 await db.execute(sql`UPDATE pax_member_pedidos SET estado='cancelado' WHERE id=${rA.pedidoId}`);
+
+// ===== ADESAO POR CLIQUE + PAXONE (convite do PAXCARE)
+const idF = await mk("F", "900199303");
+await db.execute(sql`UPDATE clients SET email='f.sintetico@teste.invalid' WHERE id=${idF}`);
+const cpfF = (await q(sql`SELECT cpf FROM clients WHERE id=${idF}`))[0].cpf;
+t("PAXONE: nao membro nao e convidado", (await falha(() => PO.convidar({ cpf: cpfF, por: "v" }))) === "nao_membro");
+const ini = await M.iniciarAdesaoTitular(idF);
+const escF = { adesao: "SIM" as const, vinculos: { "5": "NAO" as const }, reconhecimento: "NAO" as const, ofertas: "NAO" as const };
+const decF = await M.decidir({ pedidoId: ini.pedidoId, clientIdAutenticado: idF, prova: { metodo: "paxcare_autenticado" }, leuTermo: true, escolhas: escF, ip: null, dispositivo: null });
+t("clique de aceite no PAXCARE cria membro ativo", decF.estado === "aceito" && (await M.statusMember(idF, null)).member === "ATIVO", decF);
+t("segundo inicio de adesao barrado (ja e membro)", (await falha(() => M.iniciarAdesaoTitular(idF))) === "ja_membro");
+const zf = await M.enfileirarFormalizacaoPorEmail(idF);
+t("ZapSign por e-mail enfileirada (DEV, sem envio real)", zf.enfileirada === true && (await q(sql`SELECT 1 FROM pax_member_outbox WHERE tipo='formalizacao' AND canal='email' AND estado='NAO_ENVIADA_DEV' ORDER BY id DESC LIMIT 1`)).length === 1, zf);
+t("sem ZapSign assinada nao ha convite PAXONE", (await falha(() => PO.convidar({ cpf: cpfF, por: "v" }))) === "zapsign");
+t("membro sem convite nao esta no PAXONE", (await PO.estadoDoTitular(idF)).situacao === "SEM_CONVITE");
+await db.execute(sql`UPDATE pax_member_formalizacoes SET status='ASSINADO' WHERE identidade_id=(SELECT id FROM pax_member_identidades WHERE cpf_hash=(SELECT cpf_hash FROM pax_member_candidatos WHERE client_id=${idF}))`);
+const cv = await PO.convidar({ cpf: cpfF, por: "v" });
+t("convite criado apos ZapSign assinada", cv.estado === "pendente", cv);
+t("convite repetido nao duplica", (await falha(() => PO.convidar({ cpf: cpfF, por: "v" }))) === "ja_convidado");
+t("titular ve convite pendente", (await PO.estadoDoTitular(idF)).situacao === "CONVITE_PENDENTE");
+t("outro cliente nao decide convite alheio", (await falha(() => PO.decidirConvite({ clientId: idA, conviteId: cv.conviteId, decisao: "SIM" }))) !== null);
+const dc = await Promise.all([1, 2, 3].map(() => falha(() => PO.decidirConvite({ clientId: idF, conviteId: cv.conviteId, decisao: "SIM" }))));
+t("aceite concorrente: so um vence", dc.filter((x) => x === null).length === 1, dc);
+t("titular no PAXONE", (await PO.estadoDoTitular(idF)).situacao === "NO_PAXONE");
+await PO.sairDoPaxOne(idF);
+t("sair do PAXONE mantem PAX Member", (await PO.estadoDoTitular(idF)).situacao === "SEM_CONVITE" && (await M.statusMember(idF, null)).member === "ATIVO");
+const cv2 = await PO.convidar({ cpf: cpfF, por: "v" });
+await PO.decidirConvite({ clientId: idF, conviteId: cv2.conviteId, decisao: "SIM" });
+await M.revogar({ clientId: idF, alvo: "adesao", ip: null });
+t("revogar adesao encerra o PAXONE junto", (await q(sql`SELECT estado FROM pax_one_convites WHERE id=${cv2.conviteId}`))[0].estado === "encerrado" && (await PO.estadoDoTitular(idF)).situacao === "NAO_MEMBRO");
+await db.execute(sql`UPDATE pax_one_convites SET estado='cancelado' WHERE estado IN ('pendente','aceito')`);
 // presencial sem documento
 t("presencial exige documento", (await falha(() => M.criarPedido({ clientId: idD, empresaId: 5, canal: "presencial", por: "v", permitidas: () => true, sintetico: true }))) === "documento");
 // empresa nao permitida
@@ -125,7 +157,7 @@ const ind = await statusTolerante(idA, 5, { status: async () => { throw new Erro
 t("atendimento segue com Member indisponivel", ind.disponivel === false);
 // nao mexe em clientes
 const depois = await q(sql`SELECT COUNT(*)::int n FROM clients`);
-t("clientes intactos (so os 4 sinteticos entraram)", depois[0].n - antes[0].n <= 7, [antes, depois]);
+t("clientes intactos (so os 4 sinteticos entraram)", depois[0].n - antes[0].n <= 8, [antes, depois]);
 await db.execute(sql`UPDATE pax_member_pedidos SET estado='cancelado' WHERE estado='pendente' AND client_id IN (${idC},${idD})`);
 console.log("OK", ok.length, "FALHAS", bad.length); bad.forEach((b) => console.log("FALHA:", b));
 process.exit(bad.length ? 1 : 0);

@@ -34,6 +34,16 @@ Qualquer unidade do catálogo reconhece o membro no cadastro ou checkout, sem no
 
 Versões do termo: v0.1-DEV preservada (não vigente) e v1.1-DEV vigente = v0.1 + cláusula 9 de reconhecimento. Escolha de reconhecimento é separada da adesão e do vínculo.
 
+## Adesão por clique, cadastro único e PAXONE
+
+| Tema | Regra |
+|---|---|
+| Entrada | Quem entra numa empresa PAX lê as condições e clica aceitar: vira PAX Member na hora. Recusar não prejudica o atendimento |
+| ZapSign | Depois do aceite, a formalização segue automática para o e-mail do cadastro (mesmo texto). Pendente não tem prejuízo. Em DEV fica na fila, sem envio real |
+| Cadastro | PAXCARE, PAX MEMBER e PAXMED leem e gravam a mesma ficha (`clients`); mudança vale ao mesmo tempo; não se guarda valor antigo. CPF e nascimento não mudam por aí |
+| PAXONE | Círculo exclusivo dentro do PAX MEMBER. Ser membro NÃO dá acesso. Exige ZapSign assinada + convite do PAXCARE (titular da plataforma, um a um) + aceite do membro |
+| Saída | Membro pode sair do PAXONE sem sair do PAX MEMBER; revogar a adesão encerra o PAXONE |
+
 ## Regras
 
 | Regra | Como é garantida |

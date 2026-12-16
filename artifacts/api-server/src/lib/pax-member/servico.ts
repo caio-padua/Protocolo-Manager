@@ -332,6 +332,7 @@ export async function revogar(p: { clientId: number; alvo: "adesao" | "vinculo" 
     await db.execute(sql`UPDATE pax_member_unidade_vinculos SET estado='revogado', revogado_em=NOW() WHERE identidade_id=${idt.id} AND estado IN ('ativo','pendente')`);
     await db.execute(sql`UPDATE pax_member_preferencias SET ofertas=FALSE, canais='{}', atualizado_em=NOW() WHERE identidade_id=${idt.id}`);
     await marca("adesao", null);
+    await (await import("./paxone")).encerrarPorRevogacao(idt.id);
   }
   await evento("revogacao", "titular_paxcare", { identidadeId: idt.id, clientId: p.clientId, empresaId: p.empresaId ?? null, detalhe: { alvo: p.alvo } });
   return { ok: true };
@@ -421,3 +422,26 @@ export async function registrarEventoProvedor(p: { formalizacaoId: number; event
   return { status: novo };
 }
 
+
+
+// ------------------------------------------------------------------ adesão por clique (titular autenticado, em qualquer porta de entrada PAXCARE)
+/** O próprio titular abre o pedido de adesão na empresa de origem do cadastro. Aceitar é depois, com leitura do termo e clique. */
+export async function iniciarAdesaoTitular(clientId: number) {
+  await garantirPaxMember();
+  const c = await um<{ empresa_id: number | null }>(sql`SELECT empresa_id FROM clients WHERE id=${clientId} AND deleted_at IS NULL`);
+  if (!c?.empresa_id) throw new ErroMember(404, "cliente", "Cadastro sem empresa de origem.");
+  const st = await statusMember(clientId, null);
+  if (st.member === "ATIVO") throw new ErroMember(409, "ja_membro", "Você já é PAX Member.");
+  const r = await criarPedido({ clientId, empresaId: c.empresa_id, canal: "paxcare", por: "titular_paxcare", permitidas: () => true });
+  return { pedidoId: r.pedidoId };
+}
+
+/** Após o aceite: a formalização ZapSign segue automática para o e-mail do cadastro (texto idêntico ao do aceite). Em DEV fica na fila, sem envio real. */
+export async function enfileirarFormalizacaoPorEmail(clientId: number) {
+  const c = await um<{ name: string; email: string | null; empresa_id: number | null }>(sql`SELECT name, email, empresa_id FROM clients WHERE id=${clientId}`);
+  if (!c) return { enfileirada: false, motivo: "sem_cadastro" };
+  if (!c.email) return { enfileirada: false, motivo: "sem_email" };
+  const emp = c.empresa_id ? await carregarEmpresa(c.empresa_id) : null;
+  await db.execute(sql`INSERT INTO pax_member_outbox (tipo, canal, texto) VALUES ('formalizacao', 'email', ${textoMensagem("formalizacao", { primeiroNome: primeiroNome(c.name), instituto: emp?.nome ?? "PAX Member" })})`);
+  return { enfileirada: true, motivo: null };
+}

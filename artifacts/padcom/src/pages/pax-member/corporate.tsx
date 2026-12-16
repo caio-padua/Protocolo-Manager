@@ -45,6 +45,8 @@ export default function PaxMemberCorporatePage() {
                   <div className={`${m.id === "paxmember" ? "bevel-3d" : "concave-3d"} px-4 py-3 text-center rounded-lg`}><p className="font-black text-sm">{m.nome}</p><p className="text-[10px] text-muted-foreground max-w-[150px]">{m.nota}</p></div></div>)}
               </div>
             </div>
+            <div aria-hidden className="text-xl leading-none">↓ (convite do PAXCARE, só para membros com ZapSign assinada)</div>
+            <div className="bevel-3d px-5 py-2 rounded-lg text-center" data-testid="no-paxone"><p className="font-black text-sm">PAXONE</p><p className="text-[10px] text-muted-foreground">círculo exclusivo dentro do PAX Member</p></div>
             <div className="w-full panel-3d-sub rounded-lg p-3" data-testid="faixa-pax-id">
               <p className="text-[10px] font-black uppercase tracking-widest text-center">Faixa transversal PAX ID (integração, não subordinação)</p>
               <p className="text-center text-xs" aria-hidden>━━━━ ↔ ━━━━ ↔ ━━━━ ↔ ━━━━</p>
@@ -63,6 +65,8 @@ export default function PaxMemberCorporatePage() {
             </div>
           </div>
         </section>
+
+        <ConvitesPaxOne />
 
         <section className="space-y-2" aria-label="Filtro por clínica">
           <div className="flex flex-wrap gap-2">
@@ -92,6 +96,29 @@ export default function PaxMemberCorporatePage() {
         </section>
       </>}
     </div>
+  );
+}
+
+type Conv = { id: number; paxId: string; cpfMascarado: string; estado: string; expiraEm: string; sintetico: boolean };
+function ConvitesPaxOne() {
+  const [l, setL] = useState<Conv[]>([]); const [cpf, setCpf] = useState(""); const [msg, setMsg] = useState(""); const [erro, setErro] = useState("");
+  const J = { "Content-Type": "application/json" };
+  const carregar = useCallback(async () => { const r = await fetch(`${API}/pax-member/paxone/convites`, { headers: collabAuthHeaders() }); const j = await r.json().catch(() => ({})); if (r.ok) setL(j.convites); }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
+  async function convidar() { setErro(""); setMsg(""); const r = await fetch(`${API}/pax-member/paxone/convites`, { method: "POST", headers: collabAuthHeaders(J), body: JSON.stringify({ cpf }) }); const j = await r.json().catch(() => ({})); if (!r.ok) setErro(j.error ?? "Falha."); else { setMsg("Convite criado. O membro decide no PAXCARE."); setCpf(""); void carregar(); } }
+  async function cancelar(id: number) { await fetch(`${API}/pax-member/paxone/convites/${id}/cancelar`, { method: "POST", headers: collabAuthHeaders(J) }); void carregar(); }
+  return (
+    <section className="panel-3d rounded-xl p-4 space-y-3" aria-label="Convites PAXONE" data-testid="convites-paxone">
+      <h2 className="font-black text-xs uppercase tracking-widest">Convites PAXONE (PAXCARE convida um a um)</h2>
+      <p className="text-xs text-muted-foreground">Só quem é PAX Member ativo e já assinou a ZapSign pode ser convidado. O membro aceita ou recusa no PAXCARE.</p>
+      <div className="flex flex-wrap gap-2 items-end">
+        <label className="block"><span className="text-[9px] font-black uppercase tracking-widest">CPF do membro</span><input value={cpf} onChange={(e) => setCpf(e.target.value)} inputMode="numeric" className="concave-3d block min-h-[44px] rounded-lg px-3 text-sm bg-transparent" /></label>
+        <button type="button" onClick={() => void convidar()} className="btn-3d min-h-[44px] px-4 text-xs font-black uppercase tracking-widest">Convidar para o PAXONE</button>
+      </div>
+      <div role="status" aria-live="polite" className="text-sm min-h-[20px]"><span className="text-red-600">{erro}</span><span className="text-emerald-700">{msg}</span></div>
+      {l.map((c) => <div key={c.id} className="concave-3d rounded-lg px-3 py-2 text-sm flex flex-wrap justify-between items-center gap-2"><span>{c.paxId} · {c.cpfMascarado} · {c.estado}{c.sintetico ? " · teste" : ""}</span>
+        {c.estado === "pendente" && <button type="button" onClick={() => void cancelar(c.id)} className="btn-3d-soft min-h-[44px] px-3 text-[10px] font-black uppercase tracking-widest">Cancelar convite</button>}</div>)}
+    </section>
   );
 }
 

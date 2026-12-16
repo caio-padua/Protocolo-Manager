@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// PAXCARE > Dados cadastrais. É o MESMO cadastro do PAXMED: gravar aqui muda lá; o valor antigo fica no histórico do PAXMED.
+// PAX MEMBER > Dados cadastrais. É o MESMO cadastro do PAXMED: gravar aqui muda lá ao mesmo tempo.
 const API = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
 type Campo = "name" | "email" | "phone" | "address" | "complemento" | "pais" | "instagram";
 type Dados = { cpfMascarado: string | null; nascimento: string | null; campos: Record<Campo, string> };
@@ -25,19 +25,19 @@ export default function PaxCareDadosCadastrais({ token, somenteLeitura = false }
     const r = await fetch(`${API}/area-paciente/pax-member/cadastro`, { method: "PUT", headers: { ...h, "Content-Type": "application/json" }, body: JSON.stringify(mudou) });
     const j = await r.json().catch(() => ({})); setSalvando(false);
     if (!r.ok) { setErro(j.error ?? "Não foi possível salvar."); return; }
-    setD(j); setF(j.campos); setMsg("Dados atualizados. Eles valem também no PAXMED; o dado anterior fica guardado lá.");
+    setD(j); setF(j.campos); setMsg("Dados atualizados. Eles já valem também no PAXMED.");
   }
 
   return (
     <section className="panel-3d rounded-xl overflow-hidden" data-testid="paxcare-dados-cadastrais" aria-label="Dados cadastrais">
       <div className="login-card-topbar px-4 py-3 flex items-center justify-between gap-2">
-        <div><p className="text-accent text-[9px] font-black uppercase tracking-widest">PAXCARE</p><h2 className="text-primary font-black text-xl" style={{ fontFamily: "'EB Garamond', serif" }}>Dados cadastrais</h2></div>
+        <div><p className="text-accent text-[9px] font-black uppercase tracking-widest">PAX MEMBER</p><h2 className="text-primary font-black text-xl" style={{ fontFamily: "'EB Garamond', serif" }}>Dados cadastrais</h2></div>
         <button type="button" aria-expanded={aberto} onClick={() => void abrir()} className="btn-3d min-h-[44px] px-4 text-[10px] font-black uppercase tracking-widest">{aberto ? "Fechar" : "Dados cadastrais"}</button>
       </div>
       {aberto && <div className="p-4 space-y-3">
         <div role="status" aria-live="polite" className="text-sm min-h-[20px]"><span className="text-red-600">{erro}</span><span className="text-emerald-700">{msg}</span></div>
         {d && f && <>
-          <p className="text-xs text-muted-foreground">É o mesmo cadastro usado pelo PAXMED. Se você mudar algo aqui, muda lá; o dado antigo fica guardado no histórico do PAXMED e não pode ser apagado.</p>
+          <p className="text-xs text-muted-foreground">É o mesmo cadastro usado pelo PAXMED. Se você mudar algo aqui, muda lá ao mesmo tempo.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="concave-3d rounded-lg p-3"><p className="text-[9px] font-black uppercase tracking-widest">CPF (não muda)</p><p className="font-black">{d.cpfMascarado ?? "—"}</p></div>
             <div className="concave-3d rounded-lg p-3"><p className="text-[9px] font-black uppercase tracking-widest">Nascimento (não muda)</p><p className="font-black">{nasc(d.nascimento)}</p></div>

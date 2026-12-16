@@ -21,9 +21,8 @@ import * as R from "../lib/pax-member/reconhecimento";
 import { UNIDADES_RECONHECIMENTO } from "../lib/pax-member/catalogo";
 import { semearSinteticos } from "../lib/pax-member/sinteticos";
 import { statusTolerante } from "../lib/pax-member/conector";
+import * as PO from "../lib/pax-member/paxone";
 import * as CAD from "../lib/cadastro-titular";
-
-void CAD.garantirHistoricoCadastro().catch((e) => console.error("[cadastro] gatilho de histórico não criado", e));
 
 const router: IRouter = Router();
 
@@ -118,8 +117,33 @@ const Esc = z.object({ adesao: z.enum(["SIM", "NAO"]).optional(), reconhecimento
 router.post("/area-paciente/pax-member/pedidos/:id/decidir", exigePaciente, envolve(async (req, res) => {
   const b = z.object({ leuTermo: z.boolean(), escolhas: Esc }).safeParse(req.body);
   if (!b.success) { res.status(400).json({ error: "Respostas inválidas." }); return; }
-  res.json(await M.decidir({ pedidoId: Number(req.params["id"]), clientIdAutenticado: cid(req), prova: { metodo: "paxcare_autenticado" }, leuTermo: b.data.leuTermo, escolhas: b.data.escolhas, ip: ip(req), dispositivo: String(req.headers["user-agent"] ?? "").slice(0, 200) }));
+  const out = await M.decidir({ pedidoId: Number(req.params["id"]), clientIdAutenticado: cid(req), prova: { metodo: "paxcare_autenticado" }, leuTermo: b.data.leuTermo, escolhas: b.data.escolhas, ip: ip(req), dispositivo: String(req.headers["user-agent"] ?? "").slice(0, 200) });
+  const zap = out.estado === "aceito" ? await M.enfileirarFormalizacaoPorEmail(cid(req)) : null;
+  res.json({ ...out, formalizacaoPorEmail: zap });
 }));
+router.post("/area-paciente/pax-member/iniciar", exigePaciente, envolve(async (req, res) => { res.json(await M.iniciarAdesaoTitular(cid(req))); }));
+
+// PAXONE (círculo por convite do PAXCARE)
+router.get("/area-paciente/pax-member/paxone", exigePaciente, envolve(async (req, res) => { res.json(await PO.estadoDoTitular(cid(req))); }));
+router.post("/area-paciente/pax-member/paxone/convites/:id/decidir", exigePaciente, envolve(async (req, res) => {
+  const b = z.object({ decisao: z.enum(["SIM", "NAO"]) }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Responda SIM ou NÃO." }); return; }
+  res.json(await PO.decidirConvite({ clientId: cid(req), conviteId: Number(req.params["id"]), decisao: b.data.decisao }));
+}));
+router.post("/area-paciente/pax-member/paxone/sair", exigePaciente, envolve(async (req, res) => { res.json(await PO.sairDoPaxOne(cid(req))); }));
+// Convite do PAXCARE: só o titular da plataforma
+const soTitular = async (req: Request, res: Response): Promise<boolean> => {
+  if (!(await isPlatformOwner(prof(req)))) { res.status(403).json({ error: "Somente o titular da plataforma convida para o PAXONE." }); return false; }
+  return true;
+};
+router.get("/pax-member/paxone/convites", requireCollaborator, envolve(async (req, res) => { if (!(await soTitular(req, res))) return; res.json({ convites: await PO.listarConvites() }); }));
+router.post("/pax-member/paxone/convites", requireCollaborator, envolve(async (req, res) => {
+  if (!(await soTitular(req, res))) return;
+  const b = z.object({ cpf: z.string() }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Informe o CPF." }); return; }
+  res.json(await PO.convidar({ cpf: b.data.cpf, por: `titular_${prof(req)}` }));
+}));
+router.post("/pax-member/paxone/convites/:id/cancelar", requireCollaborator, envolve(async (req, res) => { if (!(await soTitular(req, res))) return; res.json(await PO.cancelarConvite(Number(req.params["id"]), `titular_${prof(req)}`)); }));
 router.post("/area-paciente/pax-member/revogar", exigePaciente, envolve(async (req, res) => {
   const b = z.object({ alvo: z.enum(["adesao", "vinculo", "reconhecimento"]), empresaId: z.number().int().optional() }).safeParse(req.body);
   if (!b.success) { res.status(400).json({ error: "Informe o que revogar." }); return; }
@@ -175,19 +199,6 @@ router.put("/area-paciente/pax-member/cadastro", exigePaciente, (req, res): void
   const corpo = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
   void CAD.alterarCadastroTitular(cid(req), corpo).then((d) => res.json(d)).catch((e) => tratarCad(res, e));
 });
-// PAXMED: histórico de alterações cadastrais (somente leitura; o registro antigo nunca é apagado)
-router.get("/clients/:id/cadastro-historico", requireCollaborator, (req, res): void => {
-  res.setHeader("Cache-Control", "private, no-store");
-  void (async () => {
-    const ctx = req.tenantContext;
-    if (!ctx?.authenticated || ctx.professionalId !== req.collaborator?.professionalId) { res.status(401).json({ error: "Entre com seu acesso profissional." }); return; }
-    const id = Number(req.params["id"]);
-    const ok = Number.isInteger(id) && (await rows(sql`SELECT 1 FROM clients WHERE id=${id} AND empresa_id=${ctx.empresaId}`)).length > 0;
-    if (!ok) { res.status(404).json({ error: "Cliente não encontrado." }); return; }
-    res.json({ historico: await CAD.historicoCadastro(id) });
-  })().catch((e) => tratarCad(res, e));
-});
-
 // ------------------------------------------------------------ 3. LINK / TERMINAL
 router.get("/pax-member/aceite/:token", envolve(async (req, res) => {
   if (!limite(`g:${ip(req)}`, 60, 60_000)) { res.status(429).json({ error: "Muitas consultas. Aguarde um minuto." }); return; }
