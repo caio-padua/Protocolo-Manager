@@ -17,8 +17,9 @@ export default function PaxMemberCorporatePage() {
   }, [emp]);
   useEffect(() => { void carregar(); }, [carregar]);
   const ORDEM = ["paxmed", "paxmember", "paxcare"];
-  const nucleo = (d?.catalogo.marcas.filter((m) => m.grupo === "nucleo" && m.id !== "padcom") ?? []).sort((a, b) => ORDEM.indexOf(a.id) - ORDEM.indexOf(b.id));
+  const nucleo = (d?.catalogo.marcas.filter((m) => ORDEM.includes(m.id)) ?? []).sort((a, b) => ORDEM.indexOf(a.id) - ORDEM.indexOf(b.id));
   const unidades = (d?.catalogo.marcas ?? []).filter((m) => !["padcom", "paxmember", "paxcare", "paxmed", "dresteves", "doutorcaiopadua"].includes(m.id));
+  const clientes = (d?.catalogo.marcas ?? []).filter((m) => m.papel === "cliente_paxmkt");
   const c = d?.contagens;
   const kpis: [string, number | string | undefined][] = c ? [["Pessoas únicas (PAX ID)", c.pessoasUnicas], ["Candidatos preparados", c.candidatos], ["Sem CPF utilizável", c.semCpf], ["CPF repetido (conflito)", c.conflitosCpf],
     ["Convites pendentes", c.convitesPendentes], ["Convites aceitos", c.convitesAceitos], ["Convites recusados", c.convitesRecusados], ["Convites expirados", c.convitesExpirados],
@@ -38,7 +39,7 @@ export default function PaxMemberCorporatePage() {
             <div className="bevel-3d px-6 py-3 font-black tracking-widest">PADCOM</div>
             <div aria-hidden className="text-2xl leading-none">↓</div>
             <div className="w-full">
-              <p className="text-[10px] font-black uppercase tracking-widest text-center mb-1">Núcleo (mesmo andar, comunicação horizontal)</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-center mb-1">Negócios principais (mesmo andar, comunicação horizontal)</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {nucleo.map((m, i) => <div key={m.id} className="flex items-center gap-2">
                   {i > 0 && <span aria-hidden className="text-xl">↔</span>}
@@ -59,6 +60,10 @@ export default function PaxMemberCorporatePage() {
                 <span className="sr-only">Unidades pares entre si</span>
               </div>)}
             </div>
+            {clientes.length > 0 && <div className="w-full">
+              <p className="text-[10px] font-black uppercase tracking-widest text-center mb-1">Empresas clientes do PAXMKT (fora das unidades PAX)</p>
+              <div className="flex flex-wrap justify-center gap-2">{clientes.map((m) => <div key={m.id} className="concave-3d rounded-lg px-3 py-2 text-xs font-black">{m.nome} <span aria-hidden>↔ PAXMKT</span></div>)}</div>
+            </div>}
             <div className="w-full">
               <p className="text-[10px] font-black uppercase tracking-widest text-center mb-1">Prestadores independentes conectados ao PAXMED</p>
               <div className="flex flex-wrap justify-center gap-2">{["Instituto Pádua", "Padumann", "Dr. Esteves", "Outras clínicas"].map((n) => <div key={n} className="concave-3d rounded-lg px-3 py-2 text-xs font-black">{n} <span aria-hidden>↔ PAXMED</span></div>)}</div>

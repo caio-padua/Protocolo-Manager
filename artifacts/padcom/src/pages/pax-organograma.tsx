@@ -45,7 +45,6 @@ export default function PaxOrganogramaPage() {
           <Seta t="convite do PAXCARE, um a um" />
           <Caixa forte t="PAXONE" s="Círculo exclusivo de membros, com ferramentas exclusivas (a definir)" />
           <Seta />
-          <div className="concave-3d rounded-lg px-4 py-2 text-xs text-center max-w-xl">Demais unidades PAX (PAXLAB, PAXPHARMA, PAXFIT, PAXBEAUTY, PAXHOME, PAXPRICE, PAXMKT, PAXFINANCE, PAXINVEST e outras) e clínicas independentes conectadas ao PAXMED. Lista completa e números reais: <Link href="/pax-member/corporate" className="underline font-black">PAX Member (Corporate)</Link>.</div>
         </div>
       </section>
 
@@ -63,6 +62,17 @@ export default function PaxOrganogramaPage() {
           <Caixa forte t="Passo E: o membro aceita o convite" s="Pode sair do PAXONE sem sair do PAX Member. Revogar o PAX Member encerra o PAXONE" />
         </div>
       </section>
+
+      <Quadro ariaLabel="Grupos" titulo="1.1 Grupos do organograma (validado com o Dr. Caio em 16/12/2026)" cab={["Grupo", "Unidades"]} linhas={[
+        ["Núcleo", "PADCOM"],
+        ["Negócios", "PAX MEMBER, PAXCARE, PAXMED, PAXONE, PAXODONTO, PAXPROTÉTICO, PAXHOME"],
+        ["Comércio e cotação", "PAXSTORE, PAXLAB, PAXPHARMA, PAXPRICE"],
+        ["Bem-estar", "PAXFIT, PAXBEAUTY, PAXSENSE"],
+        ["Financeiro", "PAXFINANCE, PAXINVEST"],
+        ["Marketing e comunicação", "PAXMKT. Clientes dele, fora das unidades PAX: DRESTEVES, DOUTOR CAIO PADUA"],
+        ["Impacto", "PAXIMPACTO"],
+        ["Clínicas independentes", "Conectadas ao PAXMED. Lista completa e números reais: PAX Member (Corporate)"],
+      ]} />
 
       <Quadro ariaLabel="Regras" titulo="3. Regras que valem para tudo" cab={["Regra", "Significa"]} linhas={[
         ["Uma pessoa, uma identidade", "Um PAX ID por CPF; vários relacionamentos independentes."],
