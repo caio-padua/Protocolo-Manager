@@ -47,6 +47,9 @@ beforeAll(async () => {
   const migracao = readFileSync(new URL("../../../../scripts/migrations/20261214_odonto_motor.sql", import.meta.url), "utf8");
   await pg.pool.query(migracao);
   await pg.pool.query(migracao); // repetivel
+  // Colunas e tabela de liberação do cofre (a leitura da clínica filtra por elas).
+  await pg.pool.query(`ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'clinica', ADD COLUMN IF NOT EXISTS area text NOT NULL DEFAULT 'odontologia', ADD COLUMN IF NOT EXISTS natureza text NOT NULL DEFAULT 'exame';
+    CREATE TABLE IF NOT EXISTS cofre_liberacao (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, area text NOT NULL, natureza text NOT NULL, liberado boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (client_id, empresa_id, area, natureza))`);
   app.use((req, _res, next) => { (req as any).tenantContext = sessaoEmpresa === null ? { authenticated: false } : { authenticated: true, empresaId: sessaoEmpresa }; next(); });
   app.use(criarRotasOdonto({ exec: (q) => { const c = dialect.sqlToQuery(q); return pg.pool.query(c.sql, c.params); }, armazenamento }));
 }, 60_000);
@@ -189,5 +192,22 @@ describe("PAXMED Odonto — motor no Manager", () => {
     const tres = await request(app).post("/odonto/planejamento/periodontal").send({ ...base, boneSoundingMm: 5, targetLengthMm: 10.5 });
     expect(tres.body).toMatchObject({ veneerLengthMm: 10.5, veneerWidthMm: 8.5, widthRatioPercent: 81 });
     expect((await request(app).post("/odonto/planejamento/periodontal").send({ tooth: "11" })).status).toBe(400);
+  });
+
+  it("exame odontológico enviado pelo cliente só aparece à clínica depois da liberação e some ao revogar", async () => {
+    sessaoEmpresa = 1;
+    const ins = await pg.pool.query(`INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, origem, area, natureza)
+      VALUES (1,3,'panoramic','pan','paciente.pdf','odonto/1/3/x.pdf',10,'abc','paciente','odontologia','exame') RETURNING id`);
+    const id = ins.rows[0].id;
+    const nomes = async () => (await request(app).get("/odonto/clientes/3/exames")).body.exames.map((e: any) => e.file_name ?? e.nome_arquivo);
+    expect(await nomes()).not.toContain("paciente.pdf");
+    expect((await request(app).get(`/odonto/exames/${id}/arquivo`)).status).toBe(404);
+    await pg.pool.query(`INSERT INTO cofre_liberacao (client_id, empresa_id, area, natureza, liberado) VALUES (3,1,'odontologia','exame',true)`);
+    expect(await nomes()).toContain("paciente.pdf");
+    await pg.pool.query(`UPDATE cofre_liberacao SET liberado=false WHERE client_id=3`);
+    expect(await nomes()).not.toContain("paciente.pdf");
+    // liberado a OUTRA clínica não vale para esta
+    await pg.pool.query(`UPDATE cofre_liberacao SET liberado=true, empresa_id=2 WHERE client_id=3`);
+    expect(await nomes()).not.toContain("paciente.pdf");
   });
 });

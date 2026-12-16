@@ -24,7 +24,7 @@ const EvolucaoExamesPanel = lazy(() => import("@/pages/cockpit/panels/EvolucaoEx
 import PedidosMedicosCliente from "@/components/PedidosMedicosCliente";
 import { abrirPdfExame } from "@/lib/abrir-pdf-exame";
 import ExamesAvulsosCliente from "@/components/ExamesAvulsosCliente";
-import UploadOdontologico from "@/components/area/UploadOdontologico";
+import UploadCofre, { PainelLiberacao } from "@/components/area/UploadCofre";
 import PaxStore, { SiteEmbutido } from "@/pages/paxstore";
 const GrupoVipBoloes = lazy(() => import("@/components/GrupoVipConexao").then((m) => ({ default: m.GrupoVipBoloes })));
 const MeusBoloesCliente = lazy(() => import("@/components/MeusBoloesCliente"));
@@ -2316,171 +2316,34 @@ function UploadStatusPoller({
 const TYPES_NEED_DATE = ["exame_sangue", "ultrassom", "tomografia", "ressonancia", "densitometria", "laudo", "outro"];
 
 function EnviarTabForm({ client }: { client: ClientInfo }) {
-  const [perfil, setPerfil]           = useState<"medico" | "odontologico">("medico");
-  const [fileType, setFileType]       = useState("");
-  const [bodyRegion, setBodyRegion]   = useState("");
-  const [description, setDescription] = useState("");
-  const [examDate, setExamDate]       = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploading, setUploading]     = useState(false);
-  const [error, setError]             = useState("");
-  const [done, setDone]               = useState<{ fileName: string; exameDocumentoId?: number | null; processamento?: "iniciado" | "nao_iniciado" | "nao_aplicavel" } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const showBodyRegion = TYPES_WITH_BODY.includes(fileType);
-  const needsDate      = TYPES_NEED_DATE.includes(fileType);
-
-  const handleUpload = useCallback(async () => {
-    if (!selectedFile || !fileType) return;
-    setUploading(true); setError("");
-    try {
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("token", client.token);
-      formData.append("fileType", fileType);
-      if (bodyRegion) formData.append("bodyRegion", bodyRegion);
-      if (description) formData.append("description", description);
-      if (examDate) formData.append("examDate", examDate);
-      const res = await fetch(`${API_BASE}/api/client-portal/upload`, { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "Erro ao enviar"); return; }
-      setDone(data);
-    } catch { setError("Erro de conexão. Tente novamente."); }
-    finally { setUploading(false); }
-  }, [selectedFile, fileType, bodyRegion, description, examDate, client.token]);
-
-  const reset = () => {
-    setFileType(""); setBodyRegion(""); setDescription(""); setExamDate(""); setSelectedFile(null); setDone(null); setError("");
-  };
+  const [done, setDone] = useState<{ fileName: string; exameDocumentoId?: number | null; processamento?: "iniciado" | "nao_iniciado" | "nao_aplicavel" } | null>(null);
 
   if (done) {
     return (
-      <div id="formulario-upload-exame">
+      <div id="formulario-upload-exame" className="space-y-4">
         <UploadStatusPoller
           fileName={done.fileName}
           documentoId={done.exameDocumentoId ?? null}
           processamento={done.processamento}
           token={client.token}
-          onReset={reset}
+          onReset={() => setDone(null)}
         />
       </div>
     );
   }
 
   return (
-    <div id="formulario-upload-exame" className="panel-3d rounded-xl overflow-hidden">
-      {/* TOP BAR */}
-      <div className="login-card-topbar px-5 py-4 flex items-center gap-3">
-        <FileUp className="w-5 h-5 text-accent" />
-        <h2 className="text-primary font-black text-sm uppercase tracking-widest">UPLOAD DE EXAMES</h2>
+    <div id="formulario-upload-exame" className="space-y-4">
+      <div className="panel-3d rounded-xl overflow-hidden">
+        <div className="login-card-topbar px-5 py-4 flex items-center gap-3">
+          <FileUp className="w-5 h-5 text-accent" />
+          <h2 className="text-primary font-black text-sm uppercase tracking-widest">UPLOAD DE EXAMES, LAUDOS E DOCUMENTOS</h2>
+        </div>
+        <div className="p-5">
+          <UploadCofre token={client.token} clienteNome={client.name} onConcluido={setDone} />
+        </div>
       </div>
-      <div className="p-5 space-y-4">
-        <div>
-          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">PERFIL DO EXAME</label>
-          <div className="grid grid-cols-2 gap-3">
-            {([["medico", "EXAMES MÉDICOS"], ["odontologico", "EXAMES ODONTOLÓGICOS"]] as const).map(([v, r]) => (
-              <button key={v} type="button" onClick={() => { setPerfil(v); setError(""); }} aria-pressed={perfil === v}
-                className={`${perfil === v ? "btn-3d" : "btn-3d-soft"} h-12 text-xs font-black uppercase tracking-wider`}>{r}</button>
-            ))}
-          </div>
-        </div>
-
-        {perfil === "odontologico" && <UploadOdontologico token={client.token} clienteNome={client.name} />}
-
-        {perfil === "medico" && <>
-        <div>
-          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">TIPO DO ARQUIVO</label>
-          <select
-            value={fileType}
-            onChange={(e) => { setFileType(e.target.value); setBodyRegion(""); setError(""); }}
-            className="concave-3d w-full h-12 px-4 text-primary text-sm focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg appearance-none"
-          >
-            <option value="" disabled>Selecione o tipo...</option>
-            {FILE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-        </div>
-
-        {needsDate && (
-          <div>
-            <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">
-              DATA DO EXAME <span className="text-accent">(DD/MM/AAAA)</span>
-            </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              placeholder="Ex: 26/06/2026"
-              value={examDate}
-              onChange={(e) => setExamDate(formatDateInput(e.target.value))}
-              className="concave-3d w-full h-12 px-4 text-primary text-lg font-mono placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg"
-            />
-            <p className="text-muted-foreground text-[10px] mt-1">
-              Se o sistema encontrar uma data diferente no arquivo, usará a data extraída.
-            </p>
-          </div>
-        )}
-
-        {showBodyRegion && (
-          <div>
-            <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">REGIÃO DO CORPO <span className="text-muted-foreground">(OPCIONAL)</span></label>
-            <select
-              value={bodyRegion}
-              onChange={(e) => setBodyRegion(e.target.value)}
-              className="concave-3d w-full h-12 px-4 text-primary text-sm focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg appearance-none"
-            >
-              <option value="">Selecione a região...</option>
-              {BODY_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">DESCRIÇÃO <span className="text-muted-foreground">(OPCIONAL)</span></label>
-          <input
-            type="text" placeholder="Ex: hemograma completo, raio-x do joelho..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="concave-3d w-full h-12 px-4 text-primary text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg"
-          />
-        </div>
-
-        <div>
-          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">ARQUIVO</label>
-          <input
-            ref={fileInputRef} type="file"
-            accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.doc,.docx"
-            onChange={(e) => { setSelectedFile(e.target.files?.[0] || null); setError(""); }}
-            className="hidden"
-          />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="concave-3d w-full h-24 rounded-xl flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border hover:border-accent transition-colors"
-          >
-            {selectedFile ? (
-              <>
-                <CheckCircle className="w-6 h-6 text-green-500" />
-                <span className="text-primary text-sm font-semibold truncate max-w-[90%]">{selectedFile.name}</span>
-                <span className="text-muted-foreground text-xs">{(selectedFile.size / 1024 / 1024).toFixed(1)} MB — toque para trocar</span>
-              </>
-            ) : (
-              <>
-                <Upload className="w-6 h-6 text-muted-foreground" />
-                <span className="text-accent text-sm">Toque para selecionar arquivo</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {error && <ErrorBox msg={error} />}
-
-        <button
-          onClick={handleUpload}
-          disabled={uploading || !selectedFile || !fileType}
-          className="btn-3d w-full h-12 flex items-center justify-center gap-2 text-sm font-black uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {uploading ? <><Loader2 className="w-5 h-5 animate-spin" /> ENVIANDO...</> : <><Upload className="w-5 h-5" /> ENVIAR ARQUIVO</>}
-        </button>
-        </>}
-      </div>
+      <PainelLiberacao token={client.token} />
     </div>
   );
 }

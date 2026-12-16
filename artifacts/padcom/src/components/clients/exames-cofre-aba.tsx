@@ -7,8 +7,8 @@ import UploadOdontologico, { SUBTIPOS_ODONTO } from "@/components/area/UploadOdo
 // seletor de rigor da conferência de identidade (CEO vence a clínica quando força) e envio pela equipe.
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-type OdontoRow = { id: number; subtipo: string | null; categoria: string; papel: string | null; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; bytes: number };
-type MedicoRow = { fonte: "cofre" | "doc"; id: number; tipo: string; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; tem_arquivo: boolean };
+type OdontoRow = { id: number; subtipo: string | null; categoria: string; papel: string | null; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; bytes: number; area?: string; natureza?: string };
+type MedicoRow = { fonte: "cofre" | "doc"; id: number; tipo: string; nome_arquivo: string; data_exame: string | null; criado_em: string; origem: string; conferencia: string | null; tem_arquivo: boolean; area?: string; natureza?: string };
 type Regra = { rigor: "nome" | "nome_cpf" | "completo"; origem: string };
 type Lista = { odontologico: OdontoRow[]; medico: MedicoRow[]; regras: { medico: Regra; odontologico: Regra } };
 type PerfilSit = { efetiva: Regra; clinica: string | null; global: { rigor: string; forcado: boolean } | null };
@@ -114,11 +114,11 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
   const linhas = useMemo(() => {
     if (!lista) return [] as Array<{ chave: string; sub: string; perfil: string; nome: string; data: string | null; criado: string; origem: string; conf: string | null; baixar: (() => Promise<void>) | null }>;
     const o = lista.odontologico.map((r) => ({
-      chave: `o${r.id}`, sub: `odo:${r.subtipo ?? r.categoria}`, perfil: "ODONTOLÓGICO", nome: r.nome_arquivo, data: r.data_exame, criado: r.criado_em, origem: r.origem, conf: r.conferencia,
+      chave: `o${r.id}`, sub: `odo:${r.subtipo ?? r.categoria}`, perfil: `ODONTOLOGIA · ${(r.natureza ?? "exame").toUpperCase()}`, nome: r.nome_arquivo, data: r.data_exame, criado: r.criado_em, origem: r.origem, conf: r.conferencia,
       baixar: () => baixar(`${API_BASE}/api/odonto/exames/${r.id}/arquivo`, r.nome_arquivo),
     }));
     const m = lista.medico.map((r) => ({
-      chave: `m${r.fonte}${r.id}`, sub: `med:${r.tipo}`, perfil: "MÉDICO", nome: r.nome_arquivo, data: r.data_exame, criado: r.criado_em, origem: r.origem, conf: r.conferencia,
+      chave: `m${r.fonte}${r.id}`, sub: `med:${r.tipo}`, perfil: `${(r.area ?? "medicina").toUpperCase()} · ${(r.natureza ?? "exame").toUpperCase()}`, nome: r.nome_arquivo, data: r.data_exame, criado: r.criado_em, origem: r.origem, conf: r.conferencia,
       baixar: r.tem_arquivo ? () => baixar(`${API_BASE}/api/clients/${clientId}/cofre-exames/medico/${r.fonte}/${r.id}/arquivo`, r.nome_arquivo) : null,
     }));
     return [...o, ...m].sort((a, b) => b.criado.localeCompare(a.criado));

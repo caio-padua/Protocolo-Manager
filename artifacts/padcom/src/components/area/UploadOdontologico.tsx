@@ -18,8 +18,6 @@ export const SUBTIPOS_ODONTO = [
   { id: "cephalometric", rotulo: "TELERRADIOGRAFIA / CEFALOMETRIA", aceitaZip: true },
   { id: "cbct", rotulo: "TOMOGRAFIA ODONTOLÓGICA (TCFC)", aceitaZip: true },
   { id: "photo", rotulo: "FOTOGRAFIA CLÍNICA", aceitaZip: true },
-  { id: "request", rotulo: "PEDIDO DE EXAME", aceitaZip: false },
-  { id: "report", rotulo: "LAUDO / DOCUMENTAÇÃO", aceitaZip: false },
   { id: "unclassified", rotulo: "OUTRO ODONTOLÓGICO", aceitaZip: true },
 ] as const;
 
@@ -94,7 +92,7 @@ function Campo({ titulo, valor }: { titulo: string; valor: string | null | undef
   );
 }
 
-export default function UploadOdontologico({ token, clienteNome, onEnviado, clienteId }: { token?: string; clienteNome: string; onEnviado?: () => void; clienteId?: number }) {
+export default function UploadOdontologico({ token, clienteNome, onEnviado, clienteId, libera }: { token?: string; clienteNome: string; onEnviado?: () => void; clienteId?: number; libera?: number[] }) {
   // Com clienteId o envio é feito pela EQUIPE da clínica (sessão de colaborador); sem ele, pelo próprio cliente (token do PaxCare).
   const clinica = clienteId !== undefined;
   const urlConferir = clinica ? `${API_BASE}/api/clients/${clienteId}/cofre-exames/conferir` : `${API_BASE}/api/client-portal/cofre/conferir`;
@@ -173,7 +171,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
       setOcupado("enviando");
       let gravados = 0, duplicados = 0; const falhas: string[] = [];
       for (const it of itens) {
-        const q = new URLSearchParams({ nome: it.nomeNovo, nomeOrigem: it.origem === "arquivo solto" ? it.nomeOriginal : `${it.origem} > ${it.nomeOriginal}`, categoria: sub.id, subtipo: sub.id, grupo: grupoRef.current, dataExame: it.data, papel: it.papel, selo: c.selo });
+        const q = new URLSearchParams({ nome: it.nomeNovo, nomeOrigem: it.origem === "arquivo solto" ? it.nomeOriginal : `${it.origem} > ${it.nomeOriginal}`, categoria: sub.id, subtipo: sub.id, grupo: grupoRef.current, dataExame: it.data, papel: it.papel, selo: c.selo, ...(libera ? { libera: libera.join(",") } : {}) });
         try {
           const r = await fetch(`${urlGravar}?${q}`, { method: "POST", headers: { ...cab, "Content-Type": "application/octet-stream" }, body: it.bytes });
           const d = await r.json().catch(() => ({}));
@@ -210,7 +208,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
   return (
     <div className="space-y-4" id="upload-odontologico">
       <div>
-        <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">TIPO DO EXAME ODONTOLÓGICO</label>
+        <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">TIPO DO EXAME ODONTOLÓGICO (RADIOGRAFIA, TOMOGRAFIA, ESCANEAMENTO, FOTO)</label>
         <select value={subtipo} onChange={(e) => { setSubtipo(e.target.value); setItens([]); setConf(null); setErro(""); }}
           className="concave-3d w-full h-12 px-4 text-primary text-sm focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg appearance-none">
           <option value="" disabled>Selecione o tipo...</option>

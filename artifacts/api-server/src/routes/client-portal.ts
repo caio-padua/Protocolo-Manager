@@ -11,6 +11,9 @@ import {
 } from "../lib/google-drive";
 import { createPortalToken, verifyPortalToken } from "../lib/portal-token";
 import { startExamIngestion } from "./exames-lab";
+import { areaDe } from "../lib/exames-cofre/catalogo";
+import { exigirEnvioConferido } from "../lib/exames-cofre/envio";
+import { liberarNoEnvio, pedidasDe } from "../lib/exames-cofre/liberacao";
 import { brtDateStr } from "../lib/brt";
 import { lerEstadoPreCadastro } from "../lib/pre-cadastro";
 import {
@@ -189,8 +192,15 @@ router.post(
         res.status(428).json({ error: "Complete seu cadastro para continuar.", codigo: "PRE_CADASTRO_PENDENTE", pendentes: preCadastro.pendentes });
         return;
       }
+      // Porta única: ÁREA + NATUREZA + TIPO válidos, identidade conferida pelo servidor (selo) e termo assinado.
+      // Compatibilidade: envio antigo sem área vale como MEDICINA e a natureza vem do tipo.
+      const areaPedida = req.body.area ?? "medicina";
+      const naturezaPedida = req.body.natureza ?? areaDe(areaPedida)?.tipos.find((x) => x.id === fileType)?.natureza;
+      const liberado = await exigirEnvioConferido({ clientId: client.id, empresaId: client.empresaId as number, area: areaPedida, natureza: naturezaPedida, tipo: fileType, selo: req.body.selo, grupo: req.body.grupo });
+      if (!liberado.ok) { res.status(liberado.status).json({ error: liberado.error }); return; }
+      const areaCofre = liberado.area, tipoCofre = liberado.tipo;
       // Exame clínico: o conteúdo precisa ser PDF, JPEG ou PNG de verdade e coerente com o tipo declarado.
-      if (EXAM_FILE_TYPES.has(fileType) && fileType !== "outro") {
+      if (tipoCofre.natureza !== "documento" && fileType !== "outro") {
         const kind = detectFileKind(file.buffer);
         const declaredPdf = file.mimetype === "application/pdf";
         if (!kind || (declaredPdf && kind !== "pdf")) {
@@ -198,8 +208,8 @@ router.post(
           return;
         }
       }
-      const folder = FILE_TYPE_TO_FOLDER[fileType] || "EXAMES";
-      const typeLabel = FILE_TYPE_LABELS[fileType] || "DOCUMENTO";
+      const folder = tipoCofre.pasta;
+      const typeLabel = FILE_TYPE_LABELS[fileType] || (areaCofre.id === "medicina" ? "DOCUMENTO" : `${areaCofre.rotulo} ${tipoCofre.rotulo}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
       if (!client.cpf) {
         res.status(422).json({ error: "Cliente sem CPF cadastrado." });
         return;
@@ -254,7 +264,7 @@ router.post(
       let exameDocumentoId: number | null = null;
       // Arquivo guardado (recebido) e leitura iniciada são coisas diferentes: o cliente vê a diferença.
       let processamento: "iniciado" | "nao_iniciado" | "nao_aplicavel" = "nao_aplicavel";
-      if (detectFileKind(file.buffer) === "pdf" && EXAM_TYPES.has(fileType)) {
+      if (areaCofre.id === "medicina" && detectFileKind(file.buffer) === "pdf" && EXAM_TYPES.has(fileType)) {
         processamento = "nao_iniciado";
         try {
           const ingestion = await startExamIngestion({
@@ -278,9 +288,11 @@ router.post(
 
       // Cofre do cliente (aba EXAMES do cadastro): todo envio do PaxCare fica registrado, com falha declarada.
       let cofreRegistrado = true;
+      let liberadoPara: number[] = [];
       try {
-        await db.execute(sql`INSERT INTO paciente_exames_cofre (client_id, empresa_id, perfil, tipo, nome_arquivo, nome_original, drive_file_id, exam_documento_id, data_exame, origem)
-          VALUES (${client.id}, ${client.empresaId ?? null}, 'medico', ${String(fileType)}, ${fileName}, ${nomeOriginalLegivel(file.originalname)}, ${result.fileId}, ${exameDocumentoId}, ${dateStr}, 'paciente')`);
+        await db.execute(sql`INSERT INTO paciente_exames_cofre (client_id, empresa_id, perfil, tipo, nome_arquivo, nome_original, drive_file_id, exam_documento_id, data_exame, origem, area, natureza, conferencia, consentimento_id)
+          VALUES (${client.id}, ${client.empresaId ?? null}, ${areaCofre.perfil}, ${String(fileType)}, ${fileName}, ${nomeOriginalLegivel(file.originalname)}, ${result.fileId}, ${exameDocumentoId}, ${dateStr}, 'paciente', ${areaCofre.id}, ${tipoCofre.natureza}, ${liberado.selo.status}, ${liberado.selo.consentimentoId || null})`);
+        liberadoPara = await liberarNoEnvio(client.id, areaCofre.id, tipoCofre.natureza, pedidasDe(req.body.libera));
       } catch (cofreErr: any) {
         cofreRegistrado = false;
         console.error("[Portal] Arquivo enviado ao Drive, mas NÃO registrado no cofre:", cofreErr.message);
@@ -294,6 +306,7 @@ router.post(
         exameDocumentoId,
         processamento,
         cofreRegistrado,
+        liberadoPara,
       });
     } catch (err: any) {
       console.error("[Portal] Erro no upload:", err.message);

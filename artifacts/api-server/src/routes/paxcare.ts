@@ -7,6 +7,8 @@ import { db } from "@workspace/db";
 import { verifyPatientToken } from "../lib/portal-token";
 import { requireCollaborator } from "./collaborator.js";
 import { requireMessageClinic } from "../middleware/messageClinic.js";
+import { visivelParaEmpresa } from "../lib/exames-cofre/visibilidade";
+import { driveDownloadFile } from "../lib/google-drive";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { isTipoCofre, tiposVisiveis, tipoDoArquivo, nomeSeguro, LIMITE_ARQUIVO_BYTES, type Compartilhamento } from "../lib/paxcare.js";
 
@@ -223,6 +225,36 @@ router.get("/collaborator/paxcare/clientes/:clientId/cofre/:itemId/arquivo", req
   const tipos = comp ? tiposVisiveis(comp) : [];
   if (!clientId || !item || tipos.length === 0) { res.status(403).json({ error: "O paciente não compartilha o cofre com esta clínica." }); return; }
   await enviarArquivo(res, item, clientId, tipos);
+});
+
+// Exames, laudos e documentos do cofre por área: a clínica vinculada só vê o que o cliente liberou para ELA, naquela área e natureza.
+// A liberação e o vínculo ativo são lidos a CADA chamada (revogar vale na hora).
+const vinculoAtivo = async (clientId: number, empresaId: number): Promise<boolean> =>
+  (await db.execute(sql`SELECT 1 FROM paxcare_vinculos WHERE client_id=${clientId} AND empresa_id=${empresaId} AND status='ativo' LIMIT 1`)).rows.length > 0;
+
+router.get("/collaborator/paxcare/clientes/:clientId/exames-cofre", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const clientId = idParam(req.params.clientId), emp = req.messageEmpresaId!;
+  if (!clientId || !(await vinculoAtivo(clientId, emp))) { res.status(403).json({ error: "O cliente não está vinculado a esta clínica." }); return; }
+  const itens = (await db.execute(sql`
+    SELECT 'cofre' AS fonte, p.id, p.area, p.natureza, p.tipo, p.nome_arquivo, p.data_exame, p.created_at::text AS criado_em, (p.drive_file_id IS NOT NULL) AS tem_arquivo
+      FROM paciente_exames_cofre p WHERE p.client_id=${clientId} AND ${visivelParaEmpresa("p", emp)}
+    UNION ALL
+    SELECT 'odonto', o.id, o.area, o.natureza, COALESCE(o.subtipo, o.categoria), o.nome_arquivo, o.data_exame, o.created_at::text, FALSE
+      FROM odonto_exames o WHERE o.client_id=${clientId} AND ${visivelParaEmpresa("o", emp)}
+    ORDER BY criado_em DESC LIMIT 500`)).rows;
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ itens: itens.map((r) => ({ fonte: r.fonte, id: r.id, area: r.area, natureza: r.natureza, tipo: r.tipo, nomeArquivo: r.nome_arquivo, dataExame: r.data_exame, criadoEm: r.criado_em, temArquivo: r.tem_arquivo })) });
+});
+
+router.get("/collaborator/paxcare/clientes/:clientId/exames-cofre/cofre/:itemId/arquivo", requireCollaborator, requireMessageClinic, async (req, res): Promise<void> => {
+  const clientId = idParam(req.params.clientId), item = idParam(req.params.itemId), emp = req.messageEmpresaId!;
+  if (!clientId || !item || !(await vinculoAtivo(clientId, emp))) { res.status(403).json({ error: "O cliente não está vinculado a esta clínica." }); return; }
+  const l = (await db.execute(sql`SELECT p.drive_file_id AS drive, p.nome_arquivo AS nome FROM paciente_exames_cofre p WHERE p.id=${item} AND p.client_id=${clientId} AND ${visivelParaEmpresa("p", emp)}`)).rows[0] as { drive: string | null; nome: string } | undefined;
+  if (!l?.drive) { res.status(404).json({ error: "Arquivo não liberado ou indisponível." }); return; }
+  try {
+    const bytes = await driveDownloadFile(l.drive);
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(l.nome)}`).type("application/octet-stream").send(bytes);
+  } catch { res.status(502).json({ error: "Não consegui baixar o arquivo agora." }); }
 });
 
 export default router;

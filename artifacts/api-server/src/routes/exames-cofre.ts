@@ -12,6 +12,9 @@ import { driveDownloadFile } from "../lib/google-drive";
 import { ErroOdonto, exigirCliente, registrarExame, type Executor } from "../lib/odonto/odonto-servico";
 import { conferirIdentidade, type Fonte, type Rigor } from "../lib/exames-cofre/conferencia-identidade";
 import { PERFIS, criarSelo, gravarConfig, lerSelo, regraEfetiva, type Perfil } from "../lib/exames-cofre/rigor";
+import { AREAS, NATUREZAS, ROTULO_NATUREZA } from "../lib/exames-cofre/catalogo";
+import { pedidasDe, clinicasDoCliente, definirLiberacao, liberarNoEnvio, matrizDoCliente, validarPedido } from "../lib/exames-cofre/liberacao";
+import { visivelParaEmpresa } from "../lib/exames-cofre/visibilidade";
 import { assinarTermo, assinaturaVigente, listarTermos, lerPdfTermo, mesmoNome, termoDoCliente } from "../lib/exames-cofre/termo-servico";
 
 // Cofre de exames do cliente (PaxCare, B2C) ligado ao cadastro da clínica (PaxMed, B2B).
@@ -112,14 +115,17 @@ const odontoHandler = (resolver: (req: Request, res: Response) => Promise<Quem |
     if (regra.rigor !== "nome" && selo.status !== "confirmado") { res.status(422).json({ error: "Identidade não confirmada no nível de conferência vigente. Arquivo não gravado." }); return; }
     if (selo.rigor !== regra.rigor) { res.status(409).json({ error: "O nível de conferência mudou. Confira os arquivos de novo." }); return; }
     if (c.origem === "paciente" && selo.consentimentoId === 0) { res.status(422).json({ error: "Falta a assinatura do termo de responsabilidade." }); return; }
+    const subtipoPedido = txt(req.query.subtipo, 60);
+    if (subtipoPedido === "request" || subtipoPedido === "report") { res.status(400).json({ error: "Pedido e laudo odontológicos são DOCUMENTO e LAUDO: escolha a natureza correspondente." }); return; }
     const corpo = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const r = await registrarExame(exec, arm, c.empresaId, {
       clientId: c.id, nomeArquivo: String(req.query.nome ?? ""), categoria: txt(req.query.categoria, 40), bytes: corpo, criadoPor: null,
       nomeOrigem: txt(req.query.nomeOrigem, 300), grupoImportacao: grupo, dataExame: txt(req.query.dataExame, 20), papel: txt(req.query.papel, 60),
     });
-    await db.execute(sql`UPDATE odonto_exames SET perfil = 'odontologico', subtipo = ${txt(req.query.subtipo, 60) ?? null}, origem = ${c.origem}, conferencia = ${selo.status},
+    await db.execute(sql`UPDATE odonto_exames SET perfil = 'odontologico', area = 'odontologia', natureza = 'exame', subtipo = ${txt(req.query.subtipo, 60) ?? null}, origem = ${c.origem}, conferencia = ${selo.status},
       conferencia_detalhe = ${JSON.stringify({ rigor: selo.rigor })}::jsonb, consentimento_id = ${selo.consentimentoId || null} WHERE id = ${r.id} AND empresa_id = ${c.empresaId} AND client_id = ${c.id}`);
-    res.status(r.duplicado ? 200 : 201).json({ ...r, conferencia: selo.status });
+    const liberadoPara = c.origem === "paciente" ? await liberarNoEnvio(c.id, "odontologia", "exame", pedidasDe(req.query.libera)) : [];
+    res.status(r.duplicado ? 200 : 201).json({ ...r, conferencia: selo.status, liberadoPara });
   } catch (e) {
     if (e instanceof ErroOdonto) { res.status(e.status).json({ error: e.message }); return; }
     console.error("[Cofre] odonto:", (e as Error).message); res.status(500).json({ error: "Não consegui gravar o arquivo no cofre." });
@@ -159,9 +165,9 @@ router.get("/clients/:clientId/cofre-exames", async (req, res) => {
   try {
     if (!Number.isSafeInteger(clientId) || clientId <= 0) throw new ErroOdonto(400, "Cliente inválido.");
     await exigirCliente(exec, emp, clientId);
-    const odo = await db.execute(sql`SELECT id, subtipo, papel, categoria, nome_arquivo, data_exame, created_at::text AS criado_em, origem, conferencia, bytes FROM odonto_exames WHERE empresa_id = ${emp} AND client_id = ${clientId} ORDER BY created_at DESC, id DESC LIMIT 500`);
-    const med = await db.execute(sql`SELECT 'cofre' AS fonte, id, tipo, nome_arquivo, data_exame, created_at::text AS criado_em, origem, conferencia, (drive_file_id IS NOT NULL) AS tem_arquivo FROM paciente_exames_cofre WHERE client_id = ${clientId} AND perfil = 'medico'
-      UNION ALL SELECT 'doc', d.id, COALESCE(d.exam_kind, 'exame_sangue'), d.file_name, d.collection_date::text, d.created_at::text, COALESCE(d.origin, 'clinica'), NULL, (d.source_pdf_drive_id IS NOT NULL) FROM exam_documents d WHERE d.client_id = ${clientId} AND d.status <> 'ignorado' AND NOT EXISTS (SELECT 1 FROM paciente_exames_cofre p WHERE p.exam_documento_id = d.id)
+    const odo = await db.execute(sql`SELECT o.id, o.subtipo, o.papel, o.categoria, o.nome_arquivo, o.data_exame, o.created_at::text AS criado_em, o.origem, o.conferencia, o.bytes, o.area, o.natureza FROM odonto_exames o WHERE o.empresa_id = ${emp} AND o.client_id = ${clientId} AND ${visivelParaEmpresa("o", emp)} ORDER BY o.created_at DESC, o.id DESC LIMIT 500`);
+    const med = await db.execute(sql`SELECT 'cofre' AS fonte, p.id, p.tipo, p.nome_arquivo, p.data_exame, p.created_at::text AS criado_em, p.origem, p.conferencia, (p.drive_file_id IS NOT NULL) AS tem_arquivo, p.area, p.natureza FROM paciente_exames_cofre p WHERE p.client_id = ${clientId} AND ${visivelParaEmpresa("p", emp)}
+      UNION ALL SELECT 'doc', d.id, COALESCE(d.exam_kind, 'exame_sangue'), d.file_name, d.collection_date::text, d.created_at::text, COALESCE(d.origin, 'clinica'), NULL, (d.source_pdf_drive_id IS NOT NULL), 'medicina', 'exame' FROM exam_documents d WHERE d.client_id = ${clientId} AND d.status <> 'ignorado' AND NOT EXISTS (SELECT 1 FROM paciente_exames_cofre p WHERE p.exam_documento_id = d.id)
       ORDER BY criado_em DESC LIMIT 500`);
     const regras = { medico: await regraEfetiva("medico", emp), odontologico: await regraEfetiva("odontologico", emp) };
     res.json({ odontologico: (odo as unknown as { rows: unknown[] }).rows, medico: (med as unknown as { rows: unknown[] }).rows, regras });
@@ -177,7 +183,7 @@ router.get("/clients/:clientId/cofre-exames/medico/:fonte/:id/arquivo", async (r
   try {
     await exigirCliente(exec, emp, clientId);
     const q = req.params.fonte === "cofre"
-      ? sql`SELECT drive_file_id AS drive, nome_arquivo AS nome FROM paciente_exames_cofre WHERE id = ${id} AND client_id = ${clientId}`
+      ? sql`SELECT p.drive_file_id AS drive, p.nome_arquivo AS nome FROM paciente_exames_cofre p WHERE p.id = ${id} AND p.client_id = ${clientId} AND ${visivelParaEmpresa("p", emp)}`
       : sql`SELECT source_pdf_drive_id AS drive, file_name AS nome FROM exam_documents WHERE id = ${id} AND client_id = ${clientId}`;
     const linha = (await db.execute(q) as unknown as { rows: Array<{ drive: string | null; nome: string }> }).rows[0];
     if (!linha?.drive) { res.status(404).json({ error: "Arquivo não disponível para download." }); return; }
@@ -187,6 +193,28 @@ router.get("/clients/:clientId/cofre-exames/medico/:fonte/:id/arquivo", async (r
     if (e instanceof ErroOdonto) { res.status(e.status).json({ error: e.message }); return; }
     console.error("[Cofre] arquivo medico:", (e as Error).message); res.status(500).json({ error: "Não consegui baixar o arquivo." });
   }
+});
+
+// ---- Cliente: catálogo ÁREA -> NATUREZA -> TIPO (fonte única; a tela só lê) ----
+router.get("/client-portal/cofre/catalogo", async (req, res) => {
+  const c = await pacienteAutenticado(req, res); if (!c) return;
+  res.json({ naturezas: NATUREZAS.map((id) => ({ id, rotulo: ROTULO_NATUREZA[id] })), areas: AREAS });
+});
+
+// ---- Cliente: quem vê o quê (clínica x área x natureza) ----
+router.get("/client-portal/cofre/liberacao", async (req, res) => {
+  const c = await pacienteAutenticado(req, res); if (!c) return;
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ clinicas: await clinicasDoCliente(c.id), liberados: await matrizDoCliente(c.id) });
+});
+router.put("/client-portal/cofre/liberacao", express.json({ limit: "5kb" }), async (req, res) => {
+  const c = await pacienteAutenticado(req, res); if (!c) return;
+  const b = req.body as { empresaId?: number; area?: string; natureza?: string; liberado?: boolean };
+  const ped = validarPedido(b.area, b.natureza);
+  if (!ped || typeof b.liberado !== "boolean" || !Number.isSafeInteger(b.empresaId)) { res.status(400).json({ error: "Dados inválidos." }); return; }
+  if (!(await clinicasDoCliente(c.id)).some((x) => x.empresaId === b.empresaId)) { res.status(403).json({ error: "Esta clínica não está vinculada ao seu cadastro." }); return; }
+  await definirLiberacao({ clientId: c.id, empresaId: b.empresaId as number, area: ped.area, natureza: ped.natureza, liberado: b.liberado, por: "cliente" });
+  res.json({ ok: true, liberados: await matrizDoCliente(c.id) });
 });
 
 // ---- CEO: seletor de rigor ----

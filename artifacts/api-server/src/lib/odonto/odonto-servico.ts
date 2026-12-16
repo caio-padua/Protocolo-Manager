@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { classifyExam, maxExamBytes, scanPair, validBinaryStl, validateExamFile } from "./exam-catalog";
 import type { ClinicalExam } from "./exam-catalog";
+import { visivelParaEmpresa } from "../exames-cofre/visibilidade";
 
 export type Executor = (query: SQL) => Promise<{ rows: any[] }>;
 export interface ArmazenamentoOdonto {
@@ -56,7 +57,7 @@ export async function exigirCliente(exec: Executor, empresaId: number, clientId:
 }
 
 async function exigirExame(exec: Executor, empresaId: number, exameId: number): Promise<any> {
-  const r = await exec(sql`SELECT * FROM odonto_exames WHERE id = ${exameId} AND empresa_id = ${empresaId} LIMIT 1`);
+  const r = await exec(sql`SELECT * FROM odonto_exames x WHERE x.id = ${exameId} AND x.empresa_id = ${empresaId} AND ${visivelParaEmpresa('x', empresaId)} LIMIT 1`);
   if (r.rows.length === 0) throw new ErroOdonto(404, "Exame não encontrado nesta clínica.");
   return r.rows[0];
 }
@@ -105,7 +106,7 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
 export async function listarExames(exec: Executor, empresaId: number, clientId: number): Promise<Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>> {
   await exigirCliente(exec, empresaId, clientId);
   const r = await exec(sql`SELECT id::text AS id, categoria AS category, titulo AS title, nome_arquivo AS file_name, storage_path, bytes AS byte_size, status, notas AS notes, created_at::text AS created_at, client_id, nome_origem, grupo_importacao, data_exame, papel
-    FROM odonto_exames WHERE empresa_id = ${empresaId} AND client_id = ${clientId} ORDER BY created_at DESC, id DESC LIMIT 200`);
+    FROM odonto_exames x WHERE x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND ${visivelParaEmpresa('x', empresaId)} ORDER BY created_at DESC, id DESC LIMIT 200`);
   return r.rows as Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>;
 }
 

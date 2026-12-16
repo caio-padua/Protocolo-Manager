@@ -22,7 +22,7 @@ const sim = vi.hoisted(() => ({
     upload: vi.fn(async () => ({ fileId: "drive-sintetico" })),
     uniqueName: vi.fn(async (_folderId: string, name: string) => name),
     rename: vi.fn(),
-    structure: vi.fn(async () => ({ subfolders: { EXAMES: "pasta" } })),
+    structure: vi.fn(async () => ({ subfolders: { EXAMES: "pasta", LAUDOS: "pasta", RECEITAS: "pasta", ATESTADOS: "pasta", PROTOCOLOS: "pasta", FINANCEIRO: "pasta", CONTRATOS: "pasta" } })),
   },
   mirror: vi.fn(async () => ({ r2Key: "k", bytes: 1, alreadyExists: false })),
   mail: vi.fn(), wpp: vi.fn(),
@@ -172,6 +172,12 @@ beforeAll(async () => {
   await (await import("../lib/ensure-exam-marcos-schema")).ensureExamMarcosSchema();
   await (await import("../lib/ensure-exam-identity-schema")).ensureExamIdentitySchema();
 
+  await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS pre_cadastro_exigido boolean, ADD COLUMN IF NOT EXISTS pre_cadastro_completo_em timestamptz, ADD COLUMN IF NOT EXISTS deleted_at timestamptz, ADD COLUMN IF NOT EXISTS phone text, ADD COLUMN IF NOT EXISTS email text, ADD COLUMN IF NOT EXISTS sexo_biologico text, ADD COLUMN IF NOT EXISTS address text`);
+  await pool.query(`CREATE TABLE exame_rigor_config (id serial PRIMARY KEY, escopo text NOT NULL, empresa_id integer, perfil text NOT NULL, rigor text NOT NULL, forcado boolean NOT NULL DEFAULT false, atualizado_por text, updated_at timestamptz NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE cofre_liberacao (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, area text NOT NULL, natureza text NOT NULL, liberado boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (client_id, empresa_id, area, natureza))`);
+  await pool.query(`CREATE TABLE cofre_liberacao_historico (id serial PRIMARY KEY, client_id integer, empresa_id integer, area text, natureza text, liberado boolean, por text, quando timestamptz NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')`);
+  await pool.query(`CREATE TABLE paciente_exames_cofre (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer, perfil text NOT NULL DEFAULT 'medico', tipo text NOT NULL, nome_arquivo text NOT NULL, nome_original text, drive_file_id text, exam_documento_id integer, data_exame text, origem text NOT NULL DEFAULT 'paciente', consentimento_id integer, conferencia text, area text NOT NULL DEFAULT 'medicina', natureza text NOT NULL DEFAULT 'exame', created_at timestamptz NOT NULL DEFAULT now())`);
   await pool.query(`INSERT INTO empresas (id, nome) VALUES (5,'Clínica Cinco'),(6,'Clínica Seis')`);
   await pool.query(`INSERT INTO professionals (id, name, empresa_id, category, role, professional_type, crm, registration_council, active, credential_version) VALUES
     (101,'Médica Cinco',5,'medico','medico','medico','12345 SP','CRM',true,0),
@@ -200,6 +206,8 @@ beforeAll(async () => {
   app.use("/api", (await import("../routes/exames-lab")).default);
   app.use("/api", (await import("../routes/exames-paciente")).default);
   portalToken = (await import("../lib/portal-token")).createPortalToken;
+  const { criarSelo } = await import("../lib/exames-cofre/rigor");
+  seloDe = (clientId, perfil = "medico") => criarSelo({ clientId, perfil: perfil as "medico", grupo: GRUPO, status: "confirmado", rigor: "nome", consentimentoId: 1, exp: Date.now() + 60_000 });
 }, 120_000);
 
 afterAll(async () => { try { await pool?.end(); } catch { /* */ } pg.parar(); });
@@ -215,10 +223,16 @@ const laudoPortal = (collectionDate: string) => ({
   confidence: 0.9,
 });
 const pdf = (n: string) => PDF(n);
+let seloDe: (clientId: number, perfil?: string) => string;
+const GRUPO = "grupo-teste";
 const bearer = (id: number) => ({ Authorization: `Bearer ${portalToken(id)}` });
-const enviar = (token: string | null, buf: Buffer, opts: { fileType?: string; mime?: string; name?: string; examDate?: string; description?: string } = {}) => {
+const enviar = (token: string | null, buf: Buffer, opts: { fileType?: string; mime?: string; name?: string; examDate?: string; description?: string; selo?: string | null; area?: string; natureza?: string; libera?: string } = {}) => {
   let r = request(app).post("/api/client-portal/upload");
   if (token) r = r.field("token", token);
+  if (opts.selo !== null) r = r.field("selo", opts.selo ?? seloDe(1)).field("grupo", GRUPO);
+  if (opts.area) r = r.field("area", opts.area);
+  if (opts.natureza) r = r.field("natureza", opts.natureza);
+  if (opts.libera) r = r.field("libera", opts.libera);
   if (opts.fileType !== undefined || true) r = r.field("fileType", opts.fileType ?? "exame_sangue");
   if (opts.examDate) r = r.field("examDate", opts.examDate);
   if (opts.description) r = r.field("description", opts.description);
@@ -242,6 +256,42 @@ describe("recepção pela Área do Cliente", () => {
     expect((await enviar(portalToken(1) + "x", pdf("a"))).status).toBe(401);
     expect(sim.drive.upload).not.toHaveBeenCalled();
     expect((await q(`SELECT 1 FROM exam_documents`)).length).toBe(0);
+  });
+
+  it("porta única do cofre: sem selo, selo de outro cliente, área bloqueada, tipo ou natureza trocados são recusados sem gravar", async () => {
+    const antes = sim.drive.upload.mock.calls.length;
+    expect((await enviar(portalToken(1), pdf("x1"), { selo: null })).status).toBe(403);
+    expect((await enviar(portalToken(1), pdf("x2"), { selo: seloDe(2) })).status).toBe(403);
+    expect((await enviar(portalToken(1), pdf("x3"), { selo: seloDe(1, "odontologico") })).status).toBe(403);
+    expect((await enviar(portalToken(1), pdf("x4"), { area: "psicologia", natureza: "exame", fileType: "avaliacao_psicologica", selo: seloDe(1) })).status).toBe(423);
+    expect((await enviar(portalToken(1), pdf("x5"), { area: "inventada", natureza: "exame" })).status).toBe(400);
+    expect((await enviar(portalToken(1), pdf("x6"), { natureza: "documento", fileType: "exame_sangue" })).status).toBe(400);
+    expect((await enviar(portalToken(1), pdf("x7"), { area: "odontologia", natureza: "exame", fileType: "radiografia", selo: seloDe(1, "odontologico") })).status).toBe(400);
+    expect(sim.drive.upload.mock.calls.length).toBe(antes);
+  });
+
+  it("prescrição odontológica é DOCUMENTO da área odontologia, nasce liberada só à clínica de origem e fica em cofre próprio", async () => {
+    const r = await enviar(portalToken(1), pdf("presc-odonto"), { area: "odontologia", natureza: "documento", fileType: "prescricao_odontologica", selo: seloDe(1, "odontologico") });
+    expect(r.status).toBe(200);
+    expect(r.body.liberadoPara).toEqual([5]);
+    expect(r.body.exameDocumentoId).toBeNull();
+    const [c] = await q(`SELECT area, natureza, perfil, tipo FROM paciente_exames_cofre WHERE tipo='prescricao_odontologica'`);
+    expect(c).toMatchObject({ area: "odontologia", natureza: "documento", perfil: "odontologico" });
+    expect((await q(`SELECT 1 FROM exam_documents WHERE file_name ILIKE '%ODONTO%'`)).length).toBe(0);
+    const lib = await q(`SELECT empresa_id FROM cofre_liberacao WHERE client_id=1 AND area='odontologia' AND natureza='documento' AND liberado`);
+    expect(lib.map((x: any) => x.empresa_id)).toEqual([5]);
+  });
+
+  it("liberar a uma clínica sem vínculo é ignorado; com vínculo ativo, vale", async () => {
+    const sem = await enviar(portalToken(1), pdf("lib-sem"), { area: "nutricao", natureza: "exame", fileType: "bioimpedancia", selo: seloDe(1), libera: "5,6" });
+    expect(sem.status).toBe(200);
+    expect(sem.body.liberadoPara).toEqual([5]);
+    await q(`INSERT INTO paxcare_vinculos (client_id, empresa_id, status) VALUES (1,6,'ativo')`);
+    const com = await enviar(portalToken(1), pdf("lib-com"), { area: "nutricao", natureza: "laudo", fileType: "laudo_nutricao", selo: seloDe(1), libera: "5,6" });
+    expect(com.body.liberadoPara.sort()).toEqual([5, 6]);
+    await q(`UPDATE paxcare_vinculos SET status='revogado' WHERE client_id=1`);
+    const rev = await enviar(portalToken(1), pdf("lib-rev"), { area: "nutricao", natureza: "documento", fileType: "prescricao", selo: seloDe(1), libera: "6" });
+    expect(rev.body.liberadoPara).toEqual([]);
   });
 
   it("arquivo que diz ser PDF mas não é: recusado antes do Drive e do motor", async () => {
@@ -300,7 +350,7 @@ describe("recepção pela Área do Cliente", () => {
 
   it("token no cabeçalho Authorization também vale", async () => {
     sim.extracted = laudoPortal("11/11/2026");
-    const r = await request(app).post("/api/client-portal/upload").set(bearer(1)).field("fileType", "exame_sangue")
+    const r = await request(app).post("/api/client-portal/upload").set(bearer(1)).field("fileType", "exame_sangue").field("selo", seloDe(1)).field("grupo", GRUPO)
       .attach("file", pdf("cabecalho"), { filename: "e.pdf", contentType: "application/pdf" });
     expect(r.status).toBe(200);
     await esperar(r.body.exameDocumentoId);
@@ -434,7 +484,7 @@ describe("recepção pela Área do Cliente", () => {
   });
 
   it("cliente sem clínica: arquivo guardado, leitura NÃO iniciada e a resposta diz isso", async () => {
-    const r = await enviar(portalToken(4), pdf("sem-clinica"));
+    const r = await enviar(portalToken(4), pdf("sem-clinica"), { selo: seloDe(4) });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ success: true, processamento: "nao_iniciado", exameDocumentoId: null });
   });
