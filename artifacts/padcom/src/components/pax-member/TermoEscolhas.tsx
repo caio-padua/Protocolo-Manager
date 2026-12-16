@@ -28,7 +28,7 @@ export function TermoEscolhas({ termo, empresas, valor, onChange, leu, onLeu }: 
   return (
     <div className="space-y-4" data-testid="termo-escolhas">
       <section className="panel-3d rounded-xl overflow-hidden">
-        <div className="login-card-topbar px-4 py-3"><h2 className="text-primary font-black text-sm uppercase tracking-wider">{termo.titulo}</h2><p className="text-[10px] text-muted-foreground">Versão {termo.versao}</p></div>
+        <div className="login-card-topbar px-4 py-3"><h2 className="text-primary font-black text-sm uppercase tracking-wider">{termo.titulo}</h2></div>
         <div className="p-4 space-y-3 text-sm">
           <table className="w-full text-xs"><tbody>
             {termo.identificacao.map(([k, v]) => <tr key={k} className="border-b border-border/40"><th className="text-left py-1 pr-2 font-black uppercase tracking-wider text-[10px] align-top w-40">{k}</th><td className="py-1 break-words">{v}</td></tr>)}
@@ -38,7 +38,7 @@ export function TermoEscolhas({ termo, empresas, valor, onChange, leu, onLeu }: 
             {termo.clausulas.map((c, i) => c.startsWith("## ")
               ? <h3 key={i} className="font-black text-[11px] uppercase tracking-widest text-[#8A6D3B] pt-3 border-b border-[#B39865]/40">{c.slice(3)}</h3>
               : c.startsWith("!! ")
-                ? <p key={i} className="leading-relaxed font-black text-[#1B2A41]">{c.slice(3)}</p>
+                ? <p key={i} className="leading-relaxed text-[13px]">{c.slice(3)}</p>
                 : <p key={i} className="leading-relaxed text-[13px]">{c}</p>)}
             <p className="font-bold pt-2">{termo.declaracao}</p>
           </div>

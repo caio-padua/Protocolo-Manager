@@ -1,5 +1,5 @@
 /**
- * PAX MEMBER — termo versionado de adesão gratuita (MINUTA PARA TESTE EM DEV).
+ * PAX MEMBER — termo versionado de adesão gratuita (texto vigente em termo-v4.ts).
  * Renderizado com campos dinâmicos. Termo real só é "emissível" quando nenhuma identificação estiver pendente.
  */
 import { createHash } from "node:crypto";
@@ -9,7 +9,7 @@ import { CLAUSULAS_V4 } from "./termo-v4";
 export const TERMO_VERSAO_ANTERIOR = "PAXMEMBER-TERMO-0.1-DEV";
 export const TERMO_VERSAO_V11 = "PAXMEMBER-TERMO-1.1-DEV";
 export const TERMO_VERSAO = "PAXMEMBER-TERMO-4.0";
-export const TERMO_TITULO = "TERMO ÚNICO DE ADESÃO GRATUITA AO PAX MEMBER, CADASTRO ÚNICO E PRIVACIDADE";
+export const TERMO_TITULO = "TERMO PARA ADESÃO GRATUITA AO PAX MEMBER";
 
 export const CLAUSULAS_V01: string[] = [
   "1. O PAX Member é um programa de identidade cadastral e benefícios que permite o reconhecimento por uma identidade única, a solicitação de vínculos com prestadores e a consulta a condições diferenciadas. A adesão pela clínica de origem é gratuita e facultativa, sem mensalidade, obrigação de compra, dívida, investimento, doação ou contratação automática. Cada serviço eventualmente escolhido terá condições e preços apresentados antes da contratação.",
@@ -34,7 +34,7 @@ export const VERSOES_TERMO = [
   { versao: TERMO_VERSAO, clausulas: CLAUSULAS, vigente: true },
 ];
 export const DECLARACAO = "Declaro que li, compreendi e que as escolhas acima refletem a minha manifestação. Posso recusar ou revogar a qualquer momento, sem prejuízo do meu atendimento. O objetivo do grupo PAX é sempre proporcionar bem-estar, qualidade de vida e facilidade.";
-export const BASES = "Bases: LGPD arts. 6–9, 11, 18, 37, 46; MP 2.200-2 art. 10; CDC. Termo único versão 4.0.";
+export const BASES = "Bases: LGPD arts. 6–9, 11, 18, 37, 46; MP 2.200-2 art. 10; CDC.";
 
 export type EmpresaTermo = {
   id: number; razaoSocial: string | null; nome: string; cnpj: string | null;

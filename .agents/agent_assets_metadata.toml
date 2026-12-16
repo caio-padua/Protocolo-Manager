@@ -2538,3 +2538,17 @@ mtime_ms = 1797427482735
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5337e43d-c635-4bc4-8920-cc0360f83b00/bdf808ff-e0fe-4926-b4fa-af62bbb3059b"
 storage_version_token = "1797427498511280"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "X_Ld0rH-FOp_SjhUaTg8F"
+uri = "file://artifacts/padcom/public/documentos/Termo-para-Adesao-Gratuita-ao-PAX-Member.pdf"
+type = "pdf"
+title = "Termo para Adesão Gratuita ao PAX Member"
+description = "Texto vigente do termo, igual ao da caixa de rolagem do aceite."
+logical_id = "4a07f6d6-0839-40e1-9474-4f8404c527d1"
+content_hash = "sha256:b98a6c199a1ec3f0f93d6248be9204efef4ac71554f6725892984d481b053ed7"
+size = 20098
+mtime_ms = 1797429763590
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4a07f6d6-0839-40e1-9474-4f8404c527d1/28e57c40-9db4-48e7-8c8a-2a29febf86dd"
+storage_version_token = "1797429768279959"
+content_type = "application/pdf"

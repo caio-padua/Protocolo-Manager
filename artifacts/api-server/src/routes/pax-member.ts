@@ -211,7 +211,7 @@ router.get("/pax-member/termo-vigente.pdf", envolve(async (req, res) => {
   if (!limite(`tp:${ip(req)}`, 20, 60_000)) { res.status(429).json({ error: "Muitas consultas. Aguarde um minuto." }); return; }
   const pdf = await gerarPdfTermoVigente();
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="PAX-MEMBER-TERMO-UNICO-${TERMO_VERSAO}.pdf"`);
+  res.setHeader("Content-Disposition", `attachment; filename="Termo-para-Adesao-Gratuita-ao-PAX-Member.pdf"`);
   res.setHeader("Cache-Control", "no-store");
   res.send(pdf);
 }));
