@@ -1160,6 +1160,18 @@ Este padrão define imagens editáveis de novas marcas com prefixo PAX. Ele não
 
 **Como aplicar:** usar este padrão no Font Packs e em novos wordmarks PAX. Conferir máscara alfa idêntica entre acabamentos, transparência e fundos claro e escuro.
 
+### Padrão 51 — Cascata ÁREA → NATUREZA → TIPO e matriz de liberação (PaxCare)
+
+Aplicação: `UploadCofre.tsx` (upload) e `PainelLiberacao` (liberação por clínica e área), aba UPLOAD EXAMES.
+
+| Elemento | Regra |
+|---|---|
+| ÁREA e TIPO | Campo de seleção côncavo (`concave-3d`), título em maiúsculas com `tracking-widest`; área indisponível aparece desativada com o motivo. |
+| NATUREZA | Três botões lado a lado (EXAME, LAUDO, DOCUMENTO): escolhido = `btn-3d`, demais = `btn-3d-soft`; `aria-pressed` obrigatório. |
+| QUEM PODE VER | Placa Saliente (`bevel-3d`) com uma caixa de marcação por clínica; a clínica do cadastro já vem marcada; alvo de toque mínimo 44 px. |
+| Matriz de liberação | Linhas = áreas, colunas = naturezas; cada célula é um botão SIM (`btn-3d`) ou NÃO (`btn-3d-soft`) com `aria-label` "Área Natureza"; sem rolagem horizontal no celular. |
+| Fonte do catálogo | Sempre o servidor (`/client-portal/cofre/catalogo`); a tela nunca lista área ou tipo por conta própria. |
+
 ## Lei do Contraste Escuro (PaxCare / area do cliente) — decisao do Dr. Caio, 03/12/2026
 
 Motivo: no tema escuro um botao (PAXPRICE, "Abrir o site completo") ficou com texto navy sobre fundo navy, invisivel.

@@ -4,9 +4,9 @@
  * Prova visual: ordem dos painéis, barra segmentada igual à do protocolo, etapas, sem 100% antes do fim, celular e desktop.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { entrarNaArea } from "./_apoio/entrar-area";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-const URL_AREA = "/area?preview_id=10&preview_name=Maria%20Sint%C3%A9tica&preview_token=fake";
 const ISO = "2026-11-16T15:00:00.000Z";
 const et = (estados: Array<"pendente" | "executando" | "concluido" | "falhou">, metodoId = "Conferência automática de nome, CPF e nascimento") => {
   const base = [["arquivo_recebido", "Arquivo recebido"], ["leitura_preliminar", "Leitura preliminar"], ["dados_extraidos", "Dados extraídos"], ["identidade_validada", "Identificação validada"], ["revisao_c1", "Revisão C1"], ["revisao_c2", "Revisão C2"]];
@@ -61,7 +61,7 @@ async function semRolagemHorizontal(page: Page) {
   expect(l.doc).toBeLessThanOrEqual(l.vis + 1);
 }
 async function abrirEnviar(page: Page) {
-  await page.goto(URL_AREA);
+  await entrarNaArea(page);
   await page.locator("nav").getByRole("button", { name: /UPLOAD EXAMES/ }).click({ timeout: 20000 });
 }
 
@@ -72,7 +72,7 @@ for (const vp of [{ nome: "celular", width: 390, height: 844 }, { nome: "desktop
     test("ordem: formulário de envio acima de ENVIOS RECENTES; cartões do mais novo ao mais antigo", async ({ page }) => {
       await preparar(page, ENVIOS);
       await abrirEnviar(page);
-      const form = page.getByText("UPLOAD DE EXAMES", { exact: true }).first();
+      const form = page.getByText("UPLOAD DE EXAMES, LAUDOS E DOCUMENTOS", { exact: true }).first();
       const painel = page.getByTestId("painel-envios-recentes");
       await expect(painel).toBeVisible({ timeout: 15000 });
       const yForm = (await form.boundingBox())!.y, yPainel = (await painel.boundingBox())!.y;
@@ -136,7 +136,7 @@ for (const vp of [{ nome: "celular", width: 390, height: 844 }, { nome: "desktop
 test("referência: barra do envio usa a mesma barra segmentada do protocolo do paciente", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await preparar(page, ENVIOS);
-  await page.goto(URL_AREA);
+  await entrarNaArea(page);
   await page.locator("nav").getByRole("button", { name: /PROTOCOLOS/ }).click({ timeout: 20000 });
   await expect(page.getByText("Protocolo Sintético de Teste")).toBeVisible({ timeout: 15000 });
   const nProto = await page.locator(".paxter-bar-track").count();
@@ -150,7 +150,7 @@ test("referência: barra do envio usa a mesma barra segmentada do protocolo do p
 test("a aba EVOLUÇÃO não mostra envios nem processamento de upload (isso fica só em UPLOAD EXAMES)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await preparar(page, ENVIOS);
-  await page.goto(URL_AREA);
+  await entrarNaArea(page);
   await page.locator("nav").getByRole("button", { name: /EVOLUÇÃO/ }).click({ timeout: 20000 });
   await expect(page.getByText(/Ainda não há resultados visíveis nesta evolução/i)).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("painel-envios-recentes")).toHaveCount(0);
@@ -224,8 +224,20 @@ test("após upload, a mesma divergência aparece e o botão retorna ao formulár
     exameDocumentoId: 44,
     processamento: "iniciado",
   })));
+  // Porta única do cofre (ÁREA -> NATUREZA -> TIPO + conferência + termo): respostas SIMULADAS, dados sintéticos.
+  const tp = (id: string, rotulo: string, natureza: string, pasta: string) => ({ id, rotulo, natureza, pasta });
+  await page.route("**/api/client-portal/cofre/**", (r) => {
+    const u = new URL(r.request().url()).pathname;
+    if (u.endsWith("/catalogo")) return r.fulfill(json({ naturezas: [{ id: "exame", rotulo: "EXAME" }, { id: "laudo", rotulo: "LAUDO" }, { id: "documento", rotulo: "DOCUMENTO" }], areas: [{ id: "medicina", rotulo: "Medicina", perfil: "medico", bloqueada: false, tipos: [tp("exame_sangue", "Exame de sangue", "exame", "EXAMES")] }] }));
+    if (u.endsWith("/liberacao")) return r.fulfill(json({ clinicas: [], liberados: [] }));
+    if (u.endsWith("/regra")) return r.fulfill(json({ rigor: "nome", origem: "padrao", assinado: true, termo: null }));
+    if (u.endsWith("/conferir")) return r.fulfill(json({ resultado: { status: "confirmado", motivos: [], nomeNoArquivo: null, cpfNoArquivo: null, nascimentoNoArquivo: null }, regra: { rigor: "nome", origem: "padrao", assinado: true }, selo: "selo-sintetico", bloqueado: false, pdfsLidos: [] }));
+    return r.fulfill(json([]));
+  });
   await abrirEnviar(page);
-  await page.locator("select").first().selectOption("exame_sangue");
+  await page.locator("#upload-cofre select").first().selectOption("medicina");
+  await page.getByRole("button", { name: "EXAME", exact: true }).click();
+  await page.locator("#upload-cofre select").nth(1).selectOption("exame_sangue");
   await page.locator('input[type="file"]').setInputFiles({
     name: "documento-de-teste-sintetico.pdf",
     mimeType: "application/pdf",
@@ -237,5 +249,5 @@ test("após upload, a mesma divergência aparece e o botão retorna ao formulár
   await expect(painel).toBeVisible({ timeout: 15000 });
   await expect(painel).toContainText("Bruno H. de Exemplo Lima");
   await painel.getByRole("button", { name: "ENVIAR O EXAME CORRETO" }).click();
-  await expect(page.getByText("UPLOAD DE EXAMES", { exact: true })).toBeVisible();
+  await expect(page.getByText("UPLOAD DE EXAMES, LAUDOS E DOCUMENTOS", { exact: true })).toBeVisible();
 });
