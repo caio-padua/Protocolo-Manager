@@ -692,37 +692,9 @@ export function Layout({ children }: LayoutProps) {
       >
         {/* Botao recolher/expandir (desktop) */}
         {/* Faixa de altura total: o botao e sticky e acompanha a janela ao rolar */}
-        <div className="absolute inset-y-0 right-1 w-7 z-50 pointer-events-none">
-          <button
-            type="button"
-            onClick={() => {
-              setGiros((g) => g + 1);
-              if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setSidebarOpen(false);
-              else setCollapsed((c) => !c);
-            }}
-            aria-label={sidebarOpen ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu"}
-            title={collapsed ? "Expandir menu" : "Recolher menu"}
-            data-testid="menu-esfera"
-            className="menu-esfera pointer-events-auto sticky top-[78px] flex h-6 w-6 items-center justify-center rounded-full"
-          >
-            <span key={giros} className={`menu-esfera-seta flex items-center justify-center ${giros > 0 ? "menu-esfera-gira" : ""}`}>
-              {collapsed ? <ChevronRight className="w-3 h-3" strokeWidth={3} /> : <ChevronLeft className="w-3 h-3" strokeWidth={3} />}
-            </span>
-          </button>
-        </div>
-
         <div className="h-full flex flex-col overflow-y-clip">
-          <div className="md:hidden flex items-center justify-between p-4 border-b border-sidebar-border">
+          <div className="md:hidden flex items-center justify-between p-4">
             <PaxterLogo size="sm" categoria={categoriaMarca} />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Fechar menu"
-              onClick={() => setSidebarOpen(false)}
-              className="h-11 w-11 min-w-[44px] shrink-0 text-sidebar-foreground"
-            >
-              <X className="w-5 h-5" />
-            </Button>
           </div>
 
           {/* Logo */}
@@ -732,6 +704,26 @@ export function Layout({ children }: LayoutProps) {
             }`}
           >
             <PaxterLogo collapsed={collapsed} categoria={categoriaMarca} />
+          </div>
+
+          {/* Esfera: na transição entre o logotipo e o seletor de menus, sobre a borda do menu com a tela principal */}
+          <div className="relative h-0 shrink-0 z-50">
+            <button
+              type="button"
+              onClick={() => {
+                setGiros((g) => g + 1);
+                if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setSidebarOpen(false);
+                else setCollapsed((c) => !c);
+              }}
+              aria-label={sidebarOpen ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu"}
+              title={collapsed ? "Expandir menu" : "Recolher menu"}
+              data-testid="menu-esfera"
+              className="menu-esfera absolute -right-[14px] top-0 -translate-y-1/2 flex h-[29px] w-[29px] items-center justify-center rounded-full"
+            >
+              <span key={giros} className={`menu-esfera-seta flex items-center justify-center ${giros > 0 ? "menu-esfera-gira" : ""}`}>
+                {collapsed ? <ChevronRight className="w-3.5 h-3.5" strokeWidth={3} /> : <ChevronLeft className="w-3.5 h-3.5" strokeWidth={3} />}
+              </span>
+            </button>
           </div>
 
           {/* Seletor de menus: fixo sob o logo, fora da rolagem do menu */}
