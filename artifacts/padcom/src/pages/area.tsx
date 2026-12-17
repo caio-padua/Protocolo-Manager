@@ -677,6 +677,12 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
   const [codigoEnviado, setCodigoEnviado] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [aviso, setAviso] = useState("");
+  const [criarContaDisponivel, setCriarContaDisponivel] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${API_BASE}/api/area-paciente/criar-conta/disponivel`).then((r) => (r.ok ? r.json() : { disponivel: false })).then((d) => { if (vivo) setCriarContaDisponivel(d.disponivel === true); }).catch(() => { if (vivo) setCriarContaDisponivel(false); });
+    return () => { vivo = false; };
+  }, []);
 
   // Recuperar senha por código: pede o código (resposta sempre igual) e depois confere.
   const pedirCodigo = useCallback(async () => {
@@ -1071,10 +1077,12 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
           >
             {porSenha ? "Entrar com data de nascimento" : "Entrar com senha"}
           </button>
-          <button onClick={() => { setAviso(""); switchMode("criar"); }} data-testid="criar-conta-link"
-            className="w-full text-center text-accent text-xs font-black uppercase tracking-wider hover:text-primary">
-            Não tenho conta. CRIAR CONTA
-          </button>
+          {criarContaDisponivel && (
+            <button onClick={() => { setAviso(""); switchMode("criar"); }} data-testid="criar-conta-link"
+              className="w-full text-center text-accent text-xs font-black uppercase tracking-wider hover:text-primary">
+              Não tenho conta. CRIAR CONTA
+            </button>
+          )}
           {porSenha && (
             <button onClick={() => switchMode("recuperar")} data-testid="esqueci-senha"
               className="w-full text-center text-accent text-xs uppercase tracking-wider hover:text-primary">

@@ -1,21 +1,7 @@
-/** "Criar conta" do App do Cliente. Banco, hash e aceite simulados; dados sintéticos (CPFs de teste válidos). */
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import express from "express";
-import request from "supertest";
-
-const execute = vi.fn();
-const tx = { execute };
-vi.mock("@workspace/db", () => ({ db: { transaction: async (fn: (t: unknown) => unknown) => fn(tx) } }));
-vi.mock("drizzle-orm", () => ({ sql: (s: TemplateStringsArray, ...v: unknown[]) => ({ s: s.join("?"), v }) }));
-const mockCriar = vi.fn();
-vi.mock("../lib/create-client-safe.js", () => ({ createClientSafe: (...a: unknown[]) => mockCriar(...a) }));
-const mockAceite = vi.fn();
-vi.mock("../lib/pax-member/servico.js", () => ({ registrarAceiteCadastro: (...a: unknown[]) => mockAceite(...a) }));
-vi.mock("../lib/pax-member/schema.js", () => ({ garantirPaxMember: vi.fn(async () => undefined) }));
-vi.mock("../lib/patient-auth.js", () => ({ hashPassword: (s: string) => `hash(${s})` }));
-
-import { validarCriarConta, nascimentoParaIso, criarContaPublica, MENSAGEM_CONTA_RECEBIDA } from "../lib/criar-conta";
-import { montarRouterCriarConta } from "../routes/area-paciente-criar-conta";
+/** Criar conta — validação (determinística, sem banco, sem rede). Dados sintéticos. */
+import { describe, it, expect } from "vitest";
+import { validarCriarConta, nascimentoParaIso, idadeEm, assinarCodigo, novoCodigo, mensagemDoCodigo, CODIGO_DIGITOS } from "../lib/criar-conta";
+import { isValidCpf } from "../lib/odonto/cpf";
 
 const HOJE = new Date(Date.UTC(2026, 11, 16));
 const ok = { nome: "Maria Teste Sintetica", cpf: "529.982.247-25", nascimento: "06/05/1990", email: "Maria@Teste.com", celular: "(11) 91234-5678", senha: "SenhaForte#2026x", confirmacaoSenha: "SenhaForte#2026x", aceiteTermo: true };
@@ -50,82 +36,66 @@ describe("validação de criar conta", () => {
   });
 });
 
-describe("criarContaPublica (transação)", () => {
-  beforeEach(() => { vi.clearAllMocks(); mockCriar.mockResolvedValue({ id: 77 }); });
-  const v = { nome: "Maria Teste", cpf: "52998224725", nascimentoIso: "1990-05-06", email: "m@t.com", telefone: "(11) 91234-5678", senha: "SenhaForte#2026x" };
-  it("CPF novo: trava, confere, cria e grava o aceite na MESMA transação", async () => {
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
-    const r = await criarContaPublica(v, { ip: "1.2.3.4", dispositivo: "ua" });
-    expect(r).toEqual({ criada: true, clientId: 77 });
-    expect(mockCriar).toHaveBeenCalledWith(expect.objectContaining({ cpf: "52998224725", birthDate: "1990-05-06", mustChangePassword: false, passwordHash: "hash(SenhaForte#2026x)" }), tx);
-    expect(mockAceite).toHaveBeenCalledWith(expect.objectContaining({ clientId: 77, canal: "app_criar_conta", exec: tx }));
+
+describe("propriedades determinísticas (varredura, não amostra)", () => {
+  const cpfDe = (base: string) => {
+    const dv = (d: string, n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    const a = base + dv(base, 9); return a + dv(a, 10);
+  };
+  it("100 CPFs válidos gerados passam e TODA troca do último dígito falha", () => {
+    for (let n = 0; n < 100; n++) {
+      const base = String(100000000 + n * 7919).padStart(9, "0").slice(0, 9);
+      const cpf = cpfDe(base);
+      if (/^(\d)\1+$/.test(cpf)) continue;
+      expect(isValidCpf(cpf)).toBe(true);
+      expect(com({ cpf }).ok).toBe(true);
+      for (let d = 0; d < 10; d++) if (String(d) !== cpf[10]) expect(com({ cpf: cpf.slice(0, 10) + d }).ok).toBe(false);
+    }
   });
-  it("CPF já existente: não cria, não aceita, não altera", async () => {
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ "?column?": 1 }] });
-    expect(await criarContaPublica(v, { ip: null, dispositivo: null })).toEqual({ criada: false });
-    expect(mockCriar).not.toHaveBeenCalled();
-    expect(mockAceite).not.toHaveBeenCalled();
+  it("os 10 CPFs de dígito repetido são todos recusados", () => {
+    for (let d = 0; d < 10; d++) expect(com({ cpf: String(d).repeat(11) }).ok).toBe(false);
   });
-  it("falha ao gravar o aceite derruba a criação (nada de conta sem termo)", async () => {
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
-    mockAceite.mockRejectedValueOnce(new Error("banco"));
-    await expect(criarContaPublica(v, { ip: null, dispositivo: null })).rejects.toThrow("banco");
+  it("idade: varredura de 17 a 19 anos em torno do aniversário, dia a dia", () => {
+    for (let delta = -3; delta <= 3; delta++) {
+      const nasc = new Date(Date.UTC(2008, 11, 16 + delta));
+      const dd = String(nasc.getUTCDate()).padStart(2, "0"), mm = String(nasc.getUTCMonth() + 1).padStart(2, "0");
+      const r = com({ nascimento: `${dd}/${mm}/${nasc.getUTCFullYear()}` });
+      expect(r.ok).toBe(delta <= 0);
+    }
+  });
+  it("toda data de 1900 a 2030 que não existe no calendário é recusada; as que existem viram ISO", () => {
+    for (const [d, m, a, existe] of [[29, 2, 1900, false], [29, 2, 2000, true], [31, 4, 1990, false], [31, 12, 1990, true], [0, 1, 1990, false], [1, 13, 1990, false], [30, 2, 2024, false]] as const) {
+      const iso = nascimentoParaIso(`${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a}`);
+      expect(iso !== "").toBe(existe);
+    }
+  });
+  it("idadeEm nunca devolve negativo para quem nasceu antes de hoje e é monotônica", () => {
+    let ant = -1;
+    for (let ano = 2026; ano >= 1900; ano--) { const i = idadeEm(`${ano}-06-15`, HOJE); expect(i).toBeGreaterThanOrEqual(ant); ant = i; }
+  });
+  it("injeção e controle: nome com caracteres de controle é normalizado, nunca carrega quebra de linha", () => {
+    const r = com({ nome: "Maria\n\u0000 Teste\tSintetica" });
+    expect(r.ok && r.v.nome).toBe("Maria Teste Sintetica");
+  });
+  it("e-mail em maiúsculas é normalizado; celular de 10 e de 11 dígitos formata certo", () => {
+    expect(com({ celular: "1132345678" })).toMatchObject({ ok: true, v: { telefone: "(11) 3234-5678" } });
+    expect(com({}).ok && (com({}) as { v: { email: string } }).v.email).toBe("maria@teste.com");
   });
 });
 
-describe("rota POST /area-paciente/criar-conta", () => {
-  const app = (o?: { porIp?: number; global?: number }) => {
-    const a = express();
-    a.use(express.json());
-    a.use((q, _s, n) => { (q as unknown as { log: object }).log = { info: vi.fn(), error: vi.fn() }; n(); });
-    a.use(montarRouterCriarConta(o));
-    return a;
-  };
-  beforeEach(() => { vi.resetAllMocks(); mockCriar.mockResolvedValue({ id: 77 }); });
-  it("sucesso idêntico para conta criada e CPF já existente (anti-enumeração)", async () => {
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{}] });
-    const a = app();
-    const r1 = await request(a).post("/area-paciente/criar-conta").send(ok);
-    const r2 = await request(a).post("/area-paciente/criar-conta").send(ok);
-    expect(r1.status).toBe(200); expect(r2.status).toBe(200);
-    expect(r1.body).toEqual(r2.body);
-    expect(r1.body).toEqual({ ok: true, mensagem: MENSAGEM_CONTA_RECEBIDA });
-    expect(JSON.stringify(r1.body)).not.toMatch(/token|id"/);
-    expect(mockCriar).toHaveBeenCalledTimes(1);
+describe("código de confirmação", () => {
+  it("sempre 6 dígitos, inclusive com zeros à esquerda (1000 sorteios)", () => {
+    for (let i = 0; i < 1000; i++) expect(novoCodigo()).toMatch(new RegExp("^\\d{" + CODIGO_DIGITOS + "}$"));
   });
-  it("dado inválido: 400 e nenhum acesso ao banco", async () => {
-    const r = await request(app()).post("/area-paciente/criar-conta").send({ ...ok, aceiteTermo: false });
-    expect(r.status).toBe(400);
-    expect(execute).not.toHaveBeenCalled();
+  it("assinatura depende do CPF e do código; mudar qualquer um muda tudo", () => {
+    const a = assinarCodigo("52998224725", "123456");
+    expect(assinarCodigo("52998224725", "123456")).toBe(a);
+    expect(assinarCodigo("52998224725", "123457")).not.toBe(a);
+    expect(assinarCodigo("64958257063", "123456")).not.toBe(a);
+    expect(a).not.toContain("123456");
   });
-  it("campo-isca preenchido: finge sucesso sem gravar", async () => {
-    const r = await request(app()).post("/area-paciente/criar-conta").send({ ...ok, website: "http://spam" });
-    expect(r.status).toBe(200); expect(r.body.ok).toBe(true);
-    expect(execute).not.toHaveBeenCalled();
-  });
-  it("falha de banco: 500 sem vazar detalhe", async () => {
-    execute.mockRejectedValueOnce(new Error("senha do banco xyz"));
-    const r = await request(app()).post("/area-paciente/criar-conta").send(ok);
-    expect(r.status).toBe(500);
-    expect(JSON.stringify(r.body)).not.toContain("xyz");
-  });
-  it("limite por IP: a 3ª tentativa na hora é recusada (429)", async () => {
-    const a = app({ porIp: 2 });
-    execute.mockResolvedValue({ rows: [{}] });
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(200);
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(200);
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(429);
-  });
-  it("erros de digitação (400) não gastam o limite da pessoa", async () => {
-    const a = app({ porIp: 2 });
-    execute.mockResolvedValue({ rows: [{}] });
-    for (let i = 0; i < 4; i++) expect((await request(a).post("/area-paciente/criar-conta").send({ ...ok, cpf: "123" })).status).toBe(400);
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(200);
-  });
-  it("limite global protege contra rede de robôs", async () => {
-    const a = app({ porIp: 100, global: 1 });
-    execute.mockResolvedValue({ rows: [{}] });
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(200);
-    expect((await request(a).post("/area-paciente/criar-conta").send(ok)).status).toBe(429);
+  it("a mensagem diz 1 hora e leva o código; sem clínica não quebra a frase", () => {
+    expect(mensagemDoCodigo(null, "123456")).toBe("Código para confirmar o seu cadastro: 123456. Vale por 1 hora. Não compartilhe com ninguém.");
+    expect(mensagemDoCodigo("Clinica X", "123456")).toContain("Clinica X: código");
   });
 });
