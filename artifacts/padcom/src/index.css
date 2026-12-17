@@ -2298,16 +2298,16 @@ html, body { max-width: 100%; overflow-x: clip; }
 .area-elite.dark .field-engraved, .area-elite.dark select, .area-elite.dark input, .area-elite.dark textarea { color: #eef3fa; }
 .area-elite.dark select option { color: #16294a; background: #fff; }
 
-/* Esfera do menu lateral: bola 3D com a seta girando no próprio eixo ao clicar. */
+/* Esfera do menu lateral: pequena, discreta; contorno nítido (escuro por fora, ouro por dentro) legível em fundo claro e escuro. */
 .menu-esfera {
-  background: radial-gradient(circle at 32% 26%, #f6e3a6 0%, #c2a05a 28%, #6e5522 62%, #1a2c4f 100%);
-  box-shadow: 0 6px 12px rgba(0,0,0,.55), inset 0 2px 3px rgba(255,255,255,.55), inset 0 -4px 6px rgba(0,0,0,.45);
-  color: #10213f;
-  transition: transform .18s ease, box-shadow .18s ease;
+  background: radial-gradient(circle at 35% 30%, #e9cf8a 0%, #b8924d 45%, #6b5120 100%);
+  border: 1px solid #0b1830;
+  box-shadow: 0 0 0 1px rgba(11,24,48,.85), inset 0 1px 1px rgba(255,255,255,.35), inset 0 -2px 3px rgba(0,0,0,.35);
+  color: #0b1830;
+  transition: transform .15s ease;
 }
-.menu-esfera:hover { transform: scale(1.08); box-shadow: 0 8px 16px rgba(0,0,0,.6), 0 0 14px rgba(194,160,90,.55), inset 0 2px 3px rgba(255,255,255,.6), inset 0 -4px 6px rgba(0,0,0,.45); }
-.menu-esfera:active { transform: scale(.92); box-shadow: 0 2px 5px rgba(0,0,0,.6), inset 0 3px 6px rgba(0,0,0,.5); }
-.menu-esfera-seta { filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
-.menu-esfera-gira { animation: menuEsferaGira .55s cubic-bezier(.34,1.4,.5,1); }
-@keyframes menuEsferaGira { from { transform: rotate(-360deg) scale(.7); } to { transform: rotate(0) scale(1); } }
+.menu-esfera:hover { transform: scale(1.1); }
+.menu-esfera:active { transform: scale(.92); }
+.menu-esfera-gira { animation: menuEsferaGira .5s ease-out; }
+@keyframes menuEsferaGira { from { transform: rotate(-360deg); } to { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .menu-esfera-gira { animation: none; } .menu-esfera { transition: none; } }

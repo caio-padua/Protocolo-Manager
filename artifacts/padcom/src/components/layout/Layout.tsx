@@ -692,7 +692,7 @@ export function Layout({ children }: LayoutProps) {
       >
         {/* Botao recolher/expandir (desktop) */}
         {/* Faixa de altura total: o botao e sticky e acompanha a janela ao rolar */}
-        <div className="absolute inset-y-0 -right-[22px] w-11 z-50 pointer-events-none">
+        <div className="absolute inset-y-0 right-1 w-7 z-50 pointer-events-none">
           <button
             type="button"
             onClick={() => {
@@ -703,10 +703,10 @@ export function Layout({ children }: LayoutProps) {
             aria-label={sidebarOpen ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu"}
             title={collapsed ? "Expandir menu" : "Recolher menu"}
             data-testid="menu-esfera"
-            className="menu-esfera pointer-events-auto sticky top-[78px] flex h-11 w-11 items-center justify-center rounded-full border border-sidebar-primary/60 text-sidebar-primary"
+            className="menu-esfera pointer-events-auto sticky top-[78px] flex h-6 w-6 items-center justify-center rounded-full"
           >
             <span key={giros} className={`menu-esfera-seta flex items-center justify-center ${giros > 0 ? "menu-esfera-gira" : ""}`}>
-              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+              {collapsed ? <ChevronRight className="w-3 h-3" strokeWidth={3} /> : <ChevronLeft className="w-3 h-3" strokeWidth={3} />}
             </span>
           </button>
         </div>
