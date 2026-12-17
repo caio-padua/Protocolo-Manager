@@ -727,12 +727,12 @@ export function Layout({ children }: LayoutProps) {
           </div>
 
           {/* Seletor de menus: fixo sob o logo, fora da rolagem do menu */}
-          <div className="hidden md:block shrink-0">
+          <div className="shrink-0">
             <MenuBusca
               itens={itensBuscaveis}
-              compacto={collapsed}
+              compacto={compactMenu}
               onExpandir={() => setCollapsed(false)}
-              onAbrir={(i) => { if (i.external) window.open(i.href, "_blank", "noopener,noreferrer"); else navigate(i.href); }}
+              onAbrir={(i) => { setSidebarOpen(false); if (i.external) window.open(i.href, "_blank", "noopener,noreferrer"); else navigate(i.href); }}
             />
           </div>
 
