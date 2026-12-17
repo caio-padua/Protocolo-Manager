@@ -53,8 +53,6 @@ function buildAllowedOrigins(): string[] {
     // Prévia do projeto Lovable PAXMKT (endereço exato). A origem publicada só entra após confirmação do proprietário,
     // via ALLOWED_ORIGINS. Nunca curinga.
     "https://id-preview--dd5c69b0-eb7e-410a-bc05-525f1847a2a4.lovable.app",
-    // Prévia do projeto Lovable PAXCARE (homologação; endereço exato, nunca curinga).
-    "https://dea1937b-ef36-4d07-a9ed-bba601c30494.lovableproject.com",
   ];
 
   // A prévia do Replit é encaminhada pelo proxy local com esta origem exata.
@@ -80,29 +78,52 @@ function buildAllowedOrigins(): string[] {
 
 export const allowedOrigins = buildAllowedOrigins();
 
-/** Recusa clara (403 JSON) para origem de navegador não listada, inclusive no preflight. Sem Origin (servidor a servidor) passa. */
+// Decisão do CEO (17/12/2026): todos os projetos Lovable e os domínios oficiais do ecossistema
+// (ECOSYSTEM_MAP.json) conversam com o motor. Padrões por SUFIXO exato de host, só https.
+// Origens por padrão NÃO recebem credenciais (cookies): só autenticação por cabeçalho Authorization.
+const DOMINIOS_OFICIAIS = [
+  "paxcare.com.br", "paxmed.com.br", "drbrunoesteves.com.br", "padcon.com.br",
+  // Informados pelo CEO; sem domínio comprovado no catálogo (campo "domain" nulo):
+  "paxinvest.com.br", "paxmkt.com.br",
+];
+const SUFIXOS_LOVABLE = ["lovable.app", "lovableproject.com"];
+
+function hostValido(h: string): boolean {
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(h);
+}
+
+/** "exata" = lista fechada (com credenciais); "padrao" = regra por sufixo (sem credenciais); null = recusada. */
+export function classificarOrigem(origin: string): "exata" | "padrao" | null {
+  if (allowedOrigins.includes(origin)) return "exata";
+  let u: URL;
+  try { u = new URL(origin); } catch { return null; }
+  if (u.protocol !== "https:" || u.origin !== origin || u.port !== "" || !hostValido(u.hostname)) return null;
+  const h = u.hostname;
+  if (SUFIXOS_LOVABLE.some((s) => h.endsWith("." + s))) return "padrao";
+  if (DOMINIOS_OFICIAIS.some((d) => h === d || h === "www." + d || h.endsWith("." + d))) return "padrao";
+  return null;
+}
+
+/** Recusa clara (403 JSON) para origem de navegador não permitida, inclusive no preflight. Sem Origin (servidor a servidor) passa. */
 export function recusarOrigemNaoPermitida(req: Request, res: Response, next: NextFunction): void {
   const origin = req.headers.origin;
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !classificarOrigem(origin)) {
     res.status(403).json({ error: "Origem não permitida." });
     return;
   }
   next();
 }
 
-export const corsMiddleware = cors({
-  origin: (origin, callback) => {
-    if (!origin) {
-      callback(null, true);
-      return;
-    }
-    // Origem fora da lista: sem cabeçalhos CORS (o navegador bloqueia). A resposta 403 clara vem de recusarOrigemNaoPermitida.
-    callback(null, allowedOrigins.includes(origin));
-  },
-  credentials: true,
-  methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-scheduling-token", "x-fin-company", "x-request-id", "x-empresa-id"],
-  exposedHeaders: ["x-request-id"],
+export const corsMiddleware = cors((req, callback) => {
+  const origin = req.headers.origin;
+  const tipo = origin ? classificarOrigem(origin) : "exata";
+  callback(null, {
+    origin: origin ? tipo !== null : true,
+    credentials: tipo === "exata",
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-scheduling-token", "x-fin-company", "x-request-id", "x-empresa-id"],
+    exposedHeaders: ["x-request-id"],
+  });
 });
 
 export const helmetMiddleware = helmet({

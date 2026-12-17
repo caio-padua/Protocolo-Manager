@@ -4,7 +4,6 @@ import type { Server } from "node:http";
 import { corsMiddleware, recusarOrigemNaoPermitida, allowedOrigins } from "../middleware/securityConfig";
 
 let server: Server; let base = "";
-const PREVIA_PAXMKT = "https://id-preview--dd5c69b0-eb7e-410a-bc05-525f1847a2a4.lovable.app";
 beforeAll(async () => {
   const app = express(); app.use(recusarOrigemNaoPermitida); app.use(corsMiddleware);
   app.get("/api/x", (_q, r) => { r.json({ ok: true }); });
@@ -12,16 +11,28 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(server.address() as any).port}/api/x`;
 });
 afterAll(() => { server.close(); });
-const pre = (origin: string) => fetch(base, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization,x-empresa-id" } });
+const pre = (origin: string) => fetch(base, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,x-empresa-id,content-type" } });
 
-describe("CORS: só origens verificadas, recusa clara", () => {
-  it("prévia do Lovable PAXMKT: preflight liberado com Authorization e x-empresa-id", async () => {
-    const r = await pre(PREVIA_PAXMKT);
+describe("CORS: ecossistema do CEO aceito, terceiros bloqueados", () => {
+  it.each([
+    ["https://paxcare.com.br", true],
+    ["https://paxmed.lovable.app", true],
+    ["https://dea1937b-ef36-4d07-a9ed-bba601c30494.lovableproject.com", false],
+    ["https://id-preview--qualquer.lovable.app", false],
+    ["https://www.paxmed.com.br", false],
+  ])("origem %s: preflight liberado", async (o, comCredenciais) => {
+    const r = await pre(o);
     expect(r.status).toBeLessThan(300);
-    expect(r.headers.get("access-control-allow-origin")).toBe(PREVIA_PAXMKT);
-    expect(r.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-empresa-id");
+    expect(r.headers.get("access-control-allow-origin")).toBe(o);
+    expect(r.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+    // Origens por padrão nunca recebem credenciais (cookies); só as da lista exata.
+    if (o === "https://paxcare.com.br") expect(r.headers.get("access-control-allow-credentials")).toBe(comCredenciais ? "true" : null);
+    if (o.endsWith("lovableproject.com")) expect(r.headers.get("access-control-allow-credentials")).toBeNull();
   });
-  it.each(["https://qualquer.lovable.app", "https://id-preview--outro.lovable.app", "https://evil.example", "https://paxmkt.lovable.app"])("origem não listada %s: 403 claro, sem cabeçalho CORS", async (o) => {
+  it.each([
+    "https://evil.example", "https://lovable.app.evil.example", "https://evillovable.app", "https://lovableproject.com.evil.io",
+    "http://x.lovable.app", "https://paxcare.com.br.evil.com", "https://notpaxcare.com.br", "https://x.lovable.app:8443",
+  ])("origem de terceiro %s: 403 claro, sem cabeçalho CORS", async (o) => {
     for (const r of [await pre(o), await fetch(base, { headers: { Origin: o } })]) {
       expect(r.status).toBe(403);
       expect(r.headers.get("access-control-allow-origin")).toBeNull();
@@ -31,7 +42,7 @@ describe("CORS: só origens verificadas, recusa clara", () => {
   it("sem Origin (servidor a servidor): segue para a rota", async () => {
     expect((await fetch(base)).status).toBe(200);
   });
-  it("lista nunca tem curinga", () => {
+  it("a lista exata continua sem curinga", () => {
     expect(allowedOrigins.some((o) => o.includes("*"))).toBe(false);
   });
 });
