@@ -707,7 +707,7 @@ export function Layout({ children }: LayoutProps) {
           </div>
 
           {/* Esfera: na transição entre o logotipo e o seletor de menus, sobre a borda do menu com a tela principal */}
-          <div className="relative h-0 shrink-0 z-50">
+          <div className={`relative h-0 shrink-0 z-50 ${sidebarOpen ? "" : "max-md:invisible"}`}>
             <button
               type="button"
               onClick={() => {
