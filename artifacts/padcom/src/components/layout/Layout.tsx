@@ -683,7 +683,7 @@ export function Layout({ children }: LayoutProps) {
       {/* Sidebar */}
       <div
         className={`
-          fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground
+          fixed inset-y-0 left-0 z-50 w-64 max-md:bottom-auto max-md:h-[100dvh] bg-sidebar text-sidebar-foreground
           transition-all duration-300 ease-in-out md:translate-x-0
           md:sticky md:top-0 md:h-screen md:self-start
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
@@ -693,7 +693,7 @@ export function Layout({ children }: LayoutProps) {
         {/* Botao recolher/expandir (desktop) */}
         {/* Faixa de altura total: o botao e sticky e acompanha a janela ao rolar */}
         <div className="h-full flex flex-col overflow-y-clip">
-          <div className="md:hidden flex items-center justify-between p-4">
+          <div className="md:hidden flex items-center justify-between p-4 border-b border-[#c2a05a]/25 shadow-[0_1px_0_rgba(0,0,0,.35)]">
             <PaxterLogo size="sm" categoria={categoriaMarca} />
           </div>
 
@@ -841,6 +841,7 @@ export function Layout({ children }: LayoutProps) {
                       <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/45">
                         {item.name}
                       </span>
+                      <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[#c2a05a]/35 to-transparent" />
                     </div>
                     <div className="space-y-0.5">
                       {item.children.filter((c) => itemVisivel(c.href)).map((child) => {
@@ -939,10 +940,10 @@ export function Layout({ children }: LayoutProps) {
 
           {/* Rodape — identidade profissional, acesso e troca de usuario */}
           {/* Lingueta: so uma faixa fina do perfil fica visivel; ao passar o mouse (ou focar, ou com o menu aberto) ela sobe. */}
-          <div className="group/perfil relative h-[18px] shrink-0">
+          <div className="group/perfil relative h-[18px] shrink-0 max-md:h-auto">
           <div
-            className={`absolute inset-x-0 bottom-0 z-[60] rounded-t-md border-t border-sidebar-border bg-sidebar px-2 pb-2 pt-1.5 shadow-[0_-6px_12px_-6px_rgba(0,0,0,.45)] transition-transform duration-200 ease-out group-hover/perfil:translate-y-0 focus-within:translate-y-0 ${
-              profileOpen && hasCollaboratorSession ? "translate-y-0" : "translate-y-[calc(100%-18px)]"
+            className={`absolute max-md:relative inset-x-0 bottom-0 z-[60] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] rounded-t-md border-t border-sidebar-border bg-sidebar px-2 pb-2 pt-1.5 shadow-[0_-6px_12px_-6px_rgba(0,0,0,.45)] transition-transform duration-200 ease-out group-hover/perfil:translate-y-0 focus-within:translate-y-0 ${
+              profileOpen && hasCollaboratorSession ? "translate-y-0" : "md:translate-y-[calc(100%-18px)]"
             }`}
           >
             {profileOpen && hasCollaboratorSession ? (

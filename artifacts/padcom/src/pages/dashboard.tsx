@@ -135,7 +135,7 @@ export default function Dashboard() {
 
   return (
     <div className="pw-home -m-4 md:-m-8 p-4 md:p-8 min-h-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-end justify-between">
+      <div className="flex items-end justify-between border-b border-[#c2a05a]/30 pb-3">
         <div className="flex flex-col gap-1">
           <h1 className="pw-title-serif text-2xl font-bold tracking-tight">Painel de Controle</h1>
           <p className="text-sm text-muted-foreground">Visão geral operacional — PaxMed</p>
@@ -153,7 +153,7 @@ export default function Dashboard() {
           ))}
         </div>
       ) : summary ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4" data-testid="dashboard-kpis">
           {[
             {
               label: "Sessoes Hoje",
@@ -189,17 +189,17 @@ export default function Dashboard() {
             <Card key={i} className="panel-3d overflow-hidden flex h-full">
               <div className="w-1 shrink-0" style={{ backgroundColor: kpi.color }} />
               <div className="flex-1">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <div className="bevel-3d px-2 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-1 p-3 pb-2 md:p-6 md:pb-2">
+                  <div className="bevel-3d px-2 py-1 text-[9px] md:text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
                     {kpi.label}
                   </div>
                   <kpi.icon className="h-4 w-4" style={{ color: kpi.color }} />
                 </CardHeader>
-                <CardContent>
-                  <div className="screen-3d p-3 flex flex-col items-center justify-center">
+                <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
+                  <div className="screen-3d p-2 md:p-3 flex flex-col items-center justify-center">
                     {/* 800 e o peso mais pesado REAL do EB Garamond; font-black (900) seria falsificado. */}
-                    <div className="text-2xl font-extrabold tracking-tight text-primary">{kpi.value}</div>
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground/70 mt-1">{kpi.sub}</p>
+                    <div className="text-xl md:text-2xl font-extrabold tracking-tight text-primary">{kpi.value}</div>
+                    <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-wide text-muted-foreground/70 mt-1 text-center">{kpi.sub}</p>
                   </div>
                 </CardContent>
               </div>
