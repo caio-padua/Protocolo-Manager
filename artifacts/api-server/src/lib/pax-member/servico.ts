@@ -446,9 +446,10 @@ export async function enfileirarFormalizacaoPorEmail(clientId: number) {
   return { enfileirada: true, motivo: null };
 }
 
-/** Aceite do termo no cadastro público por link: registro append-only da decisão (texto, versão, hash, canal, rede, dispositivo). */
-export async function registrarAceiteCadastro(p: { clientId: number; ip: string | null; dispositivo: string | null }): Promise<void> {
+/** Aceite do termo no cadastro público (link ou "criar conta"): registro append-only da decisão (texto, versão, hash, canal, rede, dispositivo). `exec` permite gravar dentro da mesma transação que cria o cliente. */
+export async function registrarAceiteCadastro(p: { clientId: number; ip: string | null; dispositivo: string | null; canal?: "link_cadastro" | "app_criar_conta"; exec?: Pick<typeof db, "execute"> }): Promise<void> {
   await garantirPaxMember();
-  await db.execute(sql`INSERT INTO pax_member_decisoes (client_id, acao, item, decisao, termo_versao, termo_hash, canal, evidencia)
-    VALUES (${p.clientId}, 'decisao', 'aceite_termo_cadastro', 'SIM', ${TERMO_VERSAO}, ${hashBase()}, 'link_cadastro', ${JSON.stringify({ ip: p.ip, dispositivo: p.dispositivo })}::jsonb)`);
+  const canal = p.canal ?? "link_cadastro";
+  await (p.exec ?? db).execute(sql`INSERT INTO pax_member_decisoes (client_id, acao, item, decisao, termo_versao, termo_hash, canal, evidencia)
+    VALUES (${p.clientId}, 'decisao', 'aceite_termo_cadastro', 'SIM', ${TERMO_VERSAO}, ${hashBase()}, ${canal}, ${JSON.stringify({ ip: p.ip, dispositivo: p.dispositivo })}::jsonb)`);
 }

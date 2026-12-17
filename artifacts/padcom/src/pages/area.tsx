@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense, type ReactNode } from "react";
 import { PreCadastroObrigatorio, usePreCadastro } from "@/components/area/PreCadastroObrigatorio";
+import { CriarContaCliente } from "@/components/area/CriarContaCliente";
 import { ComunicacaoPaineis } from "@/components/area/ComunicacaoPaineis";
 import { tituloProprio } from "@/lib/utils";
 import { encerrarSessaoPersistente, iniciarSessaoPersistente, renovarSessaoPersistente, temSessaoGuardada } from "@/lib/sessaoArea";
@@ -515,7 +516,7 @@ export default function Area() {
 //   senha      -> CPF + senha (Bloco D)
 //   trocar     -> troca obrigatoria no 1o acesso (senha provisoria)
 //   definir    -> definir/recuperar senha pelo link do e-mail (?definir=token)
-type LoginMode = "nascimento" | "senha" | "trocar" | "definir" | "recuperar";
+type LoginMode = "nascimento" | "senha" | "trocar" | "definir" | "recuperar" | "criar";
 
 // ---------------------------------------------------------------------------
 // CARIMBO DISCRETO — PADCON · Advanced Systems Architecture
@@ -675,6 +676,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
   const [mode, setMode] = useState<LoginMode>("nascimento");
   const [codigoEnviado, setCodigoEnviado] = useState(false);
   const [codigo, setCodigo] = useState("");
+  const [aviso, setAviso] = useState("");
 
   // Recuperar senha por código: pede o código (resposta sempre igual) e depois confere.
   const pedirCodigo = useCallback(async () => {
@@ -734,7 +736,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
     if (cleanCpf.length !== 11) { setError("Digite os 11 dígitos do CPF"); return; }
     const cleanDate = birthDate.replace(/\D/g, "");
     if (cleanDate.length !== 8) { setError("Digite a data completa (DD/MM/AAAA)"); return; }
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setAviso("");
     try {
       const res = await fetch(`${API_BASE}/api/client-portal/identify`, {
         method: "POST",
@@ -754,7 +756,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
     const cleanCpf = identificadorSenha(cpf);
     if (!cleanCpf) { setError("Digite os 11 dígitos do CPF ou o e-mail"); return; }
     if (!password) { setError("Digite sua senha"); return; }
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setAviso("");
     try {
       const res = await fetch(`${API_BASE}/api/area-paciente/login`, {
         method: "POST",
@@ -876,6 +878,19 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
             </button>
           </div>
         </div>
+      </LoginShell>
+    );
+  }
+
+  // --- Tela de criar conta (pública; termo + senha própria) ---
+  if (mode === "criar") {
+    return (
+      <LoginShell subtitle="CRIAR CONTA">
+        <CriarContaCliente
+          cpfInicial={cpf}
+          onVoltar={() => switchMode("nascimento")}
+          onConcluir={(cpfCriado, mensagem) => { setCpf(cpfCriado); setAviso(mensagem); switchMode("senha"); }}
+        />
       </LoginShell>
     );
   }
@@ -1032,6 +1047,9 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
             </div>
           )}
 
+          {aviso && (
+            <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="aviso-conta-criada">{aviso}</div>
+          )}
           <LoginError message={error} />
 
           <button
@@ -1052,6 +1070,10 @@ function LoginScreen({ onSuccess }: { onSuccess: (c: ClientInfo) => void }) {
             className="w-full text-center text-accent text-xs uppercase tracking-wider hover:text-primary"
           >
             {porSenha ? "Entrar com data de nascimento" : "Entrar com senha"}
+          </button>
+          <button onClick={() => { setAviso(""); switchMode("criar"); }} data-testid="criar-conta-link"
+            className="w-full text-center text-accent text-xs font-black uppercase tracking-wider hover:text-primary">
+            Não tenho conta. CRIAR CONTA
           </button>
           {porSenha && (
             <button onClick={() => switchMode("recuperar")} data-testid="esqueci-senha"
