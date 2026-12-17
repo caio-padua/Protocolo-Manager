@@ -33,7 +33,6 @@ export function TermoEscolhas({ termo, empresas, valor, onChange, leu, onLeu }: 
           <table className="w-full text-xs"><tbody>
             {termo.identificacao.map(([k, v]) => <tr key={k} className="border-b border-border/40"><th className="text-left py-1 pr-2 font-black uppercase tracking-wider text-[10px] align-top w-40">{k}</th><td className="py-1 break-words">{v}</td></tr>)}
           </tbody></table>
-          {termo.pendencias.length > 0 && <p className="concave-3d rounded-lg px-3 py-2 text-xs text-amber-700" role="status">Identificação incompleta (não emissível como termo real): {termo.pendencias.join(" ")}</p>}
           <div className="concave-3d rounded-lg p-3 max-h-[60vh] overflow-y-auto space-y-2" style={{ touchAction: "pan-y" }} tabIndex={0} role="region" aria-label="Texto do termo (role para ler tudo)" data-testid="termo-rolagem">
             {termo.clausulas.map((c, i) => c.startsWith("## ")
               ? <h3 key={i} className="font-black text-[11px] uppercase tracking-widest text-[#8A6D3B] pt-3 border-b border-[#B39865]/40">{c.slice(3)}</h3>
@@ -48,7 +47,7 @@ export function TermoEscolhas({ termo, empresas, valor, onChange, leu, onLeu }: 
           {anexo && <div className="concave-3d rounded-lg p-3 space-y-2 text-xs">
             <p className="font-bold">Lista informativa. Não autoriza nada e não é contratação.</p>
             {termo.anexo.map((g) => <div key={g.grupo}><p className="font-black uppercase tracking-wider text-[10px] mt-2">{g.grupo}</p>
-              {g.itens.map((i) => <p key={i.nome} className="break-words">{i.nome} · CNPJ {i.cnpj} · {i.situacao}{i.nota ? ` · ${i.nota}` : ""}</p>)}</div>)}
+              {g.itens.map((i) => <p key={i.nome} className="break-words">{i.nome} · CNPJ {i.cnpj}</p>)}</div>)}
           </div>}
         </div>
       </section>

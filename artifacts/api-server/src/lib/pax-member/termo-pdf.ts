@@ -41,7 +41,7 @@ export async function gerarPdfTermoVigente(): Promise<Buffer> {
   for (const g of anexo) {
     if (doc.y > doc.page.height - 120) doc.addPage();
     doc.moveDown(0.6).font("Helvetica-Bold").fontSize(10).fillColor(OURO).text(g.grupo.toUpperCase(), { width: larg });
-    for (const i of g.itens) doc.font("Helvetica").fontSize(9).fillColor("#222").text(`${i.nome}  ·  CNPJ ${i.cnpj}  ·  ${i.situacao}${i.nota ? `  ·  ${i.nota}` : ""}`, { width: larg });
+    for (const i of g.itens) doc.font("Helvetica").fontSize(9).fillColor("#222").text(`${i.nome}  ·  CNPJ ${i.cnpj}`, { width: larg });
   }
   const n = doc.bufferedPageRange();
   for (let i = 0; i < n.count; i++) { doc.switchToPage(n.start + i); doc.font("Helvetica").fontSize(8).fillColor("#888").text(`PAX MEMBER · página ${i + 1} de ${n.count}`, 56, doc.page.height - 40, { width: larg, align: "center", lineBreak: false }); }

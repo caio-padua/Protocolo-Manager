@@ -58,7 +58,7 @@ export async function carregarEmpresa(id: number): Promise<EmpresaTermo | null> 
   const e = await um<EmpresaRow>(sql`SELECT id, razao_social, nome, cnpj, endereco, numero, complemento, bairro, cidade, estado, cep, email_geral FROM empresas WHERE id=${id}`);
   return e ? { id: e.id, razaoSocial: e.razao_social, nome: e.nome, cnpj: e.cnpj, endereco: e.endereco, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, estado: e.estado, cep: e.cep, contatoPrivacidade: null } : null;
 }
-const OPERADOR = () => ({ razaoSocial: process.env["PAX_MEMBER_OPERADOR_RAZAO"] ?? "PADCOM (razão social a confirmar)", cnpj: process.env["PAX_MEMBER_OPERADOR_CNPJ"] ?? null });
+const OPERADOR = () => ({ razaoSocial: process.env["PAX_MEMBER_OPERADOR_RAZAO"] ?? "PADCOM", cnpj: process.env["PAX_MEMBER_OPERADOR_CNPJ"] ?? null });
 export const hashBase = (): string => createHash("sha256").update(TERMO_VERSAO + CLAUSULAS.join("|")).digest("hex");
 
 export async function termoParaPedido(p: { empresa_id: number; empresas_solicitadas: number[] }, titular: { nome: string; cpf: string }, paxId: string | null, extra: Partial<DadosTermo> = {}) {
@@ -444,4 +444,11 @@ export async function enfileirarFormalizacaoPorEmail(clientId: number) {
   const emp = c.empresa_id ? await carregarEmpresa(c.empresa_id) : null;
   await db.execute(sql`INSERT INTO pax_member_outbox (tipo, canal, texto) VALUES ('formalizacao', 'email', ${textoMensagem("formalizacao", { primeiroNome: primeiroNome(c.name), instituto: emp?.nome ?? "PAX Member" })})`);
   return { enfileirada: true, motivo: null };
+}
+
+/** Aceite do termo no cadastro público por link: registro append-only da decisão (texto, versão, hash, canal, rede, dispositivo). */
+export async function registrarAceiteCadastro(p: { clientId: number; ip: string | null; dispositivo: string | null }): Promise<void> {
+  await garantirPaxMember();
+  await db.execute(sql`INSERT INTO pax_member_decisoes (client_id, acao, item, decisao, termo_versao, termo_hash, canal, evidencia)
+    VALUES (${p.clientId}, 'decisao', 'aceite_termo_cadastro', 'SIM', ${TERMO_VERSAO}, ${hashBase()}, 'link_cadastro', ${JSON.stringify({ ip: p.ip, dispositivo: p.dispositivo })}::jsonb)`);
 }

@@ -162,6 +162,11 @@ export default function Cadastro() {
   const [rubricaFalhou, setRubricaFalhou] = useState(false);
   const rubricaInputRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [termoCad, setTermoCad] = useState<{ titulo: string; clausulas: string[]; declaracao: string } | null>(null);
+  const [aceiteTermo, setAceiteTermo] = useState(false);
+  useEffect(() => {
+    fetch(`${API_BASE}/api/pax-member/termo-vigente`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setTermoCad(d); }).catch(() => undefined);
+  }, []);
   const [error, setError] = useState("");
   const [loadingCep, setLoadingCep] = useState(false);
   const [locations, setLocations] = useState<LocationOption[]>([]);
@@ -470,6 +475,10 @@ export default function Cadastro() {
       setError(`Preencha corretamente: ${missing.join(", ")}.`);
       return;
     }
+    if (!aceiteTermo) {
+      setError("Leia o termo e clique em ACEITO AS CONDIÇÕES para enviar o cadastro.");
+      return;
+    }
 
     const addressParts = [
       logradouro,
@@ -485,6 +494,7 @@ export default function Cadastro() {
     try {
       const fd = new FormData();
       fd.append("token", token);
+      fd.append("aceiteTermo", "true");
       fd.append("name", name.trim());
       fd.append("cpf", cpf.trim());
       fd.append("email", email.trim());
@@ -518,6 +528,7 @@ export default function Cadastro() {
       setSubmitting(false);
     }
   }, [
+    aceiteTermo,
     name,
     cpf,
     email,
@@ -1056,6 +1067,22 @@ export default function Cadastro() {
                 </div>
               )}
 
+              {termoCad && (
+                <div className="space-y-2" data-testid="cadastro-termo">
+                  <p className="text-[#c2a05a] text-xs font-black uppercase tracking-widest">{termoCad.titulo}</p>
+                  <div className="concave-3d rounded-lg p-3 max-h-64 overflow-y-auto space-y-2 text-[12px] leading-snug text-[#cfd8ea]" style={{ touchAction: "pan-y" }} tabIndex={0} role="region" aria-label="Texto do termo. Role para ler tudo." data-testid="cadastro-termo-rolagem">
+                    {termoCad.clausulas.map((c, i) => c.startsWith("## ")
+                      ? <h3 key={i} className="font-black uppercase tracking-widest text-[11px] text-[#c2a05a] pt-2">{c.slice(3)}</h3>
+                      : <p key={i}>{c}</p>)}
+                    <p className="font-bold pt-1">{termoCad.declaracao}</p>
+                  </div>
+                  <a href={`${API_BASE}/api/pax-member/termo-vigente.pdf`} className="text-[11px] underline text-[#c2a05a]" data-testid="cadastro-termo-pdf">Baixar o termo em PDF</a>
+                  <button type="button" onClick={() => setAceiteTermo((v) => !v)} aria-pressed={aceiteTermo} data-testid="cadastro-aceito" className={`${aceiteTermo ? "btn-3d" : "btn-3d-soft"} w-full min-h-[44px] px-4 text-xs font-black uppercase tracking-widest`}>
+                    {aceiteTermo ? "ACEITO AS CONDIÇÕES (marcado)" : "ACEITO AS CONDIÇÕES"}
+                  </button>
+                </div>
+              )}
+
               {error && (
                 <div className="flex items-center gap-2 bg-red-900/30 border border-red-800/50 rounded-md px-3 py-2">
                   <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
@@ -1065,7 +1092,7 @@ export default function Cadastro() {
 
               <button
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={submitting || !aceiteTermo}
                 className="btn-3d w-full h-13 py-4 font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {submitting ? (

@@ -70,26 +70,26 @@ export function pendenciasDoTermo(d: DadosTermo): string[] {
 }
 
 export function anexoMarcas(empresas: EmpresaTermo[]): Array<{ grupo: string; itens: Array<{ nome: string; cnpj: string; situacao: string; nota?: string }> }> {
-  const inst = { grupo: "Empresas participantes do programa (com CNPJ cadastrado)", itens: empresas.map((e) => ({ nome: `${e.razaoSocial ?? e.nome}${e.complemento ? ` (${e.complemento})` : ""}`, cnpj: e.cnpj ?? MARCADOR_SEM_CNPJ, situacao: "participante" })) };
+  const inst = { grupo: "Empresas participantes do programa", itens: empresas.map((e) => ({ nome: `${e.razaoSocial ?? e.nome}${e.complemento ? ` (${e.complemento})` : ""}`, cnpj: e.cnpj ?? MARCADOR_SEM_CNPJ, situacao: "participante" })) };
   return [inst, ...GRUPOS.map((g) => ({ grupo: g.rotulo, itens: MARCAS.filter((m) => m.grupo === g.id).map((m) => ({ nome: m.nome, cnpj: m.cnpj, situacao: m.situacao, nota: m.nota })) }))];
 }
 
 export function renderizarTermo(d: DadosTermo) {
   const e = d.instituicao;
   const identificacao = [
-    ["Instituição responsável pela adesão", `${e.razaoSocial ?? "(pendente)"} — CNPJ ${e.cnpj ?? "(pendente)"}`],
-    ["Sede", sede(e) || "(pendente)"],
-    ["Contato de privacidade", e.contatoPrivacidade ?? "(pendente)"],
-    ["Operador tecnológico", `${d.operadorTecnologico.razaoSocial} — CNPJ ${d.operadorTecnologico.cnpj ?? "(pendente)"}`],
+    ["Instituição responsável pela adesão", `${e.razaoSocial ?? MARCADOR_SEM_CNPJ} — CNPJ ${e.cnpj ?? MARCADOR_SEM_CNPJ}`],
+    ["Sede", sede(e) || MARCADOR_SEM_CNPJ],
+    ["Contato de privacidade", e.contatoPrivacidade ?? MARCADOR_SEM_CNPJ],
+    ["Operador tecnológico", `${d.operadorTecnologico.razaoSocial} — CNPJ ${d.operadorTecnologico.cnpj ?? MARCADOR_SEM_CNPJ}`],
     ["Titular", d.titularNome], ["CPF", d.cpfMascarado], ["PAX ID", d.paxId ?? "gerado na adesão"],
-    ["Versão do termo", TERMO_VERSAO], ["Data", d.dataIso.slice(0, 10).split("-").reverse().join("/")],
+    ["Data", d.dataIso.slice(0, 10).split("-").reverse().join("/")],
     ["Representante", d.representante ?? "não se aplica"],
   ] as Array<[string, string]>;
   const quadro = (d.decisoes ?? []).map((x) => ({ rotulo: x.rotulo, decisao: x.decisao }));
   const anexo = anexoMarcas([e, ...d.empresasAnexo.filter((x) => x.id !== e.id)]);
   const rodape: Array<[string, string]> = [
     ["Signatário", d.titularNome], ["Representante", d.representante ?? "não se aplica"],
-    ["Responsável institucional", e.razaoSocial ?? "(pendente)"],
+    ["Responsável institucional", e.razaoSocial ?? MARCADOR_SEM_CNPJ],
     ["ID/canal/data do aceite inicial", d.aceiteId ? `${d.aceiteId} / ${d.canalAceite ?? "?"} / ${d.dataAceiteIso ?? "?"}` : "ainda não houve aceite"],
   ];
   const texto = [TERMO_TITULO, ...identificacao.map(([k, v]) => `${k}: ${v}`), ...CLAUSULAS, DECLARACAO, BASES].join("\n");

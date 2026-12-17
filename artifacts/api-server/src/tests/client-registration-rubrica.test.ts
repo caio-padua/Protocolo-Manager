@@ -26,6 +26,7 @@ vi.mock("@workspace/db", () => {
 vi.mock("drizzle-orm", () => ({ eq: vi.fn() }));
 const mockSalvar = vi.fn();
 const mockTem = vi.fn();
+vi.mock("../lib/pax-member/servico", () => ({ registrarAceiteCadastro: vi.fn(async () => undefined) }));
 vi.mock("../lib/client-rubrica", () => ({
   salvarRubricaCliente: (...a: unknown[]) => mockSalvar(...a),
   temRubricaAtiva: (...a: unknown[]) => mockTem(...a),
@@ -43,7 +44,7 @@ const png = comoPng(rabisco(400, 160, { grossura: 3 }));
 const jpg = comoJpeg(rabisco(400, 160, { grossura: 3 }));
 
 const base = (r: request.Test) =>
-  r.field("token", "t").field("name", "Cliente Sintético").field("cpf", "00000000000").field("email", "a@b.co").field("phone", "11999999999").field("birthDate", "1980-01-02");
+  r.field("token", "t").field("name", "Cliente Sintético").field("cpf", "00000000000").field("email", "a@b.co").field("phone", "11999999999").field("birthDate", "1980-01-02").field("aceiteTermo", "true");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,6 +55,11 @@ beforeEach(() => {
 });
 
 describe("POST /client-registration/submit com rubrica", () => {
+  it("sem aceite do termo: 400 e nada gravado", async () => {
+    const r = await request(app()).post("/client-registration/submit").field("token", "t").field("name", "Cliente Sintético").field("cpf", "00000000000").field("email", "a@b.co").field("phone", "11999999999").field("birthDate", "1980-01-02");
+    expect(r.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
   it("sem rubrica: cadastro grava e a rubrica não é tocada", async () => {
     const r = await base(request(app()).post("/client-registration/submit"));
     expect(r.status).toBe(200);

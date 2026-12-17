@@ -16,6 +16,7 @@ import { requireAiTenant, logAiUsage } from "../lib/ai-central";
 import { RubricaImagemError, prepararRubrica, type RubricaPronta } from "../lib/client-rubrica-imagem";
 import { salvarRubricaCliente, temRubricaAtiva } from "../lib/client-rubrica";
 import { requireCollaborator } from "./collaborator.js";
+import { registrarAceiteCadastro } from "../lib/pax-member/servico";
 import { resolveEmpresaId } from "../middleware/tenantContext.js";
 
 const router: IRouter = Router();
@@ -248,6 +249,11 @@ router.post(
       return;
     }
 
+    if (field(body, "aceiteTermo") !== "true") {
+      res.status(400).json({ error: "Para enviar o cadastro, leia o termo e clique em ACEITO AS CONDIÇÕES." });
+      return;
+    }
+
     // Obrigatórios (seleção do CEO): nome, data de nascimento, CPF, e-mail, celular.
     const name = field(body, "name");
     const birthDate = field(body, "birthDate");
@@ -329,6 +335,7 @@ router.post(
 
     try {
       await db.update(clientsTable).set(updates).where(eq(clientsTable.id, clientId));
+      await registrarAceiteCadastro({ clientId, ip: req.ip ?? null, dispositivo: String(req.headers["user-agent"] ?? "").slice(0, 300) || null });
       // Cadastro já gravado; a rubrica é um passo à parte. Se ela falhar, o cliente é avisado (nada some em silêncio).
       let rubrica: "salva" | "falhou" | "nao_enviada" = "nao_enviada";
       if (rubricaPronta && exists.empresaId != null) {
