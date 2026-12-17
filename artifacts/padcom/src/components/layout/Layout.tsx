@@ -554,6 +554,7 @@ export function Layout({ children }: LayoutProps) {
   // Navegação filtrada pelos módulos que o servidor autorizou
   const navFiltrada = filtrarNavegacao(navigation, modulosAtivos);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [giros, setGiros] = useState(0);
   const [categoriaReferencia, setCategoriaReferenciaBruta] = useState<string | null>(null);
   const [especialidadesReferencia, setEspecialidadesReferencia] = useState<string[]>([]);
   const setCategoriaReferencia = useCallback((slug: string | null, especialidades: string[]) => {
@@ -691,15 +692,22 @@ export function Layout({ children }: LayoutProps) {
       >
         {/* Botao recolher/expandir (desktop) */}
         {/* Faixa de altura total: o botao e sticky e acompanha a janela ao rolar */}
-        <div className="hidden md:block absolute inset-y-0 -right-[22px] w-11 z-50 pointer-events-none">
+        <div className="absolute inset-y-0 -right-[22px] w-11 z-50 pointer-events-none">
           <button
             type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            onClick={() => {
+              setGiros((g) => g + 1);
+              if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setSidebarOpen(false);
+              else setCollapsed((c) => !c);
+            }}
+            aria-label={sidebarOpen ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu"}
             title={collapsed ? "Expandir menu" : "Recolher menu"}
-            className="pointer-events-auto sticky top-[78px] flex h-11 w-11 items-center justify-center rounded-full bg-sidebar-accent border border-sidebar-primary/50 text-sidebar-primary shadow-lg hover:bg-sidebar-primary hover:text-sidebar-primary-foreground transition-colors"
+            data-testid="menu-esfera"
+            className="menu-esfera pointer-events-auto sticky top-[78px] flex h-11 w-11 items-center justify-center rounded-full border border-sidebar-primary/60 text-sidebar-primary"
           >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            <span key={giros} className={`menu-esfera-seta flex items-center justify-center ${giros > 0 ? "menu-esfera-gira" : ""}`}>
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </span>
           </button>
         </div>
 
