@@ -53,6 +53,8 @@ function buildAllowedOrigins(): string[] {
     // Prévia do projeto Lovable PAXMKT (endereço exato). A origem publicada só entra após confirmação do proprietário,
     // via ALLOWED_ORIGINS. Nunca curinga.
     "https://id-preview--dd5c69b0-eb7e-410a-bc05-525f1847a2a4.lovable.app",
+    // Prévia do projeto Lovable PAXCARE (homologação; endereço exato, nunca curinga).
+    "https://dea1937b-ef36-4d07-a9ed-bba601c30494.lovableproject.com",
   ];
 
   // A prévia do Replit é encaminhada pelo proxy local com esta origem exata.
