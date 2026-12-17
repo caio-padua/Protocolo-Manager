@@ -4,7 +4,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { clientsTable, db } from "@workspace/db";
-import { verifyPortalToken } from "../lib/portal-token";
+import { verifyPatientToken, verifyPortalToken } from "../lib/portal-token";
 import { asaasCreateCharge, asaasCreateCustomer, asaasGetCharge, asaasGetPixQrCode } from "../lib/asaas";
 import { brtISODate } from "../lib/brt";
 import { PEDIDO_LABEL, isPedidoKind, resolveAssignee, resolvePedidoAmount, type PedidoKind } from "../lib/pedido-medico";
@@ -20,10 +20,12 @@ import { avisarPedidoRecebido } from "../lib/solicitacao-aviso";
 const router: IRouter = Router();
 const MAX_OPEN_UNPAID = 3;
 
-function portalClientId(req: Request): number | null {
+// Leitura aceita tambem a previa do administrador (somente visualizacao).
+// ESCRITA (criar pedido, gerar cobranca, cancelar) exige o paciente de verdade: a previa nunca passa.
+function portalClientId(req: Request, opts?: { escrita?: boolean }): number | null {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith("Bearer ")) return null;
-  return verifyPortalToken(auth.slice(7));
+  return opts?.escrita ? verifyPatientToken(auth.slice(7)) : verifyPortalToken(auth.slice(7));
 }
 
 function unauthorized(res: Response) {
@@ -66,7 +68,7 @@ const CreateBody = z.object({
 const ChargeBody = z.object({ method: z.enum(["pix", "card"]).optional() }).strict();
 
 router.post("/area-paciente/pedidos-medicos", async (req: Request, res: Response): Promise<void> => {
-  const clientId = portalClientId(req);
+  const clientId = portalClientId(req, { escrita: true });
   if (!clientId) return unauthorized(res);
   const parsed = CreateBody.safeParse(req.body);
   if (!parsed.success || !isPedidoKind(parsed.data.kind)) {
@@ -138,7 +140,7 @@ router.get("/area-paciente/pedidos-medicos", async (req: Request, res: Response)
 });
 
 router.post("/area-paciente/pedidos-medicos/:id/cobranca", async (req: Request, res: Response): Promise<void> => {
-  const clientId = portalClientId(req);
+  const clientId = portalClientId(req, { escrita: true });
   if (!clientId) return unauthorized(res);
   const id = Number(req.params.id);
   const body = ChargeBody.safeParse(req.body ?? {});
@@ -239,7 +241,7 @@ router.get("/area-paciente/pedidos-medicos/:id", async (req: Request, res: Respo
 });
 
 router.post("/area-paciente/pedidos-medicos/:id/cancelar", async (req: Request, res: Response): Promise<void> => {
-  const clientId = portalClientId(req);
+  const clientId = portalClientId(req, { escrita: true });
   if (!clientId) return unauthorized(res);
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Pedido inválido." }); return; }

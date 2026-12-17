@@ -23,7 +23,8 @@ vi.mock("@workspace/db", () => {
 });
 vi.mock("drizzle-orm", async (orig) => ({ ...(await orig<typeof import("drizzle-orm")>()), eq: vi.fn() }));
 vi.mock("../lib/portal-token", () => ({
-  verifyPortalToken: (t: string) => (t === "tok-10" ? 10 : null),
+  verifyPortalToken: (t: string) => (t === "tok-10" || t === "tok-prev-10" ? 10 : t === "tok-20" ? 20 : null),
+  verifyPatientToken: (t: string) => (t === "tok-10" ? 10 : t === "tok-20" ? 20 : null),
 }));
 const asaasCreateCustomer = vi.fn(async () => ({ id: "cus_1" }));
 const asaasCreateCharge = vi.fn(async () => ({ id: "pay_1", invoiceUrl: "https://x/inv", status: "PENDING", value: 80, billingType: "PIX" }));
