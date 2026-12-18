@@ -15,7 +15,7 @@ import type { MoldWindow } from "@/motor-dresteves/lib/tooth-fill";
 import { cachedAtlasTooth, rememberBuilt } from "./atlas-crown-geometry";
 import { unpackLayer } from "./atlas-transfer";
 import type { AtlasJob, AtlasReply } from "./atlas-transfer";
-import { toothModelUrl } from "./anatomy-assets";
+import { fonteDeModelo, toothModelUrl } from "./anatomy-assets";
 import type { JawScan } from "./real-tooth";
 import { crownEmergenceOutline, implantSeatFromCervical } from "@/motor-dresteves/lib/implant-placement";
 import type { AnatomicalImplantSeat, Point3 } from "@/motor-dresteves/lib/implant-placement";
@@ -221,7 +221,8 @@ export function windowFor(
  */
 async function buildFilledCrown(scan: JawScan, tooth: number): Promise<BufferGeometry | null> {
   const body = scan.bodies.get(tooth);
-  const url = toothModelUrl(tooth);
+  const injetado = fonteDeModelo.bytes === null ? null : await fonteDeModelo.bytes(tooth);
+  const url = injetado === null ? toothModelUrl(tooth) : "injetado";
   if (body === undefined || url === null) {
     return null;
   }
@@ -231,11 +232,16 @@ async function buildFilledCrown(scan: JawScan, tooth: number): Promise<BufferGeo
   }
   const window = windowFor(scan, tooth, body.solid.frame, prepared.finish.geometry);
   if (typeof Worker !== "undefined") {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error("Modelo do dente indisponível.");
+    let model: ArrayBuffer;
+    if (injetado === null) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error("Modelo do dente indisponível.");
+      }
+      model = await response.arrayBuffer();
+    } else {
+      model = injetado.slice(0);
     }
-    const model = await response.arrayBuffer();
     const scanPoints = Float32Array.from(prepared.finish.geometry.getAttribute("position").array);
     const job: AtlasJob = { tooth, model, scanPoints, window, height: prepared.crown.height };
     return new Promise((resolve, reject): void => {
@@ -273,7 +279,7 @@ async function buildFilledCrown(scan: JawScan, tooth: number): Promise<BufferGeo
   }
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(url);
+  const gltf = injetado === null ? await loader.loadAsync(url) : await loader.parseAsync(injetado.slice(0), "");
   const built = cachedAtlasTooth(
     gltf.scene,
     tooth,

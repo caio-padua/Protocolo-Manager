@@ -523,5 +523,15 @@
     "lib/viewer-navigation"
    ]
   }
+ ],
+ "alteracoes_locais": [
+  {
+   "arquivo": "components/odontogram/anatomy-assets.ts",
+   "o_que": "export fonteDeModelo (fonte injetável dos GLB por dente)"
+  },
+  {
+   "arquivo": "components/odontogram/filled-tooth.ts",
+   "o_que": "buildFilledCrown usa fonteDeModelo quando definida; sem ela, comportamento original (fetch da URL)"
+  }
  ]
 }

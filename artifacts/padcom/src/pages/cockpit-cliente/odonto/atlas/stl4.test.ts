@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { empacotarStl4, exportarStlBinario, lerStlBinario, relerPeca, verificarPacoteStl4 } from "./stl4";
+import { contarAutoInterseccoes, empacotarStl4, exportarStlBinario, lerStlBinario, relerPeca, verificarPacoteStl4 } from "./stl4";
 import { gerarLente } from "./lenteGeometria";
 import { LENTE_PADRAO } from "./implantes";
 
@@ -56,4 +56,19 @@ describe("pacote ZIP versionado", () => {
     const z = await JSZip.loadAsync(zip); const bad = new Uint8Array(await z.file(manifesto.arquivo)!.async("uint8array")); bad[200] ^= 0xff; z.file(manifesto.arquivo, bad);
     const r = await verificarPacoteStl4(await z.generateAsync({ type: "uint8array" })); expect(r.ok).toBe(false); expect(r.motivo).toMatch(/SHA-256/);
   });
+});
+
+describe("aceleração da auto-interseção (sem enfraquecer a auditoria)", () => {
+  it("grade e busca exaustiva dão o MESMO resultado, com e sem defeito, em malha grande", () => {
+    const N = 40, P: number[] = [], I: number[] = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) P.push((j - 20) * 0.1, 0.05 + i * 0.1, 0.03 * Math.sin(j / 3));
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + 1, c = a + N + 1, d = c + 1; I.push(a, b, c, b, d, c); }
+    const g = gerarLente(P, I, q, par)!; expect(g.estatistica.triangulos).toBeGreaterThan(5000);
+    const limpa = lerStlBinario(exportarStlBinario(h, g.posicoes, g.indices));
+    expect(contarAutoInterseccoes(limpa)).toBe(contarAutoInterseccoes(limpa, true)); expect(contarAutoInterseccoes(limpa)).toBe(0);
+    const p2 = Array.from(g.posicoes), i2 = Array.from(g.indices), n0 = p2.length / 3; p2.push(-0.2, 2, 0.3, 0.2, 2, 0.3, 0, 2, -0.3); i2.push(n0, n0 + 1, n0 + 2);
+    const suja = lerStlBinario(exportarStlBinario(h, p2, i2)); const a = contarAutoInterseccoes(suja), b = contarAutoInterseccoes(suja, true);
+    expect(a).toBe(b); expect(a).toBeGreaterThan(0);
+    expect(relerPeca(exportarStlBinario(h, p2, i2)).autoInterseccoes).toBe(a);
+  }, 120000);
 });

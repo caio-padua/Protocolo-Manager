@@ -9,6 +9,9 @@ const toothAssets = import.meta.glob<AssetPointer>("../../assets/anatomy-v2/toot
 export const coreModelUrl: string = core.url;
 export const neurovascularModelUrl: string = neurovascular.url;
 
+/** ALTERAÇÃO LOCAL (ver ORIGEM.json): fonte injetável dos GLB por dente (Manager: armazenamento privado por clínica; testes: arquivo local). */
+export const fonteDeModelo: { bytes: ((id: number) => Promise<ArrayBuffer | null>) | null } = { bytes: null };
+
 export function toothModelUrl(id: number): string | null {
   const entry = Object.entries(toothAssets).find(([path]) => path.endsWith(`tooth-${String(id)}.glb.asset.json`));
   return entry === undefined ? null : entry[1].url;

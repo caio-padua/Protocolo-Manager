@@ -52,12 +52,33 @@ function segTri(p: number[], q: number[], t: Tri): boolean {
   const qq = cruz(s, e1), v = f * pto(d, qq); if (v < 1e-6 || u + v > 1 - 1e-6) return false;
   const tt = f * pto(e2, qq); return tt > 1e-6 && tt < 1 - 1e-6;
 }
-/** Auto-interseções: arestas contra triângulos que não compartilham vértice. Cobre a maioria dos cruzamentos reais (O(n²), uso até ~5.000 triângulos). */
-export function contarAutoInterseccoes(l: LeituraStl): number {
+/** Auto-interseções (mesmo critério da busca exaustiva): arestas contra triângulos que não compartilham vértice.
+ *  Aceleração por grade uniforme: cada aresta só testa os triângulos das células que sua caixa toca. Resultado idêntico ao exaustivo (testado). */
+export function contarAutoInterseccoes(l: LeituraStl, exaustivo = false): number {
   const n = l.idx.length / 3; let c = 0; const P = (i: number): number[] => [l.pos[i * 3]!, l.pos[i * 3 + 1]!, l.pos[i * 3 + 2]!];
+  const tv = (b: number): number[] => [l.idx[b * 3]!, l.idx[b * 3 + 1]!, l.idx[b * 3 + 2]!];
+  if (exaustivo || n < 64) {
+    for (let a = 0; a < n; a++) for (let k = 0; k < 3; k++) {
+      const i = l.idx[a * 3 + k]!, j = l.idx[a * 3 + (k + 1) % 3]!; if (i > j) continue;
+      for (let b = 0; b < n; b++) { if (b === a) continue; const vs = tv(b); if (vs.includes(i) || vs.includes(j)) continue; if (segTri(P(i), P(j), l.triangulos[b]!)) c++; }
+    }
+    return c;
+  }
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < l.pos.length / 3; i++) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k]!, l.pos[i * 3 + k]!); mx[k] = Math.max(mx[k]!, l.pos[i * 3 + k]!); }
+  const dim = Math.max(2, Math.min(48, Math.round(Math.cbrt(n / 2)))); const ext = [0, 1, 2].map((k) => Math.max(1e-9, mx[k]! - mn[k]!));
+  const cel = (v: number, k: number): number => Math.min(dim - 1, Math.max(0, Math.floor(((v - mn[k]!) / ext[k]!) * dim)));
+  const grade = new Map<number, number[]>(); const chave = (x: number, y: number, z: number): number => (x * dim + y) * dim + z;
+  for (let t = 0; t < n; t++) {
+    const T = l.triangulos[t]!; const lo = [0, 1, 2].map((k) => cel(Math.min(T[0][k]!, T[1][k]!, T[2][k]!), k)), hi = [0, 1, 2].map((k) => cel(Math.max(T[0][k]!, T[1][k]!, T[2][k]!), k));
+    for (let x = lo[0]!; x <= hi[0]!; x++) for (let y = lo[1]!; y <= hi[1]!; y++) for (let z = lo[2]!; z <= hi[2]!; z++) { const ch = chave(x, y, z); const g = grade.get(ch); if (g) g.push(t); else grade.set(ch, [t]); }
+  }
   for (let a = 0; a < n; a++) for (let k = 0; k < 3; k++) {
     const i = l.idx[a * 3 + k]!, j = l.idx[a * 3 + (k + 1) % 3]!; if (i > j) continue;
-    for (let b = 0; b < n; b++) { if (b === a) continue; const vs = [l.idx[b * 3]!, l.idx[b * 3 + 1]!, l.idx[b * 3 + 2]!]; if (vs.includes(i) || vs.includes(j)) continue; if (segTri(P(i), P(j), l.triangulos[b]!)) c++; }
+    const pi = P(i), pj = P(j); const lo = [0, 1, 2].map((q) => cel(Math.min(pi[q]!, pj[q]!), q)), hi = [0, 1, 2].map((q) => cel(Math.max(pi[q]!, pj[q]!), q)); const vistos = new Set<number>();
+    for (let x = lo[0]!; x <= hi[0]!; x++) for (let y = lo[1]!; y <= hi[1]!; y++) for (let z = lo[2]!; z <= hi[2]!; z++) for (const b of grade.get(chave(x, y, z)) ?? []) {
+      if (b === a || vistos.has(b)) continue; vistos.add(b); const vs = tv(b); if (vs.includes(i) || vs.includes(j)) continue; if (segTri(pi, pj, l.triangulos[b]!)) c++;
+    }
   }
   return c;
 }
@@ -66,7 +87,7 @@ export interface RelatorioReleitura {
   aprovadoGeometria: boolean; motivos: string[];
 }
 /** Releitura da peça efetivamente baixada. Aprovação aqui = geometria íntegra, nunca "imprimível" nem "aprovado clinicamente". */
-export function relerPeca(b: Uint8Array, limiteInterseccao = 5000): RelatorioReleitura {
+export function relerPeca(b: Uint8Array, limiteInterseccao = 400000): RelatorioReleitura {
   const l = lerStlBinario(b); const a = auditarMalha(l.pos.map((x) => x * UNIDADE_MM), l.idx); const motivos: string[] = [];
   const ai = l.idx.length / 3 <= limiteInterseccao ? contarAutoInterseccoes(l) : "nao_verificado";
   if (a.arestasInconsistentes) motivos.push(`${a.arestasInconsistentes} arestas com orientação inconsistente`);
