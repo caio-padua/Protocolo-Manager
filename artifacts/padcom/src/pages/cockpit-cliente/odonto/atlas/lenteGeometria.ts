@@ -79,9 +79,38 @@ export function gerarLente(pos: ArrayLike<number>, idx: ArrayLike<number>, q: Qu
   }
   const borda: number[] = [];
   for (const [a, b, cont] of arestas.values()) if (cont === 1) { // fecha a lateral entre a face externa e a interna
-    indices.push(a, b, n + b, a, n + b, n + a);
+    indices.push(b, a, n + a, b, n + a, n + b); // parede com sentido OPOSTO ao da aresta da face externa (orientação consistente)
     for (const v of [a, b]) borda.push(posicoes[v * 3]!, posicoes[v * 3 + 1]!, posicoes[v * 3 + 2]!);
   }
   const fechada = [...arestas.values()].every((e) => e[2] <= 2);
   return { posicoes, indices: Uint32Array.from(indices), cores, contorno: Float32Array.from(borda), estatistica: { triangulos: indices.length / 3, vertices: n * 2, espMinMm: espMin, espMaxMm: espMax, alturaMm: (hMax - hMin) / UNIDADE_MM, larguraMm: (mMax - mMin) / UNIDADE_MM, fechada } };
+}
+
+export interface AuditoriaMalha {
+  triangulos: number; arestas: number; arestasInconsistentes: number; arestasAbertas: number; arestasNaoManifold: number;
+  volumeMm3: number; orientacaoExterna: boolean; triangulosDegenerados: number; caixaMm: [number, number, number];
+}
+/** Auditoria da malha final (1 mm = 0,1 unidade do atlas): cada aresta deve aparecer 1 vez em cada sentido; volume com sinal positivo = normais para fora. */
+export function auditarMalha(pos: ArrayLike<number>, idx: ArrayLike<number>): AuditoriaMalha {
+  const nt = idx.length / 3; const dir = new Map<string, number>(); let degenerados = 0, vol6 = 0;
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k]!, pos[i * 3 + k]!); mx[k] = Math.max(mx[k]!, pos[i * 3 + k]!); }
+  for (let t = 0; t < nt; t++) {
+    const f = [idx[t * 3]!, idx[t * 3 + 1]!, idx[t * 3 + 2]!];
+    const P = f.map((v) => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!]) as [number, number, number][];
+    const cx = (P[1]![1] - P[0]![1]) * (P[2]![2] - P[0]![2]) - (P[1]![2] - P[0]![2]) * (P[2]![1] - P[0]![1]);
+    const cy = (P[1]![2] - P[0]![2]) * (P[2]![0] - P[0]![0]) - (P[1]![0] - P[0]![0]) * (P[2]![2] - P[0]![2]);
+    const cz = (P[1]![0] - P[0]![0]) * (P[2]![1] - P[0]![1]) - (P[1]![1] - P[0]![1]) * (P[2]![0] - P[0]![0]);
+    if (Math.hypot(cx, cy, cz) < 1e-12) degenerados++;
+    vol6 += P[0]![0] * cx + P[0]![1] * cy + P[0]![2] * cz;
+    for (let k = 0; k < 3; k++) { const ch = `${f[k]}_${f[(k + 1) % 3]}`; dir.set(ch, (dir.get(ch) ?? 0) + 1); }
+  }
+  let inconsistentes = 0, abertas = 0, naoManifold = 0; const vistas = new Set<string>(); let total = 0;
+  for (const [ch, c] of dir) {
+    const [a, b] = ch.split("_"); const par = [a, b].sort().join("_"); if (vistas.has(par)) continue; vistas.add(par); total++;
+    const r = dir.get(`${b}_${a}`) ?? 0;
+    if (c === 1 && r === 1) continue; if (c + r === 1) abertas++; else if (c + r === 2) inconsistentes++; else naoManifold++;
+  }
+  const u3 = 1 / UNIDADE_MM ** 3;
+  return { triangulos: nt, arestas: total, arestasInconsistentes: inconsistentes, arestasAbertas: abertas, arestasNaoManifold: naoManifold, volumeMm3: (vol6 / 6) * u3, orientacaoExterna: vol6 > 0, triangulosDegenerados: degenerados, caixaMm: [(mx[0]! - mn[0]!) / UNIDADE_MM, (mx[1]! - mn[1]!) / UNIDADE_MM, (mx[2]! - mn[2]!) / UNIDADE_MM] };
 }

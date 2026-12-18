@@ -3,7 +3,7 @@ import {
   alertasDoImplante, aplicarHistorico, colocarImplante, colocarPino, definirLente, desfazer, exemploImplanteELente, FDI_ATLAS, iniciarHistorico, lerProjeto,
   LENTE_PADRAO, novoImplante, novoPino, PROJETO_VAZIO, plataformaDe, quadroDe, refazer, tipoCabe, materialCabe, eixoDoImplante,
 } from "./implantes";
-import { gerarLente, espessuraEm } from "./lenteGeometria";
+import { gerarLente, espessuraEm, auditarMalha } from "./lenteGeometria";
 import { acrescentarFavorito, avancarOrbita, interpretarComando, lerFavoritos, luzesDe, normalizarLuz, paramsDoPreset, PARAMS_PADRAO, PRESETS, PRANCHA_SEIS, proximoPreset } from "../looper/looperModelo";
 
 describe("implantes (determinístico)", () => {
@@ -54,6 +54,35 @@ describe("lente individual (malha sintética)", () => {
     expect(b.estatistica.triangulos).toBeLessThan(a.estatistica.triangulos);
     const n = a.estatistica.vertices / 2; const r0 = Math.hypot(a.posicoes[n * 3]!, a.posicoes[n * 3 + 1]!, a.posicoes[n * 3 + 2]!), r1 = Math.hypot(a.posicoes[0]!, a.posicoes[1]!, a.posicoes[2]!);
     expect(r1).toBeGreaterThan(r0 - 1e-6);
+  });
+});
+
+describe("auditoria da malha da lente (orientação, furos, volume, escala)", () => {
+  // grade 7x7 vértices (6x6 células, 72 triângulos) plana, vestibular +Z, eixo +Y; espessuras 0,3/0,5/0,7 mm: 72+72+48 = 192 triângulos
+  const G = 7, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) pos.push((j - 3) * 0.1, 0.05 + i * 0.1, 0);
+  for (let i = 0; i < G - 1; i++) for (let j = 0; j < G - 1; j++) { const a = i * G + j, b = a + 1, c = a + G, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const q = { origem: [0, 0, 0] as [number, number, number], eixo: [0, 1, 0] as [number, number, number], mesial: [1, 0, 0] as [number, number, number], vestibular: [0, 0, 1] as [number, number, number] };
+  const l = gerarLente(pos, idx, q, { ...LENTE_PADRAO, margemMm: 0, curvaMargem: 0 })!;
+  it("192 triângulos e ZERO arestas inconsistentes, abertas ou não-manifold", () => {
+    expect(l.estatistica.triangulos).toBe(192);
+    const a = auditarMalha(l.posicoes, l.indices);
+    expect(a.arestas).toBe(288); expect(a.arestasInconsistentes).toBe(0); expect(a.arestasAbertas).toBe(0); expect(a.arestasNaoManifold).toBe(0); expect(a.triangulosDegenerados).toBe(0);
+  });
+  it("volume positivo coerente com a espessura média e escala em milímetros", () => {
+    const a = auditarMalha(l.posicoes, l.indices);
+    expect(a.orientacaoExterna).toBe(true);
+    const area = 6 * 6 * 1 /* mm2 por célula 1x1 mm */; expect(a.volumeMm3).toBeGreaterThan(area * 0.3); expect(a.volumeMm3).toBeLessThan(area * 0.7);
+    expect(a.caixaMm[0]).toBeCloseTo(6, 1); expect(a.caixaMm[2]).toBeGreaterThan(0.29); expect(a.caixaMm[2]).toBeLessThan(0.71);
+  });
+  it("face externa aponta para o lado vestibular (+Z)", () => {
+    const n = l.estatistica.vertices / 2; let ok = true; for (let i = 0; i < n; i++) if (l.posicoes[i * 3 + 2]! < l.posicoes[(n + i) * 3 + 2]! - 1e-9) ok = false; expect(ok).toBe(true);
+  });
+  it("a malha esférica do teste anterior também é consistente", () => {
+    const N = 24, p2: number[] = [], i2: number[] = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const th = (i / N) * Math.PI * 0.5, ph = (j / N) * Math.PI * 2; p2.push(0.4 * Math.sin(th) * Math.cos(ph) * 1.2, Math.cos(th) * 0.9, 0.5 * Math.sin(th) * Math.sin(ph)); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + 1, c = a + N + 1, d = c + 1; i2.push(a, b, c, b, d, c); }
+    const ll = gerarLente(p2, i2, q, { ...LENTE_PADRAO })!; const a = auditarMalha(ll.posicoes, ll.indices); expect(a.arestasInconsistentes).toBe(0);
   });
 });
 
