@@ -8,6 +8,13 @@ import { conceder, pode, revogar, type Concessao } from "./acesso-laboratorio";
 import { analisar, paraStlAscii, validacaoTecnicaAutomatica, type Tri } from "./malha";
 import { metricas, type EventoPeca } from "./metricas";
 import { interpretar } from "./pedido";
+import { paraGlb } from "./glb";
+import { createHash } from "node:crypto";
+import { motorIAReal, type MotorIA, type RevisaoIA } from "./ia-real";
+
+let motorIA: MotorIA = motorIAReal;
+/** Só para testes: substitui a chamada de IA (nunca usado em produção). */
+export const trocarMotorIA = (m: MotorIA | null) => { motorIA = m ?? motorIAReal; };
 
 export class ErroDemo extends Error { constructor(readonly status: number, m: string) { super(m); } }
 export type Papel = "paciente" | "dentista" | "protetico" | "gestor" | "lab_b";
@@ -20,6 +27,15 @@ export const CUSTO_OPERACAO: Record<string, { creditos: number; custoRealCentavo
   projetar_lente: { creditos: 150, custoRealCentavos: 45, rotulo: "Projetar lente (por dente)" },
 };
 export const SALDO_INICIAL = 10000;
+export const NIVEIS: Record<string, { rotulo: string; multiplicadorCusto: number; creditosMes: number; precoCentavos: number; inclui: string }> = {
+  essencial: { rotulo: "Essencial", multiplicadorCusto: 1, creditosMes: 1000, precoCentavos: 10000, inclui: "Revisão de parâmetros por IA, 1 passada" },
+  avancado: { rotulo: "Avançado", multiplicadorCusto: 1.5, creditosMes: 3000, precoCentavos: 27000, inclui: "Revisão com mais critérios e prioridade de fila (valores de exemplo)" },
+  premium: { rotulo: "Premium", multiplicadorCusto: 2, creditosMes: 8000, precoCentavos: 64000, inclui: "Revisão máxima e atendimento prioritário (valores de exemplo)" },
+};
+export const LABS: Record<string, { nome: string; precoPorPecaCentavos: number; prazoDias: number; capacidadeDia: number; materiais: string[] }> = {
+  anderson: { nome: "Laboratório Anderson (fictício)", precoPorPecaCentavos: 60000, prazoDias: 5, capacidadeDia: 6, materiais: ["dissilicato de lítio", "resina cerâmica híbrida"] },
+  b: { nome: "Laboratório B (fictício)", precoPorPecaCentavos: 52000, prazoDias: 8, capacidadeDia: 3, materiais: ["resina cerâmica híbrida"] },
+};
 const REGRA: RegraMonetizacao = { taxaClinicaBp: 300, retencaoLabBp: 500, vigenciaInicio: "2026-12-01", vigenciaFim: null, cancelamentoRetemTaxaBp: 0 };
 const MAQUINA = { nome: "Fresadora demo FR-4 (fictícia)", espessuraMinimaMm: 0.3, materiais: ["dissilicato de lítio", "resina cerâmica híbrida"], capacidadeDia: 6, prazoBaseDias: 5 };
 
@@ -36,6 +52,7 @@ export async function garantirEsquema() {
     `CREATE TABLE IF NOT EXISTS odonto4d_carteiras (id serial PRIMARY KEY, caso_id int NOT NULL REFERENCES odonto4d_casos(id) ON DELETE CASCADE, dono text NOT NULL, saldo int NOT NULL DEFAULT 0, reservado int NOT NULL DEFAULT 0, limite_por_profissional int, UNIQUE (caso_id, dono))`,
     `CREATE TABLE IF NOT EXISTS odonto4d_lancamentos (id serial PRIMARY KEY, carteira_id int NOT NULL REFERENCES odonto4d_carteiras(id) ON DELETE CASCADE, caso_id int NOT NULL, operacao text NOT NULL, tipo text NOT NULL, valor int NOT NULL, chave text NOT NULL UNIQUE, resultado jsonb, em timestamptz NOT NULL DEFAULT now())`,
     `CREATE TABLE IF NOT EXISTS odonto4d_eventos (id serial PRIMARY KEY, caso_id int NOT NULL REFERENCES odonto4d_casos(id) ON DELETE CASCADE, fdi int, tipo text NOT NULL, papel text NOT NULL, detalhe jsonb NOT NULL DEFAULT '{}', em timestamptz NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS odonto4d_planos (id serial PRIMARY KEY, caso_id int NOT NULL REFERENCES odonto4d_casos(id) ON DELETE CASCADE, nivel text NOT NULL, creditos_mes int NOT NULL, preco_centavos int NOT NULL, ativo boolean NOT NULL DEFAULT true, criado_em timestamptz NOT NULL DEFAULT now(), cancelado_em timestamptz)`,
   ];
   for (const d of ddl) await db.execute(sql.raw(d));
   esquemaOk = true;
@@ -123,10 +140,10 @@ async function carteiraAutorizada(papel: Papel, dono: string) {
   const mapa: Record<Papel, string[]> = { paciente: ["paciente"], dentista: ["dentista", "clinica"], protetico: ["protetico", "laboratorio"], gestor: [], lab_b: [] };
   if (!mapa[papel].includes(dono)) throw new ErroDemo(403, `O papel "${papel}" não pode usar a carteira "${dono}".`);
 }
-export async function processarComCreditos<T>(caso: number, papel: Papel, operacao: string, chave: string, carteiraDono: string, motor: () => Promise<T>, vezes = 1): Promise<{ resultado: T | null; reaproveitado: boolean; custo: number }> {
+export async function processarComCreditos<T>(caso: number, papel: Papel, operacao: string, chave: string, carteiraDono: string, motor: () => Promise<T>, vezes = 1, nivelAtivo = "essencial"): Promise<{ resultado: T | null; reaproveitado: boolean; custo: number }> {
   await carteiraAutorizada(papel, carteiraDono);
   const unit = CUSTO_OPERACAO[operacao]; if (!unit) throw new ErroDemo(400, "Operação desconhecida.");
-  const custo = unit.creditos * vezes;
+  const custo = Math.round(unit.creditos * vezes * (NIVEIS[nivelAtivo]?.multiplicadorCusto ?? 1));
   const [ja] = await q(db, sql`SELECT resultado FROM odonto4d_lancamentos WHERE chave=${"liquidacao:" + chave}`);
   if (ja) return { resultado: ja.resultado as T, reaproveitado: true, custo: 0 }; // reabrir resultado existente não cobra
   const reserva = await db.transaction(async (tx) => {
@@ -162,10 +179,11 @@ const BASE: Record<number, Record<string, number | string>> = {
   11: { larguraMm: 8.6, comprimentoMm: 10.4, espessuraIncisalMm: 0.5, espessuraMeioMm: 0.4, espessuraCervicalMm: 0.15, margemDistalMm: 0.0, perfil: "convexo suave", cor: "BL2", translucidez: 0.55, textura: "micro-ranhura leve", material: "dissilicato de lítio" },
   21: { larguraMm: 8.4, comprimentoMm: 10.1, espessuraIncisalMm: 0.5, espessuraMeioMm: 0.4, espessuraCervicalMm: 0.35, margemDistalMm: 0.0, perfil: "plano-convexo", cor: "BL3", translucidez: 0.45, textura: "lisa polida", material: "dissilicato de lítio" },
 };
-export async function projetar(empresaId: number, papel: Papel, b: { chave: string; falharMotor?: boolean; nivel?: string }) {
+export async function projetar(empresaId: number, papel: Papel, b: { chave: string; falharMotor?: boolean; nivel?: string; modo?: "simulado" | "ia_real" }) {
   exigir(papel, "dentista");
   const caso = await casoDemo(empresaId);
   await suspeitar(caso);
+  const nivel = NIVEIS[b.nivel ?? ""] ? b.nivel! : "essencial";
   const el = await q(db, sql`SELECT fdi FROM odonto4d_relatos WHERE caso_id=${caso} AND elegivel AND confirmacao='ausente' ORDER BY fdi`);
   const alvo = el.map((r) => r.fdi as number);
   if (!alvo.length) throw new ErroDemo(409, "Nenhum dente confirmado e elegível pelo dentista. Ausência de resposta do paciente não vale como ausência de lente.");
@@ -173,6 +191,8 @@ export async function projetar(empresaId: number, papel: Papel, b: { chave: stri
   const excluidos = pend.map((r) => r.fdi as number);
   const out = await processarComCreditos(caso, papel, "projetar_lente", `${caso}:projetar:${b.chave}`, "dentista", async () => {
     if (b.falharMotor) throw new ErroDemo(502, "Falha simulada do motor de IA (demonstração).");
+    const revisoes: Record<number, RevisaoIA> = {};
+    if (b.modo === "ia_real") for (const fdi of alvo) revisoes[fdi] = await motorIA(fdi, BASE[fdi] ?? BASE[11]!, empresaId); // antes de gravar peças: falha => reserva liberada, nada criado nem cobrado
     const criadas: number[] = [];
     for (const fdi of alvo) {
       const [ex] = await q(db, sql`SELECT id FROM odonto4d_pecas WHERE caso_id=${caso} AND fdi=${fdi}`);
@@ -181,8 +201,8 @@ export async function projetar(empresaId: number, papel: Papel, b: { chave: stri
       await db.execute(sql`INSERT INTO odonto4d_versoes (peca_id, numero, parametros, autor, papel, origem) VALUES (${p!.id}, 1, ${JSON.stringify(BASE[fdi] ?? BASE[11])}::jsonb, 'Proposta automática (SIMULADA)', 'dentista', 'proposta_ia_simulada')`);
       criadas.push(fdi);
     }
-    return { criadas, nivel: b.nivel ?? "essencial", modo: "simulado" };
-  }, Math.max(1, alvo.length));
+    return { criadas, nivel, modo: b.modo === "ia_real" ? "ia_real" : "simulado", revisoes };
+  }, Math.max(1, alvo.length), nivel);
   await db.execute(sql`UPDATE odonto4d_casos SET etapa='projetado' WHERE id=${caso}`);
   await evento(db, caso, null, "projetar", papel, { alvo, excluidos, reaproveitado: out.reaproveitado });
   return { ...out, alvo, excluidosParaRevisao: excluidos };
@@ -268,7 +288,7 @@ function acessoLab(o: Linha, papel: Papel): Concessao {
   const g = conceder(o.id, 0, o.lab === "anderson" ? 1 : 2, Date.now() - 1, 1); // laboratório concedido na ordem
   g.expiraEm = new Date(o.expira_em).getTime(); g.revogadaEm = o.revogada_em ? new Date(o.revogada_em).getTime() : null; return g;
 }
-export async function enviarOrdem(empresaId: number, papel: Papel) {
+export async function enviarOrdem(empresaId: number, papel: Papel, lab = "anderson") {
   exigir(papel, "dentista");
   const caso = await casoDemo(empresaId);
   const conf = await conferir(empresaId, "dentista");
@@ -276,8 +296,12 @@ export async function enviarOrdem(empresaId: number, papel: Papel) {
   if (!Object.keys(conf).length) throw new ErroDemo(409, "Não há peças projetadas.");
   if (falhas.length) throw new ErroDemo(409, `Incompatibilidade com a máquina em: ${falhas.map(([f]) => f).join(", ")}. Corrija antes de enviar.`);
   if (await ordemDe(caso)) throw new ErroDemo(409, "Ordem já enviada.");
-  const valor = Object.keys(conf).length * 60000;
-  await db.execute(sql`INSERT INTO odonto4d_ordens (caso_id, lab, status, valor_centavos, prazo_dias, expira_em, historico) VALUES (${caso}, 'anderson', 'enviada', ${valor}, ${MAQUINA.prazoBaseDias}, now() + interval '7 days', ${JSON.stringify([{ em: new Date().toISOString(), evento: "enviada" }])}::jsonb)`);
+  const L = LABS[lab]; if (!L) throw new ErroDemo(400, "Laboratório desconhecido.");
+  const mats = new Set((await q(db, sql`SELECT v.parametros->>'material' AS m FROM odonto4d_pecas p JOIN LATERAL (SELECT parametros FROM odonto4d_versoes WHERE peca_id=p.id ORDER BY numero DESC LIMIT 1) v ON true WHERE p.caso_id=${caso}`)).map((r) => r.m as string));
+  const incompat = [...mats].filter((m) => !L.materiais.includes(m));
+  if (incompat.length) throw new ErroDemo(409, `${L.nome} não trabalha com: ${incompat.join(", ")}.`);
+  const valor = Object.keys(conf).length * L.precoPorPecaCentavos;
+  await db.execute(sql`INSERT INTO odonto4d_ordens (caso_id, lab, status, valor_centavos, prazo_dias, expira_em, historico) VALUES (${caso}, ${lab}, 'enviada', ${valor}, ${L.prazoDias}, now() + interval '7 days', ${JSON.stringify([{ em: new Date().toISOString(), evento: "enviada" }])}::jsonb)`);
   await db.execute(sql`UPDATE odonto4d_casos SET etapa='ordem_enviada' WHERE id=${caso}`);
   await evento(db, caso, null, "ordem_enviada", papel, { valor });
   return { ok: true };
@@ -342,11 +366,13 @@ export async function pacote(empresaId: number, papel: Papel) {
   const pecas = ps.map((p) => {
     const par = c.atual(p.fdi).parametros; const tris = malhaDaPeca(par); const r = analisar(tris); const v = validacaoTecnicaAutomatica(r);
     const lib = c.liberadaParaFabricacao(p.fdi);
-    return { fdi: p.fdi, versao: c.atual(p.fdi).numero, relatorio: r, pendenciasTecnicas: v.pendencias, aprovacoes: lib, liberavelParaFabricacao: lib.ok && v.ok, stl: paraStlAscii(`lente_${p.fdi}_v${c.atual(p.fdi).numero}`, tris) };
+    return { fdi: p.fdi, versao: c.atual(p.fdi).numero, relatorio: r, pendenciasTecnicas: v.pendencias, aprovacoes: lib, liberavelParaFabricacao: lib.ok && v.ok, stl: paraStlAscii(`lente_${p.fdi}_v${c.atual(p.fdi).numero}`, tris), glb: paraGlb(tris, `lente_${p.fdi}_v${c.atual(p.fdi).numero}`) };
   });
   const md = [`# Relatório de revisão — caso demonstrativo (SINTÉTICO)`, ``, `Geometria paramétrica simplificada (caixa), NÃO anatômica. Não liberada para fabricação real.`, ``,
     ...pecas.map((p) => `## Dente ${p.fdi} (versão ${p.versao})\n- Malha fechada: ${p.relatorio.fechada ? "sim" : "NÃO"}\n- Volume: ${p.relatorio.volumeMm3.toFixed(3).replace(".", ",")} mm³\n- Caixa (mm): ${p.relatorio.caixa.x.toFixed(2)} x ${p.relatorio.caixa.y.toFixed(2)} x ${p.relatorio.caixa.z.toFixed(2)}\n- Aprovações faltantes: ${p.aprovacoes.faltam.join(", ") || "nenhuma"}\n- Pendências: ${p.pendenciasTecnicas.join("; ") || "nenhuma"}\n- Liberável: ${p.liberavelParaFabricacao ? "sim" : "NÃO"}`)].join("\n");
-  return { pecas: pecas.map(({ stl, ...r }) => ({ ...r, stlBytes: stl.length })), markdown: md, stl: Object.fromEntries(pecas.map((p) => [p.fdi, p.stl])) };
+  const sha = (x: string | Buffer) => createHash("sha256").update(x).digest("hex");
+  const manifesto = { gerado: new Date().toISOString(), aviso: "Geometria paramétrica simplificada (caixa), NÃO anatômica; não liberada para fabricação real.", arquivos: pecas.flatMap((p) => [{ nome: `lente_${p.fdi}_v${p.versao}.stl`, bytes: p.stl.length, sha256: sha(p.stl) }, { nome: `lente_${p.fdi}_v${p.versao}.glb`, bytes: p.glb.length, sha256: sha(p.glb) }]) };
+  return { pecas: pecas.map(({ stl, glb, ...r }) => ({ ...r, stlBytes: stl.length, glbBytes: glb.length })), markdown: md, manifesto, stl: Object.fromEntries(pecas.map((p) => [p.fdi, p.stl])), glb: Object.fromEntries(pecas.map((p) => [p.fdi, p.glb])) };
 }
 
 // ---------- Estado completo ----------
@@ -374,7 +400,93 @@ export async function estado(empresaId: number, papel: Papel) {
     pacoteSimulado: { creditos: 100, precoCentavos: 1000, custoCentavos: 333, acrescimoPadraoPercentual: 200, observacao: "Custo de R$ 10,00 vira preço de R$ 30,00 com acréscimo de 200%. Valores de exemplo editáveis; sem cobrança real." },
     consumoLiquidado: extrato.filter((e) => e.tipo === "liquidacao").reduce((a, e) => a + e.valor, 0),
   } : null;
+  const liqs = await q(db, sql`SELECT resultado, em FROM odonto4d_lancamentos WHERE caso_id=${caso} AND tipo='liquidacao' ORDER BY id`);
+  const revisoesIA: { fdi: number; observacoes: any[]; medicao: any }[] = [];
+  for (const l of liqs) for (const [fdi, r] of Object.entries((l.resultado?.revisoes ?? {}) as Record<string, RevisaoIA>)) revisoesIA.push({ fdi: Number(fdi), observacoes: r.observacoes, medicao: r.medicao });
+  const medidoIA = { chamadasReais: revisoesIA.length, tokensEntrada: revisoesIA.reduce((a, r) => a + r.medicao.tokensEntrada, 0), tokensSaida: revisoesIA.reduce((a, r) => a + r.medicao.tokensSaida, 0), latenciaMediaMs: revisoesIA.length ? Math.round(revisoesIA.reduce((a, r) => a + r.medicao.latenciaMs, 0) / revisoesIA.length) : null, modelos: [...new Set(revisoesIA.map((r) => r.medicao.modelo))] };
   void evs; void metricas;
-  return { casoId: caso, etapa: cs!.etapa, paciente: cs!.paciente, papel, dentesSorriso: DENTES_SORRISO, relatos: papel === "lab_b" || papel === "protetico" ? [] : relatos, pecas: papel === "lab_b" ? [] : pecas, ordem, extratoMonetario: ex, regraMonetizacao: REGRA, carteiras: visiveis, extrato: papel === "lab_b" ? [] : extrato, eventos: papel === "lab_b" ? [] : eventos, custoOperacoes: CUSTO_OPERACAO, dono,
-    transparencia: { ia: "SIMULADA: nenhuma chamada a modelo foi feita nesta demonstração", geometria: "paramétrica simplificada (caixa); geometria anatômica do DRESTEVES ainda não portada", movimentoMandibular: "NÃO DISPONÍVEL: sem registro de captura; não há simulação inventada", tomografia: "NÃO DISPONÍVEL", cobranca: "nenhuma cobrança real" } };
+  return { casoId: caso, etapa: cs!.etapa, paciente: cs!.paciente, papel, dentesSorriso: DENTES_SORRISO, relatos: papel === "lab_b" || papel === "protetico" ? [] : relatos, pecas: papel === "lab_b" ? [] : pecas, ordem, extratoMonetario: ex, regraMonetizacao: REGRA, carteiras: visiveis, extrato: papel === "lab_b" ? [] : extrato, eventos: papel === "lab_b" ? [] : eventos, custoOperacoes: CUSTO_OPERACAO, dono, revisoesIA: papel === "lab_b" ? [] : revisoesIA, medidoIA: papel === "lab_b" ? null : medidoIA,
+    transparencia: { ia: revisoesIA.length ? `REAL nas revisões de parâmetros (${medidoIA.modelos.join(", ")}; texto estruturado sem imagem; tokens e latência medidos). A suspeita de lente prévia e a proposta de geometria continuam SIMULADAS. Preço por token não verificado: custo em reais não calculado.` : "SIMULADA: nenhuma chamada a modelo foi feita nesta demonstração", geometria: "paramétrica simplificada (caixa); geometria anatômica do DRESTEVES ainda não portada", movimentoMandibular: "NÃO DISPONÍVEL: sem registro de captura; não há simulação inventada", tomografia: "NÃO DISPONÍVEL", cobranca: "nenhuma cobrança real" } };
+}
+
+// ---------- Cotação entre laboratórios (fictícios) ----------
+export async function cotar(empresaId: number, papel: Papel) {
+  exigir(papel, "dentista", "gestor");
+  const caso = await casoDemo(empresaId);
+  const ps = await q(db, sql`SELECT p.fdi, v.parametros->>'material' AS material FROM odonto4d_pecas p JOIN LATERAL (SELECT parametros FROM odonto4d_versoes WHERE peca_id=p.id ORDER BY numero DESC LIMIT 1) v ON true WHERE p.caso_id=${caso} ORDER BY p.fdi`);
+  if (!ps.length) throw new ErroDemo(409, "Não há peças para cotar.");
+  return Object.entries(LABS).map(([id, L]) => {
+    const incompativeis = ps.filter((p) => !L.materiais.includes(p.material)).map((p) => p.fdi as number);
+    const pecas = ps.length;
+    return { lab: id, nome: L.nome, atende: incompativeis.length === 0, motivo: incompativeis.length ? `Não trabalha com o material das peças ${incompativeis.join(", ")}.` : null,
+      totalCentavos: pecas * L.precoPorPecaCentavos, prazoDias: L.prazoDias + Math.max(0, Math.ceil(pecas / L.capacidadeDia) - 1), observacao: "Tabela fictícia de demonstração; não é cotação real." };
+  });
+}
+
+// ---------- Planos recorrentes, renovação, estorno ----------
+export async function assinarPlano(empresaId: number, papel: Papel, nivel: string) {
+  exigir(papel, "dentista");
+  const N = NIVEIS[nivel]; if (!N) throw new ErroDemo(400, "Nível desconhecido.");
+  const caso = await casoDemo(empresaId);
+  await db.execute(sql`UPDATE odonto4d_planos SET ativo=false, cancelado_em=now() WHERE caso_id=${caso} AND ativo`);
+  await db.execute(sql`INSERT INTO odonto4d_planos (caso_id, nivel, creditos_mes, preco_centavos) VALUES (${caso}, ${nivel}, ${N.creditosMes}, ${N.precoCentavos})`);
+  await evento(db, caso, null, "plano_assinado", papel, { nivel });
+  return { ok: true, observacao: "Assinatura de demonstração: nenhuma cobrança real." };
+}
+export async function renovarPlano(empresaId: number, papel: Papel, competencia: string) {
+  exigir(papel, "dentista", "gestor");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)) throw new ErroDemo(400, "Competência inválida (use AAAA-MM).");
+  const caso = await casoDemo(empresaId);
+  const [pl] = await q(db, sql`SELECT id, nivel, creditos_mes FROM odonto4d_planos WHERE caso_id=${caso} AND ativo`);
+  if (!pl) throw new ErroDemo(409, "Não há plano ativo.");
+  return db.transaction(async (tx) => {
+    const [w] = await q(tx, sql`SELECT id FROM odonto4d_carteiras WHERE caso_id=${caso} AND dono='dentista' FOR UPDATE`);
+    const chave = `renovacao:${caso}:${pl.id}:${competencia}`;
+    const [ja] = await q(tx, sql`SELECT 1 FROM odonto4d_lancamentos WHERE chave=${chave}`);
+    if (ja) return { ok: true, concedido: 0, motivo: "Competência já renovada; nada foi duplicado." };
+    await tx.execute(sql`UPDATE odonto4d_carteiras SET saldo = saldo + ${pl.creditos_mes} WHERE id=${w!.id}`);
+    await tx.execute(sql`INSERT INTO odonto4d_lancamentos (carteira_id, caso_id, operacao, tipo, valor, chave) VALUES (${w!.id}, ${caso}, 'renovacao_plano', 'concessao', ${pl.creditos_mes}, ${chave})`);
+    return { ok: true, concedido: pl.creditos_mes as number, motivo: null };
+  });
+}
+export async function cancelarPlano(empresaId: number, papel: Papel) {
+  exigir(papel, "dentista");
+  const caso = await casoDemo(empresaId);
+  const r = await q(db, sql`UPDATE odonto4d_planos SET ativo=false, cancelado_em=now() WHERE caso_id=${caso} AND ativo RETURNING id`);
+  if (!r.length) throw new ErroDemo(409, "Não há plano ativo.");
+  await evento(db, caso, null, "plano_cancelado", papel, {});
+  return { ok: true, observacao: "Créditos já concedidos permanecem; sem cobrança futura." };
+}
+/** Estorno/refação: devolve ao dentista os créditos de UMA liquidação, no máximo uma vez. */
+export async function estornar(empresaId: number, papel: Papel, chaveOperacao: string, motivo: string) {
+  exigir(papel, "dentista", "gestor");
+  if (!motivo.trim()) throw new ErroDemo(400, "Informe o motivo do estorno.");
+  const caso = await casoDemo(empresaId);
+  return db.transaction(async (tx) => {
+    const [liq] = await q(tx, sql`SELECT carteira_id, valor, operacao FROM odonto4d_lancamentos WHERE caso_id=${caso} AND chave=${"liquidacao:" + chaveOperacao}`);
+    if (!liq) throw new ErroDemo(404, "Operação liquidada inexistente.");
+    await q(tx, sql`SELECT id FROM odonto4d_carteiras WHERE id=${liq.carteira_id} FOR UPDATE`);
+    const ch = `estorno:${chaveOperacao}`;
+    const [ja] = await q(tx, sql`SELECT 1 FROM odonto4d_lancamentos WHERE chave=${ch}`);
+    if (ja) throw new ErroDemo(409, "Esta operação já foi estornada.");
+    await tx.execute(sql`UPDATE odonto4d_carteiras SET saldo = saldo + ${liq.valor} WHERE id=${liq.carteira_id}`);
+    await tx.execute(sql`INSERT INTO odonto4d_lancamentos (carteira_id, caso_id, operacao, tipo, valor, chave, resultado) VALUES (${liq.carteira_id}, ${caso}, ${liq.operacao}, 'estorno', ${liq.valor}, ${ch}, ${JSON.stringify({ motivo })}::jsonb)`);
+    return { ok: true, devolvido: liq.valor as number };
+  });
+}
+
+// ---------- Anotação por áudio (gravada no navegador; SEM transcrição automática) ----------
+export const AUDIO_MAX_BYTES = 300_000;
+export async function anotarAudio(empresaId: number, papel: Papel, b: { fdi: number; mime: string; base64: string; regiao?: string; vista?: Record<string, number> }) {
+  exigir(papel, "protetico", "lab_b");
+  if (!/^audio\/(webm|ogg|mp4|mpeg|wav)(;.*)?$/.test(b.mime)) throw new ErroDemo(415, "Formato de áudio não aceito.");
+  const bytes = Buffer.from(b.base64, "base64");
+  if (!bytes.length) throw new ErroDemo(400, "Áudio vazio.");
+  if (bytes.length > AUDIO_MAX_BYTES) throw new ErroDemo(413, `Áudio maior que ${AUDIO_MAX_BYTES / 1000} KB.`);
+  const caso = await casoDemo(empresaId);
+  const o = await ordemAutorizada(caso, papel);
+  const nota = { em: new Date().toISOString(), fdi: b.fdi, regiao: b.regiao ?? null, texto: "(anotação em áudio, sem transcrição automática)", audio: { mime: b.mime, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), base64: b.base64 }, vista: b.vista ?? { azimute: 30, elevacao: 10, corte: 0.5 }, propostaMargemDistalMm: null, interpretado: { tipo: "audio" } };
+  await db.execute(sql`UPDATE odonto4d_ordens SET anotacoes = anotacoes || ${JSON.stringify([nota])}::jsonb WHERE id=${o.id}`);
+  await evento(db, caso, b.fdi, "anotacao_audio", papel, { bytes: bytes.length });
+  return { ok: true };
 }

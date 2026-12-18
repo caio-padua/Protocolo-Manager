@@ -2,6 +2,7 @@
 // Geometria exibida é ESQUEMÁTICA (perfil paramétrico); a geometria anatômica do DRESTEVES ainda não foi portada.
 import { useCallback, useEffect, useState } from "react";
 import { PAPEIS, chamar, type Papel } from "./api";
+import { Painel3D, VISTA_INICIAL, temWebGL, type Vista } from "./Painel3D";
 
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const mm = (n: unknown) => Number(n).toFixed(2).replace(".", ",");
@@ -50,6 +51,11 @@ export function CaraCoroaDemo() {
   const [ed, setEd] = useState<Record<string, string>>({});
   const [nota, setNota] = useState({ texto: "ajuste só a distal do 11, mantenha o 21", prop: "0.2" });
   const [conf, setConf] = useState<any>(null);
+  const [vista, setVista] = useState<Vista>(VISTA_INICIAL);
+  const [webgl] = useState(() => temWebGL());
+  const [cot, setCot] = useState<any[] | null>(null);
+  const [pacote, setPacote] = useState<any>(null);
+  const [nivel, setNivel] = useState("essencial");
 
   const carregar = useCallback(async (p: Papel = papel) => {
     try { setE(await chamar(p, "GET", "estado")); } catch (x) { setMsg({ ok: false, t: (x as Error).message }); }
@@ -115,6 +121,7 @@ export function CaraCoroaDemo() {
           </tbody></table></div>
           <p className="text-xs">Dentes com relato de lente ou dúvida ficam fora da criação automática até a revisão do dentista. Troca de lente é um fluxo separado (não incluído nesta demonstração).</p>
           {papel === "dentista" && <div className="flex flex-wrap gap-2"><Botao id="projetar" forte desab={busy} onClick={() => agir(async () => { const r = await chamar(papel, "POST", "projetar", { chave: "demo-1" }); setFoco(r.alvo[0] ?? null); }, "Lentes propostas (modo SIMULADO). Créditos liquidados uma única vez.")}>Projetar lentes (150 créditos por dente)</Botao>
+            <Botao id="projetar-ia" desab={busy} onClick={() => agir(() => chamar(papel, "POST", "projetar", { chave: "demo-ia-1", modo: "ia_real" }), "Revisão por IA real concluída (parâmetros sintéticos). Créditos liquidados uma única vez.")}>Projetar com revisão de IA real (150 por dente)</Botao>
             <Botao id="projetar-saldo-baixo" desab={busy} onClick={() => agir(() => chamar(papel, "POST", "projetar", { chave: "demo-falha", falharMotor: true }), "")}>Testar falha do motor</Botao></div>}
         </section>)}
 
@@ -122,12 +129,28 @@ export function CaraCoroaDemo() {
         <section className="panel-3d-sub space-y-2 p-3" data-testid="paineis-3">
           <h3 className="font-black uppercase">3. Três painéis sincronizados {foco ? `— dente ${foco}` : ""}</h3>
           <div className="flex gap-1 md:hidden">{["Original", "Projeto", "Peça em corte"].map((t, i) => <Botao key={t} id={`aba-${i}`} forte={aba === i} onClick={() => setAba(i)}>{t}</Botao>)}</div>
-          <div className="grid gap-2 md:grid-cols-3">
+          {webgl ? (
+            <div className="grid gap-2 md:grid-cols-3" data-testid="tres-paineis-3d">
+              {(["original", "projeto", "peca"] as const).map((m, i) => (
+                <div key={m} className={aba === i ? "" : "hidden md:block"}>
+                  <Painel3D modo={m} titulo={["Arcada original (ilustrativa)", "Sorriso projetado (proposto)", "Peça isolada em corte"][i]!} pecas={pecas} foco={foco} onTocar={(f) => pecas.some((p) => p.fdi === f) && setFoco(f)} vista={vista} setVista={setVista} />
+                </div>))}
+            </div>
+          ) : (
+          <div className="grid gap-2 md:grid-cols-3" data-testid="tres-paineis-2d">
+            <p className="text-xs text-amber-700 md:col-span-3" role="status">Este navegador não oferece WebGL: mostrando o desenho 2D esquemático.</p>
             <div className={aba === 0 ? "" : "hidden md:block"}><b className="text-xs uppercase">Arcada original (observada)</b><Sorriso sel={[]} destaque={foco} marca={() => "#f4f1ea"} onTocar={(f) => pecas.some((p) => p.fdi === f) && setFoco(f)} /></div>
             <div className={aba === 1 ? "" : "hidden md:block"}><b className="text-xs uppercase">Sorriso projetado (proposto)</b><Sorriso sel={[]} destaque={foco} marca={marcaProj} onTocar={(f) => pecas.some((p) => p.fdi === f) && setFoco(f)} /></div>
             <div className={aba === 2 ? "" : "hidden md:block"}><b className="text-xs uppercase">Peça isolada em corte</b>{peca && <Corte p={peca} ver={peca.versoes.length > 1 ? peca.versoes[peca.versoes.length - 2].parametros : undefined} />}</div>
+          </div>)}
+          <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="controles-vista">
+            <span data-testid="vista-valores">Vista: azimute {Math.round(vista.az)}°, elevação {Math.round(vista.el)}°, corte {vista.corte.toFixed(2).replace(".", ",")}</span>
+            <label className="flex items-center gap-1">Corte<input data-testid="corte" type="range" min={0.05} max={1} step={0.05} value={vista.corte} onChange={(x) => setVista({ ...vista, corte: Number(x.target.value) })} /></label>
+            <Botao id="reiniciar-vista" onClick={() => setVista(VISTA_INICIAL)}>Reiniciar vista</Botao>
+            <span>Arraste para girar; roda do mouse ou dois dedos para aproximar. A mesma câmera vale nos três painéis.</span>
           </div>
-          <p className="text-xs">Esquemático: perfil paramétrico, não anatômico. Rotação, zoom e câmeras sincronizáveis ainda não existem. Verde = acima de 0,45 mm; amarelo = 0,30 a 0,45; vermelho = abaixo de 0,30 mm (limite da máquina).</p>
+          {peca && <div className="max-w-sm"><b className="text-xs uppercase">Perfil de espessura (mm)</b><Corte p={peca} ver={peca.versoes.length > 1 ? peca.versoes[peca.versoes.length - 2].parametros : undefined} /></div>}
+          <p className="text-xs">Geometria ILUSTRATIVA, não clínica: arcada em blocos e casca de lente gerada das espessuras. Rotação, zoom e corte são reais e sincronizados. Verde = acima de 0,45 mm; amarelo = 0,30 a 0,45; vermelho = abaixo de 0,30 mm (limite da máquina).</p>
           <div className="flex flex-wrap gap-2">{pecas.map((p) => <Botao key={p.fdi} id={`peca-${p.fdi}`} forte={peca?.fdi === p.fdi} onClick={() => setFoco(p.fdi)}>Dente {p.fdi} (v{p.versaoAtual})</Botao>)}</div>
           {peca && <div className="grid gap-2 sm:grid-cols-2" data-testid="detalhe-peca">
             <div>Medidas da versão atual: volume <b>{mm(peca.medidas.volumeMm3)} mm³</b>; largura <b>{mm(peca.medidas.caixa.x)} mm</b>; malha {peca.medidas.fechada ? "fechada" : "ABERTA"}.<br />
@@ -156,7 +179,13 @@ export function CaraCoroaDemo() {
           {papel === "protetico" && (<div className="space-y-1">
             <input aria-label="Anotação" className="well-3d w-full p-2" value={nota.texto} onChange={(x) => setNota({ ...nota, texto: x.target.value })} />
             <label className="flex items-center gap-2 text-xs">Margem distal proposta (mm)<input data-testid="prop-margem" className="well-3d w-20 p-1" value={nota.prop} onChange={(x) => setNota({ ...nota, prop: x.target.value })} /></label>
-            <div className="flex flex-wrap gap-2"><Botao id="anotar" forte desab={busy} onClick={() => agir(() => chamar(papel, "POST", "ordem/anotar", { fdi: foco ?? 11, texto: nota.texto, propostaMargemDistalMm: nota.prop.trim() ? Number(nota.prop.replace(",", ".")) : undefined, vista: { azimute: 120, elevacao: 15, corte: 0.6 } }), "Anotação gravada com o ângulo e o corte atuais.")}>Anotar na margem distal</Botao>
+            <div className="flex flex-wrap gap-2"><Botao id="anotar" forte desab={busy} onClick={() => agir(() => chamar(papel, "POST", "ordem/anotar", { fdi: foco ?? 11, texto: nota.texto, propostaMargemDistalMm: nota.prop.trim() ? Number(nota.prop.replace(",", ".")) : undefined, vista: { azimute: Math.round(vista.az), elevacao: Math.round(vista.el), corte: Number(vista.corte.toFixed(2)) } }), "Anotação gravada com o ângulo e o corte atuais.")}>Anotar na margem distal</Botao>
+              <Botao id="audio" desab={busy} onClick={() => agir(async () => {
+                const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }); const rec = new MediaRecorder(fluxo); const parts: Blob[] = [];
+                rec.ondataavailable = (ev) => parts.push(ev.data); const fim = new Promise<void>((r) => { rec.onstop = () => r(); }); rec.start(); await new Promise((r) => setTimeout(r, 3000)); rec.stop(); await fim; fluxo.getTracks().forEach((t) => t.stop());
+                const blob = new Blob(parts, { type: rec.mimeType }); const b64 = btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())));
+                await chamar(papel, "POST", "ordem/audio", { fdi: foco ?? 11, mime: rec.mimeType || "audio/webm", base64: b64, vista: { azimute: Math.round(vista.az), elevacao: Math.round(vista.el), corte: Number(vista.corte.toFixed(2)) } });
+              }, "Áudio de 3 segundos gravado com o ângulo atual (sem transcrição automática).")}>Gravar áudio (3 s)</Botao>
               <Botao id="devolver" desab={busy} onClick={() => agir(() => chamar(papel, "POST", "ordem/devolver", {}), "Ordem devolvida ao dentista.")}>Devolver ao dentista</Botao></div></div>)}
           {notas.map((n, i) => (<div key={i} className="well-3d p-2 text-xs" data-testid={`nota-${i}`}>Dente {n.fdi}, região {n.regiao ?? "—"}: “{n.texto}”. Vista salva: azimute {n.vista.azimute}°, elevação {n.vista.elevacao}°, corte {n.vista.corte}. Proposta: {n.propostaMargemDistalMm === null ? "sem medida (pede esclarecimento)" : `${mm(n.propostaMargemDistalMm)} mm`}. Impacto: {brl(0)} e 0 dia(s).
             {papel === "dentista" && ordem.status !== "ajuste_aceito" && <span className="ml-2 space-x-1"><Botao id={`aceitar-${i}`} forte desab={busy} onClick={() => { setFoco(n.fdi); void agir(() => chamar(papel, "POST", "ordem/decidir", { decisao: "aceitar", notaIndice: i }), `Ajuste aceito só no dente ${n.fdi}; o outro dente permanece intacto.`); }}>Aceitar ajuste</Botao>
@@ -165,6 +194,18 @@ export function CaraCoroaDemo() {
         </section>)}
       {papel === "lab_b" && <section className="panel-3d-sub p-3" data-testid="lab-b">Laboratório B (fictício): nenhuma ordem concedida. Sem acesso a casos, pacientes ou arquivos.</section>}
 
+      {pecas.length > 0 && papel === "dentista" && (
+        <section className="panel-3d-sub space-y-2 p-3" data-testid="cotacao-pacote">
+          <h3 className="font-black uppercase">Cotação, pacote e plano (valores fictícios)</h3>
+          <div className="flex flex-wrap gap-2">
+            <Botao id="cotar" desab={busy} onClick={() => agir(async () => setCot(await chamar(papel, "GET", "cotacao")), "Cotação calculada.")}>Cotar laboratórios</Botao>
+            <Botao id="gerar-pacote" desab={busy} onClick={() => agir(async () => setPacote(await chamar(papel, "GET", "pacote")), "Pacote STL e GLB gerado com manifesto.")}>Gerar pacote (STL, GLB e manifesto)</Botao>
+            <Botao id="assinar-plano" desab={busy} onClick={() => agir(async () => { await chamar(papel, "POST", "plano/assinar", { nivel }); await chamar(papel, "POST", "plano/renovar", { competencia: new Date().toISOString().slice(0, 7) }); }, `Plano ${nivel} assinado e competência atual renovada (sem cobrança real).`)}>Assinar plano e renovar mês</Botao>
+            <select aria-label="Nível" data-testid="nivel" className="well-3d p-1 text-xs" value={nivel} onChange={(x) => setNivel(x.target.value)}><option value="essencial">Essencial (1x)</option><option value="avancado">Avançado (1,5x)</option><option value="premium">Premium (2x)</option></select>
+          </div>
+          {cot && <table className="w-full text-xs" data-testid="tabela-cotacao"><thead><tr className="bg-[#fff3d6]"><th className="text-left">Laboratório</th><th>Atende</th><th>Total</th><th>Prazo</th><th className="text-left">Motivo</th></tr></thead><tbody>{cot.map((c) => <tr key={c.lab}><td>{c.nome}</td><td>{c.atende ? "sim" : "não"}</td><td>{brl(c.totalCentavos)}</td><td>{c.prazoDias} dia(s)</td><td>{c.motivo ?? c.observacao}</td></tr>)}</tbody></table>}
+          {pacote && <ul className="text-xs" data-testid="manifesto">{pacote.manifesto.arquivos.map((a: any) => <li key={a.nome}>{a.nome} · {a.bytes} bytes · SHA-256 {a.sha256.slice(0, 16)}…</li>)}<li>{pacote.manifesto.aviso}</li></ul>}
+        </section>)}
       <section className="panel-3d-sub space-y-1 p-3" data-testid="financeiro">
         <h3 className="font-black uppercase">6. Créditos e valores (sem cobrança real)</h3>
         {e.extratoMonetario && <p data-testid="extrato-monetario">Comissão por serviço (exemplo editável 3% e 5%): clínica paga <b>{brl(e.extratoMonetario.clinicaPagaCentavos)}</b>; laboratório recebe <b>{brl(e.extratoMonetario.laboratorioRecebeCentavos)}</b>; plataforma bruto <b>{brl(e.extratoMonetario.plataformaBrutoCentavos)}</b>.</p>}
@@ -175,6 +216,13 @@ export function CaraCoroaDemo() {
         <details><summary>Extrato de créditos por operação</summary><ul className="text-xs" data-testid="extrato-creditos">{e.extrato.map((x: any, i: number) => <li key={i}>{x.dono} · {x.operacao} · {x.tipo} · {x.valor}</li>)}</ul></details>
       </section>
 
+      {e.medidoIA && e.medidoIA.chamadasReais > 0 && (
+        <section className="panel-3d-sub space-y-1 p-3" data-testid="ia-real">
+          <h3 className="font-black uppercase">Revisão por IA real (medida)</h3>
+          <p>Modelo {e.medidoIA.modelos.join(", ")}; {e.medidoIA.chamadasReais} chamada(s); {e.medidoIA.tokensEntrada} tokens de entrada e {e.medidoIA.tokensSaida} de saída; latência média {e.medidoIA.latenciaMediaMs} ms. Custo em reais não calculado: preço por token não verificado. Entrada: só parâmetros fictícios em texto, sem imagem.</p>
+          <ul className="list-disc pl-4 text-xs">{e.revisoesIA.flatMap((r: any) => r.observacoes.map((o: any, i: number) => <li key={`${r.fdi}-${i}`}>Dente {r.fdi}, {o.regiao}, {o.severidade}: {o.texto}</li>))}</ul>
+          <p className="text-xs">Observação de engenharia de fabricação; não é diagnóstico.</p>
+        </section>)}
       <section className="panel-3d-sub p-3" data-testid="linha-tempo">
         <h3 className="font-black uppercase">7. Linha do tempo do caso (histórico persistido)</h3>
         <ol className="max-h-40 overflow-y-auto text-xs">{e.eventos.map((v: any, i: number) => <li key={i}>{new Date(v.em).toLocaleTimeString("pt-BR")} · {v.papel} · {v.tipo}{v.fdi ? ` · dente ${v.fdi}` : ""}</li>)}</ol>

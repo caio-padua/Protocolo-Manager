@@ -1,0 +1,272 @@
+{
+ "projeto": "caio-padua/DRESTEVES",
+ "commit": "45f11acef8da82948c4008dbdac43d4ee4fac6c5",
+ "origemDosBinarios": "https://drbrunoesteves.com.br",
+ "baixadoEm": "2026-12-18T03:59:01.056Z",
+ "arquivos": [
+  {
+   "arquivo": "tooth-11.glb",
+   "fdi": "11",
+   "bytes": 369348,
+   "sha256": "48763ec21a257fbade34cbce9b5fca5681e249aa01b8b372fe932aa0f2af6a71",
+   "idOrigem": "14f9afc9-8d67-408f-8a72-688e3bb66916",
+   "criadoNaOrigem": "2026-12-12T17:37:42Z"
+  },
+  {
+   "arquivo": "tooth-12.glb",
+   "fdi": "12",
+   "bytes": 372436,
+   "sha256": "e69ade20c84ece7664e182f1353bd1c2a0414ad9f923b1192a84010385d88b81",
+   "idOrigem": "44ef6b68-0925-4b2b-b4b4-d260f26b31d4",
+   "criadoNaOrigem": "2026-12-12T17:37:43Z"
+  },
+  {
+   "arquivo": "tooth-13.glb",
+   "fdi": "13",
+   "bytes": 407956,
+   "sha256": "e41114dad8c4847665eda2d94fa789a3d13f29f8cc504e974c2ccf1725332af4",
+   "idOrigem": "a9565ab1-83b4-4851-b4bd-6b597a9810c8",
+   "criadoNaOrigem": "2026-12-12T17:37:44Z"
+  },
+  {
+   "arquivo": "tooth-14.glb",
+   "fdi": "14",
+   "bytes": 458208,
+   "sha256": "7c565d996448815009acdb23c85d93d22cf56dbd83975b2bdacc88ed20f49b6d",
+   "idOrigem": "5b185ebb-f192-4c7e-bbcd-33f032e2ac6a",
+   "criadoNaOrigem": "2026-12-12T17:37:45Z"
+  },
+  {
+   "arquivo": "tooth-15.glb",
+   "fdi": "15",
+   "bytes": 649756,
+   "sha256": "06fc62caa857aa674f73ad1badbeda0f72a2b19e836f8f3589047aa1b67dff78",
+   "idOrigem": "c8156c3d-2b60-41ca-9133-5f5a1effe850",
+   "criadoNaOrigem": "2026-12-12T17:37:46Z"
+  },
+  {
+   "arquivo": "tooth-16.glb",
+   "fdi": "16",
+   "bytes": 499428,
+   "sha256": "bbaf1868cbd7ba3eff575349cff25cca55e4e9d4cce927a64c83e7f2c005059a",
+   "idOrigem": "b1a321e4-55e0-4cc3-83ff-59bd71fd1e00",
+   "criadoNaOrigem": "2026-12-12T17:37:47Z"
+  },
+  {
+   "arquivo": "tooth-17.glb",
+   "fdi": "17",
+   "bytes": 424384,
+   "sha256": "ec22dc6de46f9453a16b2902a5b6439849e8b3342d4de9d95d425bbda26a3787",
+   "idOrigem": "846a29b6-eea4-41bd-b74e-710809c55dc9",
+   "criadoNaOrigem": "2026-12-12T17:37:48Z"
+  },
+  {
+   "arquivo": "tooth-18.glb",
+   "fdi": "18",
+   "bytes": 437440,
+   "sha256": "613386af9b074a2fb630beb3b2314eda0f4328e3e698c1b0053f51172a05d74a",
+   "idOrigem": "eab4ee31-d9be-43db-be53-a728ba62c46b",
+   "criadoNaOrigem": "2026-12-12T17:37:49Z"
+  },
+  {
+   "arquivo": "tooth-21.glb",
+   "fdi": "21",
+   "bytes": 455952,
+   "sha256": "670457fdde571bb34d371e92c1046090ea08a7d6740fc0f32be4518ebfbaed06",
+   "idOrigem": "a0f1aad0-5cd2-4ba8-9354-002e9e9e1aac",
+   "criadoNaOrigem": "2026-12-12T17:37:50Z"
+  },
+  {
+   "arquivo": "tooth-22.glb",
+   "fdi": "22",
+   "bytes": 417052,
+   "sha256": "fb646bb117a9cb625325d1b9d2a470099a2a673a85a32428456324c1340baf3f",
+   "idOrigem": "d901bee5-0e3a-4891-8185-fb764eae020d",
+   "criadoNaOrigem": "2026-12-12T17:37:51Z"
+  },
+  {
+   "arquivo": "tooth-23.glb",
+   "fdi": "23",
+   "bytes": 369548,
+   "sha256": "d2b77d916ca0859d818c44530ab9177abee2f5ae78ca5a4ac50926f46490f82b",
+   "idOrigem": "1e0c69d0-173f-4f0c-a6a4-135761d910b6",
+   "criadoNaOrigem": "2026-12-12T17:37:52Z"
+  },
+  {
+   "arquivo": "tooth-24.glb",
+   "fdi": "24",
+   "bytes": 472984,
+   "sha256": "eeaa99363e93fb6cef5c5a1ddab1b7f81cc630f0486793c5bdf6fe2fe0928067",
+   "idOrigem": "72da5fc8-b394-4be7-910f-d34760c7543c",
+   "criadoNaOrigem": "2026-12-12T17:37:53Z"
+  },
+  {
+   "arquivo": "tooth-25.glb",
+   "fdi": "25",
+   "bytes": 653488,
+   "sha256": "6763346e1c3032e666b7bea5d6df3c8c671f425ed142d076f506dfeaeb6f667f",
+   "idOrigem": "c0e23154-6f1e-4a06-9140-32f2e5af2375",
+   "criadoNaOrigem": "2026-12-12T17:37:54Z"
+  },
+  {
+   "arquivo": "tooth-26.glb",
+   "fdi": "26",
+   "bytes": 505756,
+   "sha256": "5aff6dfffd8566106d1070f52e459fdc0b12323a22a8cdc0bd6dbccf9109dbf0",
+   "idOrigem": "fa853080-22f4-4b08-b839-3407affab19f",
+   "criadoNaOrigem": "2026-12-12T17:37:55Z"
+  },
+  {
+   "arquivo": "tooth-27.glb",
+   "fdi": "27",
+   "bytes": 425944,
+   "sha256": "de5e35572380affc10d257ba418384d1ba9a58fa0a943888f206cbd2cec55484",
+   "idOrigem": "d2cc57b3-8e35-4032-b7be-ce7f9422310c",
+   "criadoNaOrigem": "2026-12-12T17:37:56Z"
+  },
+  {
+   "arquivo": "tooth-28.glb",
+   "fdi": "28",
+   "bytes": 414776,
+   "sha256": "a2978bacb860aff53b3a277e2799f154fde78163fec199661972ff398b51f1b6",
+   "idOrigem": "846d9bbb-b0ae-47a5-a4f6-57ee436bc976",
+   "criadoNaOrigem": "2026-12-12T17:37:57Z"
+  },
+  {
+   "arquivo": "tooth-31.glb",
+   "fdi": "31",
+   "bytes": 376772,
+   "sha256": "415fbe9d23e7b2aa850e149d0be0fe3d461ced32857da7a07b8124a48c554295",
+   "idOrigem": "164b602f-562d-4405-8edc-9699a38dd1c7",
+   "criadoNaOrigem": "2026-12-12T17:37:58Z"
+  },
+  {
+   "arquivo": "tooth-32.glb",
+   "fdi": "32",
+   "bytes": 369676,
+   "sha256": "04d730fc6d26feb142e0446eed74d4659f59a3926dd1da9089b7d9212bedc527",
+   "idOrigem": "51217281-d9b2-44e2-b5bc-f60ab76d0b08",
+   "criadoNaOrigem": "2026-12-12T17:37:59Z"
+  },
+  {
+   "arquivo": "tooth-33.glb",
+   "fdi": "33",
+   "bytes": 432856,
+   "sha256": "04906ae5aa587ce2ef129bf6ff3c8a62696d70f8f267854b0df72ed1859273b2",
+   "idOrigem": "9aaafe2e-c820-4690-8578-c1ff15fc435b",
+   "criadoNaOrigem": "2026-12-12T17:38:00Z"
+  },
+  {
+   "arquivo": "tooth-34.glb",
+   "fdi": "34",
+   "bytes": 371192,
+   "sha256": "78aef1c5e758d79b6399f8564ec59997fc11e5c6abc98f0a18dcd660e4877d56",
+   "idOrigem": "919be085-28c0-43f5-9e56-ca5bb4d55125",
+   "criadoNaOrigem": "2026-12-12T17:38:01Z"
+  },
+  {
+   "arquivo": "tooth-35.glb",
+   "fdi": "35",
+   "bytes": 371772,
+   "sha256": "d0192bed8665fc60d993d470b3d62848d2fb7d1958c339537d92d0cfc8a79c5b",
+   "idOrigem": "f2a779c9-7387-4a6e-816a-26c1ce794607",
+   "criadoNaOrigem": "2026-12-12T17:38:02Z"
+  },
+  {
+   "arquivo": "tooth-36.glb",
+   "fdi": "36",
+   "bytes": 445488,
+   "sha256": "1b09070c05d8fe736e5172630c8a1925678a89ded87db2f16b4d76e8947218da",
+   "idOrigem": "7ef18d0d-6a6f-48d0-aa7a-786eaa259f2c",
+   "criadoNaOrigem": "2026-12-12T17:38:03Z"
+  },
+  {
+   "arquivo": "tooth-37.glb",
+   "fdi": "37",
+   "bytes": 468888,
+   "sha256": "1911a9c3c9b0a19f06f0e5466bda75157b098e1698d3e6dba22f8ecbd140bfae",
+   "idOrigem": "bd781d73-df97-4b5f-bbae-43493d5562c2",
+   "criadoNaOrigem": "2026-12-12T17:38:04Z"
+  },
+  {
+   "arquivo": "tooth-38.glb",
+   "fdi": "38",
+   "bytes": 410084,
+   "sha256": "55fd3046be38becc2be609d473cfbf4b444d7f960a62739621c61a19268fc960",
+   "idOrigem": "ff61eec2-927b-4acc-a9e0-984ef5ae7937",
+   "criadoNaOrigem": "2026-12-12T17:38:05Z"
+  },
+  {
+   "arquivo": "tooth-41.glb",
+   "fdi": "41",
+   "bytes": 376772,
+   "sha256": "fbb8bee1c00bbfb5758bfdc47228609fd3cf7a8155f5d19613237c10a440c04f",
+   "idOrigem": "5094c021-ac8f-4f7b-a448-f4593815689a",
+   "criadoNaOrigem": "2026-12-12T17:38:06Z"
+  },
+  {
+   "arquivo": "tooth-42.glb",
+   "fdi": "42",
+   "bytes": 375816,
+   "sha256": "651fb3f5b78e8b07ae0ae5f1d448f3223e341032b5cdb948a162d1a8ae962e37",
+   "idOrigem": "5b567bec-d976-423f-bcf7-3f80d246c86a",
+   "criadoNaOrigem": "2026-12-12T17:38:07Z"
+  },
+  {
+   "arquivo": "tooth-43.glb",
+   "fdi": "43",
+   "bytes": 368316,
+   "sha256": "f44fd5370a834303e37d400d2042be6fee5b4b22039e505062e8670ab4b6e46a",
+   "idOrigem": "21f92cd8-e444-47cf-8588-26030e298de2",
+   "criadoNaOrigem": "2026-12-12T17:38:08Z"
+  },
+  {
+   "arquivo": "tooth-44.glb",
+   "fdi": "44",
+   "bytes": 401008,
+   "sha256": "a0d93e4b1251bf4d5e07471d4a0c8d00733ddb91422dd348fe26dcb42f6671ad",
+   "idOrigem": "6a35d84a-1eee-4454-96d1-c5a49d13ddf6",
+   "criadoNaOrigem": "2026-12-12T17:38:09Z"
+  },
+  {
+   "arquivo": "tooth-45.glb",
+   "fdi": "45",
+   "bytes": 403736,
+   "sha256": "d714a1d131dc73281008446bbdf4d3c38f849a7cb9a206a84163fc5452529677",
+   "idOrigem": "acedc9da-61c5-4cc7-b663-24b36a2d0b13",
+   "criadoNaOrigem": "2026-12-12T17:38:11Z"
+  },
+  {
+   "arquivo": "tooth-46.glb",
+   "fdi": "46",
+   "bytes": 450000,
+   "sha256": "27732a4353bcbe5d2cffb459bd435a37c7b4bdb4709587a2e57be17ad2fe4480",
+   "idOrigem": "c3f6dc38-d4e0-4e9c-b888-cdfdd73a7d41",
+   "criadoNaOrigem": "2026-12-12T17:38:12Z"
+  },
+  {
+   "arquivo": "tooth-47.glb",
+   "fdi": "47",
+   "bytes": 415052,
+   "sha256": "d237f2c18de71327cdd5fb188d9e22a8edabc267fba274ffb3055c174a186dd0",
+   "idOrigem": "ef126172-6e4a-4216-8e8f-4014ea7ccb75",
+   "criadoNaOrigem": "2026-12-12T17:38:13Z"
+  },
+  {
+   "arquivo": "tooth-48.glb",
+   "fdi": "48",
+   "bytes": 445656,
+   "sha256": "a108ff08733f9dcc7e12f296ac5405b01b23920fa685f13d604db2fe7f68007a",
+   "idOrigem": "d178c711-6f8f-4bef-a0a9-0de880028b1d",
+   "criadoNaOrigem": "2026-12-12T17:38:14Z"
+  },
+  {
+   "arquivo": "dental-core-v2.glb",
+   "fdi": null,
+   "bytes": 4716512,
+   "sha256": "3612b271b7d5df4248a2d81bd849df16f3cffcfb786c9e1d0aa83d68e59e82c7",
+   "idOrigem": "6e28bb6a-6e3f-4a19-a50a-dbb56bad47f7",
+   "criadoNaOrigem": "2026-12-12T17:37:40Z"
+  }
+ ]
+}

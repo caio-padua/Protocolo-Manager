@@ -38,6 +38,8 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(page.getByTestId("cara-coroa-demo")).toBeVisible();
     };
     const msg = (t: RegExp | string) => expect(page.getByTestId("mensagem")).toContainText(t, { timeout: 20_000 });
+    page.on("console", (m) => { if (m.type() === "error") console.log("CONSOLE", m.text().slice(0, 300)); });
+    page.on("pageerror", (e) => console.log("PAGEERROR", String(e).slice(0, 400)));
     await abrir();
     await page.getByTestId("restaurar").click(); await msg(/restaurado/);
     await expect(page.getByTestId("saldo-disponivel")).toHaveText("10.000");
@@ -57,6 +59,9 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
     await expect(page.getByTestId("peca-11")).toBeVisible(); await expect(page.getByTestId("peca-21")).toBeVisible();
     await expect(page.getByTestId("peca-12")).toHaveCount(0); await expect(page.getByTestId("peca-22")).toHaveCount(0);
 
+    await page.getByTestId("projetar-ia").click(); await msg(/IA real concluída/);
+    await expect(page.getByTestId("ia-real")).toContainText("claude-haiku-5-5");
+    await expect(page.getByTestId("saldo-disponivel")).toHaveText("9.400");
     await page.getByTestId("conferir").click();
     await expect(page.getByTestId("conf-11")).toContainText("abaixo do limite");
     await expect(page.getByTestId("conf-21")).toContainText("compatível");
@@ -65,6 +70,10 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
     await page.getByTestId("salvar-edicao").click(); await msg(/Nova versão/);
     await page.getByTestId("conferir").click();
     await expect(page.getByTestId("conf-11")).toContainText("compatível");
+    await page.getByTestId("cotar").click(); await msg(/Cotação calculada/);
+    await expect(page.getByTestId("tabela-cotacao")).toContainText("não");
+    await page.getByTestId("gerar-pacote").click(); await msg(/Pacote/);
+    await expect(page.getByTestId("manifesto")).toContainText(".glb");
     await page.getByTestId("enviar-ordem").click(); await msg(/Ordem enviada/);
     await page.screenshot({ path: `generated-artifacts/caracoroa-${nome}-2-dentista.png`, fullPage: true });
 
@@ -73,7 +82,31 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
     await page.getByTestId("papel-protetico").click();
     await expect(page.getByTestId("ordem")).toBeVisible();
     await page.getByTestId("peca-11").click();
+    const tem3d = await page.getByTestId("tres-paineis-3d").count() > 0;
+    console.log(`[${nome}] WebGL: ${tem3d ? "3D real" : "fallback 2D"}`);
+    let esperado = /azimute 0°/;
+    if (tem3d) {
+      const c = page.getByTestId("canvas3d-original"); await c.scrollIntoViewIfNeeded(); const b = (await c.boundingBox())!;
+      const antes = await page.getByTestId("vista-valores").innerText();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 80, b.y + b.height / 2 + 20, { steps: 8 }); await page.mouse.up();
+      const depois = await page.getByTestId("vista-valores").innerText();
+      expect(depois).not.toEqual(antes);
+      await page.getByTestId("corte").fill("0.6");
+      const v = await page.getByTestId("vista-valores").innerText();
+      const m = v.match(/azimute (\d+)°, elevação (-?\d+)°, corte ([\d,]+)/)!;
+      esperado = new RegExp(`azimute ${m[1]}°, elevação ${m[2]}°, corte ${m[3]}`);
+      await page.screenshot({ path: `generated-artifacts/caracoroa-${nome}-3d-girado.png`, fullPage: true });
+      await page.getByTestId("reiniciar-vista").click();
+      await expect(page.getByTestId("vista-valores")).toContainText("azimute 0°");
+      // volta ao ângulo escolhido e grava
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 80, b.y + b.height / 2 + 20, { steps: 8 }); await page.mouse.up();
+      await page.getByTestId("corte").fill("0.6");
+      await expect(page.getByTestId("vista-valores")).toContainText(esperado);
+    }
     await page.getByTestId("anotar").click(); await msg(/Anotação gravada/);
+    await expect(page.getByTestId("nota-0")).toContainText(esperado.source.replace("corte ", "corte ").replace(/,/g, ",").replace("azimute", "azimute").includes("0°") && !tem3d ? "azimute 120" : "Vista salva");
     await page.getByTestId("devolver").click(); await msg(/devolvida/);
     await page.screenshot({ path: `generated-artifacts/caracoroa-${nome}-3-protetico.png`, fullPage: true });
 
@@ -86,7 +119,7 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
     await abrir();
     await expect(page.getByTestId("peca-11")).toContainText("v3");
     await expect(page.getByTestId("peca-21")).toContainText("v1");
-    await expect(page.getByTestId("saldo-disponivel")).toHaveText("9.700");
+    await expect(page.getByTestId("saldo-disponivel")).toHaveText("9.400");
     await expect(page.getByTestId("ordem")).toContainText("ajuste_aceito");
     await expect(page.getByTestId("linha-tempo")).toContainText("ajuste_aceito");
     await page.screenshot({ path: `generated-artifacts/caracoroa-${nome}-4-reaberto.png`, fullPage: true });

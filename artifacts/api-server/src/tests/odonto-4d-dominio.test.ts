@@ -109,3 +109,22 @@ describe("métricas e pedido", () => {
     expect(interpretar("ajuste a distal do 11 em 0,3 mm")).toMatchObject({ tipo: "ajuste", medidaMm: 0.3 });
   });
 });
+
+import { paraGlb } from "../lib/odonto-4d/glb";
+import { malhaDaPeca } from "../lib/odonto-4d/servico";
+describe("GLB do pacote", () => {
+  const par = { larguraMm: 8.6, comprimentoMm: 10.4, espessuraIncisalMm: 0.5, espessuraMeioMm: 0.4, espessuraCervicalMm: 0.3, margemDistalMm: 0 };
+  it("cabeçalho, tamanhos alinhados e limites coerentes", () => {
+    const g = paraGlb(malhaDaPeca(par), "lente_11");
+    expect(g.subarray(0, 4).toString("ascii")).toBe("glTF");
+    expect(g.readUInt32LE(8)).toBe(g.length); expect(g.length % 4).toBe(0);
+    const jl = g.readUInt32LE(12); expect(g.subarray(16, 20).toString("ascii")).toBe("JSON");
+    const j = JSON.parse(g.subarray(20, 20 + jl).toString());
+    expect(j.accessors[0].count).toBe(36); expect(j.accessors[0].max[0]).toBeCloseTo(8.6, 4);
+    expect(g.subarray(20 + jl + 4, 20 + jl + 8).toString("latin1")).toBe("BIN\0");
+  });
+  it("malha vazia ou com vértice inválido é recusada", () => {
+    expect(() => paraGlb([], "x")).toThrow();
+    expect(() => paraGlb([[[0, 0, 0], [NaN, 0, 0], [0, 1, 0]]], "x")).toThrow();
+  });
+});
