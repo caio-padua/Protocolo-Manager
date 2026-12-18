@@ -1,0 +1,527 @@
+{
+ "origem": "caio-padua/DRESTEVES",
+ "commit": "d3703da47fde904231fb879d8854f573a377e5cf",
+ "integracao_historica": "e75cc9da36ce68f418c8c501d0a99efc0c51abba",
+ "regra": "copia literal; unica alteracao = prefixo do alias @/ para @/motor-dresteves/ (campo alterado). Nao editar: atualizar a partir da origem.",
+ "fecho_de_dependencias_49": [
+  {
+   "arquivo": "assets/models/dental-core-v2.glb.asset.json",
+   "sha256_origem": "3ad25d6d9afa532b14cb720a2876cb1266c124fd30b3b423d387f81fff28919a",
+   "alterado": false
+  },
+  {
+   "arquivo": "assets/models/dental-neurovascular.glb.asset.json",
+   "sha256_origem": "52bf6c83de86c03a1f33b5357b3f964f42c7c058a1f2b83a4c1771bc7cf7dc68",
+   "alterado": false
+  },
+  {
+   "arquivo": "components/odontogram/anatomy-assets.ts",
+   "sha256_origem": "045575c8146e57285407a2110a20951edf015ae48acc876219996350cb285a46",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/anatomy-materials.ts",
+   "sha256_origem": "6b6d9aa70017a6a8711718bd629ab12c78b916fd6867c59a29631c2dabca6447",
+   "alterado": false
+  },
+  {
+   "arquivo": "components/odontogram/atlas-crown-geometry.ts",
+   "sha256_origem": "dd4b7ab377e48e1832a9ac2bf51589a7124200c412c7cfb29fdd4e8e66e413e2",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/atlas-fit.worker.ts",
+   "sha256_origem": "5144d698d61fc9d6d5fd4fdc9ab3da457adc68104b3448ccd86f9fde539096cf",
+   "alterado": false
+  },
+  {
+   "arquivo": "components/odontogram/atlas-transfer.ts",
+   "sha256_origem": "84d86ca5f5d0c9f5ba2f5ebf94d4366c2da1408943db0229288c12ef6540ce37",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/filled-tooth.ts",
+   "sha256_origem": "33dd1b9fc94a7eebb535939d69b504442f30d272fe9a59dc9dfd0a6c275b3131",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/lens-work.ts",
+   "sha256_origem": "7da58824300bf0720a6de77bb59932d977762c7d26928782d9d0a989c5999042",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/lens.worker.ts",
+   "sha256_origem": "c0d4394bc1828e576749f9467d1e5dfece606263565b9aea1d00dedd87ac9010",
+   "alterado": false
+  },
+  {
+   "arquivo": "components/odontogram/processing-activity.ts",
+   "sha256_origem": "7cccf6917d1be4c2997e3e12ea8d4cb595f7cc882e7bfee12c031a2164799b3d",
+   "alterado": false
+  },
+  {
+   "arquivo": "components/odontogram/real-tooth.tsx",
+   "sha256_origem": "027a353cba2607725e26824d2245465b19086f8ee1107f19cc72e44b27552f6a",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/reformed-lens.ts",
+   "sha256_origem": "9bd62e0aa5a18e6fb816bd757e054bbd69ec3f4116b49e30c06d1ebf6d4e601f",
+   "alterado": true
+  },
+  {
+   "arquivo": "components/odontogram/use-arch-compilation.ts",
+   "sha256_origem": "cf44c5ba103b13ccb85428d2fa145e879e5abb4f1eb47fb9eaeadaa72ca1782d",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/arch-compiler.ts",
+   "sha256_origem": "3ed62943b8247c360e5a8133657a0a0eafd5e99a8f82ba044ff445d6f11bb841",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/arch-compiler.worker.ts",
+   "sha256_origem": "07f731f2a9442759fd4c0cfd6edd198db94b5f646e7177147b83b8a5c3aae075",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/arch-teeth.ts",
+   "sha256_origem": "9bc175ae704c915889840e39875bb15ce068093a96a2def4df7918ba3a63a0b6",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/basal-cap.ts",
+   "sha256_origem": "eda002a8c7ffe6e7b433948f7a0055f57a17d7b00cda33a6d7ade68cba751013",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/curved-contact.ts",
+   "sha256_origem": "63f49e48a34025db471d50c26d97c2f0984b7bd44349fefbba0a020c3a1bdb37",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/enamel-finish.ts",
+   "sha256_origem": "0a3bf44b2da6cbd2883d8f0ac933b254a8a67464308be36691bf45478b3e2795",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/facial-patch.ts",
+   "sha256_origem": "f4699e1ecd039678ceb339ac6d2c2572f5a7165cb83318bc851c8ee816e090c2",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/implant-exit.ts",
+   "sha256_origem": "9c86e223910ed794e8c9a65aa9e6524a45702e69bd9d0e1b2ac8b26c894673ff",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/implant-fit.ts",
+   "sha256_origem": "a29094f9b0095eca99d044b9ea7e78d394767939ee4373018ae29911afbfd062",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/implant-placement.ts",
+   "sha256_origem": "3607171ca6e60cb319c10d2bd89b631691e082d58c2a8c29ece0923a738209f9",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/implants.ts",
+   "sha256_origem": "015dcf6745b24811ea9d3e9b5984aa27ef5fc2161842dbdb727f3a34443e535e",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/odontogram.ts",
+   "sha256_origem": "0ee8240d7bb1ee77f9582d455a4859833b63f4b5c8fa3169b6ed8a9ff44decc0",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/review-delivery.ts",
+   "sha256_origem": "3aa41229f8c9ef18b5bae6ab68fb936e5fe86251caf1f338a283fa5ba19e7369",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/review-delivery.worker.ts",
+   "sha256_origem": "521b4d7e3a62009401b0731622f99a3ec507465ed1fad406b3cec6b16c8a422e",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/review-geometry.ts",
+   "sha256_origem": "f8c36b76ba929ebaa30b01ca90f4eb28ff8ef23e9f834f6d20c36b97a1c8a257",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/review-package.ts",
+   "sha256_origem": "cb90919613fd1644512079237aa9849bf66103581c66be7d3ec15cdc902a4a35",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/scan-crown.ts",
+   "sha256_origem": "b720cd86d536c3008a72ddd808ac5bb638d0533592087655655e256833eff06c",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/scan-inspection.ts",
+   "sha256_origem": "4b578ca38c2355f2923faba4bcaa7d16fa6b33fc6a99e1b4420056454d533c52",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/scan-marking.ts",
+   "sha256_origem": "86109352d1331078a491bbad8c463eae32a89084c66269279a99ea92b0549bd3",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/scan-restorations.ts",
+   "sha256_origem": "f0ff90fedd7409a97033d15e834598101c6de807955150ec6a4553042f23e459",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/scan-simulation.ts",
+   "sha256_origem": "c3371033f5752eb28e66cf84dc87e31a66e7a155a7d71da4b2e3f5719c0e519b",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/scan-surface-finish.ts",
+   "sha256_origem": "33ed57d2586dc3e61adaaf171da73cda813812378883ed7ce3e7be948eeea62b",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/stl-solid.ts",
+   "sha256_origem": "1136f7126ef06be1511218916dc5ee40921bf2feb7d1e0f930048e0d9551fb33",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/tissue-review.ts",
+   "sha256_origem": "44ec194b6d451e57ce6ce70c03db4f54a6c4ac2370ee07a6b29ae35ab3f09aa1",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/tooth-contact.ts",
+   "sha256_origem": "dd8cde8e79df3aefd36907adbafd32ff69c90a252a3ac23af6152decb53f4a78",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/tooth-fill.ts",
+   "sha256_origem": "7ee7bbaf587bea644eb65eb03073af509d95f75423bbd50e5ce47303ac6e37cb",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/tooth-frames.json",
+   "sha256_origem": "dde49bb7692d8c2d06bb9b5bd524d4e7e6a1781246dc502dedf23e72c94f77a1",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/tooth-islands.ts",
+   "sha256_origem": "de169fe618326508edacfa228747f4ef18579549a41b1fc06e747cfdd78ca893",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/tooth-reconstruction.ts",
+   "sha256_origem": "fc2e49e64b3487d411738c568a4fe85df1e63261c3166ebc34e0958ee79bb332",
+   "alterado": true
+  },
+  {
+   "arquivo": "lib/veneer-coverage.ts",
+   "sha256_origem": "5f66151e0e2adfb7675d704d61864e96dd7132a749f2c6dd8887fe09b176da21",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/veneer-margin-fit.ts",
+   "sha256_origem": "e531634ea391aecc94da96b1a16f4df44fc025f369fe4e68d1dd2ef3c3d3581d",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/veneer-profiles.worker.ts",
+   "sha256_origem": "0c19c31ead185f05eb4841a00a0bda23d0858107dce0c5a444166b57c80b3273",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/veneer-reform-wrap.ts",
+   "sha256_origem": "982e83d3b0c70e099c5b726b91ba562ff096218a22d5be7c64f05fb10d3e0f84",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/veneer-reform.ts",
+   "sha256_origem": "77088bebd041ee097f18bce2ef1d2fb6963eb072e18f0256003ae858c95f555e",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/veneer-rim.ts",
+   "sha256_origem": "904951dfde08f4ef0135cdfb6c1c4ec9f306f0947d13ae64db33f4cb3b9cf7ba",
+   "alterado": false
+  },
+  {
+   "arquivo": "lib/voice-commander.ts",
+   "sha256_origem": "72f661fa9e4f64613f678e274ffdd0e9c6c57d0ad119255e068590ed1ce25367",
+   "alterado": false,
+   "nota": "acrescentado: exigido pelo teste scan-inspection (fora da lista dos 49 do Codex)"
+  }
+ ],
+ "testes_portados": [
+  {
+   "arquivo": "test/arch-compiler.test.ts",
+   "sha256_origem": "bb339502e2937081616657b8105cc8c8e29e9bb457b49632044fe9e20ad4a681"
+  },
+  {
+   "arquivo": "test/arch-reconstruction.test.ts",
+   "sha256_origem": "8acda4182397fe899727535b896a1ac7ea068a3f52ee147954732b1a1ad36827"
+  },
+  {
+   "arquivo": "test/basal-cap.test.ts",
+   "sha256_origem": "aa2ac5719c7ba44a97ed4acd4aa90434beb45568f0afc4048487276d524bffc4"
+  },
+  {
+   "arquivo": "test/cervical-reference.test.ts",
+   "sha256_origem": "af487a6c7cbcec85d42b2eeb03f3265e2b1af3cc7711ed210911f6f317822f18"
+  },
+  {
+   "arquivo": "test/curved-contact.test.ts",
+   "sha256_origem": "92efd3ea5455a11dc25f1aad61f26a8c26796a91a32d49b01f15b353aa701dec"
+  },
+  {
+   "arquivo": "test/enamel-finish.test.ts",
+   "sha256_origem": "b5a2a178dd86a185e444803c0ff079703620a77d4d1b38bbabae88ab1cf5f999"
+  },
+  {
+   "arquivo": "test/implant-exit.test.ts",
+   "sha256_origem": "fe9948af8beb57fb7b2697c39ec03a4ae4e62c0363ba2f7ae4e1d2509220b5ee"
+  },
+  {
+   "arquivo": "test/implant-placement.test.ts",
+   "sha256_origem": "d426597e3d3bff45c1a8a4b6c9f6f83db5d60bc626f32d1261834c5e00e06692"
+  },
+  {
+   "arquivo": "test/implants.test.ts",
+   "sha256_origem": "1b8630444d6922a5b931c4e6821e530921a691b98d3f818a62364c24452b59b0"
+  },
+  {
+   "arquivo": "test/mold-profile.test.ts",
+   "sha256_origem": "cf26025949e53e96e02a48354d150afbcfd95fd6ae262c837f295acd65f34f40"
+  },
+  {
+   "arquivo": "test/odontogram.test.ts",
+   "sha256_origem": "215232779f56d6b4b553e8d9e9b11f480ca38ac7a75cc570d246bf1c14b3f68c",
+   "alterado": "import explicito do vitest (globals)"
+  },
+  {
+   "arquivo": "test/scan-crown.test.ts",
+   "sha256_origem": "39444a5a4adc444418094927ca71493b94cfc2879bba0d8e107898a6751ba219"
+  },
+  {
+   "arquivo": "test/scan-inspection.test.ts",
+   "sha256_origem": "361ed1a456e1eafb6f17ab390dd66da1136b79d8978a8d3e35409b9dcd6a24d0"
+  },
+  {
+   "arquivo": "test/scan-marking.test.ts",
+   "sha256_origem": "0f6498a3008fabb47016de97cef18fd4cc9016655fcce71aea057f357b3aaebe"
+  },
+  {
+   "arquivo": "test/scan-restorations.test.ts",
+   "sha256_origem": "e14923f8a54e39f6726530485eb8c389eb61c4bf07ebb3886d77a8e10883237c"
+  },
+  {
+   "arquivo": "test/scan-simulation.test.ts",
+   "sha256_origem": "ed9e369f2e8ab87440c8fe2fd76f72cfd02cc0f42fdc8091a53fd15bcb2a19fe",
+   "alterado": "import explicito do vitest (globals)"
+  },
+  {
+   "arquivo": "test/scan-surface-finish.test.ts",
+   "sha256_origem": "b661192787ae30ef837026bdb335edc03e9588174e22254228b35c69200004dd"
+  },
+  {
+   "arquivo": "test/tissue-review.test.ts",
+   "sha256_origem": "27d00aebe119e83b936843ad56e436aba4bce7626499ae6f0530c26fbd6776a5"
+  },
+  {
+   "arquivo": "test/tooth-contact.test.ts",
+   "sha256_origem": "49047627446127418843263bf0af10f5de0512a1283b614fc77efe22917387c7"
+  },
+  {
+   "arquivo": "test/tooth-fill.test.ts",
+   "sha256_origem": "e149ad648c65a1a8221ff268b91cc147e2cf9a48985882ed36401bef4d76af46"
+  },
+  {
+   "arquivo": "test/tooth-islands.test.ts",
+   "sha256_origem": "af08ab5131d7a22b9d49e4bba8d73ee5670e82b157db5fe0d34dfaae3c535319"
+  },
+  {
+   "arquivo": "test/veneer-closure.test.ts",
+   "sha256_origem": "eda4f3b19dc75b97d00d12fcb0f78fc7621a8f457f7a103f3ed96e6f13f1bdfe"
+  },
+  {
+   "arquivo": "test/veneer-coverage.test.ts",
+   "sha256_origem": "938c76e419530c06e5847ac9623480325da52e5a5d100f7270d42a9d7cbc401d"
+  },
+  {
+   "arquivo": "test/veneer-density.test.ts",
+   "sha256_origem": "fc27c523f5f3929b7307f7c311fbb9d1ce018b9e7ab783e500a0e454c9d60667"
+  },
+  {
+   "arquivo": "test/veneer-reform.test.ts",
+   "sha256_origem": "0ad722cd94d52e48ddef6eb6a931a3a88d6a3382da5b27d53f1e390c7100d2cd"
+  }
+ ],
+ "testes_nao_portados_fora_do_fecho": [
+  {
+   "arquivo": "anatomy-real-assets.test.ts",
+   "modulos_ausentes": [
+    "components/odontogram/anatomical-crown",
+    "components/odontogram/anatomical-proposal"
+   ]
+  },
+  {
+   "arquivo": "clinical-views.test.ts",
+   "modulos_ausentes": [
+    "lib/clinical-views",
+    "lib/scan-simulation-form",
+    "lib/scan-simulation-form"
+   ]
+  },
+  {
+   "arquivo": "clinical-workspace.test.ts",
+   "modulos_ausentes": [
+    "lib/clinical-workspace"
+   ]
+  },
+  {
+   "arquivo": "closed-sites.test.ts",
+   "modulos_ausentes": [
+    "components/odontogram/anatomical-export",
+    "lib/implant-crown-frame",
+    "components/odontogram/anatomical-proposal",
+    "components/odontogram/anatomical-crown"
+   ]
+  },
+  {
+   "arquivo": "evaluation.test.ts",
+   "modulos_ausentes": [
+    "lib/evaluation",
+    "lib/evaluation"
+   ]
+  },
+  {
+   "arquivo": "implant-atlas-reference.test.ts",
+   "modulos_ausentes": [
+    "components/odontogram/AtlasCrownFill"
+   ]
+  },
+  {
+   "arquivo": "implant-crown-boolean.test.ts",
+   "modulos_ausentes": [
+    "lib/implant-crown-boolean",
+    "lib/implant-crown-boolean",
+    "lib/implant-crown-frame"
+   ]
+  },
+  {
+   "arquivo": "implant-fit.test.ts",
+   "modulos_ausentes": [
+    "lib/tooth-render"
+   ]
+  },
+  {
+   "arquivo": "implant-geometry.test.ts",
+   "modulos_ausentes": [
+    "lib/implant-geometry"
+   ]
+  },
+  {
+   "arquivo": "lens-workspace.test.ts",
+   "modulos_ausentes": [
+    "components/odontogram/piece-state",
+    "components/odontogram/piece-state"
+   ]
+  },
+  {
+   "arquivo": "paint-frame.test.ts",
+   "modulos_ausentes": [
+    "lib/paint-frame"
+   ]
+  },
+  {
+   "arquivo": "partial-veneer.test.ts",
+   "modulos_ausentes": [
+    "lib/partial-veneer",
+    "lib/veneer-pricing"
+   ]
+  },
+  {
+   "arquivo": "scan-capture.test.ts",
+   "modulos_ausentes": [
+    "lib/scan-capture"
+   ]
+  },
+  {
+   "arquivo": "scan-simulation-form.test.ts",
+   "modulos_ausentes": [
+    "lib/scan-simulation-form"
+   ]
+  },
+  {
+   "arquivo": "smile-comparison.test.ts",
+   "modulos_ausentes": [
+    "lib/smile-comparison",
+    "lib/tooth-shape",
+    "lib/shade-images"
+   ]
+  },
+  {
+   "arquivo": "smile-simulation.test.ts",
+   "modulos_ausentes": [
+    "lib/smile-simulation"
+   ]
+  },
+  {
+   "arquivo": "tissue-projection.test.ts",
+   "modulos_ausentes": [
+    "lib/tissue-projection",
+    "lib/exam-credits"
+   ]
+  },
+  {
+   "arquivo": "tomography.test.ts",
+   "modulos_ausentes": [
+    "lib/tomography",
+    "lib/tomography"
+   ]
+  },
+  {
+   "arquivo": "tooth-render.test.ts",
+   "modulos_ausentes": [
+    "lib/tooth-render",
+    "lib/tooth-render",
+    "lib/tooth-render",
+    "lib/tooth-render"
+   ]
+  },
+  {
+   "arquivo": "tooth-view-presets.test.ts",
+   "modulos_ausentes": [
+    "lib/tooth-view-presets"
+   ]
+  },
+  {
+   "arquivo": "veneer-materials.test.ts",
+   "modulos_ausentes": [
+    "lib/veneer-materials"
+   ]
+  },
+  {
+   "arquivo": "veneer-pricing.test.ts",
+   "modulos_ausentes": [
+    "lib/veneer-pricing"
+   ]
+  },
+  {
+   "arquivo": "viewer-inertia.test.ts",
+   "modulos_ausentes": [
+    "lib/viewer-inertia"
+   ]
+  },
+  {
+   "arquivo": "viewer-navigation.test.ts",
+   "modulos_ausentes": [
+    "lib/viewer-navigation"
+   ]
+  }
+ ]
+}
