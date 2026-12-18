@@ -2552,3 +2552,17 @@ mtime_ms = 1797465600220
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4a07f6d6-0839-40e1-9474-4f8404c527d1/cb8b1037-bdb2-4762-8e21-087c4c7ac26a"
 storage_version_token = "1797465608468810"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "YXn21pKVZCxURK9MW29Dt"
+uri = "file://generated-artifacts/organograma/organograma-pax-odonto.png"
+type = "image"
+title = "Organograma Pax Odonto: marketplace de laboratórios"
+description = "Quem é quem, vitrine, caminho do pedido e fontes de dinheiro, com legenda."
+logical_id = "02ebf890-d4e0-414d-9d88-81e8a3327b1e"
+content_hash = "sha256:fe70649093c1fd42468e8b87ff41f0c7c4dc48a74661a72fe218274211dd7b78"
+size = 241336
+mtime_ms = 1797634433033
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/02ebf890-d4e0-414d-9d88-81e8a3327b1e/a9663e96-dbcd-4d13-bfc5-0d04108aa3de"
+storage_version_token = "1797634444615695"
+content_type = "image/png"
