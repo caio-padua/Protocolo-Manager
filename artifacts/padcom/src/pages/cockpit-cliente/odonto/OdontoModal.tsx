@@ -9,6 +9,7 @@ import { OdontoIndisponivel } from "./OdontoIndisponivel";
 import { MinhaArcadaPrevia } from "./MinhaArcadaPrevia";
 import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
 import { PrototipoArcadaSintetica } from "./prototipo/PrototipoArcadaSintetica";
+import { CaraCoroaDemo } from "./caracoroa/CaraCoroaDemo";
 
 const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
 
@@ -17,6 +18,7 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
 }) {
   const [subId, setSubId] = useState<string>("");
   const [maximizado, setMaximizado] = useState(false);
+  const [caraCoroa, setCaraCoroa] = useState(false);
   const subs = grupo ? subsDoGrupo(grupo) : [];
 
   useEffect(() => { setSubId(subs[0]?.id ?? ""); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [grupo]);
@@ -49,6 +51,16 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4" data-odonto-painel={sub?.id}>
           {(sub?.id === "paineis" || sub?.id === "arquivos") && <MinhaArcadaPrevia vista={sub.id} escuro={escuro} clienteNome={clienteNome} clienteId={clienteId} clienteCpf={clienteCpf} clienteNascimento={clienteNascimento} />}
+          {sub?.id === "paineis" && (
+            <div className="mt-4" data-testid="cara-coroa-entrada">
+              <PainelRecolhivel chave="odonto-cara-coroa" titulo="PAX ODONTO CARA E COROA (HOMOLOGAÇÃO, CASO SINTÉTICO)" padraoAberto testId="cara-coroa-recolhivel">
+                {!caraCoroa
+                  ? <div className="space-y-2 text-sm"><p>CARA é a estação do dentista; COROA, a do protético. Mesmo caso versionado, acessos diferentes, dados fictícios gravados no banco de homologação.</p>
+                      <button type="button" data-testid="experimentar-caso" className="btn-3d px-4 py-2 text-sm font-bold uppercase" onClick={() => setCaraCoroa(true)}>Experimentar caso</button></div>
+                  : <CaraCoroaDemo />}
+              </PainelRecolhivel>
+            </div>
+          )}
           {import.meta.env.DEV && sub?.id === "paineis" && (
             <div className="mt-4">
               <PainelRecolhivel chave="odonto-prototipo-etapa0" titulo="PROTÓTIPO DE INTERFACE (ETAPA 0, SÓ DESENVOLVIMENTO)" padraoAberto={false} testId="proto-recolhivel">
