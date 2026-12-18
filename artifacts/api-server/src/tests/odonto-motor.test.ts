@@ -44,6 +44,7 @@ beforeAll(async () => {
   pg = await isolatedPostgres();
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
   await pg.pool.query("INSERT INTO clients (empresa_id, name) VALUES (1,'Sintetico A'),(2,'Sintetico B'),(1,'Sintetico Sem Exame')");
+  await pg.pool.query(readFileSync(new URL("../../../../scripts/migrations/odonto-atlas-projetos.sql", import.meta.url), "utf8"));
   const migracao = readFileSync(new URL("../../../../scripts/migrations/20261214_odonto_motor.sql", import.meta.url), "utf8");
   await pg.pool.query(migracao);
   await pg.pool.query(migracao); // repetivel
@@ -54,6 +55,23 @@ beforeAll(async () => {
   app.use(criarRotasOdonto({ exec: (q) => { const c = dialect.sqlToQuery(q); return pg.pool.query(c.sql, c.params); }, armazenamento }));
 }, 60_000);
 afterAll(async () => { await pg?.stop(); });
+
+describe("Atlas 4D — projetos por clínica", () => {
+  it("versiona por clínica e nunca mostra projeto de outra", async () => {
+    sessaoEmpresa = 1;
+    const a1 = await request(app).post("/odonto/atlas/projetos").send({ projeto: { implantes: {} } });
+    const a2 = await request(app).post("/odonto/atlas/projetos").send({ projeto: { implantes: { 16: {} } } });
+    expect(a1.status).toBe(201); expect(a2.body.versao).toBe(2);
+    sessaoEmpresa = 2;
+    const b = await request(app).post("/odonto/atlas/projetos").send({ projeto: { lentes: {} } });
+    expect(b.body.versao).toBe(1);
+    expect((await request(app).get("/odonto/atlas/projetos")).body.projetos).toHaveLength(1);
+    sessaoEmpresa = 1;
+    expect((await request(app).get("/odonto/atlas/projetos")).body.projetos).toHaveLength(2);
+    expect((await request(app).post("/odonto/atlas/projetos").send({})).status).toBe(400);
+    sessaoEmpresa = null; expect((await request(app).get("/odonto/atlas/projetos")).status).toBe(401); sessaoEmpresa = 1;
+  });
+});
 
 describe("PAXMED Odonto — motor no Manager", () => {
   it("sem sessão: 401", async () => {

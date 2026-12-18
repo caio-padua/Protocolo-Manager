@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import express, { Router, type IRouter, type Request, type Response } from "express";
+import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { sessionEmpresaId } from "../lib/exam-tenant";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -116,6 +117,29 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
     try {
       res.setHeader("Cache-Control", "no-store");
       res.send(await lerResultado3d(exec, armazenamento(), emp, inteiro(req.params.id)));
+    } catch (e) { falha(res, e); }
+  });
+  // Projetos do atlas (implante, pino, lente e luz): por empresa e profissional, versionados. Sem cobrança, sem paciente.
+  router.get("/odonto/atlas/projetos", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    const prof = req.collaborator?.professionalId ?? null;
+    try {
+      const r = await exec(sql`SELECT id, nome, versao, payload, criado_em FROM odonto_atlas_projetos WHERE empresa_id = ${emp} AND profissional_id IS NOT DISTINCT FROM ${prof} ORDER BY versao DESC LIMIT 20`);
+      res.json({ projetos: r.rows });
+    } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/atlas/projetos", express.json({ limit: "200kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    const prof = req.collaborator?.professionalId ?? null;
+    const b = (req.body ?? {}) as { nome?: unknown; projeto?: unknown; luz?: unknown };
+    if (!b.projeto || typeof b.projeto !== "object") { res.status(400).json({ error: "Projeto ausente." }); return; }
+    try {
+      const nome = texto(b.nome, 80) ?? "Projeto do atlas";
+      const payload = JSON.stringify({ projeto: b.projeto, luz: b.luz ?? null });
+      const r = await exec(sql`INSERT INTO odonto_atlas_projetos (empresa_id, profissional_id, nome, versao, payload)
+        VALUES (${emp}, ${prof}, ${nome}, COALESCE((SELECT MAX(versao) FROM odonto_atlas_projetos WHERE empresa_id = ${emp} AND profissional_id IS NOT DISTINCT FROM ${prof}), 0) + 1, ${payload}::jsonb)
+        RETURNING id, versao`);
+      res.status(201).json(r.rows[0]);
     } catch (e) { falha(res, e); }
   });
   router.get("/odonto/consumo", async (req, res) => {

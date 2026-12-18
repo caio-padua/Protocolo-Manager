@@ -5,10 +5,10 @@
 // nunca como arcada genérica. Trocar conteúdo, opção ou painel não processa nem cobra nada.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AtlasCena } from "./atlas/AtlasCena";
-import { Canvas } from "@react-three/fiber";
-import { Bounds, OrbitControls } from "@react-three/drei";
+import { PalcoBase } from "./looper/PalcoBase";
+import { PARAMS_PADRAO, type LuzParams } from "./looper/looperModelo";
 import type { BufferGeometry, Object3D } from "three";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { Arcada, StlLido } from "./arcadaPrevia";
 import { FERRAMENTAS_PROJETO, SAIDAS_PROJETO, ferramentaProjeto, type FerramentaProjeto } from "./projetoOdonto";
 
@@ -42,6 +42,7 @@ function Malha({ geometria, cor }: { geometria: BufferGeometry; cor: string }) {
 function pendenteDe(c: ConfigPainel): string | null {
   const def = CONTEUDOS.find((o) => o.id === c.conteudo)!;
   if (def.pendente) return def.pendente;
+  if (c.conteudo === "atlas") return null; // no atlas, implante, coroa e lente são operantes (painel de projeto da própria vista)
   const proj = ferramentaProjeto(c.projeto);
   if (proj) return `${proj.rotulo}: ${proj.pendente}`;
   if (c.implante === "com") return "Arcada com implante: implantes ainda não foram portados.";
@@ -50,7 +51,8 @@ function pendenteDe(c: ConfigPainel): string | null {
 }
 
 function Tela({ numero, cfg, dados, escuro, primeira }: { numero: number; cfg: ConfigPainel; dados: DadosVitrine; escuro: boolean; primeira: boolean }) {
-  const [reinicio, setReinicio] = useState(0);
+  const [reinicio] = useState(0);
+  const [luz, setLuz] = useState<LuzParams>(PARAMS_PADRAO);
   const pend = pendenteDe(cfg);
   if (cfg.conteudo === "atlas" && !pend) {
     return (
@@ -72,25 +74,15 @@ function Tela({ numero, cfg, dados, escuro, primeira }: { numero: number; cfg: C
       <div className="leva-fabric" aria-hidden="true" />
       <span className="absolute left-2 top-2 z-20 text-[10px] font-black uppercase tracking-wide">Painel {numero}</span>
       {temModelo && !pend ? (
-        <Canvas className="!absolute inset-0 z-10" key={`${cfg.conteudo}-${reinicio}`} camera={{ position: [0, 0, 120], fov: 40 }} gl={{ alpha: true, preserveDrawingBuffer: true }} style={{ background: "transparent" }}>
-          <ambientLight intensity={0.9} />
-          <directionalLight position={[40, 60, 80]} intensity={1.6} />
-          <directionalLight position={[-40, -20, -60]} intensity={0.6} />
-          <Bounds fit clip observe margin={1.3}>
-            {glb ? <primitive object={glb.cena} /> : (
-              <group>
-                {sup && <Malha geometria={sup.geometria} cor="#e7e1d2" />}
-                {inf && <Malha geometria={inf.geometria} cor="#d6d0c0" />}
-              </group>
-            )}
-          </Bounds>
-          <OrbitControls makeDefault enablePan enableZoom enableRotate />
-        </Canvas>
+        <div className="absolute inset-0 z-10"><PalcoBase key={`${cfg.conteudo}-${reinicio}`} id={`p${numero}`} rotulo={`Painel ${numero}`} testid={`vitrine-palco-${numero}`} luz={luz} aoLuz={setLuz} camera={{ position: [0, 0, 120], fov: 40 }}
+          dentroBounds={glb ? <primitive object={glb.cena} /> : (
+            <group>
+              {sup && <Malha geometria={sup.geometria} cor="#e7e1d2" />}
+              {inf && <Malha geometria={inf.geometria} cor="#d6d0c0" />}
+            </group>
+          )} /></div>
       ) : (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pt-7 text-center text-xs font-bold">{aviso}</div>
-      )}
-      {temModelo && !pend && (
-        <button type="button" className="btn-3d-soft absolute right-2 top-2 z-20 flex items-center gap-1 px-2 py-1 text-xs" onClick={() => setReinicio((n) => n + 1)}><RotateCcw size={12} />Recentrar</button>
       )}
     </div>
   );
@@ -165,7 +157,7 @@ export function VitrineGrade({ dados, escuro }: { dados: DadosVitrine; escuro: b
                     <strong className="text-[10px] uppercase">Ferramenta do projeto</strong>
                     <Opcao testid={`vitrine-p${i + 1}-nenhuma`} ativo={c.projeto === null} onClick={() => muda(i, { projeto: null })}>Nenhuma (só ver)</Opcao>
                     {FERRAMENTAS_PROJETO.map((f) => (
-                      <Opcao key={f.id} testid={`vitrine-p${i + 1}-${f.id}`} ativo={c.projeto === f.id} onClick={() => muda(i, { projeto: f.id })}>{f.rotulo} — indisponível</Opcao>
+                      <Opcao key={f.id} testid={`vitrine-p${i + 1}-${f.id}`} ativo={c.projeto === f.id} onClick={() => muda(i, { projeto: f.id })}>{f.rotulo}{c.conteudo === "atlas" ? " — operante no atlas" : " — indisponível"}</Opcao>
                     ))}
                     <strong className="text-[10px] uppercase">Saídas</strong>
                     {SAIDAS_PROJETO.map((o) => (
@@ -180,12 +172,12 @@ export function VitrineGrade({ dados, escuro }: { dados: DadosVitrine; escuro: b
                     <strong className="text-[10px] uppercase">Implante</strong>
                     <div className="flex gap-1">
                       <Opcao testid={`vitrine-o${i + 1}-sem-implante`} ativo={c.implante === "sem"} onClick={() => muda(i, { implante: "sem" })}>Sem implante</Opcao>
-                      <Opcao testid={`vitrine-o${i + 1}-com-implante`} ativo={c.implante === "com"} onClick={() => muda(i, { implante: "com" })}>Com implante — indisponível</Opcao>
+                      <Opcao testid={`vitrine-o${i + 1}-com-implante`} ativo={c.implante === "com"} onClick={() => muda(i, { implante: "com" })}>Com implante{c.conteudo === "atlas" ? "" : " — indisponível"}</Opcao>
                     </div>
                     <strong className="text-[10px] uppercase">Lente</strong>
                     <div className="flex gap-1">
                       <Opcao ativo={c.lente === "sem"} onClick={() => muda(i, { lente: "sem" })}>Sem lente</Opcao>
-                      <Opcao ativo={c.lente === "com"} onClick={() => muda(i, { lente: "com" })}>Com lente — indisponível</Opcao>
+                      <Opcao ativo={c.lente === "com"} onClick={() => muda(i, { lente: "com" })}>Com lente{c.conteudo === "atlas" ? "" : " — indisponível"}</Opcao>
                     </div>
                   </>
                 )}

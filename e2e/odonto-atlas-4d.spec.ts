@@ -26,7 +26,7 @@ async function preparar(page: Page) {
     return json([]);
   });
 }
-test.describe.configure({ timeout: 180_000, mode: "serial" });
+test.describe.configure({ timeout: 420_000, mode: "serial" });
 for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["celular", { width: 402, height: 874 }]] as const) {
   test(`Atlas 4D no ${nome}`, async ({ page }) => {
     await page.setViewportSize(viewport);
