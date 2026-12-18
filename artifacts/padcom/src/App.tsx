@@ -133,6 +133,7 @@ const MarcaMolde = lazy(() => import("@/pages/marca-molde"));
 const PawardsDemo = lazy(() => import("@/pages/pawards-demo"));
 const TipografiaDemo = lazy(() => import("@/pages/tipografia"));
 const LeiDoNumeral = lazy(() => import("@/pages/lei-do-numeral"));
+const Atlas4D = lazy(() => import("@/pages/cockpit-cliente/odonto/atlas/AtlasPagina"));
 const OrcamentosList = lazy(() => import("@/pages/orcamentos"));
 const MontagemOrcamento = lazy(() => import("@/pages/orcamentos/novo"));
 const Parametrizacao = lazy(() => import("@/pages/orcamentos/parametrizacao"));
@@ -242,6 +243,7 @@ function Router() {
       <Route path="/pawards" component={PawardsDemo} />
       <Route path="/tipografia" component={TipografiaDemo} />
       <Route path="/lei-do-numeral" component={LeiDoNumeral} />
+      <Route path="/atlas-4d" component={Atlas4D} />
       <Route>
         <Layout>
           <Suspense fallback={<TelaCarregando />}>

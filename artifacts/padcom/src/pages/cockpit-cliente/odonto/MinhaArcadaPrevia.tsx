@@ -274,7 +274,7 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
 
       <div className={emArquivos ? "hidden" : "space-y-2"} data-testid="paineis-grupo">
         <VitrineGrade escuro={escuro} dados={{ stl, glb }} />
-        <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar. Importar, abrir e baixar arquivos fica na aba Arquivos.</p>
+        <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar. Importar, abrir e baixar arquivos fica na aba Arquivos. <a data-testid="atlas-link-direto" className="font-bold underline" href={`${import.meta.env.BASE_URL}atlas-4d`} target="_blank" rel="noreferrer">Abrir o Atlas 4D em tela cheia</a>.</p>
       </div>
 
       <div className={emArquivos ? "panel-3d-sub overflow-x-auto p-0" : "hidden"} data-testid="arcada-provas">

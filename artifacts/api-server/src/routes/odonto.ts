@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import express, { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { sessionEmpresaId } from "../lib/exam-tenant";
@@ -42,6 +44,30 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   const texto = (v: unknown, max: number): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
   const corpo = (req: Request): Buffer => (Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
 
+  // Atlas anatômico original (DRESTEVES). Referência comum, sem paciente, sem exame, sem crédito.
+  // Só nomes da lista fechada saem do armazenamento privado; leitura não consome nada.
+  const ATLAS_NOME = /^(tooth-(1[1-8]|2[1-8]|3[1-8]|4[1-8])|dental-core-v2)\.glb$/;
+  router.get("/odonto/atlas/manifesto", async (req, res) => {
+    if (empresa(req, res) === null) return;
+    try {
+      let txt: string | null = null;
+      for (const c of ["../../assets/atlas/manifesto.json", "assets/atlas/manifesto.json", "../assets/atlas/manifesto.json"]) {
+        try { txt = await readFile(resolve(import.meta.dirname, c), "utf8"); break; } catch { /* tenta o próximo */ }
+      }
+      if (txt === null) throw new Error("sem manifesto");
+      const m = JSON.parse(txt);
+      res.json({ ...m, base: "dental-core-v2.glb", licenca: "Ativo do projeto DRESTEVES (Lovable) do próprio titular; proveniência no manifesto. Sem alegação de exclusividade de terceiros." });
+    } catch { res.status(500).json({ error: "Manifesto do atlas indisponível." }); }
+  });
+  router.get("/odonto/atlas/modelo/:arquivo", async (req, res) => {
+    if (empresa(req, res) === null) return;
+    const nome = String(req.params.arquivo);
+    if (!ATLAS_NOME.test(nome)) { res.status(404).json({ error: "Modelo do atlas não encontrado." }); return; }
+    try {
+      const b = await new ObjectStorageService().readPrivateObject(`atlas/dresteves/${nome}`);
+      res.setHeader("Content-Type", "model/gltf-binary"); res.setHeader("Cache-Control", "private, max-age=86400"); res.end(b);
+    } catch { res.status(500).json({ error: "Falha ao ler o modelo do atlas." }); }
+  });
   router.get("/odonto/clientes/:clientId/exames", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
     try { res.json({ exames: await listarExames(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }

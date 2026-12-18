@@ -3,7 +3,8 @@
 // e "Projeto" (implante, coroa, ponte e lente; ver specs/odonto-estudio-projeto.md).
 // Só exibe o que existe de verdade (STL/GLB do cliente). O que ainda não foi portado fica INDISPONÍVEL,
 // nunca como arcada genérica. Trocar conteúdo, opção ou painel não processa nem cobra nada.
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AtlasCena } from "./atlas/AtlasCena";
 import { Canvas } from "@react-three/fiber";
 import { Bounds, OrbitControls } from "@react-three/drei";
 import type { BufferGeometry, Object3D } from "three";
@@ -19,7 +20,7 @@ export interface ConfigPainel { ativo: boolean; conteudo: Conteudo; parte: Parte
 export const CONTEUDOS: ReadonlyArray<{ id: Conteudo; rotulo: string; pendente?: string }> = [
   { id: "real", rotulo: "Arcada real do cliente (STL)" },
   { id: "glb", rotulo: "GLB aberto" },
-  { id: "atlas", rotulo: "Arcada básica (atlas)", pendente: "Falta o modelo de referência e a confirmação de uso dele." },
+  { id: "atlas", rotulo: "Arcada básica (atlas)" },
   { id: "dente", rotulo: "Dente isolado", pendente: "Falta a segmentação dos dentes, que é o que identifica cada dente." },
 ];
 const PARTES: ReadonlyArray<{ id: Parte; rotulo: string }> = [{ id: "ambas", rotulo: "Ambas" }, { id: "superior", rotulo: "Superior" }, { id: "inferior", rotulo: "Inferior" }];
@@ -28,7 +29,7 @@ type StlMap = Partial<Record<Arcada, StlLido & { nome: string }>>;
 export interface DadosVitrine { stl: StlMap; glb: { nome: string; cena: Object3D; temCor: boolean } | null }
 
 const INICIAL: ConfigPainel[] = [
-  { ativo: true, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
+  { ativo: true, conteudo: "atlas", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
   { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
   { ativo: false, conteudo: "real", parte: "ambas", implante: "sem", lente: "sem", projeto: null },
 ];
@@ -51,6 +52,13 @@ function pendenteDe(c: ConfigPainel): string | null {
 function Tela({ numero, cfg, dados, escuro, primeira }: { numero: number; cfg: ConfigPainel; dados: DadosVitrine; escuro: boolean; primeira: boolean }) {
   const [reinicio, setReinicio] = useState(0);
   const pend = pendenteDe(cfg);
+  if (cfg.conteudo === "atlas" && !pend) {
+    return (
+      <div className={`panel-3d-sub relative isolate h-full min-h-[180px] w-full overflow-y-auto ${escuro ? "dark" : ""}`} data-testid={primeira ? "arcada-visualizador" : `vitrine-visualizador-${numero}`}>
+        <div className="p-1 pt-0" data-testid="vitrine-atlas"><AtlasCena altura="min(44vh, 360px)" /></div>
+      </div>
+    );
+  }
   const usaStl = cfg.conteudo === "real";
   const sup = usaStl && cfg.parte !== "inferior" ? dados.stl.superior : undefined;
   const inf = usaStl && cfg.parte !== "superior" ? dados.stl.inferior : undefined;
@@ -117,6 +125,14 @@ export function VitrineGrade({ dados, escuro }: { dados: DadosVitrine; escuro: b
   const [v, setV] = useState(60);
   const refLinha = useRef<HTMLDivElement>(null);
   const refTudo = useRef<HTMLDivElement>(null);
+  // Sem exame: painel 1 mostra o atlas de referência. Ao abrir o primeiro STL, painel 1 vira o exame e o atlas fica ao lado.
+  const temStl = Boolean(dados.stl.superior || dados.stl.inferior);
+  const jaAuto = useRef(false);
+  useEffect(() => {
+    if (!temStl || jaAuto.current) return;
+    jaAuto.current = true;
+    setCfgs((a) => a.map((c, k) => (k === 0 ? { ...c, conteudo: "real" } : k === 1 ? { ...c, ativo: true, conteudo: "atlas" } : c)));
+  }, [temStl]);
   const muda = (i: number, p: Partial<ConfigPainel>) => setCfgs((a) => a.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const alterna = (i: number) => {
     if (cfgs[i]!.ativo && cfgs.filter((c) => c.ativo).length === 1) return; // sempre fica ao menos um painel

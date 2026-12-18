@@ -8,7 +8,6 @@ import { ODONTO_GRUPOS, subsDoGrupo, type OdontoGrupoId } from "./odontoMapa";
 import { OdontoIndisponivel } from "./OdontoIndisponivel";
 import { MinhaArcadaPrevia } from "./MinhaArcadaPrevia";
 import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
-import { PrototipoArcadaSintetica } from "./prototipo/PrototipoArcadaSintetica";
 import { CaraCoroaDemo } from "./caracoroa/CaraCoroaDemo";
 
 const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
@@ -58,13 +57,6 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
                   ? <div className="space-y-2 text-sm"><p>CARA é a estação do dentista; COROA, a do protético. Mesmo caso versionado, acessos diferentes, dados fictícios gravados no banco de homologação.</p>
                       <button type="button" data-testid="experimentar-caso" className="btn-3d px-4 py-2 text-sm font-bold uppercase" onClick={() => setCaraCoroa(true)}>Experimentar caso</button></div>
                   : <CaraCoroaDemo />}
-              </PainelRecolhivel>
-            </div>
-          )}
-          {import.meta.env.DEV && sub?.id === "paineis" && (
-            <div className="mt-4">
-              <PainelRecolhivel chave="odonto-prototipo-etapa0" titulo="PROTÓTIPO DE INTERFACE (ETAPA 0, SÓ DESENVOLVIMENTO)" padraoAberto={false} testId="proto-recolhivel">
-                <PrototipoArcadaSintetica />
               </PainelRecolhivel>
             </div>
           )}
