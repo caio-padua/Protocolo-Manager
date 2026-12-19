@@ -43,3 +43,6 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 - NÃO mexer na movimentação da arcada. **Why:** o CEO a considera perfeita. Hoje existem duas: OrbitControls nos Painéis reais e viewer-navigation.ts só no protótipo; qual ele chama de perfeita está em aberto — congelar as duas.
 - Botão "Recentrar" existe sobre a imagem (VitrineGrade); conflita com imagem limpa; decisão pendente.
 - Dossiê v2 em generated-artifacts/pacote-pax-odonto-v2-magnanimo(.zip); v1 preservada. Hash correto do Manager no dossiê: o git local, nunca o a4a50a7f da v1.
+
+## Decisão do Dr. Caio (19/12/2026): Lovable = lógica, Manager = tela
+Não copiar as telas do Lovable. Pegar a lógica/cálculo do Lovable (motor-dresteves) e aprimorar nas telas e na skill de design do Manager (skill-layout-paxter). **Why:** o usuário disse "a nossa é legal"; quer a inteligência do Lovable com a cara do Manager. **How to apply:** ligar preencher, cortar, lente (preserve/soften/repair), implante e raiz a componentes novos no padrão Paxter, nunca portar LensStudio/ScanCanvas/Implant3D literalmente.
