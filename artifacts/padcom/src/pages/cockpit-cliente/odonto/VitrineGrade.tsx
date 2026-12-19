@@ -5,7 +5,8 @@
 // nunca como arcada genérica. Trocar conteúdo, opção ou painel não processa nem cobra nada.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AtlasCena } from "./atlas/AtlasCena";
-import { PalcoBase } from "./looper/PalcoBase";
+import { MatrixPainel } from "./matrix/MatrixPainel";
+import { PalcoBase, type PalcoBaseProps } from "./looper/PalcoBase";
 import { PARAMS_PADRAO, type LuzParams } from "./looper/looperModelo";
 import type { BufferGeometry, Object3D } from "three";
 import { Minus, Plus } from "lucide-react";
@@ -69,18 +70,23 @@ function Tela({ numero, cfg, dados, escuro, primeira }: { numero: number; cfg: C
   let aviso: ReactNode = null;
   if (pend) aviso = <><strong data-testid="vitrine-indisponivel">INDISPONÍVEL NESTA ETAPA</strong><br />{pend} Nenhuma arcada genérica é exibida no lugar.</>;
   else if (!temModelo) aviso = <span data-testid={primeira ? "arcada-vazio" : undefined}>Nada aberto aqui. Abra um STL, importe o ZIP ou abra um exame gravado. Nenhuma arcada genérica é exibida.</span>;
+  const palco: PalcoBaseProps = {
+    id: `p${numero}`, rotulo: `Painel ${numero}`, testid: `vitrine-palco-${numero}`,
+    luz, aoLuz: setLuz, camera: { position: [0, 0, 120], fov: 40 },
+    dentroBounds: glb ? <primitive object={glb.cena} /> : <group>
+      {sup && <Malha geometria={sup.geometria} cor="#e7e1d2" />}
+      {inf && <Malha geometria={inf.geometria} cor="#d6d0c0" />}
+    </group>,
+  };
   return (
     <div className={`panel-3d-sub relative isolate h-full min-h-[180px] w-full overflow-hidden ${escuro ? "dark" : ""}`} data-testid={primeira ? "arcada-visualizador" : `vitrine-visualizador-${numero}`}>
       <div className="leva-fabric" aria-hidden="true" />
       <span className="absolute left-2 top-2 z-20 text-[10px] font-black uppercase tracking-wide">Painel {numero}</span>
       {temModelo && !pend ? (
-        <div className="absolute inset-0 z-10"><PalcoBase key={`${cfg.conteudo}-${reinicio}`} id={`p${numero}`} rotulo={`Painel ${numero}`} testid={`vitrine-palco-${numero}`} luz={luz} aoLuz={setLuz} camera={{ position: [0, 0, 120], fov: 40 }}
-          dentroBounds={glb ? <primitive object={glb.cena} /> : (
-            <group>
-              {sup && <Malha geometria={sup.geometria} cor="#e7e1d2" />}
-              {inf && <Malha geometria={inf.geometria} cor="#d6d0c0" />}
-            </group>
-          )} /></div>
+        <div className="absolute inset-0 z-10">{import.meta.env.DEV && usaStl
+          ? <MatrixPainel key={JSON.stringify([sup?.geometria.uuid, inf?.geometria.uuid])}
+              superior={sup?.geometria} inferior={inf?.geometria} palco={palco}/>
+          : <PalcoBase key={`${cfg.conteudo}-${reinicio}`} {...palco}/> }</div>
       ) : (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pt-7 text-center text-xs font-bold">{aviso}</div>
       )}
