@@ -2594,3 +2594,31 @@ mtime_ms = 1797667155795
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f578eb68-840a-41ba-9d19-61d39b99ec51/2a79774f-53eb-4b6d-add9-496aeb5c5ad0"
 storage_version_token = "1797667251419180"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "6U6_TAoHXrvbTAVtxrYEx"
+uri = "file://generated-artifacts/arcada-real/visual/v2-frente.png"
+type = "image"
+title = "Arcada de frente, agora com esmalte e gengiva com brilho"
+description = "Seu STL real. Dentes em pérola com degradê no colo e gengiva com brilho úmido."
+logical_id = "e3d099de-f388-40d6-ade9-a3522a18149b"
+content_hash = "sha256:7585bdc00779d00d7c3d92dccd63b75b2702010c02406dcefb47bccac13aeeb9"
+size = 118174
+mtime_ms = 1797669509695
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/e3d099de-f388-40d6-ade9-a3522a18149b/18a86a62-3f33-435d-8f10-41c305c22da0"
+storage_version_token = "1797670682373814"
+content_type = "image/png"
+
+[[outputs]]
+id = "g8_X95MbZvTJQTHnTGRnm"
+uri = "file://generated-artifacts/arcada-real/visual-antes/v2-frente.png"
+type = "image"
+title = "A mesma vista, antes do estúdio de luz (dentes pretos)"
+description = "Defeito que apareceu no meio do caminho e foi corrigido."
+logical_id = "5ec137e1-feb1-4303-84ec-22666baa37f3"
+content_hash = "sha256:6a86036f870a9b0089b72bb00a0da7e08facf3911abf7ac0340e295b4f9e6785"
+size = 109100
+mtime_ms = 1797669229203
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5ec137e1-feb1-4303-84ec-22666baa37f3/5d344deb-f18e-47b9-b9d1-ef747a71ee8b"
+storage_version_token = "1797670682781197"
+content_type = "image/png"

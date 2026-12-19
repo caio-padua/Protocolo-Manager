@@ -54,6 +54,6 @@ Painel único (Lente · Entrega · Dente ausente) em `odonto/matrix/`, doca fixa
 
 
 ## Aba Implante no Estúdio (19/12/2026)
-Implante ligado ao motor já copiado (nenhuma biblioteca faltava; eu havia afirmado o contrário sem verificar). O titânio do motor (metalness 0,95) fica PRETO no palco porque o Looper não tem mapa de ambiente: a cena do implante aplica uma sala neutra (RoomEnvironment) só nos materiais dele. A tela refaz o enquadramento (`refitKey`) ao isolar dente ou colocar implante.
+Implante ligado ao motor já copiado (nenhuma biblioteca faltava; eu havia afirmado o contrário sem verificar). Sem mapa de ambiente, verniz/brilho/titânio refletem PRETO. O Lovable usa Environment com 4 Lightformers (scene-parts); no MATRIX isso vive em `EstudioDeLuz` dentro de `vista`, só enquanto o MATRIX está exibido. O acabamento do esmalte (degradê colo-pérola-opala, estrias, verniz) e da gengiva (verniz) vem do ScanLayer do Lovable, aplicado em `ParteScan.tsx` com enamel-finish do motor. Lovable só tinha STL sem cor: o aspecto "foto" do print dele não vem do STL. Renderizar com transmissão é lento no navegador de teste sem placa de vídeo (capturas após girar demoram minutos). A tela refaz o enquadramento (`refitKey`) ao isolar dente ou colocar implante.
 **Why:** sem isso o implante some sob a gengiva ou aparece escuro e minúsculo.
 **How to apply:** teste local `-g DEMO` grava vídeo em generated-artifacts/arcada-real/estudio; implante só aparece na aba Implante; gengiva só fica translúcida pelo botão manual (regra do motor).

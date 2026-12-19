@@ -94,6 +94,27 @@ test("MATRIX no STL local do dono", async ({ page }) => {
   if (ids.includes(11)) { await page.getByTestId("matrix-dente").selectOption("11"); await page.getByTestId("matrix-isolar").click(); await page.screenshot({ path: `${DIR}/4-dente-11.png` }); }
 });
 
+// VISUAL: acabamento do esmalte e da gengiva (comparar com os prints do Lovable). Só capturas, nada gravado.
+test("VISUAL do acabamento no STL local", async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  const SAIDA = `${DIR}/visual`; mkdirSync(SAIDA, { recursive: true });
+  await preparar(page); await abrirPaineis(page);
+  await expect(topo(page)).toHaveAttribute("data-estado", "executar", { timeout: 120_000 });
+  await principal(page).click();
+  await expect(topo(page)).toHaveAttribute("data-estado", "pronto_exibindo", { timeout: 1_300_000 });
+  await page.waitForTimeout(2500);
+  const cv = page.locator("canvas:not([data-faixa])").first(); await cv.scrollIntoViewIfNeeded();
+  const bb = (await cv.boundingBox())!; const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  await page.screenshot({ path: `${SAIDA}/v1-oclusal.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx, cy - 170, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SAIDA}/v2-frente.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 140, cy, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SAIDA}/v3-lado.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
+  await page.getByTestId("matrix-dente").selectOption("11"); await page.getByTestId("matrix-isolar").click(); await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${SAIDA}/v4-dente-11.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
+});
+
 // ESTÚDIO do MATRIX (lente, entrega, dente ausente) sobre o STL local. Nada é enviado nem gravado; downloads ficam em generated-artifacts/arcada-real/estudio.
 test("ESTÚDIO do MATRIX no STL local", async ({ page }) => {
   page.setDefaultTimeout(30_000);

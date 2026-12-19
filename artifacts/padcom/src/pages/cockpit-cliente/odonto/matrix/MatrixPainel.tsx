@@ -1,12 +1,12 @@
 import { createPortal } from "react-dom";
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { type BufferGeometry, DoubleSide, Matrix4, MeshPhysicalMaterial, PMREMGenerator, Quaternion, Vector3, type Group, type Texture } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { useThree } from "@react-three/fiber";
+import { type BufferGeometry, DoubleSide, Matrix4, Quaternion, Vector3 } from "three";
+import { Environment, Lightformer } from "@react-three/drei";
 import { Wand2 } from "lucide-react";
 import type { Draft } from "@/motor-dresteves/components/odontogram/piece-state";
 import { meshGeometry } from "@/motor-dresteves/lib/scan-restorations";
 import { montarJawScan } from "../coroa/scanParaLente";
+import { ParteScan } from "./ParteScan";
 import { EstudioMatrix, type AbaEstudio } from "./EstudioMatrix";
 import type { VistaImplante } from "./AbaImplante";
 import { Implant3D } from "@/motor-dresteves/components/odontogram/Implant3D";
@@ -32,34 +32,28 @@ class Limite extends Component<{children:ReactNode; sair:()=>void}> {
   render(){return this.state.erro ? <div role="alert" data-testid="matrix-erro">Não foi possível segmentar este STL. <button type="button" className={botao} onClick={this.props.sair}>Voltar ao original</button></div> : this.props.children;}
 }
 
-function Parte({parte, selecionar, ativo, opacidade=1}:{parte:ScanPart; selecionar:(fdi:number)=>void; ativo:boolean; opacidade?:number}) {
-  const f=parte.label;
-  return <mesh onClick={e=>{if(f>1 && e.delta<4){e.stopPropagation();selecionar(f);}}}>
-    <bufferGeometry>
-      <bufferAttribute attach="attributes-position" args={[parte.positions,3]}/>
-      <bufferAttribute attach="attributes-normal" args={[parte.normals,3]}/>
-    </bufferGeometry>
-    <meshStandardMaterial side={DoubleSide} color={f===GINGIVA?defaultSimulation.gumColor:f===0?"#e69b31":ativo?"#69cfc3":defaultSimulation.toothColor} roughness={0.5} transparent={opacidade<1} opacity={opacidade} depthWrite={opacidade>=1}/>
-  </mesh>;
-}
-
 function Peca({geometria,cor,teste}:{geometria:BufferGeometry;cor:string;teste:string}){
   return <mesh geometry={geometria} name={teste}><meshPhysicalMaterial side={DoubleSide} color={cor} clearcoat={0.8} roughness={0.22} transparent opacity={0.92}/></mesh>;
 }
 
-// O titânio (metalness 0,95) fica preto sem reflexo; o palco não tem mapa de ambiente. Só o implante recebe uma sala neutra.
+// Estúdio de luz do Lovable (scene-parts do DRESTEVES): sem mapa de ambiente, verniz, brilho e titânio refletem PRETO.
+// É o que dá o aspecto úmido da gengiva e o brilho do esmalte. Só existe enquanto o MATRIX está exibido.
+function EstudioDeLuz(){
+  return <Environment resolution={256}>
+    <Lightformer form="rect" intensity={2.2} position={[0,4,6]} scale={[10,3,1]}/>
+    <Lightformer form="rect" intensity={1.2} position={[-6,0,2]} rotation-y={Math.PI/2} scale={[6,4,1]}/>
+    <Lightformer form="rect" intensity={1.2} position={[6,0,2]} rotation-y={-Math.PI/2} scale={[6,4,1]} color="#ffe9c4"/>
+    <Lightformer form="ring" intensity={1.5} position={[0,-4,-4]} scale={4}/>
+  </Environment>;
+}
+
 function ImplanteNaCena({fdi,imp,matriz,coroa,guia}:{fdi:number;imp:PlacedImplant;matriz:Matrix4;coroa:BufferGeometry|null;guia:boolean}){
-  const {gl,invalidate}=useThree();
-  const grupo=useRef<Group>(null);
-  const [env,mudarEnv]=useState<Texture|null>(null);
-  useEffect(()=>{const pm=new PMREMGenerator(gl);const t=pm.fromScene(new RoomEnvironment(),0.04).texture;mudarEnv(t);return ()=>{t.dispose();pm.dispose();};},[gl]);
   const assento=useMemo(()=>assentoDoImplante(fdi,imp),[fdi,imp]);
   const giro=useMemo(()=>giroDoAssento(assento),[assento]);
   const pose=useMemo(()=>{const p=new Vector3(),q=new Quaternion(),e=new Vector3();matriz.decompose(p,q,e);return {p,q,e};},[matriz]);
   const dist=useMemo(()=>imp.crown?saidaDoEixoMm(coroa,assento):null,[imp.crown,coroa,assento]);
   const emergencia=imp.crown?{heightMm:PLATFORM_BELOW_CEJ_MM,radiusMm:assento.emergenceRadiusMm,radiiMm:assento.emergenceRadiiMm}:null;
-  useEffect(()=>{grupo.current?.traverse(o=>{const m=(o as {material?:unknown}).material;if(m instanceof MeshPhysicalMaterial&&m.envMap!==env){m.envMap=env;m.needsUpdate=true;}});invalidate();});
-  return <group ref={grupo} name={`implante-cena-${String(fdi)}`} position={pose.p} quaternion={pose.q} scale={pose.e}>
+  return <group name={`implante-cena-${String(fdi)}`} position={pose.p} quaternion={pose.q} scale={pose.e}>
     <group position={assento.platform} quaternion={giro}>
       <Implant3D tooth={fdi} side={implantSide(fdi)} implant={imp} emergence={emergencia} {...(guia&&dist!==null?{guideHeightMm:dist}:{})}/>
     </group>
@@ -158,9 +152,9 @@ function Estudo({superior,inferior,palco,controle,atividade}:{controle:ControleM
   const descartados=resultados.reduce((s,a)=>s+a.discarded,0);
   const faces=[superior,inferior].reduce((s,g)=>s+(g?.getAttribute("position").count??0)/3,0);
   const revisar=resultados.some(a=>!a.seg.audit.approved)||!dentes.length;
-  const vista=<group>{resultados.map((a,j)=><group key={j}>
+  const vista=<group><EstudioDeLuz/>{resultados.map((a,j)=><group key={j}>
     {a.parts.map(p=> p.label!==esconde&&(isolado?p.label===selecionado:gengiva||p.label!==GINGIVA)
-      ? <Parte key={p.label} parte={p} ativo={p.label===selecionado} selecionar={selecionar} opacidade={opacidadeDe(p.label)}/> : null)}
+      ? <ParteScan key={p.label} parte={p} jaw={a===sup?"upper":"lower"} corDente={defaultSimulation.toothColor} corGengiva={defaultSimulation.gumColor} ativo={p.label===selecionado} selecionar={selecionar} opacidade={opacidadeDe(p.label)}/> : null)}
   </group>)}
     {estudioAberto&&geoLente&&<Peca geometria={geoLente} cor="#f4efe6" teste="matrix-lente"/>}
     {impAtual&&propImp.fase==="pronta"&&propImp.matriz&&<ImplanteNaCena fdi={selecionado} imp={impAtual} matriz={propImp.matriz} coroa={propImp.proposta?.geometry??null} guia={vistaImp.vazada}/>}
