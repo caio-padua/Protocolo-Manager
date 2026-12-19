@@ -46,3 +46,8 @@ Cada painel da vitrine tem 3 botões embaixo: Conteúdo, Opções, Projeto. Proj
 
 ## Decisão do Dr. Caio (19/12/2026): Lovable = lógica, Manager = tela
 Não copiar as telas do Lovable. Pegar a lógica/cálculo do Lovable (motor-dresteves) e aprimorar nas telas e na skill de design do Manager (skill-layout-paxter). **Why:** o usuário disse "a nossa é legal"; quer a inteligência do Lovable com a cara do Manager. **How to apply:** ligar preencher, cortar, lente (preserve/soften/repair), implante e raiz a componentes novos no padrão Paxter, nunca portar LensStudio/ScanCanvas/Implant3D literalmente.
+
+## Estúdio do MATRIX (19/12/2026)
+Painel único (Lente · Entrega · Dente ausente) em `odonto/matrix/`, doca fixa via portal (Padrão 52 da skill). Cálculo = motor-dresteves copiado (acrescentados listados em ORIGEM.json; `anatomical-proposal` ganhou `fonteDeModelo` como `filled-tooth`).
+**Why:** o Dr. Caio quer a lógica do Lovable nas telas Paxter, sem painéis repetidos.
+**How to apply:** teste local `e2e/odonto-matrix-arcada-local.spec.ts -g ESTÚDIO` (precisa de `generated-artifacts/arcada-real` e `generated-artifacts/atlas-teste`, ambos fora do Git; atlas servido do disco porque a sessão sintética toma 401). No STL real: dente 11 gera lente e STL coerente; dente 28 sem proposta (falta espaço medido). Fora: implante, gengiva úmida, persistência.

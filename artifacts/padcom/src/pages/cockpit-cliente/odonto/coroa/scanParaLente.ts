@@ -21,9 +21,12 @@ export function compilarScan(positions: Float32Array, jaw: SimJaw, gumLine = GUM
   const normals = Float32Array.from(geometry.getAttribute("normal").array as ArrayLike<number>);
   const job = { positions: Float32Array.from(positions), normals, jaw, gumLine, ...(reviewed ? { reviewed } : {}) };
   const data = compileScan(job);
+  return { compilacao: data, scan: montarJawScan(data, geometry, jaw), trianguloscFonte: positions.length / 9 };
+}
+/** Monta o JawScan a partir de uma compilação JÁ pronta (ex.: a do MATRIX), sem recompilar. */
+export function montarJawScan(data: ArchCompilation, geometry: BufferGeometry, jaw: SimJaw): JawScan {
   const bodies = toBodies(data.solids);
-  const scan: JawScan = { reviewed: data.reviewed === true, jaw, geometry, inspections: data.inspections, seg: data.seg, bodies, seats: data.seats, planningSites: data.sites, surfaces: new Map(data.parts.map((part): [number, Float32Array] => [part.label, part.positions])) };
-  return { compilacao: data, scan, trianguloscFonte: positions.length / 9 };
+  return { reviewed: data.reviewed === true, jaw, geometry, inspections: data.inspections, seg: data.seg, bodies, seats: data.seats, planningSites: data.sites, surfaces: new Map(data.parts.map((part): [number, Float32Array] => [part.label, part.positions])) };
 }
 export type ResultadoLente =
   | { ok: true; fdi: number; lente: DesignedLens; stl: Uint8Array; digest: string; bloqueio: string | null; coberturaCompleta: boolean | null }

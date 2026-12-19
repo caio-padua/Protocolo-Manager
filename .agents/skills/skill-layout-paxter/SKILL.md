@@ -1185,3 +1185,16 @@ Causa: o tema escuro e uma classe `.dark` no container `.area-elite`, nao no `bo
 5. Antes de entregar tela do PaxCare: conferir claro E escuro, celular E monitor; nenhum texto pode sumir.
 6. Excecoes (continuam claros de proposito): QR Code do PIX (`bg-white`) e `<option>` do seletor nativo.
 7. Guarda automatica: `e2e/area-cliente-contraste-escuro.spec.ts` abre as 17 abas do PaxCare no escuro e falha se algum texto tiver contraste menor que 3:1. Rodar apos mexer em tela do PaxCare ou em cor do index.css. Provado: com a regra de texto claro desligada ele acusa exatamente os botoes do PAXSTORE, PAXHOME e PAXPRICE.
+
+### Padrão 52 — Estúdio em doca fixa (ferramenta que não pode cobrir o 3D)
+
+Origem: Estúdio do MATRIX (19/12/2026). O palco 3D de uma célula da grade é pequeno; um painel de ferramentas dentro dele cobre o dente que está sendo desenhado.
+
+| Regra | Como cumprir |
+|---|---|
+| Um painel só, abas sem repetição | `panel-3d-sub` com abas; aba ativa = `concave-3d`, inativa = `btn-3d-soft`. O que a barra do palco já faz (escolher dente, isolar, gengiva) NÃO é repetido no painel. |
+| Doca no lado oposto ao palco, DENTRO da janela | Portal para o `[role="dialog"]` (nunca `document.body`: o Radix põe `pointer-events:none` fora da janela, o clique morre, e foco/clique fora fecha a janela). `absolute bottom-2 z-[300] max-h-[50%] overflow-auto`, `sm:w-[26rem]`; lado = oposto ao centro do palco (medido em `getBoundingClientRect`); celular = largura total (`max-sm:inset-x-2`). Achado pelo teste real: com `document.body` o botão não clicava. |
+| Tema | Dentro da janela herda o tema; só se cair em `document.body` é preciso repor `dark`. |
+| Fechar sempre no mesmo lugar | Botão "Fechar estúdio" fixo no topo da doca; o botão que abre fica na barra do palco, sem mudar de texto de lugar. |
+| Botão que não pode agir fica no lugar | "Liberar ao protético" desabilitado, nunca escondido; confirmação reserva espaço com `invisible` (Lei do Lugar Fixo). |
+| Cálculo não é tela | A lib do motor entra por cópia literal (`motor-dresteves`, ORIGEM.json); a tela é Paxter. |

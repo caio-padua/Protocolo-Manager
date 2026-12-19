@@ -532,6 +532,57 @@
   {
    "arquivo": "components/odontogram/filled-tooth.ts",
    "o_que": "buildFilledCrown usa fonteDeModelo quando definida; sem ela, comportamento original (fetch da URL)"
+  },
+  {
+   "arquivo": "components/odontogram/anatomical-proposal.ts",
+   "o_que": "decodeCatalog usa fonteDeModelo quando definida; sem ela, comportamento original"
   }
- ]
+ ],
+ "acrescentados_estudio": {
+  "commit_origem": "17f0e42d (clone local mais novo que o commit principal acima)",
+  "regra": "copia literal; unica alteracao = prefixo do alias; acrescentados em 19/12/2026 para o Estudo do MATRIX (proposta de dente ausente, rascunhos de lente). Implant3D e DesignCrown ainda sem uso na tela.",
+  "arquivos": [
+   {
+    "arquivo": "lib/implant-geometry.ts",
+    "sha256_origem": "b34c26fa2451178b415cc00e1d2faf47c20e9f0d88e9a2abb2308d692757b890",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/anatomical-crown.ts",
+    "sha256_origem": "6915a0dd4ad18070747c2ca0e55cee2c2221dd70fb67a6e9ce3b092bbe3c2912",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/anatomical-proposal.ts",
+    "sha256_origem": "ce8d31647bb8840219d875eb6d99a7876a8177cc82224b14c36e0f67b79bf117",
+    "alterado": true,
+    "nota": "decodeCatalog usa fonteDeModelo quando definida (mesma alteracao de filled-tooth)"
+   },
+   {
+    "arquivo": "components/odontogram/anatomical-export.ts",
+    "sha256_origem": "d2e134dd948ad2bd5cc7a186080c06fc09763201626df5d871dfd43bacda281d",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/anatomical-catalog.worker.ts",
+    "sha256_origem": "efebd198070e055f01b895b08ac5474c3d0e56538505cde571c2c30b91dc4774",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/Implant3D.tsx",
+    "sha256_origem": "5e7f69093f4cdc522ca657b5a71668fd061d689e6d178bc26fb199d895c3d8be",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/DesignCrown.tsx",
+    "sha256_origem": "34e24aefa1815b3f52f76b7e95b55c536cdd1ccf77774f4c6e1c98f48f14f04d",
+    "alterado": false
+   },
+   {
+    "arquivo": "components/odontogram/piece-state.ts",
+    "sha256_origem": "4359269a6b37f555fdc6d4064cbd5dc08f790109eadfa0790df7fb019de84ca1",
+    "alterado": false
+   }
+  ]
+ }
 }
