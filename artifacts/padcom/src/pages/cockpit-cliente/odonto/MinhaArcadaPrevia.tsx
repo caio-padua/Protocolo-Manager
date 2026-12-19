@@ -44,11 +44,14 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
   }
   async function abrirGravado(x: ExameSalvo) {
     setErro(null);
+    const turno = ++abertura.current;
     const nome = (x.file_name ?? x.title).toUpperCase();
     const arc: Arcada | null = /SUPERIOR|UPPER/.test(nome) ? "superior" : /INFERIOR|LOWER/.test(nome) ? "inferior" : null;
     if (!/\.STL$/.test(nome) || !arc) { setErro("Só abro do prontuário um STL de arcada superior ou inferior."); return; }
     try {
-      const lido = lerStl(await baixarSalvo(x.id));
+      const bytes = await baixarSalvo(x.id);
+      if (turno !== abertura.current) return;
+      const lido = lerStl(bytes);
       setStl((atual) => { atual[arc]?.geometria.dispose(); return { ...atual, [arc]: { ...lido, nome: x.file_name ?? x.title } }; });
     } catch (e) { setErro(`${x.file_name}: ${(e as Error).message}`); }
   }
@@ -56,20 +59,44 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
   const [conferencia, setConferencia] = useState<ReturnType<typeof conferirIdentidade> | null>(null);
   const refImp = useRef<HTMLInputElement>(null);
 
-  async function importar(lista: FileList | null) {
-    if (!lista || lista.length === 0) return;
+  const abertura = useRef(0);
+  async function reabrirZip(x: ExameSalvo) {
+    const turno = ++abertura.current;
     setErro(null);
     try {
-      aplicarImportacao(await importarArquivos([...lista], clienteNome || "CLIENTE"));
+      const bytes = await baixarSalvo(x.id);
+      if (turno !== abertura.current) return;
+      const arquivo = new File([bytes], x.file_name ?? x.title, { type: "application/zip" });
+      const r = await importarArquivos([arquivo], clienteNome || "CLIENTE");
+      if (turno !== abertura.current) return;
+      aplicarImportacao(r, true);
+    } catch (e) {
+      if (turno === abertura.current) setErro("Falha ao reabrir ZIP: " + (e as Error).message);
+    }
+  }
+  async function importar(lista: FileList | null) {
+    if (!lista || lista.length === 0) return;
+    const turno = ++abertura.current;
+    setErro(null);
+    try {
+      const r = await importarArquivos([...lista], clienteNome || "CLIENTE");
+      if (turno === abertura.current) aplicarImportacao(r);
     } catch (e) { setErro((e as Error).message); }
   }
-  function aplicarImportacao(r: ResultadoImportacao) {
+  function aplicarImportacao(r: ResultadoImportacao, jaSalvo = false) {
+    abertura.current++;
+    if (r.zipOriginal) {
+      setStl({});
+      setGlb(null);
+      setIda(null);
+      setGravacao(jaSalvo ? "ZIP reaberto sem nova gravação." : null);
+    }
     setImportado(r);
     // Conferência de identidade: confirmado = grava sozinho, sem botão. Não confirmado = segue o processo e avisa.
     const c = conferirIdentidade({ nomesArquivos: [...r.itens.map((i) => i.nomeOriginal), ...(r.zipOriginal ? [r.zipOriginal.nome] : [])], clienteNome, clienteCpf, clienteNascimento });
     setConferencia(c);
-    if (c.status === "confirmado" && clienteId) void gravar(r);
-    else if (c.status === "nao_confirmado") setGravacao("Arcada NÃO confirmada para este cliente: não gravei sozinho.");
+    if (!jaSalvo && c.status === "confirmado" && clienteId) void gravar(r);
+    else if (!jaSalvo && c.status === "nao_confirmado") setGravacao("Arcada NÃO confirmada para este cliente: não gravei sozinho.");
     {
       for (const arc of ["superior", "inferior"] as Arcada[]) {
         const papel = arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR";
@@ -88,9 +115,12 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
   useEffect(() => {
     if (!clienteId || !salvos || salvos.length === 0 || cargaFeita.current === clienteId) return;
     cargaFeita.current = clienteId;
+    if (abertura.current > 0) return;
     void (async () => {
       try {
         const casa = (x: ExameSalvo, arc: Arcada) => /\.stl$/i.test(x.file_name ?? "") && (x.papel === (arc === "superior" ? "ARCADA SUPERIOR" : "ARCADA INFERIOR") || new RegExp(arc === "superior" ? "SUPERIOR|UPPER" : "INFERIOR|LOWER", "i").test(x.file_name ?? ""));
+        const ultimo = salvos.find(s => /\.(zip|stl)$/i.test(s.file_name ?? s.title));
+        if (ultimo && /\.zip$/i.test(ultimo.file_name ?? ultimo.title) && import.meta.env.DEV) { await reabrirZip(ultimo); return; }
         let achou = false;
         for (const arc of ["superior", "inferior"] as Arcada[]) {
           const x = salvos.find((s) => casa(s, arc));
@@ -101,7 +131,7 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
         if (!zip) return;
         const nome = zip.file_name ?? zip.title;
         const bytes = await baixarSalvo(zip.id);
-        aplicarImportacao(await importarArquivos([new File([bytes], nome, { type: "application/zip" })], clienteNome || "CLIENTE"));
+        aplicarImportacao(await importarArquivos([new File([bytes], nome, { type: "application/zip" })], clienteNome || "CLIENTE"), true);
       } catch (e) { setErro(`Não consegui reabrir o que já estava gravado: ${(e as Error).message}`); }
     })();
   }, [salvos, clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,17 +159,22 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
 
   async function abrirStl(arcada: Arcada, f: File | undefined) {
     if (!f) return;
+    const turno = ++abertura.current;
     setErro(null);
     try {
-      const lido = lerStl(await lerArquivo(f));
+      const bytes = await lerArquivo(f);
+      if (turno !== abertura.current) return;
+      const lido = lerStl(bytes);
       setStl((atual) => { atual[arcada]?.geometria.dispose(); return { ...atual, [arcada]: { ...lido, nome: f.name } }; });
     } catch (e) { setErro(`${f.name}: ${(e as Error).message}`); }
   }
   async function abrirGlb(f: File | undefined) {
     if (!f) return;
+    const turno = ++abertura.current;
     setErro(null);
     try {
       const { cena, info } = await lerGlb(await lerArquivo(f));
+      if (turno !== abertura.current) return;
       setGlb({ nome: f.name, cena, temCor: info.temCor, triangulos: info.estatistica.triangulos });
     } catch (e) { setErro(`${f.name}: ${(e as Error).message}`); }
   }
@@ -263,6 +298,7 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
                   <div className="text-[11px] text-muted-foreground">{x.nome_origem ? `Origem: ${x.nome_origem}` : "Origem: envio direto"}{x.data_exame ? ` — data do exame: ${x.data_exame}` : ""}</div>
                 </div>
                 <button type="button" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs" onClick={() => void baixarGravado(x)}><Download size={12} />Baixar</button>
+                {import.meta.env.DEV && /\.zip$/i.test(x.file_name ?? x.title) && <button type="button" className="btn-3d-soft px-2 py-1 text-xs" onClick={() => void reabrirZip(x)}>Abrir conteúdo</button>}
                 {/\.stl$/i.test(x.file_name ?? "") && <button type="button" data-testid="arcada-abrir-gravado" className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-xs" onClick={() => void abrirGravado(x)}><FileUp size={12} />Abrir</button>}
               </li>
             ))}
