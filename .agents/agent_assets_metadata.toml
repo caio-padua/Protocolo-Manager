@@ -2580,3 +2580,17 @@ mtime_ms = 1797665450895
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/295593e6-47e3-4812-b09b-37232f0e5a6e/6f22fc88-5310-44fe-a018-f7c2ddde7c4c"
 storage_version_token = "1797665455245769"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "Yo4qUsOdhqufjZAWwwesM"
+uri = "file://generated-artifacts/arcada-real/estudio/demo-estudio-matrix-com-implante.mp4"
+type = "video"
+title = "Robô dentista: lente, entrega, IMPLANTE e dente ausente"
+description = "Vídeo de cerca de 4 minutos no seu exame real, com cursor vermelho e legenda em cada passo, incluindo a nova aba IMPLANTE."
+logical_id = "f578eb68-840a-41ba-9d19-61d39b99ec51"
+content_hash = "sha256:ce5ef65adb8749740b81b75e72d5ae8be7a977342e5a03186100a23ab064efeb"
+size = 4079908
+mtime_ms = 1797667155795
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f578eb68-840a-41ba-9d19-61d39b99ec51/2a79774f-53eb-4b6d-add9-496aeb5c5ad0"
+storage_version_token = "1797667251419180"
+content_type = "video/mp4"

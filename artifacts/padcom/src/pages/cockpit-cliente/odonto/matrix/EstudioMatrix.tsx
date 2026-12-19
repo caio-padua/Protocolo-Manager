@@ -1,25 +1,22 @@
 // ESTÚDIO do MATRIX: um painel só, três abas sem repetição entre si (Lente · Entrega · Dente ausente).
 // Seleção de dente, isolar e gengiva continuam na barra do MATRIX (não duplicados aqui). Cálculo = motor DRESTEVES.
-import { Download, Layers, PackageCheck, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { Download, Layers, PackageCheck, Plus, Wrench } from "lucide-react";
 import type { Draft } from "@/motor-dresteves/components/odontogram/piece-state";
 import type { JawScan } from "@/motor-dresteves/components/odontogram/real-tooth";
 import type { MarginCoverage } from "@/motor-dresteves/lib/veneer-coverage";
 import { BASE_REFORM, type VeneerReform } from "@/motor-dresteves/lib/veneer-reform";
 import { EntregaLente } from "./EntregaLente";
+import { AbaImplante, type PropsImplante } from "./AbaImplante";
+import { Escolha, Rotulo } from "./controles";
 import { ABRACOS, ESPESSURAS, MODOS, ORIGEM_PROPOSTA, QUINAS, falhaDoAtlas, baixarBytes, draftVersion, entradaDeEntrega, mm, stlDaProposta, unidadeDoDente, type EstadoLente, type EstadoProposta } from "./estudioLogica";
 
-export type AbaEstudio = "lente" | "entrega" | "ausente";
+export type AbaEstudio = "lente" | "entrega" | "ausente" | "implante";
 export type PropsEstudio = {
   fdi: number; scan: JawScan | null; espessura: number; onEspessura: (v: number) => void;
   draft: Draft; onDraft: (d: Draft) => void; estado: EstadoLente;
   aba: AbaEstudio; onAba: (a: AbaEstudio) => void; soLente: boolean; onSoLente: (v: boolean) => void;
   ausentes: number[]; propostaFdi: number; onProposta: (n: number) => void; prop: EstadoProposta;
-};
-
-const Escolha = ({ ativo, children, onClick, teste }: { ativo: boolean; children: ReactNode; onClick: () => void; teste?: string }) =>
-  <button type="button" data-testid={teste} aria-pressed={ativo} onClick={onClick} className={`${ativo ? "concave-3d" : "btn-3d-soft"} px-2 py-1 text-xs font-semibold`}>{children}</button>;
-const Rotulo = ({ children }: { children: ReactNode }) => <span className="bevel-3d px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">{children}</span>;
+} & PropsImplante;
 
 function RelatorioMargem({ d }: { d: MarginCoverage | null }) {
   if (!d) return <p className="concave-3d px-2 py-1">Sem traçado cervical suficiente para comparar.</p>;
@@ -94,13 +91,13 @@ function AbaAusente(p: PropsEstudio) {
   </div>;
 }
 
-const ABAS: ReadonlyArray<readonly [AbaEstudio, string, typeof Layers]> = [["lente", "Lente", Layers], ["entrega", "Entrega", PackageCheck], ["ausente", "Dente ausente", Plus]];
+const ABAS: ReadonlyArray<readonly [AbaEstudio, string, typeof Layers]> = [["lente", "Lente", Layers], ["entrega", "Entrega", PackageCheck], ["ausente", "Dente ausente", Plus], ["implante", "Implante", Wrench]];
 export function EstudioMatrix(p: PropsEstudio) {
   return <section aria-label="Estúdio do dente" data-testid="estudio" className="panel-3d-sub w-full min-w-0 p-2 text-xs">
-    <div className="mb-2 grid grid-cols-3 gap-1" role="tablist" aria-label="Estúdio">
+    <div className="mb-2 grid grid-cols-4 gap-1" role="tablist" aria-label="Estúdio">
       {ABAS.map(([id, nome, Icone]) => <button key={id} type="button" role="tab" aria-selected={p.aba === id} data-testid={`estudio-aba-${id}`} onClick={() => p.onAba(id)}
-        className={`${p.aba === id ? "concave-3d" : "btn-3d-soft"} flex items-center justify-center gap-1 px-1 py-1 text-[11px] font-semibold uppercase tracking-wide`}><Icone size={12} />{nome}</button>)}
+        className={`${p.aba === id ? "concave-3d" : "btn-3d-soft"} flex items-center justify-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase leading-tight tracking-tight`}><Icone size={12} />{nome}</button>)}
     </div>
-    {p.aba === "lente" && <AbaLente {...p} />}{p.aba === "entrega" && <AbaEntrega {...p} />}{p.aba === "ausente" && <AbaAusente {...p} />}
+    {p.aba === "lente" && <AbaLente {...p} />}{p.aba === "entrega" && <AbaEntrega {...p} />}{p.aba === "ausente" && <AbaAusente {...p} />}{p.aba === "implante" && <AbaImplante {...p} />}
   </section>;
 }

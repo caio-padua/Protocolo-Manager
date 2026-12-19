@@ -199,11 +199,43 @@ test.describe("DEMO em vídeo", () => {
     await clicar("entrega-conferir", "13. CONFERIR MALHA (o motor confere a margem)");
     await expect(page.getByTestId("entrega-status")).not.toContainText("Conferindo", { timeout: 120_000 }); await pausa(1500);
     await leg("Liberar ao protético fica TRAVADO enquanto a margem não fecha (trava de segurança)"); await pausa(4000);
-    await clicar("estudio-aba-ausente", "14. Aba DENTE AUSENTE");
-    await clicar("ausente-28", "15. Dente 28: o motor tenta propor um dente");
+    // ---- IMPLANTE (motor DRESTEVES): mesmo dente 11, isolado para o implante aparecer ----
+    const SAI = `${DIR}/estudio`; const ri: Record<string, unknown> = {};
+    await clicar("estudio-aba-implante", "14. Aba IMPLANTE");
+    await clicar("matrix-isolar", "15. ISOLAR o dente 11 para enxergar o implante");
+    await clicar("implante-colocar", "16. COLOCAR IMPLANTE no dente 11 (o motor assenta pela coroa)");
+    await expect(page.getByTestId("implante-eixo")).toBeVisible({ timeout: 180_000 });
+    ri.leitura_inicial = await page.getByTestId("implante-leitura").innerText();
+    await leg("O implante aparece sob a coroa (titânio, plataforma 2 mm abaixo da junção)"); await pausa(3500); await page.screenshot({ path: `${SAI}/i1-implante-colocado.png` });
+    await clicar("implante-tipo-cilindrico", "17. Troco o TIPO: cilíndrico, rosca paralela");
+    await clicar("implante-material-zirconia", "18. Troco o MATERIAL: zircônia (cerâmica, só em parafuso reto)"); await pausa(2000);
+    await clicar("implante-material-ti5", "   e volto para titânio grau 5");
+    const eixoAntes = await page.getByTestId("implante-eixo").innerText();
+    await leg("19. AJUSTE FINO: inclino o implante 8 graus"); await page.getByTestId("implante-aj-tiltXDeg").fill("8"); await pausa(2500);
+    const eixoDepois = await page.getByTestId("implante-eixo").innerText(); ri.eixo_antes = eixoAntes; ri.eixo_depois = eixoDepois;
+    await page.screenshot({ path: `${SAI}/i2-inclinado.png` });
+    await leg("20. AJUSTE FINO: desloco 0,5 mm para mesial"); await page.getByTestId("implante-aj-xMm").fill("0.5"); await pausa(2000);
+    await clicar("implante-vazada", "21. COROA VAZADA: vejo o eixo de acesso dentro da coroa"); await pausa(2500); await page.screenshot({ path: `${SAI}/i3-coroa-vazada.png` });
+    await clicar("implante-vazada", "   volto à coroa fechada");
+    await clicar("implante-coroa-nao", "22. SEM COROA: o dente é retirado e só o implante fica"); await pausa(3000); await page.screenshot({ path: `${SAI}/i4-sem-coroa.png` });
+    await clicar("implante-coroa-sim", "   volto COM COROA");
+    {
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), (async () => { await leg("23. BAIXAR O STL do implante (neste aparelho)"); await page.getByTestId("implante-baixar").click(); })()]);
+      const cam = `${SAI}/${d.suggestedFilename()}`; await d.saveAs(cam); const b = readFileSync(cam); const tri = b.readUInt32LE(80);
+      ri.stl_implante = { arquivo: d.suggestedFilename(), bytes: b.length, triangulos: tri, confere: b.length === 84 + tri * 50 };
+      expect(b.length).toBe(84 + tri * 50); expect(tri).toBeGreaterThan(500); await pausa(2000);
+    }
+    await clicar("implante-zerar", "24. ZERAR o ajuste (volta ao assento do motor)");
+    await clicar("implante-retirar", "25. RETIRAR o implante da simulação");
+    await expect(page.getByTestId("implante-colocar")).toBeVisible(); await pausa(1500);
+    await clicar("matrix-isolar", "   e voltar à arcada");
+    writeFileSync(`${SAI}/resultado-implante.json`, JSON.stringify(ri, null, 1));
+    expect(eixoDepois).not.toBe(eixoAntes);
+    await clicar("estudio-aba-ausente", "26. Aba DENTE AUSENTE");
+    await clicar("ausente-28", "27. Dente 28: o motor tenta propor um dente");
     await expect(page.getByTestId("ausente-estado")).toContainText(/Proposta|Sem proposta/, { timeout: 180_000 });
     await leg("Sem espaço medido, o motor recusa e não inventa dente"); await pausa(4000);
-    await leg("Fim da demonstração. Implante ainda NÃO está nesta tela."); await pausa(3000);
+    await leg("Fim da demonstração: lente, entrega, implante e dente ausente."); await pausa(3000);
     const v = page.video(); await ctx.close();
     if (v) await v.saveAs(`${DIR}/estudio/demo-estudio-matrix.webm`);
   });

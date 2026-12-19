@@ -51,3 +51,9 @@ Não copiar as telas do Lovable. Pegar a lógica/cálculo do Lovable (motor-dres
 Painel único (Lente · Entrega · Dente ausente) em `odonto/matrix/`, doca fixa via portal (Padrão 52 da skill). Cálculo = motor-dresteves copiado (acrescentados listados em ORIGEM.json; `anatomical-proposal` ganhou `fonteDeModelo` como `filled-tooth`).
 **Why:** o Dr. Caio quer a lógica do Lovable nas telas Paxter, sem painéis repetidos.
 **How to apply:** teste local `e2e/odonto-matrix-arcada-local.spec.ts -g ESTÚDIO` (precisa de `generated-artifacts/arcada-real` e `generated-artifacts/atlas-teste`, ambos fora do Git; atlas servido do disco porque a sessão sintética toma 401). No STL real: dente 11 gera lente e STL coerente; dente 28 sem proposta (falta espaço medido). Fora: implante, gengiva úmida, persistência.
+
+
+## Aba Implante no Estúdio (19/12/2026)
+Implante ligado ao motor já copiado (nenhuma biblioteca faltava; eu havia afirmado o contrário sem verificar). O titânio do motor (metalness 0,95) fica PRETO no palco porque o Looper não tem mapa de ambiente: a cena do implante aplica uma sala neutra (RoomEnvironment) só nos materiais dele. A tela refaz o enquadramento (`refitKey`) ao isolar dente ou colocar implante.
+**Why:** sem isso o implante some sob a gengiva ou aparece escuro e minúsculo.
+**How to apply:** teste local `-g DEMO` grava vídeo em generated-artifacts/arcada-real/estudio; implante só aparece na aba Implante; gengiva só fica translúcida pelo botão manual (regra do motor).
