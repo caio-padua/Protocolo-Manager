@@ -7,6 +7,7 @@ import type { Draft } from "@/motor-dresteves/components/odontogram/piece-state"
 import { meshGeometry } from "@/motor-dresteves/lib/scan-restorations";
 import { montarJawScan } from "../coroa/scanParaLente";
 import { ParteScan } from "./ParteScan";
+import { CoroaPreenchida, usePreenchimento } from "./Preenchimento";
 import { EstudioMatrix, type AbaEstudio } from "./EstudioMatrix";
 import type { VistaImplante } from "./AbaImplante";
 import { Implant3D } from "@/motor-dresteves/components/odontogram/Implant3D";
@@ -22,6 +23,7 @@ import type { ScanPart } from "@/motor-dresteves/lib/arch-compiler";
 import { desenharFaixa, iniciarSom } from "./varredura";
 import { useControleMatrix, type ControleMatrix } from "./MatrixControle";
 import { PalcoBase, type PalcoBaseProps } from "../looper/PalcoBase";
+import { GravarEstudo } from "./GravarEstudo";
 
 type Props = { superior?: BufferGeometry; inferior?: BufferGeometry; palco:PalcoBaseProps };
 const botao="btn-3d-soft px-2 py-1 text-xs";
@@ -86,6 +88,7 @@ function Estudo({superior,inferior,palco,controle,atividade}:{controle:ControleM
   const [selecionado,selecionar]=useState(0);
   const [gengiva,mostrarGengiva]=useState(true);
   const [isolado,isolar]=useState(false);
+  const [preencher,mudarPreencher]=useState(false);
   const [replay,rever]=useState<number|null>(null);
   const [som,alternar]=useState(false);
   const parar=useRef<null|(()=>void)>(null);
@@ -150,11 +153,14 @@ function Estudo({superior,inferior,palco,controle,atividade}:{controle:ControleM
   const dentes=partes.filter(p=>p.label>1).map(p=>p.label).sort((a,b)=>a-b);
   const desconhecidos=partes.reduce((s,p)=>s+(p.label===0?p.faces.length:0),0);
   const descartados=resultados.reduce((s,a)=>s+a.discarded,0);
+  const preench=usePreenchimento([scanSup,scanInf],dentes,preencher&&pronto&&exibindo);
   const faces=[superior,inferior].reduce((s,g)=>s+(g?.getAttribute("position").count??0)/3,0);
   const revisar=resultados.some(a=>!a.seg.audit.approved)||!dentes.length;
   const vista=<group><EstudioDeLuz/>{resultados.map((a,j)=><group key={j}>
     {a.parts.map(p=> p.label!==esconde&&(isolado?p.label===selecionado:gengiva||p.label!==GINGIVA)
-      ? <ParteScan key={p.label} parte={p} jaw={a===sup?"upper":"lower"} corDente={defaultSimulation.toothColor} corGengiva={defaultSimulation.gumColor} ativo={p.label===selecionado} selecionar={selecionar} opacidade={opacidadeDe(p.label)}/> : null)}
+      ? (preench.feitos.get(p.label)
+        ? <CoroaPreenchida key={p.label} geo={preench.feitos.get(p.label)!.geo} fdi={p.label} jaw={a===sup?"upper":"lower"} corDente={defaultSimulation.toothColor} ativo={p.label===selecionado} selecionar={selecionar} opacidade={opacidadeDe(p.label)}/>
+        : <ParteScan key={p.label} parte={p} jaw={a===sup?"upper":"lower"} corDente={defaultSimulation.toothColor} corGengiva={defaultSimulation.gumColor} ativo={p.label===selecionado} selecionar={selecionar} opacidade={opacidadeDe(p.label)}/>) : null)}
   </group>)}
     {estudioAberto&&geoLente&&<Peca geometria={geoLente} cor="#f4efe6" teste="matrix-lente"/>}
     {impAtual&&propImp.fase==="pronta"&&propImp.matriz&&<ImplanteNaCena fdi={selecionado} imp={impAtual} matriz={propImp.matriz} coroa={propImp.proposta?.geometry??null} guia={vistaImp.vazada}/>}
@@ -188,7 +194,9 @@ function Estudo({superior,inferior,palco,controle,atividade}:{controle:ControleM
         </select>
         {selecionado>0 && <button type="button" data-testid="matrix-isolar" className={botao} onClick={()=>isolar(!isolado)}>{isolado?"Ver arcada":"Isolar "+selecionado}</button>}
         {!isolado && <button type="button" data-testid="matrix-gengiva" className={botao} onClick={()=>mostrarGengiva(!gengiva)}>{gengiva?"Ocultar gengiva":"Mostrar gengiva"}</button>}
+        <button type="button" data-testid="matrix-preencher" aria-pressed={preencher} className={botao} onClick={()=>mudarPreencher(!preencher)}>{preencher?(preench.pronto?`Dentes preenchidos ${String(preench.feitos.size)}/${String(preench.total)}${preench.recusados?` · ${String(preench.recusados)} sem coroa própria`:""}`:`Preenchendo ${String(preench.processados)}/${String(preench.total)}`):"Preencher dentes (Atlas)"}</button>
         <button type="button" data-testid="matrix-estudio" aria-pressed={estudioAberto} className={botao} onClick={()=>abrirEstudio(!estudioAberto)}><Wand2 size={12} className="mr-1 inline"/>{estudioAberto?"Fechar estúdio":"Estúdio do dente"}</button>
+        <GravarEstudo superior={superior} inferior={inferior} rascunhos={rascunhos} implantes={implantes} aoCarregar={(r,i)=>{mudarRascunhos(r);mudarImplantes(i);}}/>
         <button type="button" data-testid="matrix-original" className={botao} onClick={()=>mostrarSeparacao(false)}>Ver original</button>
       </>}
     </div></div>}

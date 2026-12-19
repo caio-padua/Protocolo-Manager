@@ -24,3 +24,20 @@ Osso, nervo e seio (sem tomografia carregada: o aviso está na tela), guia cirú
 
 ## Linhas vermelhas
 Não editar `motor-dresteves`; não apagar Atlas 4D, protótipo sintético nem Cara/Coroa; sem commit sem ordem escrita.
+
+## Gravação do estudo no banco (19/12/2026)
+
+**Objetivo:** o estudo do MATRIX (lentes e implantes de ESTUDO) de um cliente sobrevive ao fechar a tela, versionado por clínica.
+
+**Requisitos**
+1. Tabela `odonto_estudos_matrix` (migração `scripts/migrations/odonto-estudos-matrix.sql`, aditiva e repetível): empresa, cliente, chave da arcada, profissional, versão, nome, payload JSON.
+2. Chave da arcada = impressão (SHA-256 dos vértices) dos STL abertos; outro exame nunca recebe estudo alheio.
+3. Rotas `GET/POST /api/odonto/clientes/:id/estudos-matrix`: exigem sessão; cliente de outra clínica = 404.
+4. Cada gravação é versão NOVA; conteúdo idêntico à última versão devolve a existente (sem duplicar); corrida resolvida por índice único + nova tentativa.
+5. Servidor só aceita o formato conhecido (dente FDI, espessura 0,2/0,4/0,6, modos e quinas da lista, números dentro de limites); campo desconhecido é descartado; máximo 100 mil caracteres.
+6. Tela: botões fixos "Gravar estudo", lista de versões e "Carregar versão" na barra do MATRIX; sem cliente aberto, o MATRIX funciona sem gravar.
+7. Nunca apaga nem sobrescreve; sem cobrança, envio ou IA; malha (STL) nunca é gravada.
+
+**Falhas previstas:** duplo clique (idempotência); duas gravações simultâneas (índice único); clínica errada (404); payload gigante ou malicioso (validação); arcada trocada (chave por conteúdo); servidor fora (aviso vermelho, estado local preservado).
+
+**Pronto =** teste de integração `odonto-estudo-matrix.test.ts` (7 casos), teste da tela `estudoGravado.test.ts` e e2e "GRAVAR e CARREGAR" passando. **Produção:** tabela só criada no desenvolvimento; aplicar a migração em produção exige ordem escrita.

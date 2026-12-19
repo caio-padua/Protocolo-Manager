@@ -12,6 +12,7 @@ import {
   registrarExame, registrarResultado3d, resumoConsumo,
   type ArmazenamentoOdonto, type Executor,
 } from "../lib/odonto/odonto-servico";
+import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/estudo-matrix";
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
@@ -140,6 +141,22 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
         VALUES (${emp}, ${prof}, ${nome}, COALESCE((SELECT MAX(versao) FROM odonto_atlas_projetos WHERE empresa_id = ${emp} AND profissional_id IS NOT DISTINCT FROM ${prof}), 0) + 1, ${payload}::jsonb)
         RETURNING id, versao`);
       res.status(201).json(r.rows[0]);
+    } catch (e) { falha(res, e); }
+  });
+  // Estudos do MATRIX (lente e implante de ESTUDO) por cliente e arcada. Só acrescenta versões; sem cobrança, sem envio.
+  router.get("/odonto/clientes/:clientId/estudos-matrix", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    const chave = req.query.arcada;
+    if (!chaveArcadaValida(chave)) { res.status(400).json({ error: "Identificação da arcada inválida." }); return; }
+    try { res.json({ estudos: await listarEstudos(exec, emp, inteiro(req.params.clientId), chave) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/estudos-matrix", express.json({ limit: "200kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    const b = (req.body ?? {}) as { arcada?: unknown; nome?: unknown; estudo?: unknown };
+    if (!chaveArcadaValida(b.arcada)) { res.status(400).json({ error: "Identificação da arcada inválida." }); return; }
+    try {
+      const r = await gravarEstudo(exec, emp, inteiro(req.params.clientId), req.collaborator?.professionalId ?? null, b.arcada, texto(b.nome, 80), b.estudo);
+      res.status(r.repetido ? 200 : 201).json(r);
     } catch (e) { falha(res, e); }
   });
   router.get("/odonto/consumo", async (req, res) => {

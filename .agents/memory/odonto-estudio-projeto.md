@@ -57,3 +57,8 @@ Painel único (Lente · Entrega · Dente ausente) em `odonto/matrix/`, doca fixa
 Implante ligado ao motor já copiado (nenhuma biblioteca faltava; eu havia afirmado o contrário sem verificar). Sem mapa de ambiente, verniz/brilho/titânio refletem PRETO. O Lovable usa Environment com 4 Lightformers (scene-parts); no MATRIX isso vive em `EstudioDeLuz` dentro de `vista`, só enquanto o MATRIX está exibido. O acabamento do esmalte (degradê colo-pérola-opala, estrias, verniz) e da gengiva (verniz) vem do ScanLayer do Lovable, aplicado em `ParteScan.tsx` com enamel-finish do motor. Lovable só tinha STL sem cor: o aspecto "foto" do print dele não vem do STL. Renderizar com transmissão é lento no navegador de teste sem placa de vídeo (capturas após girar demoram minutos). A tela refaz o enquadramento (`refitKey`) ao isolar dente ou colocar implante.
 **Why:** sem isso o implante some sob a gengiva ou aparece escuro e minúsculo.
 **How to apply:** teste local `-g DEMO` grava vídeo em generated-artifacts/arcada-real/estudio; implante só aparece na aba Implante; gengiva só fica translúcida pelo botão manual (regra do motor).
+
+## Preenchimento e gravação do estudo (19/12/2026)
+Preenchimento do dente usa só coroa "own" do motor (botão desligado por padrão; no STL real: 26 de 31 preenchidos). Estudo gravado por cliente + chave = hash do conteúdo do STL, versões que só crescem, formato validado no servidor.
+**Why:** tela do Lovable preenche dente pela anatomia; o Dr. Caio exigiu implante/versões sobreviverem ao fechar.
+**How to apply:** tabela odonto_estudos_matrix existe só no DEV (migração em scripts/migrations); produção só com ordem escrita; teste de tela `-g "GRAVAR e CARREGAR"`; o 401 do Atlas no teste é sessão sintética, não defeito.

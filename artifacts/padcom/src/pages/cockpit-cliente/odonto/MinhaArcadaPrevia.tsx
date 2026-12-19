@@ -5,6 +5,7 @@ import type { Object3D } from "three";
 import { Download, FileUp } from "lucide-react";
 import { VitrineGrade } from "./VitrineGrade";
 import { BotaoMatrix } from "./matrix/BotaoMatrix";
+import { ClienteOdontoContexto } from "./matrix/estudoGravado";
 import { ProvedorMatrix, useMatrixEstado } from "./matrix/MatrixControle";
 import {
   lerGlb, lerStl, provarIdaEVolta, type Arcada, type StlLido,
@@ -317,7 +318,7 @@ export function MinhaArcadaPrevia({ escuro, clienteNome = "", clienteId, cliente
       <div className={emArquivos ? "hidden" : "space-y-2"} data-testid="paineis-grupo">
         <ProvedorMatrix valor={matrix}>
           {import.meta.env.DEV && <BotaoMatrix temExame={geometrias.length > 0} controle={matrix} />}
-          <VitrineGrade escuro={escuro} dados={{ stl, glb }} />
+          <ClienteOdontoContexto.Provider value={clienteId ?? null}><VitrineGrade escuro={escuro} dados={{ stl, glb }} /></ClienteOdontoContexto.Provider>
         </ProvedorMatrix>
         <p className="text-[11px] text-muted-foreground">Arraste para girar. Role ou pince para aproximar. Importar, abrir e baixar arquivos fica na aba Arquivos. <a data-testid="atlas-link-direto" className="font-bold underline" href={`${import.meta.env.BASE_URL}atlas-4d`} target="_blank" rel="noreferrer">Abrir o Atlas 4D em tela cheia</a>.</p>
       </div>

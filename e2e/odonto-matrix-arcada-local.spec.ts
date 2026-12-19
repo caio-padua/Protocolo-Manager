@@ -115,6 +115,91 @@ test("VISUAL do acabamento no STL local", async ({ page }) => {
   await page.screenshot({ path: `${SAIDA}/v4-dente-11.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
 });
 
+// VISUAL do PREENCHIMENTO: liga "Preencher dentes (Atlas)" (GLB de teste servidos pelo mock local) e fotografa. Nada gravado.
+test("VISUAL do preenchimento no STL local", async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  const SAIDA = `${DIR}/preenchido`; mkdirSync(SAIDA, { recursive: true });
+  const erros: string[] = []; page.on("pageerror", (e) => erros.push(String(e).slice(0, 200)));
+  await preparar(page); await abrirPaineis(page);
+  await expect(topo(page)).toHaveAttribute("data-estado", "executar", { timeout: 120_000 });
+  await principal(page).click();
+  await expect(topo(page)).toHaveAttribute("data-estado", "pronto_exibindo", { timeout: 1_300_000 });
+  const cv = page.locator("canvas:not([data-faixa])").first(); await cv.scrollIntoViewIfNeeded();
+  const bb = (await cv.boundingBox())!; const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  const foto = (n: string) => page.screenshot({ path: `${SAIDA}/${n}.png`, clip: { x: bb.x, y: bb.y, width: bb.width, height: bb.height }, timeout: 150_000 });
+  const botao = page.getByTestId("matrix-preencher");
+  await botao.click();
+  await expect(botao).toContainText(/Dentes preenchidos/, { timeout: 900_000 });
+  const texto = await botao.innerText();
+  writeFileSync(`${SAIDA}/resultado.json`, JSON.stringify({ texto, erros }, null, 1));
+  await page.waitForTimeout(2500);
+  await foto("p1-oclusal");
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx, cy - 170, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  await foto("p2-frente");
+  await page.getByTestId("matrix-gengiva").click(); await page.waitForTimeout(1500);
+  await foto("p3-frente-sem-gengiva");
+});
+
+// GRAVAR/CARREGAR o estudo (implante) pela tela. O servidor é simulado (versões em memória); o do servidor real é provado no teste de integração do api-server.
+test("GRAVAR e CARREGAR estudo no STL local", async ({ page }) => {
+  page.setDefaultTimeout(60_000);
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  const SAIDA = `${DIR}/gravacao`; mkdirSync(SAIDA, { recursive: true });
+  await preparar(page);
+  const guardado: Array<{ versao: number; nome: string; criado_em: string; id: number; payload: unknown }> = [];
+  const posts: unknown[] = [];
+  await page.route("**/api/odonto/clientes/42/estudos-matrix**", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST") {
+      const corpo = req.postDataJSON() as { arcada: string; estudo: unknown };
+      posts.push(corpo);
+      const ult = guardado[0];
+      if (ult && JSON.stringify(ult.payload) === JSON.stringify(corpo.estudo)) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: ult.id, versao: ult.versao, repetido: true }) });
+      const v = guardado.length + 1; guardado.unshift({ id: v, versao: v, nome: "Estudo do MATRIX", criado_em: new Date().toISOString(), payload: corpo.estudo });
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: v, versao: v, repetido: false }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ estudos: guardado }) });
+  });
+  await abrirPaineis(page);
+  await expect(topo(page)).toHaveAttribute("data-estado", "executar", { timeout: 120_000 });
+  await principal(page).click();
+  await expect(topo(page)).toHaveAttribute("data-estado", "pronto_exibindo", { timeout: 1_300_000 });
+  const gravar = page.getByTestId("matrix-gravar-estudo");
+  const aviso = page.getByTestId("matrix-gravacao-aviso");
+  const resultado: Record<string, unknown> = {};
+  // 1. Sem nada mexido, o botão fica desabilitado (nada para gravar).
+  await expect(gravar).toBeDisabled({ timeout: 30_000 });
+  resultado.vazio_desabilitado = true;
+  // 2. Coloca um implante no 11 com ajuste fino e grava.
+  await page.getByTestId("matrix-dente").selectOption("11");
+  await page.getByTestId("matrix-estudio").click();
+  await page.getByTestId("estudio-aba-implante").click();
+  await page.getByTestId("implante-colocar").click();
+  await page.getByTestId("implante-aj-tiltXDeg").fill("8");
+  await expect(gravar).toBeEnabled({ timeout: 30_000 });
+  await gravar.click();
+  await expect(aviso).toContainText("versão 1", { timeout: 30_000 });
+  resultado.aviso_gravou = await aviso.innerText();
+  // 3. Segundo clique sem mudar nada: não duplica.
+  await gravar.click();
+  await expect(aviso).toContainText("Já estava gravado", { timeout: 30_000 });
+  resultado.aviso_repetido = await aviso.innerText();
+  // 4. Retira o implante, carrega a versão 1: o implante volta com o ajuste.
+  await page.getByTestId("implante-retirar").click();
+  await expect(page.getByTestId("implante-colocar")).toBeVisible();
+  await page.getByTestId("matrix-carregar-estudo").click();
+  await expect(aviso).toContainText("Versão 1 carregada", { timeout: 30_000 });
+  await expect(page.getByTestId("implante-aj-tiltXDeg")).toHaveValue("8", { timeout: 30_000 });
+  resultado.ajuste_voltou = await page.getByTestId("implante-aj-tiltXDeg").inputValue();
+  const corpo = posts[0] as { arcada: string; estudo: { implantes: Record<string, { adjustment?: { tiltXDeg: number } }> } };
+  resultado.arcada = corpo.arcada; resultado.implante_11_tilt = corpo.estudo.implantes["11"]?.adjustment?.tiltXDeg; resultado.posts = posts.length;
+  expect(corpo.arcada).toMatch(/^sup:[0-9a-f]{16}\|inf:[0-9a-f]{16}$/);
+  expect(corpo.estudo.implantes["11"]?.adjustment?.tiltXDeg).toBe(8);
+  await page.screenshot({ path: `${SAIDA}/g1-carregado.png` });
+  writeFileSync(`${SAIDA}/resultado.json`, JSON.stringify(resultado, null, 1));
+});
+
 // ESTÚDIO do MATRIX (lente, entrega, dente ausente) sobre o STL local. Nada é enviado nem gravado; downloads ficam em generated-artifacts/arcada-real/estudio.
 test("ESTÚDIO do MATRIX no STL local", async ({ page }) => {
   page.setDefaultTimeout(30_000);
