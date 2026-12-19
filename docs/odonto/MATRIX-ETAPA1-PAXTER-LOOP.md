@@ -20,3 +20,9 @@ Ramo de integração experimental sobre e37b93f2. Apenas etapa 1 aberta. Concili
 
 ## Cuidados identificados
 O caminho de demonstração usa uma caixa simplificada. Nunca enviá-la como lente. O exportador do Atlas converte unidades de atlas para mm e escreve origem Atlas. Não aplicá-lo diretamente ao escaneamento em mm. A geração de lentes em teste tem bloqueios conhecidos. A tela de estudo local não persiste uma segmentação após sair e não autoriza produção. O andamento do compilador representa trabalho, não percentual de anatomia reconhecida.
+
+## Achado que impede aceite da numeração
+
+Executei separadamente as rotinas originais em Node com os dois STL sintéticos de 3.652 faces, comparando vértices e ordem com o gerador de referência. Superior e inferior têm 16 objetos dentários de referência cada. O reconhecimento trouxe 14 identificadores por arcada. Não apareceram 18/28 e 38/48. Sem classe 81/70. A numeração inicial de arch-teeth considera até o sétimo para a lista de ausências, embora o detector considere a oitava posição. O posicionador ilustrativo de raízes usa 14 posições. Isso não prova a causa. Não forçar 16 dentes em um exame arbitrário nem fazer a aplicação ler as respostas do gerador. O teste de confronto de FDI deve expor a diferença e ficar vermelho enquanto a causa não for resolvida. Esta massa tem esferoides e superfícies que se atravessam, não comprova qualidade clínica.
+
+Separar o teste do transporte da prova anatômica. Manter o estado de revisão explícito na tela. Se a correção exigir alteração no motor espelhado, relatar o bloqueio e parar. Para a etapa 2, comparar separação em referências anatômicas autorizadas com ausências e dentes adjacentes. Nunca promover confiança interna a acurácia.
