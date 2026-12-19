@@ -140,3 +140,71 @@ test("ESTÚDIO do MATRIX no STL local", async ({ page }) => {
   r["atlas_http"] = atlas; r["erros_pagina"] = erros; writeFileSync(`${SAIDA}/resultado.json`, JSON.stringify(r, null, 1));
   expect(Object.entries(r).filter(([k, v]) => /^\d_/.test(k) && typeof v === "string" && v.startsWith("FALHOU"))).toEqual([]);
 });
+
+// DEMONSTRAÇÃO EM VÍDEO (robô dentista): mesmo caminho do Dr. Caio, com cursor vermelho e legenda em cada passo. Local, nunca commitar o vídeo.
+test.describe("DEMO em vídeo", () => {
+  test("DEMO do Estúdio no STL local", async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ baseURL, viewport: { width: 1366, height: 900 }, recordVideo: { dir: `${DIR}/estudio/video-bruto`, size: { width: 1366, height: 900 } } });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(60_000);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __leg?: (t: string) => void };
+      const montar = () => {
+        if (document.getElementById("demo-cursor")) return;
+        const c = document.createElement("div"); c.id = "demo-cursor";
+        c.style.cssText = "position:fixed;z-index:2147483647;width:22px;height:22px;border-radius:50%;background:rgba(220,30,30,.85);border:2px solid #fff;pointer-events:none;left:-50px;top:-50px;transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(220,30,30,.25)";
+        const l = document.createElement("div"); l.id = "demo-legenda";
+        l.style.cssText = "position:fixed;z-index:2147483647;left:50%;top:6px;transform:translateX(-50%);background:#16284a;color:#f4e2a8;font:700 15px Inter,sans-serif;padding:8px 16px;border:2px solid #c2a05a;border-radius:6px;pointer-events:none;max-width:90vw;text-align:center";
+        document.body.append(c, l);
+        document.addEventListener("mousemove", (e) => { c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; }, true);
+      };
+      w.__leg = (t: string) => { montar(); (document.getElementById("demo-legenda") as HTMLElement).textContent = t; };
+      new MutationObserver(montar).observe(document, { childList: true, subtree: true });
+    });
+    const leg = (t: string) => page.evaluate((x) => (window as unknown as { __leg: (t: string) => void }).__leg(x), t);
+    const pausa = (ms = 1500) => page.waitForTimeout(ms);
+    const clicar = async (id: string, texto: string) => {
+      await leg(texto); const alvo = page.getByTestId(id); await alvo.scrollIntoViewIfNeeded(); const b = await alvo.boundingBox();
+      if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 30 }); await pausa(600); }
+      await alvo.click(); await pausa(1200);
+    };
+    await preparar(page);
+    await page.goto("/cockpit/42/cadastro", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("odonto-regua")).toBeVisible({ timeout: 90_000 });
+    await leg("Cockpit do cliente: vou abrir o Odontograma 3D"); await pausa(2000);
+    await clicar("odonto-grupo-odontograma", "1. Clique em ODONTOGRAMA na régua do segundo andar");
+    await expect(page.getByTestId("odonto-modal")).toBeVisible();
+    await clicar("odonto-sub-paineis", "2. Aba PAINÉIS");
+    await expect(topo(page)).toHaveAttribute("data-estado", "executar", { timeout: 120_000 });
+    await clicar("matrix-botao-principal", "3. RECONSTRUIR MINHA ARCADA (o motor trabalha no seu STL, alguns minutos)");
+    await leg("O motor está separando os dentes de verdade (sem enviar nada para fora)");
+    await expect(topo(page)).toHaveAttribute("data-estado", "pronto_exibindo", { timeout: 1_300_000 });
+    await leg("Pronto: 31 dentes estimados. Agora escolho o dente 11"); await pausa(2500);
+    await page.getByTestId("matrix-dente").selectOption("11"); await pausa(1500);
+    await clicar("matrix-isolar", "4. ISOLAR o dente 11"); await clicar("matrix-isolar", "   e voltar à arcada");
+    await clicar("matrix-estudio", "5. ESTÚDIO DO DENTE: abre o painel no lado oposto ao 3D");
+    await expect(page.getByTestId("lente-estado")).toContainText(/Deslocamento externo|não formou/, { timeout: 180_000 });
+    await leg("Aba LENTE: a lente (faceta) foi gerada sobre o dente 11"); await pausa(3000);
+    await clicar("lente-so-lente", "6. VER SÓ A LENTE (esconde o dente original)"); await pausa(1500);
+    await clicar("lente-modo-soften", "7. SUAVIZAR a face externa");
+    await clicar("lente-quina-round", "8. Quina REDONDA");
+    await clicar("lente-abraco-0.4", "9. ABRAÇO incisal de 0,40 mm");
+    await expect(page.getByTestId("lente-estado")).toContainText(/Abraço não aplicado|Deslocamento externo/, { timeout: 180_000 });
+    await leg("Neste dente o motor RECUSA o abraço: falta apoio incisal. Ele avisa e mostra a original, não inventa"); await pausa(5000);
+    await clicar("lente-abraco-0", "   Volto para SEM RETORNO");
+    await expect(page.getByTestId("lente-estado")).toContainText(/Deslocamento externo/, { timeout: 180_000 }); await pausa(2500);
+    await clicar("lente-salvar", "10. SALVAR VERSÃO (V1)");
+    await clicar("estudio-aba-entrega", "11. Aba ENTREGA");
+    await clicar("entrega-baixar", "12. BAIXAR PARA REVISÃO (gera o STL neste aparelho)"); await pausa(3000);
+    await clicar("entrega-conferir", "13. CONFERIR MALHA (o motor confere a margem)");
+    await expect(page.getByTestId("entrega-status")).not.toContainText("Conferindo", { timeout: 120_000 }); await pausa(1500);
+    await leg("Liberar ao protético fica TRAVADO enquanto a margem não fecha (trava de segurança)"); await pausa(4000);
+    await clicar("estudio-aba-ausente", "14. Aba DENTE AUSENTE");
+    await clicar("ausente-28", "15. Dente 28: o motor tenta propor um dente");
+    await expect(page.getByTestId("ausente-estado")).toContainText(/Proposta|Sem proposta/, { timeout: 180_000 });
+    await leg("Sem espaço medido, o motor recusa e não inventa dente"); await pausa(4000);
+    await leg("Fim da demonstração. Implante ainda NÃO está nesta tela."); await pausa(3000);
+    const v = page.video(); await ctx.close();
+    if (v) await v.saveAs(`${DIR}/estudio/demo-estudio-matrix.webm`);
+  });
+});

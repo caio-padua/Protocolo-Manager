@@ -2566,3 +2566,17 @@ mtime_ms = 1797634433033
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/02ebf890-d4e0-414d-9d88-81e8a3327b1e/a9663e96-dbcd-4d13-bfc5-0d04108aa3de"
 storage_version_token = "1797634444615695"
 content_type = "image/png"
+
+[[outputs]]
+id = "dImLGFDzies_ucr8gTmLs"
+uri = "file://generated-artifacts/arcada-real/estudio/demo-estudio-matrix.mp4"
+type = "video"
+title = "Robô dentista operando o Estúdio do MATRIX"
+description = "Vídeo de cerca de 3 minutos no seu exame real: cursor vermelho e legenda em cada passo (lente, entrega, dente ausente). Implante ainda não existe nesta tela."
+logical_id = "295593e6-47e3-4812-b09b-37232f0e5a6e"
+content_hash = "sha256:9e6e3ecda99f9ee8d3bf719702f02eea4af0d6b03d86e8468b3f9ce6e915f2cc"
+size = 2612228
+mtime_ms = 1797665450895
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/295593e6-47e3-4812-b09b-37232f0e5a6e/6f22fc88-5310-44fe-a018-f7c2ddde7c4c"
+storage_version_token = "1797665455245769"
+content_type = "video/mp4"
