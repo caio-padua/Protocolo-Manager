@@ -2622,3 +2622,31 @@ mtime_ms = 1797669229203
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/5ec137e1-feb1-4303-84ec-22666baa37f3/5d344deb-f18e-47b9-b9d1-ef747a71ee8b"
 storage_version_token = "1797670682781197"
 content_type = "image/png"
+
+[[outputs]]
+id = "16rPoXsVtsIZ0DSNP7o5I"
+uri = "file://generated-artifacts/regressao-dentalworks/jornada-anderson/capa-anderson-computador.png"
+type = "image"
+title = "Tela inicial com o caso Anderson (computador)"
+description = "PAX DentalWorks, Instituto Anderson: Ordens em destaque com OS 0008, 4 x R$ 650,00 = R$ 2.600,00."
+logical_id = "60915a26-076b-488d-8326-24c32bdfa771"
+content_hash = "sha256:f4fab5ece85194f1d1a9fc17e329d12487948e3af5b98831dc8ab6340a5706e3"
+size = 642242
+mtime_ms = 1797780419388
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/60915a26-076b-488d-8326-24c32bdfa771/3c37df6e-5489-45c6-a5df-748630283d59"
+storage_version_token = "1797780830575809"
+content_type = "image/png"
+
+[[outputs]]
+id = "MINF-6lt1OlAbWcaXDnf9"
+uri = "file://generated-artifacts/regressao-dentalworks/jornada-anderson/capa-anderson-celular.png"
+type = "image"
+title = "Tela inicial com o caso Anderson (celular)"
+description = "Mesma tela no celular (402 px): ordens em cartões, valor visível sem rolagem lateral."
+logical_id = "03d9b1c5-585d-4101-8db1-d2bd9f7f05f3"
+content_hash = "sha256:9ceac797d8df45f627313c23ae4d2c23052eb0c9b83c6ba70505b7ccf4216e17"
+size = 225508
+mtime_ms = 1797780460365
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/03d9b1c5-585d-4101-8db1-d2bd9f7f05f3/0f24d1fe-7403-48ab-a813-b456eef618c4"
+storage_version_token = "1797780831010946"
+content_type = "image/png"
