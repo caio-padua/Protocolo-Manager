@@ -16,6 +16,10 @@ export interface CasoProtetico {
   espessuraCritica: boolean; atrasado: boolean; comAlerta: boolean;
   /** null = o perfil ou a assinatura não libera o módulo Financeiro: o servidor nem envia o valor. */
   valorCentavos: number | null; simulado: boolean;
+  /** Peças da ordem (1 ou mais). `valorCentavos` é o valor TOTAL da ordem. */
+  quantidade: number;
+  /** Último movimento da ordem (ISO); null quando o servidor não informa. */
+  atualizadoEm: string | null;
 }
 export interface ItemEstoque {
   id: number; item: string; cor: string | null; unidade: string; quantidade: number; minimo: number; maximo: number; custoCentavos: number;
@@ -78,7 +82,7 @@ async function enviar(metodo: string, caminho: string, corpo?: unknown): Promise
   return r.json();
 }
 export const avancarCaso = (id: number) => enviar("POST", `/casos/${id}/avancar`);
-export const registrarCasoProtetico = (c: { clienteRef: string; dente: string; servico: string; material?: string; cor?: string; clinicaOrigemNome?: string; prazo?: string; valorCentavos?: number }) => enviar("POST", "/casos", c);
+export const registrarCasoProtetico = (c: { clienteRef: string; dente: string; servico: string; material?: string; cor?: string; clinicaOrigemNome?: string; prazo?: string; valorCentavos?: number; quantidade?: number }) => enviar("POST", "/casos", c);
 export const mudarStatusEquipamento = (id: number, status: StatusEquipamento, casoId?: number) => enviar("PUT", `/equipamentos/${id}`, { status, casoId });
 export const registrarEntradaEstoque = (id: number, quantidade: number) => enviar("POST", `/estoque/${id}/entrada`, { quantidade });
 export const iniciarCicloForno = (id: number) => enviar("POST", `/forno/${id}/iniciar`, {});

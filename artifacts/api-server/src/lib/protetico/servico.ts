@@ -4,7 +4,7 @@ import type { Executor } from "../odonto/odonto-servico";
 import { brtISODate } from "../brt";
 import {
   STATUS_EQUIPAMENTO, abaixoDoMinimo, agruparClinicas, atrasado, comAlerta, custoReposicaoCentavos, espessuraCritica, estadoEspessura, indicadores,
-  limiteDeEspessura, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
+  limiteDeEspessura, quantidadeCasoValida, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
 } from "./calculos";
 import {
   ATALHOS_DENTALWORKS, POSICOES_ATALHO, ehAtalhoValido, ehBotaoSubstituivel, liberado, mapaDeAcessos, mensagemBloqueio, type MapaAcesso, type ModuloLinha,
@@ -34,7 +34,8 @@ export function rotuloValido(v: unknown): string {
   return t;
 }
 
-export interface NovoCaso { clinicaOrigemNome?: string; clienteRef: string; dente: string; servico: string; material?: string; cor?: string; prazo?: string; valorCentavos: number }
+/** valorCentavos = valor TOTAL da ordem (quantidade x unitário). */
+export interface NovoCaso { clinicaOrigemNome?: string; clienteRef: string; dente: string; servico: string; material?: string; cor?: string; prazo?: string; valorCentavos: number; quantidade: number }
 
 export function casoValido(b: Record<string, unknown>): NovoCaso {
   const txt = (v: unknown, max: number): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -44,7 +45,9 @@ export function casoValido(b: Record<string, unknown>): NovoCaso {
   if (prazo && !/^\d{4}-\d{2}-\d{2}$/.test(prazo)) throw new ErroProtetico(400, "Prazo deve ser AAAA-MM-DD.");
   const valorCentavos = valorCentavosValido(b.valorCentavos);
   if (valorCentavos === null) throw new ErroProtetico(400, "Valor inválido.");
-  return { clinicaOrigemNome: txt(b.clinicaOrigemNome, 80), clienteRef, dente, servico, material: txt(b.material, 60), cor: txt(b.cor, 20), prazo, valorCentavos };
+  const quantidade = quantidadeCasoValida(b.quantidade);
+  if (quantidade === null) throw new ErroProtetico(400, "A quantidade deve ser um número inteiro de 1 a 99.");
+  return { clinicaOrigemNome: txt(b.clinicaOrigemNome, 80), clienteRef, dente, servico, material: txt(b.material, 60), cor: txt(b.cor, 20), prazo, valorCentavos, quantidade };
 }
 
 /** Módulos da empresa (assinatura e perfis permitidos). */
@@ -77,7 +80,7 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
     exec(sql`SELECT chave, valor FROM protetico_rotulos WHERE empresa_id = ${empresaId}`),
     exec(sql`SELECT id, ordem, rotulo FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
     exec(sql`SELECT id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, to_char(prazo,'YYYY-MM-DD') AS prazo,
-               espessura_min_mm::float8 AS espessura_min_mm, valor_centavos, simulado
+               espessura_min_mm::float8 AS espessura_min_mm, valor_centavos, quantidade, atualizado_em, simulado
              FROM protetico_casos WHERE empresa_id = ${empresaId} ORDER BY etapa_ordem DESC, prazo NULLS LAST, id`),
     exec(sql`SELECT id, item, cor, unidade, quantidade::float8 AS quantidade, minimo::float8 AS minimo, maximo::float8 AS maximo, custo_centavos
              FROM protetico_estoque WHERE empresa_id = ${empresaId} AND ativo ORDER BY item, cor`),
@@ -101,7 +104,8 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
     return {
       id: Number(r.id), clinicaOrigemNome: r.clinica_origem_nome as string | null, clienteRef: r.cliente_ref as string, dente: r.dente as string,
       servico, material, cor: r.cor as string | null, etapaOrdem: Number(r.etapa_ordem),
-      prazo: r.prazo as string | null, espessuraMinMm, limiteEspessuraMm, valorCentavos: Number(r.valor_centavos), simulado: Boolean(r.simulado),
+      prazo: r.prazo as string | null, espessuraMinMm, limiteEspessuraMm, valorCentavos: Number(r.valor_centavos), quantidade: Number(r.quantidade),
+      atualizadoEm: r.atualizado_em ? new Date(r.atualizado_em).toISOString() : null, simulado: Boolean(r.simulado),
     };
   });
   const estoqueLista = estoque.rows.map((r: any) => {
@@ -186,8 +190,8 @@ export async function registrarCaso(exec: Executor, empresaId: number, n: NovoCa
   const ordem0 = Number(primeira.rows[0].ordem);
   const r = await exec(sql`
     WITH novo AS (
-      INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, valor_centavos, simulado)
-      VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, ${ordem0}, ${n.prazo ?? null}::date, ${n.valorCentavos}, true)
+      INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, valor_centavos, quantidade, simulado)
+      VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, ${ordem0}, ${n.prazo ?? null}::date, ${n.valorCentavos}, ${n.quantidade}, true)
       RETURNING id, empresa_id
     ), registro AS (
       INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo)
@@ -202,11 +206,17 @@ export async function registrarCaso(exec: Executor, empresaId: number, n: NovoCa
 export async function historicoDoCaso(exec: Executor, empresaId: number, casoId: number) {
   const c = await exec(sql`SELECT id FROM protetico_casos WHERE id = ${casoId} AND empresa_id = ${empresaId}`);
   if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
-  const r = await exec(sql`SELECT h.id, h.criado_em, h.motivo, h.etapa_de_id, h.etapa_para_id, de.rotulo AS de, para.rotulo AS para
-    FROM protetico_caso_historico h
-    LEFT JOIN protetico_etapas de ON de.id = h.etapa_de_id
-    JOIN protetico_etapas para ON para.id = h.etapa_para_id
-    WHERE h.empresa_id = ${empresaId} AND h.caso_id = ${casoId} ORDER BY h.id`);
+  // Ordem por data e depois por identificador. A linha de partida, que não guarda a etapa de origem, herda a etapa da linha anterior (derivação na leitura; nada é editado).
+  const r = await exec(sql`SELECT x.id, x.criado_em, x.motivo, x.etapa_de_id, x.etapa_para_id, de.rotulo AS de, para.rotulo AS para
+    FROM (
+      SELECT h.id, h.criado_em, h.motivo, h.etapa_para_id,
+             COALESCE(h.etapa_de_id, LAG(h.etapa_para_id) OVER (ORDER BY h.criado_em, h.id)) AS etapa_de_id
+      FROM protetico_caso_historico h
+      WHERE h.empresa_id = ${empresaId} AND h.caso_id = ${casoId}
+    ) x
+    LEFT JOIN protetico_etapas de ON de.id = x.etapa_de_id
+    JOIN protetico_etapas para ON para.id = x.etapa_para_id
+    ORDER BY x.criado_em, x.id`);
   return r.rows.map((x: any) => ({
     id: Number(x.id), em: new Date(x.criado_em).toISOString(), motivo: String(x.motivo),
     etapaDeId: x.etapa_de_id === null ? null : Number(x.etapa_de_id), etapaParaId: Number(x.etapa_para_id),

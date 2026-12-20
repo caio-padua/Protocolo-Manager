@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, ArrowRight, FlaskConical, Lock, Smile } from "lucide-react";
 import { avancarCaso } from "../proteticoApi";
-import { Aviso, Cartao, SOMENTE_LEITURA_TEXTO, ValorOuBloqueio, Vazio, acessoDoModulo, dataBr, osCodigo, rotuloDaEtapa, textoMotivo, ultimaOrdem, useAcao, type SecaoProps } from "../proteticoUi";
+import {
+  Aviso, Cartao, ROTULO_CLINICA_ORIGEM, ROTULO_PACIENTE, ResumoValorCaso, SOMENTE_LEITURA_TEXTO, Vazio, acessoDoModulo, dataBr, descricaoDente, osCodigo, quantidadeDe, rotuloDaEtapa, textoMotivo,
+  trabalhoDoCaso, ultimaOrdem, useAcao, type SecaoProps,
+} from "../proteticoUi";
 import { Medida } from "@/components/numeral/Numeral";
 import { HistoricoCaso } from "./HistoricoCaso";
 import { ParametrosEspessura } from "./ParametrosEspessura";
@@ -17,7 +20,7 @@ export function CasoEDentalWorks3D({ panorama: p, casoSel, irPara, somenteLeitur
   if (!caso) return <div data-testid="secao-caso"><Vazio>Nenhum caso. Use o botão de recebimento para registrar.</Vazio></div>;
   const mm = (v: number | null): ReactNode => (v === null ? "—" : <Medida valor={v} unidade="mm" casas={2} />);
   const fichas: [string, ReactNode][] = [
-    ["Clínica de origem", caso.clinicaOrigemNome ?? "—"], ["Cliente", caso.clienteRef], ["Dente", caso.dente], ["Serviço", caso.servico],
+    [ROTULO_CLINICA_ORIGEM, caso.clinicaOrigemNome ?? "—"], [ROTULO_PACIENTE, caso.clienteRef], [quantidadeDe(caso) > 1 ? "Dentes" : "Dente", caso.dente], ["Serviço", trabalhoDoCaso(caso)],
     ["Material", caso.material ?? "—"], ["Cor", caso.cor ?? "—"], ["Prazo", dataBr(caso.prazo)],
     ["Espessura informada", caso.espessuraMinMm === null ? "não informada" : mm(caso.espessuraMinMm)],
     ["Mínimo para este material", caso.limiteEspessuraMm === null ? "sem limite cadastrado" : mm(caso.limiteEspessuraMm)],
@@ -27,11 +30,11 @@ export function CasoEDentalWorks3D({ panorama: p, casoSel, irPara, somenteLeitur
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{osCodigo(caso.id)}</p>
           <h2 className="text-2xl font-extrabold" style={{ fontFamily: "var(--app-font-display)" }}>Caso e visualizador 3D</h2>
-          <p className="text-sm text-muted-foreground">Valor da ordem: <strong className="text-foreground"><ValorOuBloqueio centavos={caso.valorCentavos} /></strong></p></div>
-        <label className="text-[10px] font-black uppercase tracking-wider">Ordem de serviço
-          <select data-testid="seletor-caso" className="field-engraved mt-1 block px-2 py-1.5 text-sm font-normal normal-case tracking-normal" value={caso.id}
+          <p className="text-sm text-muted-foreground">Valor da ordem: <strong data-testid="valor-ordem" className="text-foreground"><ResumoValorCaso caso={caso} /></strong></p></div>
+        <label className="min-w-0 max-w-full text-[10px] font-black uppercase tracking-wider">Ordem de serviço
+          <select data-testid="seletor-caso" className="field-engraved mt-1 block max-w-full px-2 py-1.5 text-sm font-normal normal-case tracking-normal" value={caso.id}
             onChange={(e) => irPara("caso", { casoId: Number(e.target.value) })}>
-            {p.casos.map((c) => <option key={c.id} value={c.id}>{osCodigo(c.id)} · {c.servico} · dente {c.dente}</option>)}
+            {p.casos.map((c) => <option key={c.id} value={c.id}>{osCodigo(c.id)} · {c.clienteRef} · {trabalhoDoCaso(c)} · {descricaoDente(c.dente).toLowerCase()}</option>)}
           </select>
         </label>
       </div>

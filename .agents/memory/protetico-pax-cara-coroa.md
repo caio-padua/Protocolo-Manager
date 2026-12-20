@@ -51,3 +51,13 @@ Orientação complementar do Dr. Caio: PAX Odonto da clínica (lado Cara) fica E
 - `matrix.test.ts` tem 2 testes VERMELHOS DE PROPÓSITO (arcada sintética 16 dentes, motor devolve 14, faltam 18/28/38/48): bloqueio documentado, motor DRESTEVES intocável; não ajustar o esperado.
 **Why:** o Dr. Caio exigiu prova contra a versão anterior, segurança intacta e distinção entre prévia do CEO e login normal.
 **How to apply:** ver `docs/odonto/dentalworks-regressao-20-12-2026.md` antes de mexer em guardas de gravação ou testes de navegador do laboratório.
+
+### Jornada do laboratório populado (20/12/2026)
+- `valor_centavos` é SEMPRE o total da ordem; `quantidade` (1 a 99) é aditiva e o unitário só aparece quando a divisão é exata. Indicadores, clínicas e financeiro somam o total; nunca multiplicar de novo.
+- Avisos de simulação/limitação NÃO entram na interface do laboratório (ordem do Dr. Caio); ficam em relatório separado em `docs/odonto/`. Alertas de segurança (somente leitura, módulo bloqueado, espessura) continuam na tela.
+- Valor montado com vários `<span>` em contêiner flex perde os espaços ao copiar/buscar ("4×R$ 650,00cada"); usar espaços reais no texto (Armadilha 4 da Lei do Numeral).
+- Tabela de ordens vira cartões abaixo de 768 px só com classes `max-md:` no mesmo HTML (constantes `TABELA_ORDENS` etc. em `proteticoUi.tsx`): preserva os identificadores de teste. `select` com texto longo estoura a largura do celular sem `max-w-full`.
+- O seletor "Visões da Plataforma" não cabe na janela de 402 px: teste de celular troca para 1366 px só para escolher a empresa e volta.
+- `textContent` cola `dt`/`dd`; `innerText` aplica caixa alta do CSS. Comparar texto de tela com `innerText` em minúsculas.
+**Why:** o Dr. Caio quer produto com aparência final, sem avisos na tela, com valores que fecham e retorno garantido (marca Git + dump + script down, não executar sem ordem).
+**How to apply:** ver `docs/odonto/dentalworks-jornada-passo1-20-12-2026.md` e a seção ETAPA 4 de `specs/pax-protetico.md`. Passo 2 pendente: preço editável + sessão de usuário do laboratório.

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Lock, RefreshCw } from "lucide-react";
-import { Valor } from "@/components/numeral/Numeral";
+import { Numeral, Valor } from "@/components/numeral/Numeral";
 import { chavePanorama, type AcessoModulo, type CasoProtetico, type MotivoBloqueio, type PanoramaProtetico } from "./proteticoApi";
 
 export type SecaoId = "visao-geral" | "ordens" | "caso" | "fresadora" | "forno" | "estoque" | "clinicas" | "financeiro" | "modulos";
@@ -50,6 +50,62 @@ export function ValorOuBloqueio({ centavos }: { centavos: number | null }) {
   if (centavos === null) return <span data-testid="valor-restrito" className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><Lock className="h-3 w-3" aria-hidden="true" />Restrito</span>;
   return <Valor valor={centavos / 100} />;
 }
+
+/** Três coisas diferentes na tela: o produto (PAX DentalWorks), a empresa (laboratório e clínica de origem) e o paciente. */
+export const ROTULO_PACIENTE = "Paciente (referência autorizada)";
+export const ROTULO_CLINICA_ORIGEM = "Clínica de origem";
+
+export const quantidadeDe = (c: Pick<CasoProtetico, "quantidade">): number => (Number.isInteger(c.quantidade) && c.quantidade >= 1 ? c.quantidade : 1);
+/** Valor unitário só quando o total se divide exatamente pela quantidade; nunca arredonda para fechar a conta. */
+export const unitarioDe = (c: Pick<CasoProtetico, "quantidade" | "valorCentavos">): number | null =>
+  c.valorCentavos === null || c.valorCentavos < 0 || c.valorCentavos % quantidadeDe(c) !== 0 ? null : c.valorCentavos / quantidadeDe(c);
+/** "Dente 11", "Dentes 12, 11, 21, 22", "Dentes 45-47" ou "Arcada superior". */
+export const descricaoDente = (dente: string): string => {
+  const t = dente.trim();
+  return /^arcada/i.test(t) ? t : /[,\-\u2013]/.test(t) ? `Dentes ${t}` : `Dente ${t}`;
+};
+/** "4 × Lente de contato dental" (uma peça mostra só o serviço). */
+export const trabalhoDoCaso = (c: Pick<CasoProtetico, "quantidade" | "servico">): string => (quantidadeDe(c) > 1 ? `${quantidadeDe(c)}\u00A0×\u00A0${c.servico}` : c.servico);
+
+/** Valor da ordem: "4 × R$ 650,00 cada = R$ 2.600,00". Sem acesso ao Financeiro mostra o cadeado (o servidor nem envia o número). */
+export function ResumoValorCaso({ caso }: { caso: Pick<CasoProtetico, "quantidade" | "valorCentavos"> }) {
+  if (caso.valorCentavos === null) return <ValorOuBloqueio centavos={null} />;
+  const q = quantidadeDe(caso), unit = unitarioDe(caso);
+  if (q === 1) return <Valor valor={caso.valorCentavos / 100} />;
+  // Espaços de verdade entre as partes (e não só margem de CSS): copiar e buscar na página entregam "4 × R$ 650,00 cada = R$ 2.600,00".
+  return (
+    <span data-testid="resumo-valor">
+      <Numeral>{q}</Numeral>{" × "}
+      {unit === null ? "peças" : <><Valor valor={unit / 100} />{" cada"}</>}
+      {" = "}<Valor valor={caso.valorCentavos / 100} />
+    </span>
+  );
+}
+
+/** Célula de tabela: total da ordem em cima e, para várias peças, "N × R$ unitário" embaixo. */
+export function ValorDaLinha({ caso }: { caso: Pick<CasoProtetico, "quantidade" | "valorCentavos"> }) {
+  const q = quantidadeDe(caso), unit = unitarioDe(caso);
+  return (
+    <>
+      <ValorOuBloqueio centavos={caso.valorCentavos} />
+      {q > 1 && unit !== null && <small data-testid="valor-unitario" className="block font-normal text-muted-foreground"><Numeral>{q}</Numeral>{"\u00A0×\u00A0"}<Valor valor={unit / 100} /></small>}
+    </>
+  );
+}
+
+/**
+ * Tabela de ordens que vira lista de cartões no celular (abaixo de 768 px), sem trocar o HTML: o mesmo <table> e os mesmos testids.
+ * Cada linha vira um cartão: [Ordem | Clínica e paciente | Entrega] / [Trabalho] / [Etapa | Valor]. Do tablet para cima segue como tabela.
+ */
+export const TABELA_ORDENS = "w-full text-xs max-md:block max-md:min-w-0";
+export const TBODY_ORDENS = "max-md:flex max-md:flex-col max-md:gap-2";
+export const LINHA_ORDENS = "border-t border-border/50 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:gap-y-1 max-md:border max-md:border-border/60 max-md:p-2";
+export const CELULA_ORDEM = "p-1.5 max-md:p-0";
+export const CELULA_CLINICA = "p-1.5 max-md:col-start-2 max-md:row-start-1 max-md:p-0";
+export const CELULA_TRABALHO = "p-1.5 max-md:col-span-3 max-md:row-start-2 max-md:p-0";
+export const CELULA_ETAPA = "p-1.5 max-md:col-span-2 max-md:row-start-3 max-md:p-0";
+export const CELULA_ENTREGA = "p-1.5 whitespace-nowrap max-md:col-start-3 max-md:row-start-1 max-md:p-0";
+export const CELULA_VALOR = "p-1.5 text-right font-bold max-md:col-start-3 max-md:row-start-3 max-md:p-0";
 
 export const dataBr = (iso: string | null): string => (iso ? iso.split("-").reverse().join("/") : "sem prazo");
 export const osCodigo = (id: number): string => `OS ${String(id).padStart(4, "0")}`;

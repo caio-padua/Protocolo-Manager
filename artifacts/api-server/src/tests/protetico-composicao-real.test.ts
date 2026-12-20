@@ -45,6 +45,8 @@ beforeAll(async () => {
   const bloco = (f: string) => readFileSync(new URL(`../../../../scripts/migrations/${f}`, import.meta.url), "utf8");
   for (const f of ["20261220_pax_protetico.sql", "20261220b_pax_protetico_workspace.sql", "20261220d_dentalworks_licenca_espessura_atalhos.sql"]) await q(bloco(f).split("DO $$")[0]);
   await q("DO $$" + bloco("20261220e_dentalworks_atalhos_ampliados.sql").split("DO $$")[1]);
+  // Jornada do paciente Anderson: arquivo inteiro (aqui não existe a empresa 143, então só a coluna quantidade e a restrição entram).
+  await q(bloco("20261220f_dentalworks_jornada_anderson.sql"));
   await q(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),
     (1,'financeiro','Financeiro','x','ativo',5,'{admin}'),(2,'base','Base do laboratório','x','ativo',1,'{}')`);
@@ -147,5 +149,29 @@ describe("PAX DentalWorks — composição real: dono da plataforma só lê a cl
     const labB = await request(app).get("/protetico/panorama").set("Authorization", auth(ADMIN_B));
     expect(labB.body.acessos.maquinas).toEqual({ liberado: false, motivo: "nao_contratado" });
     expect(labB.body.forno).toEqual([]);
+  });
+
+  it("ordem de várias peças: o administrador do laboratório grava e lê 4 x R$ 650,00; a recepção não recebe nenhum valor; Lab B não enxerga", async () => {
+    const criou = await request(app).post("/protetico/casos").set("Authorization", auth(ADMIN_A))
+      .send({ clienteRef: "Anderson M.", dente: "12, 11, 21, 22", servico: "Lente", quantidade: 4, valorCentavos: 260000, clinicaOrigemNome: "Clínica Odontológica Aurora" });
+    expect(criou.status).toBe(201);
+    const id = criou.body.id as number;
+    const admin = (await request(app).get("/protetico/panorama").set("Authorization", auth(ADMIN_A))).body;
+    const caso = admin.casos.find((c: any) => c.id === id);
+    expect(caso).toMatchObject({ quantidade: 4, valorCentavos: 260000, clienteRef: "Anderson M." });
+    expect(caso.valorCentavos / caso.quantidade).toBe(65000);
+    expect(admin.financeiro.valorTotalCentavos).toBe(admin.casos.reduce((a: number, c: any) => a + c.valorCentavos, 0));
+    expect(admin.clinicas.reduce((a: number, c: any) => a + c.valorCentavos, 0)).toBe(admin.financeiro.valorTotalCentavos);
+    const recepcao = (await request(app).get("/protetico/panorama").set("Authorization", auth(RECEPCAO_A))).body;
+    const visto = recepcao.casos.find((c: any) => c.id === id);
+    expect(visto.valorCentavos).toBeNull();
+    expect(JSON.stringify(recepcao)).not.toMatch(/260000|65000/); // nem o total nem o unitário saem do servidor sem permissão
+    const labB = (await request(app).get("/protetico/panorama").set("Authorization", auth(ADMIN_B))).body;
+    expect(labB.casos.some((c: any) => c.clienteRef === "Anderson M.")).toBe(false);
+    const hist = (await request(app).get(`/protetico/casos/${id}/historico`).set("Authorization", auth(ADMIN_A))).body;
+    expect(hist.map((e: any) => [e.de, e.para])).toEqual([[null, "Recebido"]]);
+    expect((await request(app).get(`/protetico/casos/${id}/historico`).set("Authorization", auth(ADMIN_B))).status).toBe(404);
+    const dono = await request(app).post("/protetico/casos").set("Authorization", auth(DONO)).query({ empresaId: 1 }).send({ clienteRef: "Z", dente: "11", servico: "Lente", quantidade: 2 });
+    expect(dono.status).toBe(403); // prévia do CEO continua somente leitura
   });
 });

@@ -68,6 +68,41 @@ Financeiro e Módulos continuam no menu lateral do painel; podem ocupar qualquer
 
 Definição de PRONTO da etapa 3: migração aplicada em DEV; testes de API (licença, redação, isolamento, histórico, atalhos, espessura) PASS; regressão odonto PASS; e2e nos dois tamanhos (1366 e 402 px) PASS; documentos `docs/odonto/dentalworks-botoes-antes-depois.md` e `docs/odonto/dentalworks-limitacoes.md`.
 
+## ETAPA 4 — Jornada completa na tela existente, começando pela tela populada (ordem do Dr. Caio, 20/12/2026)
+Passo 1 desta etapa (uma etapa reversível por vez). Os passos seguintes (preço editável, sessão de usuário do laboratório, MATRIX, três IAs) só começam com aceite escrito.
+
+### Requisitos do Passo 1
+29. Ponto de retorno ANTES de qualquer mudança: marca local do Git `dentalworks-antes-jornada-20261220` + cópia dos dados `protetico_*` em `generated-artifacts/dentalworks-retorno-20261220/` + script de reversão (não executado sem ordem escrita).
+30. Reaproveitar o que existe: mesma tela (9 seções), mesma empresa (Instituto Anderson, id 143), mesmos 7 casos. Nenhuma empresa nova é criada. As clínicas parceiras novas são apenas nomes em `clinica_origem_nome` (texto), como já são as demais clínicas de origem.
+31. Coluna nova `protetico_casos.quantidade` (inteiro de 1 a 99, padrão 1). O valor total continua em `valor_centavos` (todo cálculo existente o usa). Valor unitário = total / quantidade, mostrado só quando a divisão é exata; senão, só o total.
+32. Caso do paciente fictício "Anderson M." (distinto do Instituto Anderson), clínica de origem Aurora: 4 lentes de contato dental, dissilicato de lítio BL1, dentes 12, 11, 21 e 22, 4 × R$ 650,00 = R$ 2.600,00, etapa "Ajuste e aprovação", histórico de 3 eventos (chegada, STL conferido, ajuste e aprovação).
+33. Casos novos de clínicas parceiras fictícias (texto), com valores variados, materiais e serviços já cadastrados, etapas diferentes, 1 atrasado e peças com espessura dentro do mínimo. Os 7 casos antigos ficam intactos; só se ACRESCENTAM linhas de histórico retroativas, anteriores à linha de partida existente.
+34. Estoque: acrescentar as pastilhas de dissilicato A1 e A2 (hoje não há), sem alterar os itens existentes.
+35. O histórico passa a ser lido por data e depois por identificador (`criado_em, id`); a linha de partida sem etapa de origem herda a etapa anterior na leitura (derivação na consulta; nenhuma linha é editada).
+36. A tela diferencia três coisas: produto (PAX DentalWorks, no menu lateral), empresa (área de trabalho = Instituto Anderson; clínica de origem em cada ordem) e paciente (rótulo "Paciente (referência autorizada)"; o laboratório só vê a referência autorizada, nunca o cadastro). A ficha e as tabelas mostram "N × serviço" e, com acesso ao módulo Financeiro, "N × R$ unitário = R$ total". Sem acesso ao Financeiro, nenhum valor aparece (o servidor nem envia).
+37. A recepção do caso aceita quantidade (padrão 1) e o valor passa a se chamar "Valor total (R$)". Resposta 400 para quantidade fora de 1 a 99 ou não inteira.
+38. "Ordens em destaque" da Visão geral: alertas primeiro, depois ordens em produção pela movimentação mais recente. A seção Ordens ganha busca por paciente, clínica ou número da ordem.
+39. A interface não leva avisos de simulação nem de limitação; limitações e dados sintéticos ficam no relatório separado (`docs/odonto/dentalworks-jornada-passo1-20-12-2026.md`). Alertas de segurança (somente leitura, módulo bloqueado, espessura) permanecem.
+
+### Casos extremos e falhas previstas (matriz)
+| # | Falha | Gravidade | Barreira | Teste |
+|---|---|---|---|---|
+| F1 | Migração rodar duas vezes duplica casos ou histórico | Alta | `NOT EXISTS` por empresa + paciente + dente; histórico só se o caso foi criado agora ou ainda não tem a linha de chegada | rodar duas vezes e contar linhas |
+| F2 | Quantidade quebra gravações antigas ou clientes que não enviam o campo | Alta | padrão 1 no banco e no servidor; front usa `?? 1` | teste de API sem o campo; fixtures antigas |
+| F3 | Total diferente de quantidade × unitário | Alta | total é a fonte; unitário só quando divisão exata | teste puro 4 × 65000 = 260000 e 3 × 33333 sem unitário |
+| F4 | Somas por clínica, por etapa e total não fecham | Alta | cálculo único no servidor; e2e compara os três | teste puro + e2e na API real |
+| F5 | Valor aparece sem permissão do Financeiro | Alta | servidor envia `null`; tela mostra cadeado | teste de composição real (perfil sem financeiro) |
+| F6 | Prévia do CEO grava | Alta | `gravavel` já recusa 403; e2e aborta e confere zero escritas | e2e |
+| F7 | Ordem do histórico fica errada com linhas retroativas | Média | leitura por `criado_em, id` | teste de composição real |
+| F8 | Empresas misturadas (Aurora x Instituto Anderson) | Alta | consulta sempre por `empresa_id`; Aurora (144) continua sem módulos de laboratório | e2e escolhe as duas e confere |
+| F9 | Número montado à mão fora do `Numeral` | Média | usar `Valor`, `Numeral`, `Medida` | leitura do diff |
+| F10 | Tela estoura na largura do celular (402 px) ou esconde o valor atrás de rolagem lateral | Média | seletor de ordem encolhe até a janela; tabelas de ordens viram cartões abaixo de 768 px (mesmo HTML, mesmos testids) | e2e mede `scrollWidth` e confere a captura |
+| F11 | Dados de demonstração vão para produção | Alta | migração só em DEV; nada publicado; sem push | conferência de ambiente |
+| F12 | Datas fixas envelhecem (atraso e "entregas de hoje" mudam com o calendário) | Baixa | e2e lê os valores vivos da API, sem números fixos | e2e |
+| F13 | Valor montado com partes coladas ("4×R$ 650,00cada=R$ 2.600,00") ao copiar ou buscar | Média | espaços reais entre as partes (Armadilha 4 da Lei do Numeral) | e2e compara o texto da tela com a conta |
+
+Definição de PRONTO do Passo 1: migração aplicada em DEV duas vezes sem duplicar; teste puro, API e composição real PASS; e2e do caso Anderson (computador 1366 e celular 402) PASS; regressão `pax-protetico.spec.ts` e `dentalworks-sessao-autenticada.spec.ts` PASS; `matrix.test.ts` com as MESMAS duas falhas de antes; capturas olhadas; relatório separado; commit local (sem push).
+
 ## Fora de escopo (PENDENTE, declarado)
 Visualizador STL real, linha de término, mapa de espessura, baixa automática de estoque por caso, custo por ordem, ocupação medida de máquina, cobrança e nota fiscal, contratação real de módulos, logo oficial em arte (a da referência é texto digitado), cadastro administrativo completo de clínicas e equipamentos com desativação (nunca apagar), acesso de login e profissional para o Anderson.
 

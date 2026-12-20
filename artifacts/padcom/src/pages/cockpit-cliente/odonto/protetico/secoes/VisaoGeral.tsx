@@ -2,7 +2,9 @@
 import type { ReactElement } from "react";
 import { AlertTriangle, CircleDollarSign, ClipboardList, Clock, Flame, PackageOpen, Wrench } from "lucide-react";
 import { Numeral } from "@/components/numeral/Numeral";
-import { Cartao, Selo, ValorOuBloqueio, Vazio, dataBr, osCodigo, seloDaEtapa, ultimaOrdem, type SecaoProps } from "../proteticoUi";
+import {
+  CELULA_CLINICA, CELULA_ENTREGA, CELULA_ETAPA, CELULA_ORDEM, CELULA_TRABALHO, CELULA_VALOR, LINHA_ORDENS, TABELA_ORDENS, TBODY_ORDENS,
+  Cartao, Selo, ValorDaLinha, ValorOuBloqueio, Vazio, dataBr, descricaoDente, osCodigo, seloDaEtapa, trabalhoDoCaso, ultimaOrdem, type SecaoProps } from "../proteticoUi";
 
 const saudacao = (): string => {
   const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
@@ -15,8 +17,10 @@ export function VisaoGeral({ panorama: p, irPara }: SecaoProps) {
   const ind = p.indicadores;
   const ultima = ultimaOrdem(p);
   const maiorEtapa = Math.max(1, ...p.etapas.map((e) => p.casos.filter((c) => c.etapaOrdem === e.ordem).length));
+  // Alertas primeiro; depois as ordens ainda em produção, da movimentação mais recente para a mais antiga; empate pelo prazo.
   const destaque = [...p.casos]
-    .sort((a, b) => Number(b.comAlerta) - Number(a.comAlerta) || Number(a.etapaOrdem >= ultima) - Number(b.etapaOrdem >= ultima) || (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999"))
+    .sort((a, b) => Number(b.comAlerta) - Number(a.comAlerta) || Number(a.etapaOrdem >= ultima) - Number(b.etapaOrdem >= ultima)
+      || (b.atualizadoEm ?? "").localeCompare(a.atualizadoEm ?? "") || (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999"))
     .slice(0, 5);
   const fresadorasOcupadas = p.equipamentos.filter((e) => e.tipo === "fresadora" && e.status === "em_producao").length;
   const fresadoras = p.equipamentos.filter((e) => e.tipo === "fresadora").length;
@@ -89,19 +93,19 @@ export function VisaoGeral({ panorama: p, irPara }: SecaoProps) {
             acao={<button type="button" className="text-[11px] font-black uppercase text-primary underline-offset-2 hover:underline" onClick={() => irPara("ordens")}>Ver todas</button>}>
             {destaque.length === 0 ? <Vazio>Nenhuma ordem ainda. Use o botão de recebimento para registrar a primeira.</Vazio> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-xs">
-                  <thead><tr className="text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    <th className="p-1.5">Ordem</th><th className="p-1.5">Clínica / cliente</th><th className="p-1.5">Trabalho</th><th className="p-1.5">Etapa</th><th className="p-1.5">Entrega</th><th className="p-1.5 text-right">Valor</th>
+                <table className={`${TABELA_ORDENS} md:min-w-[560px]`}>
+                  <thead className="max-md:hidden"><tr className="text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                    <th className="p-1.5">Ordem</th><th className="p-1.5">Clínica / paciente</th><th className="p-1.5">Trabalho</th><th className="p-1.5">Etapa</th><th className="p-1.5">Entrega</th><th className="p-1.5 text-right">Valor</th>
                   </tr></thead>
-                  <tbody>
+                  <tbody className={TBODY_ORDENS}>
                     {destaque.map((c) => (
-                      <tr key={c.id} className="border-t border-border/50">
-                        <td className="p-1.5"><button type="button" className="font-black text-primary underline-offset-2 hover:underline" onClick={() => irPara("caso", { casoId: c.id })}>{osCodigo(c.id)}</button></td>
-                        <td className="p-1.5"><strong className="block">{c.clinicaOrigemNome ?? "—"}</strong><small className="text-muted-foreground">{c.clienteRef}</small></td>
-                        <td className="p-1.5">{c.servico}<small className="block text-muted-foreground">Dente {c.dente}{c.material ? ` · ${c.material}` : ""}</small></td>
-                        <td className="p-1.5">{seloDaEtapa(p, c)}{c.atrasado && <span className="ml-1"><Selo tom="erro">Atrasada</Selo></span>}</td>
-                        <td className="p-1.5 whitespace-nowrap">{dataBr(c.prazo)}</td>
-                        <td className="p-1.5 text-right font-bold"><ValorOuBloqueio centavos={c.valorCentavos} /></td>
+                      <tr key={c.id} className={LINHA_ORDENS}>
+                        <td className={CELULA_ORDEM}><button type="button" className="font-black text-primary underline-offset-2 hover:underline" onClick={() => irPara("caso", { casoId: c.id })}>{osCodigo(c.id)}</button></td>
+                        <td className={CELULA_CLINICA}><strong className="block">{c.clinicaOrigemNome ?? "—"}</strong><small className="text-muted-foreground">{c.clienteRef}</small></td>
+                        <td className={CELULA_TRABALHO}>{trabalhoDoCaso(c)}<small className="block text-muted-foreground">{descricaoDente(c.dente)}{c.material ? ` · ${c.material}` : ""}</small></td>
+                        <td className={CELULA_ETAPA}>{seloDaEtapa(p, c)}{c.atrasado && <span className="ml-1"><Selo tom="erro">Atrasada</Selo></span>}</td>
+                        <td className={CELULA_ENTREGA}>{dataBr(c.prazo)}</td>
+                        <td className={CELULA_VALOR}><ValorDaLinha caso={c} /></td>
                       </tr>
                     ))}
                   </tbody>

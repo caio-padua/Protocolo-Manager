@@ -103,3 +103,16 @@ export function valorCentavosValido(v: unknown): number | null {
   const n = Number(v);
   return Number.isSafeInteger(n) && n >= 0 && n <= 100_000_000 ? n : null;
 }
+
+/** Quantidade de peças da ordem: inteiro de 1 a 99; ausente = 1; qualquer outra coisa é inválida. */
+export function quantidadeCasoValida(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return 1;
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN;
+  return Number.isSafeInteger(n) && n >= 1 && n <= 99 ? n : null;
+}
+
+/** Valor unitário em centavos: só existe quando o total se divide exatamente pela quantidade (nunca arredonda para "fechar" a conta). */
+export function valorUnitarioCentavos(totalCentavos: number, quantidade: number): number | null {
+  if (!Number.isSafeInteger(totalCentavos) || totalCentavos < 0 || !Number.isSafeInteger(quantidade) || quantidade < 1) return null;
+  return totalCentavos % quantidade === 0 ? totalCentavos / quantidade : null;
+}

@@ -8,7 +8,8 @@ import { criarRotasProtetico } from "../routes/protetico";
 import { criarRotasOdonto } from "../routes/odonto";
 import { abaixoDoMinimo, espessuraCritica, minutosRestantes, rotuloValido, casoValido } from "../lib/protetico/servico";
 import {
-  agruparClinicas, atrasado, estadoEspessura, indicadores, limiteDeEspessura, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, valorCentavosValido,
+  agruparClinicas, atrasado, estadoEspessura, indicadores, limiteDeEspessura, quantidadeCasoValida, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra,
+  valorCentavosValido, valorUnitarioCentavos,
   custoReposicaoCentavos, type CasoCalc,
 } from "../lib/protetico/calculos";
 import { acessoDoModulo, mapaDeAcessos, type ModuloLinha } from "../lib/protetico/licenca";
@@ -33,6 +34,9 @@ beforeAll(async () => {
   // Ampliação dos atalhos (7 posições): o primeiro bloco da migração troca a faixa permitida de posições.
   const sqlTabelas4 = readFileSync(new URL("../../../../scripts/migrations/20261220e_dentalworks_atalhos_ampliados.sql", import.meta.url), "utf8").split("DO $$");
   await pg.pool.query("DO $$" + sqlTabelas4[1]);
+  // Jornada do paciente Anderson (quantidade por ordem): arquivo inteiro. No banco descartável não existe a empresa 143,
+  // então o bloco de dados de demonstração se recusa a rodar e só a coluna e a restrição de quantidade são criadas.
+  await pg.pool.query(readFileSync(new URL("../../../../scripts/migrations/20261220f_dentalworks_jornada_anderson.sql", import.meta.url), "utf8"));
   // Laboratório A (1) com todos os módulos contratados; financeiro só para o perfil admin. Laboratório B (2) só com a base.
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),
@@ -168,6 +172,40 @@ describe("Pax Protético — cálculos dos painéis (determinístico)", () => {
     expect(f.porEtapa.map((e) => [e.ordens, e.valorCentavos])).toEqual([[1, 10000], [2, 21000], [1, 5000]]);
     expect(f.custoReposicaoCentavos).toBe(6000);
   });
+  it("quantidade por ordem: 4 lentes x R$ 650,00 = R$ 2.600,00; unitário só quando a divisão é exata", () => {
+    expect(valorUnitarioCentavos(260000, 4)).toBe(65000);
+    expect(4 * (valorUnitarioCentavos(260000, 4) as number)).toBe(260000);
+    expect(valorUnitarioCentavos(100000, 3)).toBeNull(); // 333,33 não fecha: nunca arredonda para "fechar a conta"
+    expect(valorUnitarioCentavos(0, 2)).toBe(0);
+    expect(valorUnitarioCentavos(48000, 1)).toBe(48000);
+    for (const ruim of [[-1, 2], [1.5, 2], [100, 0], [100, -1], [100, 1.5], [NaN, 1]]) expect(valorUnitarioCentavos(ruim[0], ruim[1])).toBeNull();
+    expect(quantidadeCasoValida(undefined)).toBe(1);
+    expect(quantidadeCasoValida("")).toBe(1);
+    expect(quantidadeCasoValida(4)).toBe(4);
+    expect(quantidadeCasoValida("12")).toBe(12);
+    expect(quantidadeCasoValida(99)).toBe(99);
+    for (const ruim of [0, -1, 100, 1.5, "abc", "1,5", "4.0", NaN, Infinity, {}, []]) expect(quantidadeCasoValida(ruim as any)).toBeNull();
+    expect(casoValido({ clienteRef: "A", dente: "11", servico: "Lente" }).quantidade).toBe(1);
+    expect(casoValido({ clienteRef: "A", dente: "11", servico: "Lente", quantidade: 4, valorCentavos: 260000 })).toMatchObject({ quantidade: 4, valorCentavos: 260000 });
+    expect(() => casoValido({ clienteRef: "A", dente: "11", servico: "Lente", quantidade: 0 })).toThrow(/1 a 99/);
+  });
+  it("somas por clínica, por etapa e total fecham entre si com ordens de várias peças", () => {
+    const casos = [
+      caso({ id: 1, etapaOrdem: 2, valorCentavos: 260000, clinicaOrigemNome: "Aurora" }),
+      caso({ id: 2, etapaOrdem: 0, valorCentavos: 55000, clinicaOrigemNome: "Vila Verde" }),
+      caso({ id: 3, etapaOrdem: 2, valorCentavos: 96000, clinicaOrigemNome: "Vila Verde" }),
+      caso({ id: 4, etapaOrdem: 1, valorCentavos: 35000, clinicaOrigemNome: "Aurora" }),
+    ];
+    const f = resumoFinanceiro(casos, [], etapas);
+    const porClinica = agruparClinicas(casos, 2);
+    const total = casos.reduce((a, c) => a + c.valorCentavos, 0);
+    expect(total).toBe(446000);
+    expect(f.valorTotalCentavos).toBe(total);
+    expect(porClinica.reduce((a, c) => a + c.valorCentavos, 0)).toBe(total);
+    expect(f.porEtapa.reduce((a, e) => a + e.valorCentavos, 0)).toBe(total);
+    expect(porClinica.reduce((a, c) => a + c.ordens, 0)).toBe(casos.length);
+    expect(f.porEtapa.reduce((a, e) => a + e.ordens, 0)).toBe(casos.length);
+  });
   it("valida quantidade de entrada e valor do caso", () => {
     expect(quantidadeEntradaValida(2)).toBe(2);
     expect(quantidadeEntradaValida("2,5")).toBe(2.5);
@@ -248,6 +286,29 @@ describe("Pax Protético — tela completa: API (determinístico)", () => {
     expect((await request(app).post("/protetico/casos").send({ clienteRef: "V", dente: "11", servico: "Coroa", valorCentavos: 48000 })).status).toBe(201);
     const c = (await request(app).get("/protetico/panorama")).body.casos.find((x: any) => x.clienteRef === "V");
     expect(c.valorCentavos).toBe(48000);
+  });
+  it("registrar caso com quantidade: guarda total e quantidade, assume 1 quando ausente e recusa valores fora de 1 a 99", async () => {
+    const base = { clienteRef: "Qtd", dente: "12, 11, 21, 22", servico: "Lente", valorCentavos: 260000 };
+    for (const ruim of [0, -1, 100, 1.5, "abc"]) {
+      const r = await request(app).post("/protetico/casos").send({ ...base, quantidade: ruim });
+      expect(r.status).toBe(400);
+      expect(r.body.error).toMatch(/1 a 99/);
+    }
+    expect((await request(app).post("/protetico/casos").send({ ...base, quantidade: 4 })).status).toBe(201);
+    expect((await request(app).post("/protetico/casos").send({ ...base, clienteRef: "SemQtd", dente: "13" })).status).toBe(201);
+    const p = (await request(app).get("/protetico/panorama")).body;
+    const q = p.casos.find((x: any) => x.clienteRef === "Qtd");
+    expect(q).toMatchObject({ quantidade: 4, valorCentavos: 260000, dente: "12, 11, 21, 22" });
+    expect(p.casos.find((x: any) => x.clienteRef === "SemQtd").quantidade).toBe(1);
+    expect(typeof q.atualizadoEm).toBe("string");
+    // O valor total é o que alimenta indicadores, clínicas e financeiro: nada é multiplicado de novo.
+    const somaCasos = p.casos.reduce((a: number, c: any) => a + c.valorCentavos, 0);
+    expect(p.financeiro.valorTotalCentavos).toBe(somaCasos);
+    expect(p.clinicas.reduce((a: number, c: any) => a + c.valorCentavos, 0)).toBe(somaCasos);
+    expect(p.financeiro.porEtapa.reduce((a: number, e: any) => a + e.valorCentavos, 0)).toBe(somaCasos);
+    // Banco: a restrição também barra quantidade inválida gravada por fora da API.
+    await expect(pg.pool.query("UPDATE protetico_casos SET quantidade = 0 WHERE cliente_ref = 'Qtd'")).rejects.toThrow();
+    await expect(pg.pool.query("UPDATE protetico_casos SET quantidade = 100 WHERE cliente_ref = 'Qtd'")).rejects.toThrow();
   });
   it("rótulos novos do produto são editáveis", async () => {
     expect((await request(app).put("/protetico/rotulos/produto_nome").send({ valor: "PAX DentalWorks" })).status).toBe(200);
@@ -392,6 +453,27 @@ describe("PAX DentalWorks — licença no servidor, isolamento e histórico (det
     expect(h[2].etapaParaId).toBe(idDe("Pronto"));
     expect((await request(app).get("/protetico/casos/999999/historico")).status).toBe(404);
     expect((await request(app).get("/protetico/casos/abc/historico")).status).toBe(400);
+  });
+
+  it("histórico retroativo: lido por data; a linha de partida sem origem herda a etapa anterior; nenhuma linha é editada", async () => {
+    const novo = await request(app).post("/protetico/casos").send({ clienteRef: "Retro", dente: "16", servico: "Coroa" });
+    const id = novo.body.id as number;
+    const et = (await pg.pool.query("SELECT id, ordem FROM protetico_etapas WHERE empresa_id=1 ORDER BY ordem")).rows;
+    const idEtapa = (o: number) => et.find((e: any) => e.ordem === o).id;
+    // Cenário do laboratório de homologação: linha de partida sem origem (já existia) e linhas anteriores acrescentadas DEPOIS (ids maiores, datas menores).
+    await pg.pool.query("DELETE FROM protetico_caso_historico WHERE caso_id = $1", [id]);
+    await pg.pool.query("INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo, criado_em) VALUES (1,$1,NULL,$2,'Registro de partida do histórico','2026-12-20T07:20:00Z')", [id, idEtapa(2)]);
+    await pg.pool.query("INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo, criado_em) VALUES (1,$1,$2,$3,'Avanço de etapa','2026-12-18T12:00:00Z')", [id, idEtapa(0), idEtapa(1)]);
+    await pg.pool.query("INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo, criado_em) VALUES (1,$1,NULL,$2,'Chegada do caso','2026-12-15T09:00:00Z')", [id, idEtapa(0)]);
+    const h = (await request(app).get(`/protetico/casos/${id}/historico`)).body;
+    expect(h.map((x: any) => [x.de, x.para, x.motivo])).toEqual([
+      [null, "Recebido", "Chegada do caso"], ["Recebido", "Conferido", "Avanço de etapa"], ["Conferido", "Pronto", "Registro de partida do histórico"],
+    ]);
+    const bruto = (await pg.pool.query("SELECT etapa_de_id FROM protetico_caso_historico WHERE caso_id = $1 AND motivo = 'Registro de partida do histórico'", [id])).rows[0];
+    expect(bruto.etapa_de_id).toBeNull(); // a derivação é só na leitura
+    // Laboratório B nunca vê o histórico de A.
+    sessao = { empresaId: 2, dono: false, perfil: "admin" };
+    try { expect((await request(app).get(`/protetico/casos/${id}/historico`)).status).toBe(404); } finally { sessao = { empresaId: 1, dono: false, perfil: "admin" }; }
   });
 
   it("dois avanços simultâneos não pulam etapa nem duplicam histórico", async () => {
