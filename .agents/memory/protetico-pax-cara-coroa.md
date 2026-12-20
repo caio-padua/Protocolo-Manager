@@ -18,3 +18,8 @@ Tela "Protético Pax" (menu esquerdo, rota /protetico-pax) é só simulação lo
 Empresa categoria `protetico` ganha 2º andar com PAX PROTÉTICO + ODONTOGRAMA 3D + botão de recebimento (nome no banco, padrão "Chegada do Caso"); Odontologia não muda. Empresas fictícias: Instituto Anderson (laboratório) e Clínica Odontológica Aurora; "Instituto Pinto" já existia (cadastro de amigo real do Dr. Caio): não mexer. Dono da plataforma só LÊ outra empresa na prévia (`?empresaId=`); gravação só na própria. Pendente: visualizador STL, logo/tela do Dr. Caio, tela admin completa, cobrança.
 **Why:** laboratório e clínica são empresas independentes; o laboratório só vê os próprios casos.
 **How to apply:** ver `specs/pax-protetico.md`; marca textual do protético NÃO foi adicionada em marca-categoria (teste exige 11 categorias).
+
+### Referência de tela recebida do Dr. Caio (20/12/2026)
+Protótipo do ChatGPT "PAX DentalWorks" (HTML único, sem 3D real, logo = texto "PAX / DENTALWORKS / MANUFATURA ODONTOLÓGICA"). Cópia local em `attached_assets/ref-pax-dentalworks-cockpit.html` (só disco) e captura em `generated-artifacts/ref-pax-dentalworks.png`. 9 seções: Visão geral, Ordens de serviço, DentalWorks 3D, Fresadora, Forno, Estoque e compras, Clínicas, Financeiro, Módulos. Esteira de 7 etapas (a nossa tem 6). Estilo plano navy/ouro, cantos arredondados: conflita com o vocabulário 3D e com "cantos sempre quadrados".
+**Why:** o Dr. Caio disse que daria logo e tela do Pax Protético; nome divergente (DentalWorks x Pax Protético) e fidelidade visual aguardam decisão dele.
+**How to apply:** não replicar sem decisão sobre fidelidade visual e nome; dados do protótipo são fictícios, nunca gravar como reais.
