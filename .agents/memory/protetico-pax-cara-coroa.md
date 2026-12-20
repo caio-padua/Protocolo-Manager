@@ -25,7 +25,7 @@ Protótipo do ChatGPT "PAX DentalWorks" (HTML único, sem 3D real, logo = texto 
 **How to apply:** não replicar sem decisão sobre fidelidade visual e nome; dados do protótipo são fictícios, nunca gravar como reais.
 
 ### Etapa 2 entregue: espaço de trabalho de 9 seções (20/12/2026)
-Dr. Caio respondeu "TUDO DE MELHOR E MAIS EFICIENTE" à referência: as 9 seções foram feitas no relevo 3D Paxter (navy/ouro), com dados do banco. Nome na tela = rótulo `produto_nome` ("Pax Protético"); DentalWorks x Pax Protético e nome final do botão de recepção seguem sem decisão.
+Dr. Caio respondeu "TUDO DE MELHOR E MAIS EFICIENTE" à referência: as 9 seções foram feitas no relevo 3D Paxter (navy/ouro), com dados do banco. Nome na tela = rótulo `produto_nome`: o Dr. Caio escolheu **DentalWorks** em 20/12/2026 (botão do segundo andar, marca do menu, cabeçalho e erros seguem o rótulo; nomes técnicos "protetico"/"pax-protetico" ficam). Nome final do botão de recepção ("Chegada do Caso") segue sem decisão.
 - Todo número de painel (indicadores, clínicas, financeiro, reposição) nasce em função pura no servidor; a tela só exibe. Reposição = (máximo − saldo) abaixo do mínimo; sem máximo, até o mínimo.
 - "Forno" na Visão geral é derivado dos lotes, não da tabela de equipamentos. Custo por ordem, ocupação de máquina e 3D real aparecem como "não registrado/indisponível" (nunca inventados).
 - Abrir "Chegada do Caso" de dentro do espaço de trabalho fecha e desmonta o espaço (volta à Visão geral ao reabrir).

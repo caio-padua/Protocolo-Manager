@@ -1,8 +1,9 @@
-// Pax Protético: espaço de trabalho do laboratório (9 seções). Tudo lido do banco por empresa (SANDBOX / DADOS SIMULADOS DE PROTÓTIPO).
+// Espaço de trabalho do laboratório (DentalWorks):  do laboratório (9 seções). Tudo lido do banco por empresa (SANDBOX / DADOS SIMULADOS DE PROTÓTIPO).
 import { useState, type ReactElement, type ReactNode } from "react";
 import { BarChart3, Box, ClipboardList, Cog, Flame, LayoutDashboard, Lock, Package, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { type PanoramaProtetico } from "./proteticoApi";
+import { PAX_PROTETICO_ROTULO } from "../odontoMapa";
 import { BotaoTentar, type FiltroOrdens, type SecaoId, type SecaoProps } from "./proteticoUi";
 import { VisaoGeral } from "./secoes/VisaoGeral";
 import { OrdensServico } from "./secoes/OrdensServico";
@@ -47,7 +48,7 @@ export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregand
     setSecao(s);
   };
   const atual = SECOES.find((s) => s.id === secao) ?? SECOES[0];
-  const nomeProduto = panorama?.rotulos.produto_nome ?? "Pax Protético";
+  const nomeProduto = panorama?.rotulos.produto_nome ?? PAX_PROTETICO_ROTULO;
   const subtitulo = panorama?.rotulos.produto_subtitulo ?? "Manufatura odontológica";
 
   return (
@@ -88,7 +89,7 @@ export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregand
             {carregando && <p role="status" className="p-2 text-sm">Carregando a produção do laboratório…</p>}
             {erro && (
               <div role="alert" className="panel-3d-sub p-4 text-sm" data-testid="pax-protetico-erro">
-                <p className="font-bold">Não foi possível carregar o Pax Protético.</p>
+                <p className="font-bold">Não foi possível carregar o {nomeProduto}.</p>
                 <p className="text-muted-foreground">{erro.message}</p>
                 <BotaoTentar onTentar={onTentar} />
               </div>

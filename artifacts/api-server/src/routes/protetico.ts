@@ -15,7 +15,7 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
   };
   const falha = (res: Response, e: unknown): void => {
     if (e instanceof ErroProtetico) { res.status(e.status).json({ error: e.message }); return; }
-    res.status(500).json({ error: "Falha interna no Pax Protético." });
+    res.status(500).json({ error: "Falha interna no módulo do laboratório." });
   };
   const inteiro = (v: unknown): number => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : -1; };
   // Gravação só na empresa da sessão; se o dono pediu outra empresa, recusa.

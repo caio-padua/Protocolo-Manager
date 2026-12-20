@@ -10,17 +10,19 @@ interface Props {
   onGrupo: (grupo: OdontoGrupoAbertoId | null) => void;
   /** Contexto HOF: o terceiro botão passa a ser "HOF — Antes e Depois". */
   hof?: boolean | "hof" | "bucomaxilo" | null;
-  /** Categoria Protético: botões Pax Protético, Odontograma 3D e recebimento do caso. */
+  /** Categoria Protético: botões do produto do laboratório, Odontograma 3D e recebimento do caso. */
   protetico?: boolean;
   /** Nome do botão de recebimento, vindo do banco. */
   rotuloRecepcao?: string;
+  /** Nome do produto do laboratório, vindo do banco. */
+  rotuloProduto?: string;
 }
 
-export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo, hof = false, protetico = false, rotuloRecepcao }: Props) {
+export default function OdontoReguaSegundoAndar({ grupoAberto, onGrupo, hof = false, protetico = false, rotuloRecepcao, rotuloProduto }: Props) {
   return (
     <nav className="cc-odonto-rail" aria-label="Segundo andar odontológico" data-testid="odonto-regua">
       <div className="cc-odonto-botoes" role="group">
-        {gruposDaRegua(hof, protetico, rotuloRecepcao).map((grupo) => {
+        {gruposDaRegua(hof, protetico, rotuloRecepcao, rotuloProduto).map((grupo) => {
           const Icone = ICONES[grupo.id];
           const aberto = grupoAberto === grupo.id;
           return (

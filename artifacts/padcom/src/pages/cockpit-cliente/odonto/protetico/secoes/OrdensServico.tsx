@@ -1,6 +1,7 @@
 // Ordens de serviço: lista completa com filtro por etapa e por clínica. O caso abre na seção "Caso e 3D".
 import { PackageOpen } from "lucide-react";
 import { Valor } from "@/components/numeral/Numeral";
+import { PAX_PROTETICO_ROTULO } from "../../odontoMapa";
 import { Cartao, Selo, Vazio, dataBr, osCodigo, seloDaEtapa, type SecaoProps } from "../proteticoUi";
 
 export function OrdensServico({ panorama: p, irPara, filtro, somenteLeitura, onReceber }: SecaoProps) {
@@ -10,7 +11,7 @@ export function OrdensServico({ panorama: p, irPara, filtro, somenteLeitura, onR
   return (
     <div className="flex flex-col gap-3" data-testid="secao-ordens">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{p.rotulos.produto_nome ?? "Pax Protético"}</p>
+        <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{p.rotulos.produto_nome ?? PAX_PROTETICO_ROTULO}</p>
           <h2 className="text-2xl font-extrabold" style={{ fontFamily: "var(--app-font-display)" }}>Ordens de serviço</h2>
           <p className="text-sm text-muted-foreground">Todas as ordens do laboratório, da chegada ao envio.</p></div>
         <button type="button" data-testid="receber-caso" className="btn-3d inline-flex items-center gap-1.5 px-3 py-2 text-[11px] font-black uppercase" onClick={onReceber} disabled={somenteLeitura}>

@@ -235,7 +235,7 @@ describe("Pax Protético — tela completa: API (determinístico)", () => {
     expect(c.valorCentavos).toBe(48000);
   });
   it("rótulos novos do produto são editáveis", async () => {
-    expect((await request(app).put("/protetico/rotulos/produto_nome").send({ valor: "Pax Protético" })).status).toBe(200);
-    expect((await request(app).get("/protetico/panorama")).body.rotulos.produto_nome).toBe("Pax Protético");
+    expect((await request(app).put("/protetico/rotulos/produto_nome").send({ valor: "DentalWorks" })).status).toBe(200);
+    expect((await request(app).get("/protetico/panorama")).body.rotulos.produto_nome).toBe("DentalWorks");
   });
 });

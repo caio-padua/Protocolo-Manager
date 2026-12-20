@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 const ETAPAS = ["Recebido", "STL conferido", "Ajuste e aprovação", "Na fresadora", "No forno", "Bancada e maquiagem", "Pronto para envio"];
 const panorama = {
   empresaId: 143, empresaNome: "Instituto Anderson", hoje: "2026-12-20",
-  rotulos: { botao_recepcao: "Chegada do Caso", produto_nome: "Pax Protético", produto_subtitulo: "Manufatura odontológica" },
+  rotulos: { botao_recepcao: "Chegada do Caso", produto_nome: "DentalWorks", produto_subtitulo: "Manufatura odontológica" },
   etapas: ETAPAS.map((rotulo, ordem) => ({ ordem, rotulo })),
   casos: [
     { id: 1, clinicaOrigemNome: "Clínica Odontológica Aurora", clienteRef: "Cliente Fictício A", dente: "11", servico: "Lente de contato dental", material: "Dissilicato de lítio", cor: "BL1", etapaOrdem: 3, prazo: "2026-12-23", espessuraMinMm: 0.28, espessuraCritica: true, atrasado: false, comAlerta: true, valorCentavos: 35000, simulado: true },
@@ -82,10 +82,10 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await abrir(page);
       const andar = page.getByTestId("odonto-regua");
       await expect(andar.locator(".cc-odonto-botoes > button")).toHaveCount(3, { timeout: 90_000 });
-      await expect(andar.locator(".cc-odonto-botoes > button strong")).toHaveText(["PAX PROTÉTICO", "ODONTOGRAMA 3D", "CHEGADA DO CASO"]);
+      await expect(andar.locator(".cc-odonto-botoes > button strong")).toHaveText(["DENTALWORKS", "ODONTOGRAMA 3D", "CHEGADA DO CASO"]);
       await page.getByTestId("odonto-grupo-pax-protetico").click();
       const modal = page.getByTestId("pax-protetico-modal");
-      await expect(modal.getByTestId("marca-produto")).toHaveText("Pax Protético");
+      await expect(modal.getByTestId("marca-produto")).toHaveText("DentalWorks");
       for (const id of ["visao-geral", "ordens", "caso", "fresadora", "forno", "estoque", "clinicas", "financeiro", "modulos"]) await expect(modal.getByTestId(`menu-${id}`)).toBeVisible();
       // Visão geral: números do servidor, esteira de 7 etapas, alerta de estoque
       const kpis = modal.getByTestId("kpis");

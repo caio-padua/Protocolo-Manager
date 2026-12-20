@@ -5,7 +5,8 @@ export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
 /** Botão exclusivo de HOF: ocupa o lugar do terceiro botão, nunca soma um quarto. */
 export type OdontoGrupoAbertoId = OdontoGrupoId | "hof" | "bucomaxilo" | "pax-protetico" | "recepcao";
 /** Botões exclusivos do laboratório protético (categoria Protético). */
-export const PAX_PROTETICO_ROTULO = "Pax Protético";
+/** Nome padrão do produto do laboratório; o nome real vem do banco (rótulo `produto_nome`). Decisão do Dr. Caio em 20/12/2026: DentalWorks. */
+export const PAX_PROTETICO_ROTULO = "DentalWorks";
 export const RECEPCAO_ROTULO_PADRAO = "Chegada do Caso";
 export const HOF_ROTULO = "HOF — Antes e Depois";
 export const BUCOMAXILO_ROTULO = "Bucomaxilo — Face e Implantes";
@@ -93,10 +94,10 @@ export function selecaoValidaParaCategoria<T>(ehOdontologia: boolean, selecao: T
 }
 
 /** O terceiro botão (último à direita) vira o da especialidade facial; os dois primeiros nunca mudam e nunca há quarto botão. */
-export function gruposDaRegua(facial: "hof" | "bucomaxilo" | null | boolean, protetico = false, rotuloRecepcao: string = RECEPCAO_ROTULO_PADRAO): ReadonlyArray<{ id: OdontoGrupoAbertoId; rotulo: string }> {
-  // Laboratório: Pax Protético (a Coroa) + Odontograma ao lado + botão de recebimento do caso (nome vem do banco).
+export function gruposDaRegua(facial: "hof" | "bucomaxilo" | null | boolean, protetico = false, rotuloRecepcao: string = RECEPCAO_ROTULO_PADRAO, rotuloProduto: string = PAX_PROTETICO_ROTULO): ReadonlyArray<{ id: OdontoGrupoAbertoId; rotulo: string }> {
+  // Laboratório: produto do laboratório (a Coroa; nome vem do banco) + Odontograma ao lado + botão de recebimento do caso (nome vem do banco).
   if (protetico) return [
-    { id: "pax-protetico", rotulo: PAX_PROTETICO_ROTULO },
+    { id: "pax-protetico", rotulo: rotuloProduto },
     { id: "odontograma", rotulo: "Odontograma 3D" },
     { id: "recepcao", rotulo: rotuloRecepcao },
   ];
