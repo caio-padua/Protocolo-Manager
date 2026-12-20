@@ -2678,3 +2678,31 @@ mtime_ms = 1797787384879
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b0f61a64-7ef7-4228-86a9-953588b57c92/3ddbf284-c408-44be-8aff-998440030228"
 storage_version_token = "1797787419301710"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "6sS7olurCPdbK2ZVCzwjb"
+uri = "file://generated-artifacts/regressao-dentalworks/marca-canto/computador-protetico.png"
+type = "image"
+title = "Canto superior esquerdo: PAX DentalWorks (computador)"
+description = "Empresa de categoria Protético mostra a arte oficial PAX DentalWorks abaixo do símbolo."
+logical_id = "4c5c2ff1-136d-47b5-a61e-0dc0c5cd69a5"
+content_hash = "sha256:e108950b1dd1b5191045ef904c0f5d35a94660db04b124d301566eabffb533cc"
+size = 63488
+mtime_ms = 1797789960863
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4c5c2ff1-136d-47b5-a61e-0dc0c5cd69a5/8fc522e5-3b2a-40a5-bf6e-ec3f2a7589d3"
+storage_version_token = "1797790725426333"
+content_type = "image/png"
+
+[[outputs]]
+id = "UwPHAiIV9ohJE4M5JH_jE"
+uri = "file://generated-artifacts/regressao-dentalworks/marca-canto/celular-protetico.png"
+type = "image"
+title = "Canto superior esquerdo: PAX DentalWorks (celular)"
+description = "Mesma arte na barra superior do celular."
+logical_id = "f6fe5744-ee47-40c3-a6e3-a58d6881b285"
+content_hash = "sha256:06f6d4a62c675761f3721b0fd22b10f1b66a3a1136f29267222b9a35e58f8bb9"
+size = 49106
+mtime_ms = 1797789970407
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6fe5744-ee47-40c3-a6e3-a58d6881b285/542e6609-3789-4db2-83a7-f90c1a030d5e"
+storage_version_token = "1797790725889086"
+content_type = "image/png"
