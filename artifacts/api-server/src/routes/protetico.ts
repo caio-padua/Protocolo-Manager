@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { sessionEmpresaId } from "../lib/exam-tenant";
 import type { Executor } from "../lib/odonto/odonto-servico";
-import { ErroProtetico, avancarEtapa, casoValido, panorama, registrarCaso, rotuloValido, trocarRotulo } from "../lib/protetico/servico";
+import { ErroProtetico, avancarEtapa, casoValido, entradaEstoque, iniciarForno, mudarStatusEquipamento, panorama, registrarCaso, rotuloValido, trocarRotulo } from "../lib/protetico/servico";
 
 // Pax Protético (Coroa). Empresa SEMPRE da sessão. Dono da plataforma pode LER outra empresa (?empresaId=, prévia do CEO); nunca gravar nela.
 export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
@@ -50,6 +50,31 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     const propria = sessao(req, res); if (propria === null) return;
     if (!gravavel(req, res, propria)) return;
     try { res.status(201).json(await registrarCaso(exec, propria, casoValido((req.body ?? {}) as Record<string, unknown>))); } catch (e) { falha(res, e); }
+  });
+
+  router.put("/protetico/equipamentos/:id", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Equipamento inválido." }); return; }
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    try { res.json(await mudarStatusEquipamento(exec, propria, id, b.status, b.casoId)); } catch (e) { falha(res, e); }
+  });
+
+  router.post("/protetico/estoque/:id/entrada", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Item inválido." }); return; }
+    try { res.json(await entradaEstoque(exec, propria, id, (req.body ?? {}).quantidade)); } catch (e) { falha(res, e); }
+  });
+
+  router.post("/protetico/forno/:id/iniciar", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Lote inválido." }); return; }
+    try { res.json(await iniciarForno(exec, propria, id)); } catch (e) { falha(res, e); }
   });
 
   router.put("/protetico/rotulos/:chave", async (req, res) => {

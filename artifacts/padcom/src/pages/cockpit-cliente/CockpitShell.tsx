@@ -326,7 +326,7 @@ export default function CockpitShell({
         <>
           <PaxProteticoModal aberto={odontoGrupo === "pax-protetico"} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)}
             panorama={panoramaProt.data} carregando={panoramaProt.isLoading} erro={panoramaProt.isError ? (panoramaProt.error as Error) : null}
-            onTentar={() => void panoramaProt.refetch()} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} />
+            onTentar={() => void panoramaProt.refetch()} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} onReceber={() => setOdontoGrupo("recepcao")} />
           <RecepcaoModal aberto={odontoGrupo === "recepcao"} escuro={theme === "dark"} rotulo={panoramaProt.data?.rotulos.botao_recepcao ?? RECEPCAO_ROTULO_PADRAO}
             onClose={() => setOdontoGrupo(null)} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} />
         </>

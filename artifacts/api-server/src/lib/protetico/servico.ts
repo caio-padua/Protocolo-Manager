@@ -1,20 +1,20 @@
 // Pax Protético (Coroa): regras puras e consultas por empresa. Tudo lido do banco; nada de texto de negócio fixo aqui.
 import { sql } from "drizzle-orm";
 import type { Executor } from "../odonto/odonto-servico";
+import { brtISODate } from "../brt";
+import {
+  STATUS_EQUIPAMENTO, abaixoDoMinimo, agruparClinicas, atrasado, comAlerta, custoReposicaoCentavos, espessuraCritica, indicadores,
+  quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
+} from "./calculos";
 
 export class ErroProtetico extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
 export const ROTULO_MAX = 40;
-export const ROTULOS_PERMITIDOS = ["botao_recepcao"] as const;
+export const ROTULOS_PERMITIDOS = ["botao_recepcao", "produto_nome", "produto_subtitulo"] as const;
 
-/** Estoque abaixo do mínimo (mínimo 0 = sem controle). */
-export const abaixoDoMinimo = (quantidade: number, minimo: number): boolean => minimo > 0 && quantidade < minimo;
-
-/** Espessura mínima crítica (< 0,30 mm) citada na referência de produção; lente fina pede atenção. */
-export const ESPESSURA_ATENCAO_MM = 0.3;
-export const espessuraCritica = (mm: number | null): boolean => mm !== null && mm < ESPESSURA_ATENCAO_MM;
+export { abaixoDoMinimo, espessuraCritica, ESPESSURA_ATENCAO_MM } from "./calculos";
 
 /** Minutos restantes do lote no forno; null quando ainda não iniciou. Nunca negativo. */
 export function minutosRestantes(iniciadoEm: string | null, duracaoMin: number, agora: Date): number | null {
@@ -31,7 +31,7 @@ export function rotuloValido(v: unknown): string {
   return t;
 }
 
-export interface NovoCaso { clinicaOrigemNome?: string; clienteRef: string; dente: string; servico: string; material?: string; cor?: string; prazo?: string }
+export interface NovoCaso { clinicaOrigemNome?: string; clienteRef: string; dente: string; servico: string; material?: string; cor?: string; prazo?: string; valorCentavos: number }
 
 export function casoValido(b: Record<string, unknown>): NovoCaso {
   const txt = (v: unknown, max: number): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -39,39 +39,62 @@ export function casoValido(b: Record<string, unknown>): NovoCaso {
   if (!clienteRef || !dente || !servico) throw new ErroProtetico(400, "Informe cliente, dente e serviço.");
   const prazo = txt(b.prazo, 10);
   if (prazo && !/^\d{4}-\d{2}-\d{2}$/.test(prazo)) throw new ErroProtetico(400, "Prazo deve ser AAAA-MM-DD.");
-  return { clinicaOrigemNome: txt(b.clinicaOrigemNome, 80), clienteRef, dente, servico, material: txt(b.material, 60), cor: txt(b.cor, 20), prazo };
+  const valorCentavos = valorCentavosValido(b.valorCentavos);
+  if (valorCentavos === null) throw new ErroProtetico(400, "Valor inválido.");
+  return { clinicaOrigemNome: txt(b.clinicaOrigemNome, 80), clienteRef, dente, servico, material: txt(b.material, 60), cor: txt(b.cor, 20), prazo, valorCentavos };
 }
 
-export async function panorama(exec: Executor, empresaId: number) {
-  const [rotulos, etapas, casos, estoque, forno] = await Promise.all([
+export async function panorama(exec: Executor, empresaId: number, agora: Date = new Date()) {
+  const [rotulos, etapas, casos, estoque, forno, equipamentos, modulos] = await Promise.all([
     exec(sql`SELECT chave, valor FROM protetico_rotulos WHERE empresa_id = ${empresaId}`),
     exec(sql`SELECT ordem, rotulo FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
     exec(sql`SELECT id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, to_char(prazo,'YYYY-MM-DD') AS prazo,
-               espessura_min_mm::float8 AS espessura_min_mm, simulado
+               espessura_min_mm::float8 AS espessura_min_mm, valor_centavos, simulado
              FROM protetico_casos WHERE empresa_id = ${empresaId} ORDER BY etapa_ordem DESC, prazo NULLS LAST, id`),
-    exec(sql`SELECT id, item, cor, unidade, quantidade::float8 AS quantidade, minimo::float8 AS minimo, custo_centavos
+    exec(sql`SELECT id, item, cor, unidade, quantidade::float8 AS quantidade, minimo::float8 AS minimo, maximo::float8 AS maximo, custo_centavos
              FROM protetico_estoque WHERE empresa_id = ${empresaId} AND ativo ORDER BY item, cor`),
     exec(sql`SELECT id, programa, casos, duracao_min, iniciado_em FROM protetico_forno_lotes WHERE empresa_id = ${empresaId} ORDER BY id`),
+    exec(sql`SELECT id, tipo, nome, status, caso_id, observacao FROM protetico_equipamentos WHERE empresa_id = ${empresaId} AND ativo ORDER BY tipo, nome`),
+    exec(sql`SELECT chave, nome, descricao, estado FROM protetico_modulos WHERE empresa_id = ${empresaId} ORDER BY ordem, chave`),
   ]);
-  const agora = new Date();
+  const nome = await exec(sql`SELECT nome FROM empresas WHERE id = ${empresaId}`);
+  const hoje = brtISODate(agora);
+  const etapasLista = etapas.rows.map((r: any) => ({ ordem: Number(r.ordem), rotulo: String(r.rotulo) }));
+  const ultima = ultimaEtapa(etapasLista);
+  const casosLista = casos.rows.map((r: any) => ({
+    id: Number(r.id), clinicaOrigemNome: r.clinica_origem_nome as string | null, clienteRef: r.cliente_ref as string, dente: r.dente as string,
+    servico: r.servico as string, material: r.material as string | null, cor: r.cor as string | null, etapaOrdem: Number(r.etapa_ordem),
+    prazo: r.prazo as string | null, espessuraMinMm: r.espessura_min_mm as number | null, valorCentavos: Number(r.valor_centavos), simulado: Boolean(r.simulado),
+  }));
+  const estoqueLista = estoque.rows.map((r: any) => {
+    const e = { quantidade: Number(r.quantidade), minimo: Number(r.minimo), maximo: Number(r.maximo), custoCentavos: Number(r.custo_centavos) };
+    return {
+      id: Number(r.id), item: r.item as string, cor: r.cor as string | null, unidade: r.unidade as string, ...e,
+      abaixoDoMinimo: abaixoDoMinimo(e.quantidade, e.minimo), sugestaoCompra: sugestaoCompra(e.quantidade, e.minimo, e.maximo),
+      custoReposicaoCentavos: custoReposicaoCentavos(e),
+    };
+  });
   return {
-    empresaId,
-    rotulos: Object.fromEntries(rotulos.rows.map((r: any) => [r.chave, r.valor])),
-    etapas: etapas.rows.map((r: any) => ({ ordem: Number(r.ordem), rotulo: r.rotulo })),
-    casos: casos.rows.map((r: any) => ({
-      id: Number(r.id), clinicaOrigemNome: r.clinica_origem_nome, clienteRef: r.cliente_ref, dente: r.dente, servico: r.servico,
-      material: r.material, cor: r.cor, etapaOrdem: Number(r.etapa_ordem), prazo: r.prazo, espessuraMinMm: r.espessura_min_mm,
-      espessuraCritica: espessuraCritica(r.espessura_min_mm), simulado: Boolean(r.simulado),
+    empresaId, empresaNome: (nome.rows[0]?.nome ?? null) as string | null, hoje,
+    rotulos: Object.fromEntries(rotulos.rows.map((r: any) => [r.chave, r.valor])) as Record<string, string>,
+    etapas: etapasLista,
+    casos: casosLista.map((c) => ({
+      ...c, espessuraCritica: espessuraCritica(c.espessuraMinMm), atrasado: atrasado(c, ultima, hoje), comAlerta: comAlerta(c, ultima, hoje),
     })),
-    estoque: estoque.rows.map((r: any) => ({
-      id: Number(r.id), item: r.item, cor: r.cor, unidade: r.unidade, quantidade: r.quantidade, minimo: r.minimo,
-      custoCentavos: Number(r.custo_centavos), abaixoDoMinimo: abaixoDoMinimo(r.quantidade, r.minimo),
+    estoque: estoqueLista,
+    forno: forno.rows.map((r: any) => {
+      const inicio = r.iniciado_em ? new Date(r.iniciado_em).toISOString() : null;
+      return { id: Number(r.id), programa: r.programa as string, casos: Number(r.casos), duracaoMin: Number(r.duracao_min), iniciadoEm: inicio,
+        minutosRestantes: minutosRestantes(inicio, Number(r.duracao_min), agora) };
+    }),
+    equipamentos: equipamentos.rows.map((r: any) => ({
+      id: Number(r.id), tipo: r.tipo as "fresadora" | "impressora", nome: r.nome as string, status: r.status as StatusEquipamento,
+      casoId: r.caso_id === null ? null : Number(r.caso_id), observacao: r.observacao as string | null,
     })),
-    forno: forno.rows.map((r: any) => ({
-      id: Number(r.id), programa: r.programa, casos: Number(r.casos), duracaoMin: Number(r.duracao_min),
-      iniciadoEm: r.iniciado_em ? new Date(r.iniciado_em).toISOString() : null,
-      minutosRestantes: minutosRestantes(r.iniciado_em ? new Date(r.iniciado_em).toISOString() : null, Number(r.duracao_min), agora),
-    })),
+    modulos: modulos.rows.map((r: any) => ({ chave: r.chave as string, nome: r.nome as string, descricao: r.descricao as string, estado: r.estado as "ativo" | "disponivel" })),
+    indicadores: indicadores(casosLista, estoqueLista, etapasLista, hoje),
+    clinicas: agruparClinicas(casosLista, ultima),
+    financeiro: resumoFinanceiro(casosLista, estoqueLista, etapasLista),
   };
 }
 
@@ -89,8 +112,8 @@ export async function avancarEtapa(exec: Executor, empresaId: number, casoId: nu
 }
 
 export async function registrarCaso(exec: Executor, empresaId: number, n: NovoCaso) {
-  const r = await exec(sql`INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, simulado)
-    VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, 0, ${n.prazo ?? null}::date, true)
+  const r = await exec(sql`INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, valor_centavos, simulado)
+    VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, 0, ${n.prazo ?? null}::date, ${n.valorCentavos}, true)
     RETURNING id`);
   return { id: Number(r.rows[0].id) };
 }
@@ -100,4 +123,47 @@ export async function trocarRotulo(exec: Executor, empresaId: number, chave: str
   await exec(sql`INSERT INTO protetico_rotulos (empresa_id, chave, valor) VALUES (${empresaId}, ${chave}, ${valor})
     ON CONFLICT (empresa_id, chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`);
   return { chave, valor };
+}
+
+/** Status da máquina. Em produção exige um caso da MESMA empresa; os demais status soltam o caso. */
+export async function mudarStatusEquipamento(exec: Executor, empresaId: number, equipId: number, status: unknown, casoId: unknown) {
+  if (!(STATUS_EQUIPAMENTO as readonly unknown[]).includes(status)) throw new ErroProtetico(400, "Status inválido.");
+  const alvo = status as StatusEquipamento;
+  const eq = await exec(sql`SELECT id FROM protetico_equipamentos WHERE id = ${equipId} AND empresa_id = ${empresaId} AND ativo`);
+  if (!eq.rows[0]) throw new ErroProtetico(404, "Equipamento não encontrado.");
+  let caso: number | null = null;
+  if (alvo === "em_producao") {
+    const n = Number(casoId);
+    if (!Number.isSafeInteger(n) || n <= 0) throw new ErroProtetico(400, "Escolha o caso que está na máquina.");
+    const c = await exec(sql`SELECT id FROM protetico_casos WHERE id = ${n} AND empresa_id = ${empresaId}`);
+    if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
+    const uso = await exec(sql`SELECT nome FROM protetico_equipamentos WHERE empresa_id = ${empresaId} AND caso_id = ${n} AND id <> ${equipId} AND ativo`);
+    if (uso.rows[0]) throw new ErroProtetico(409, `Esse caso já está na ${uso.rows[0].nome}.`);
+    caso = n;
+  }
+  await exec(sql`UPDATE protetico_equipamentos SET status = ${alvo}, caso_id = ${caso}, atualizado_em = now() WHERE id = ${equipId} AND empresa_id = ${empresaId}`);
+  return { id: equipId, status: alvo, casoId: caso };
+}
+
+/** Entrada de estoque: soma atômica no banco e movimento só-acrescenta (nunca edita saldo no cliente). */
+export async function entradaEstoque(exec: Executor, empresaId: number, itemId: number, quantidade: unknown) {
+  const q = quantidadeEntradaValida(quantidade);
+  if (q === null) throw new ErroProtetico(400, "Informe uma quantidade maior que zero.");
+  const r = await exec(sql`UPDATE protetico_estoque SET quantidade = quantidade + ${q}
+    WHERE id = ${itemId} AND empresa_id = ${empresaId} AND ativo RETURNING quantidade::float8 AS quantidade`);
+  if (!r.rows[0]) throw new ErroProtetico(404, "Item de estoque não encontrado.");
+  await exec(sql`INSERT INTO protetico_estoque_mov (empresa_id, estoque_id, delta, motivo) VALUES (${empresaId}, ${itemId}, ${q}, 'entrada manual')`);
+  return { id: itemId, quantidade: Number(r.rows[0].quantidade) };
+}
+
+/** Inicia ciclo do forno só se parado ou concluído; o teste de "rodando" fica na própria atualização (sem corrida). */
+export async function iniciarForno(exec: Executor, empresaId: number, loteId: number) {
+  const r = await exec(sql`UPDATE protetico_forno_lotes SET iniciado_em = now()
+    WHERE id = ${loteId} AND empresa_id = ${empresaId}
+      AND (iniciado_em IS NULL OR iniciado_em + (duracao_min * interval '1 minute') <= now())
+    RETURNING id`);
+  if (r.rows[0]) return { id: loteId };
+  const existe = await exec(sql`SELECT id FROM protetico_forno_lotes WHERE id = ${loteId} AND empresa_id = ${empresaId}`);
+  if (!existe.rows[0]) throw new ErroProtetico(404, "Lote não encontrado.");
+  throw new ErroProtetico(409, "O ciclo já está em andamento.");
 }

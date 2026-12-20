@@ -22,8 +22,21 @@ Anexos do ChatGPT sobre "PAX DentalWorks": Cara = dentista, Coroa = laboratório
 - Não-dono tentando `?empresaId=`: ignorado (usa a própria empresa). Dono gravando em empresa alheia: 403.
 - Resposta atrasada ou erro de rede: mensagem explícita, botão "Tentar novamente".
 
+## ETAPA 2 — Tela completa do laboratório (decisão do Dr. Caio em 20/12/2026: "tudo de melhor e mais eficiente")
+Referência: protótipo do ChatGPT "PAX DentalWorks" (cópia em `attached_assets/ref-pax-dentalworks-cockpit.html`, captura em `generated-artifacts/ref-pax-dentalworks.png`). Aplicado com o relevo 3D do Paxter, azul-marinho e ouro, cantos quadrados, numerais pela Lei do Numeral e dados reais do banco (nunca os números do ChatGPT).
+Nome do produto na tela: "Pax Protético" (rótulo no banco, editável). Pendente de decisão do Dr. Caio: manter ou trocar por DentalWorks.
+
+8. A tela do botão PAX PROTÉTICO vira um espaço de trabalho maximizado com menu lateral de 9 seções: Visão geral, Ordens de serviço, DentalWorks 3D (ficha do caso), Fresadora, Forno, Estoque e compras, Clínicas, Financeiro, Módulos. No celular o menu vira faixa horizontal rolável. Posição dos itens nunca muda (Lei do lugar fixo).
+9. Etapas da esteira passam a 7 (nova etapa "Ajuste e aprovação" entre "STL conferido" e "Na fresadora"), por migração que desloca com segurança as etapas e os casos existentes.
+10. Casos ganham valor em centavos (`valor_centavos`, opcional no recebimento). Estoque ganha `maximo`. Novas tabelas por empresa: `protetico_equipamentos` (fresadoras/impressoras com status e caso em uso), `protetico_estoque_mov` (entradas, só acrescenta), `protetico_modulos` (catálogo e estado por empresa; informativo, sem contratação nem cobrança).
+11. O servidor calcula tudo que é número de painel (função pura, testada): ordens em produção (etapa abaixo da última), entregas de hoje (data de hoje em Brasília), ordens com alerta (atrasada ou espessura abaixo de 0,30 mm), itens para repor, valor em produção; agregados por clínica de origem; resumo financeiro (valor total, em produção, pronto para envio, por etapa, custo de reposição). A tela só exibe.
+12. Reposição sugerida = (máximo − quantidade) quando abaixo do mínimo; se o máximo não estiver definido, (mínimo − quantidade). Custo = sugestão × custo unitário. Nunca negativa.
+13. Ações gravadas (só na própria empresa; CEO em prévia = 403): mudar status da fresadora (disponível, em produção com caso da mesma empresa, manutenção), registrar entrada de estoque (quantidade positiva, acumula e registra movimento), iniciar ciclo do forno (só se parado ou concluído; senão 409), registrar caso com valor, avançar etapa (já existe), trocar rótulos do nome do produto e do botão.
+14. Dinheiro sempre por `Valor` (Lei do Numeral); contagem por `Numeral`; datas no padrão BR; sem dado inventado: custo por ordem, ocupação de máquina em % e visualizador 3D aparecem como "não registrado nesta etapa".
+15. Cada seção trata carregamento, erro (mensagem + Tentar novamente), vazio e ação em andamento.
+
 ## Fora de escopo (PENDENTE, declarado)
-Visualizador STL real, linha de término, mapa de espessura, baixa automática de estoque, cobrança e nota fiscal, logo e tela de referência do Dr. Caio, tela administrativa completa de edição/exclusão (só o rótulo e o avanço de etapa são editáveis nesta etapa).
+Visualizador STL real, linha de término, mapa de espessura, baixa automática de estoque por caso, custo por ordem, ocupação medida de máquina, cobrança e nota fiscal, contratação real de módulos, logo oficial em arte (a da referência é texto digitado), cadastro administrativo completo de clínicas e equipamentos com desativação (nunca apagar), acesso de login e profissional para o Anderson.
 
 ## Definição de PRONTO
 Migração aplicada em DEV; empresas aparecem no cadastro com todas as categorias; teste de API (isolamento, 401/404/409/403) PASS; teste de regra pura PASS; e2e com sessão sintética mostra os 3 botões na categoria Protético e 3 botões originais em Odontologia; capturas de tela.

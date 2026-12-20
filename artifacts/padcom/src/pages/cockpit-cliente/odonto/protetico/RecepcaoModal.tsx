@@ -19,18 +19,21 @@ export function RecepcaoModal({ aberto, escuro, rotulo, onClose, somenteLeitura,
 }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [prazo, setPrazo] = useState("");
+  const [valor, setValor] = useState("");
   const [estado, setEstado] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const qc = useQueryClient();
   if (!aberto) return null;
-  const faltando = CAMPOS.some((c) => c.obrigatorio && !(v[c.id] ?? "").trim());
+  const reais = valor.trim() === "" ? 0 : Number(valor.replace(/\./g, "").replace(",", "."));
+  const valorRuim = !Number.isFinite(reais) || reais < 0;
+  const faltando = valorRuim || CAMPOS.some((c) => c.obrigatorio && !(v[c.id] ?? "").trim());
 
   async function salvar() {
     setOcupado(true); setEstado(null);
     try {
-      await registrarCasoProtetico({ ...v, clienteRef: v.clienteRef ?? "", dente: v.dente ?? "", servico: v.servico ?? "", prazo: prazo || undefined });
+      await registrarCasoProtetico({ ...v, clienteRef: v.clienteRef ?? "", dente: v.dente ?? "", servico: v.servico ?? "", prazo: prazo || undefined, valorCentavos: Math.round(reais * 100) });
       await qc.invalidateQueries({ queryKey: chavePanorama(empresaRef) });
-      setEstado({ tipo: "ok", texto: "Caso recebido na etapa Recebido." }); setV({}); setPrazo("");
+      setEstado({ tipo: "ok", texto: "Caso recebido na etapa Recebido." }); setV({}); setPrazo(""); setValor("");
     } catch (e) { setEstado({ tipo: "erro", texto: e instanceof Error ? e.message : "Falha ao registrar." }); }
     finally { setOcupado(false); }
   }
@@ -55,7 +58,11 @@ export function RecepcaoModal({ aberto, escuro, rotulo, onClose, somenteLeitura,
           <label className="text-[10px] font-black uppercase tracking-wider">Prazo
             <input type="date" className="field-engraved mt-1 w-full px-2 py-1.5 text-sm font-normal" data-testid="campo-prazo" value={prazo} onChange={(e) => setPrazo(e.target.value)} />
           </label>
+          <label className="text-[10px] font-black uppercase tracking-wider">Valor (R$)
+            <input inputMode="decimal" placeholder="0,00" className="field-engraved mt-1 w-full px-2 py-1.5 text-sm font-normal normal-case tracking-normal" data-testid="campo-valor" value={valor} onChange={(e) => setValor(e.target.value)} />
+          </label>
         </div>
+        {valorRuim && <p role="alert" className="mt-1 text-[11px] font-bold text-red-600">Valor inválido.</p>}
         {somenteLeitura && <p className="mt-2 text-[11px] text-muted-foreground">Prévia do CEO em outra empresa: somente leitura.</p>}
         {estado && <p role={estado.tipo === "erro" ? "alert" : "status"} data-testid="recepcao-estado" className={`mt-2 text-xs font-bold ${estado.tipo === "erro" ? "text-red-600" : "text-emerald-700"}`}>{estado.texto}</p>}
         <div className="mt-4 flex justify-end">

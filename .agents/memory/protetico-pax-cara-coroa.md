@@ -23,3 +23,12 @@ Empresa categoria `protetico` ganha 2º andar com PAX PROTÉTICO + ODONTOGRAMA 3
 Protótipo do ChatGPT "PAX DentalWorks" (HTML único, sem 3D real, logo = texto "PAX / DENTALWORKS / MANUFATURA ODONTOLÓGICA"). Cópia local em `attached_assets/ref-pax-dentalworks-cockpit.html` (só disco) e captura em `generated-artifacts/ref-pax-dentalworks.png`. 9 seções: Visão geral, Ordens de serviço, DentalWorks 3D, Fresadora, Forno, Estoque e compras, Clínicas, Financeiro, Módulos. Esteira de 7 etapas (a nossa tem 6). Estilo plano navy/ouro, cantos arredondados: conflita com o vocabulário 3D e com "cantos sempre quadrados".
 **Why:** o Dr. Caio disse que daria logo e tela do Pax Protético; nome divergente (DentalWorks x Pax Protético) e fidelidade visual aguardam decisão dele.
 **How to apply:** não replicar sem decisão sobre fidelidade visual e nome; dados do protótipo são fictícios, nunca gravar como reais.
+
+### Etapa 2 entregue: espaço de trabalho de 9 seções (20/12/2026)
+Dr. Caio respondeu "TUDO DE MELHOR E MAIS EFICIENTE" à referência: as 9 seções foram feitas no relevo 3D Paxter (navy/ouro), com dados do banco. Nome na tela = rótulo `produto_nome` ("Pax Protético"); DentalWorks x Pax Protético e nome final do botão de recepção seguem sem decisão.
+- Todo número de painel (indicadores, clínicas, financeiro, reposição) nasce em função pura no servidor; a tela só exibe. Reposição = (máximo − saldo) abaixo do mínimo; sem máximo, até o mínimo.
+- "Forno" na Visão geral é derivado dos lotes, não da tabela de equipamentos. Custo por ordem, ocupação de máquina e 3D real aparecem como "não registrado/indisponível" (nunca inventados).
+- Abrir "Chegada do Caso" de dentro do espaço de trabalho fecha e desmonta o espaço (volta à Visão geral ao reabrir).
+- Grid de seção com tabela larga no celular precisa de `grid-cols-[minmax(0,1fr)]` e `min-w-0` no cartão, senão o conteúdo vaza para a direita.
+**Why:** cartões cortados no celular só apareceram na captura de tela, não no teste de comportamento.
+**How to apply:** nova seção = cartão com `min-w-0`; conferir captura 402 px antes de dar por pronta.
