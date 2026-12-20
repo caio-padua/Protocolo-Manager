@@ -7,6 +7,7 @@ const token = () => {
   const sig = createHmac("sha256", process.env.SESSION_SECRET!).update(payload).digest("hex");
   return Buffer.from(`${payload}:${sig}`).toString("base64url");
 };
+const ORIGEM_PREVIA = process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : "http://127.0.0.1";
 async function preparar(page: Page) {
   const t = token();
   await page.addInitScript((tk) => {
@@ -17,7 +18,9 @@ async function preparar(page: Page) {
   await page.route("**/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     const json = (b: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
-    if (pathname.includes("/api/odonto4d/")) return route.fallback();
+    // O servidor recusa (403) qualquer origem de navegador fora da lista (localhost nunca entra: regra de segurança). A prévia oficial do Replit chega com a origem do domínio de desenvolvimento; o teste apresenta essa mesma origem, sem afrouxar o servidor.
+    // (o navegador não deixa reescrever Origin em route.continue; a chamada sai pelo lado do teste, com a origem da prévia)
+    if (pathname.includes("/api/odonto4d/")) return route.fulfill({ response: await route.fetch({ headers: { ...route.request().headers(), origin: ORIGEM_PREVIA } }) });
     if (pathname.endsWith("/api/collaborator/me")) return json({ professional: { id: 1, name: "Profissional", role: "admin", category: "admin", isPrimaryDoctor: false, isPlatformOwner: false, cpf: null, photoUrl: null, googleLinked: false, categoriaEmpresa: { slug: "odontologia", nome: "odontologia" } } });
     if (pathname.endsWith("/api/ceo/visoes/clinicas")) return json({ clinicas: [{ id: 99001, nome: "TESTE", status: "ATIVO", ativa: true, categorias: [{ slug: "odontologia", nome: "Odontologia", especialidades: [] }] }] });
     if (pathname.endsWith("/api/clients/42")) return json(cliente);

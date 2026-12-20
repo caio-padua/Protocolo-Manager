@@ -74,7 +74,10 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(modal.getByTestId("odonto-modal-abas").getByRole("tab")).toHaveText(
         ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes"]);
       await modal.getByRole("tab", { name: "Estúdio de Lentes" }).click();
-      await expect(modal.locator('[data-odonto-painel="estudio-lentes"]').getByTestId("odonto-indisponivel")).toContainText("INDISPONÍVEL NESTA ETAPA");
+      // Desde 18/12/2026 o Estúdio de Lentes abre o atlas de referência (sem cliente, sem cobrança); a tela "indisponível" deixou de existir.
+      const estudio = modal.locator('[data-odonto-painel="estudio-lentes"]');
+      await expect(estudio.getByTestId("estudio-lentes-atlas")).toContainText("Estúdio de Lentes no atlas de referência");
+      await expect(estudio.getByTestId("odonto-indisponivel")).toHaveCount(0);
       await page.screenshot({ path: `generated-artifacts/odonto-modal-${nome}.png` });
       await page.keyboard.press("Escape");
       await expect(modal).toBeHidden();

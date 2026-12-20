@@ -52,6 +52,12 @@ export interface TenantContext {
   perfilPlataforma: "platform_owner" | "admin" | "medico" | "enfermeira" | "recepcionista";
   authenticated: boolean;
   professionalId: number | null;
+  /**
+   * Verdadeiro quando o dono da plataforma escolheu uma clínica (cabeçalho x-empresa-id ou ?empresaId=). Nesse caso
+   * `empresaId` já é a clínica escolhida, então "a empresa pedida é igual à da sessão" não prova que o dono grava na própria:
+   * rotas que só deixam o dono LER a clínica alheia usam este sinal para recusar a gravação.
+   */
+  empresaSelecionadaPeloDono?: boolean;
 }
 
 declare global {
@@ -216,6 +222,7 @@ async function resolveTenantContext(req: Request, res: Response): Promise<void> 
     perfilPlataforma,
     authenticated: true,
     professionalId: professional.id,
+    empresaSelecionadaPeloDono: professional.isPlatformOwner && requestedCompany.value !== null,
   };
 }
 

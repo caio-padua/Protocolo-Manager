@@ -41,3 +41,13 @@ Orientação complementar do Dr. Caio: PAX Odonto da clínica (lado Cara) fica E
 - Odontograma 3D no caso = botão que abre o motor existente (atlas de referência); NÃO carrega STL, margem, CAM nem máquina.
 **Why:** o Dr. Caio exige que a clínica não mude, que módulo pago bloqueie de verdade (também no servidor) e que nada seja afirmado além do que existe.
 **How to apply:** nova área do laboratório = declarar o módulo exigido em `MODULO_DA_SECAO` (front) e na guarda da rota (servidor); novo botão no cartão do cliente só entra pelo contexto de atalhos, nunca por condicional solta em `ClientIdentity`.
+
+### Regressão e isolamento (20/12/2026)
+- Dono da plataforma que escolhe a clínica (`x-empresa-id`) já chega com a empresa TROCADA na sessão; comparar "empresa pedida" com a da sessão não prova gravação na própria empresa. O contexto expõe `empresaSelecionadaPeloDono` e a guarda de gravação do laboratório o usa. Teste com o `tenantContext` REAL (`protetico-composicao-real.test.ts`), porque a simulação do contexto escondeu a brecha.
+- Servidor recusa (403) Origin `localhost` por design; teste de navegador que chama API real entra pelo domínio público (`PADCOM_BASE_URL=https://$REPLIT_DEV_DOMAIN`) ou apresenta a origem da prévia via `route.fetch`. Nunca afrouxar CORS para teste passar.
+- Falhas "antigas" só se declaram anteriores depois de rodar o MESMO teste na versão anterior (`git archive` do commit pré-mudança + Vite em outra porta). Tela do Estúdio de Lentes mudou em 18/12/2026 (atlas); teste esperava "indisponível".
+- Validação autenticada: sessão = token de teste do dono (prévia do CEO, somente leitura), NÃO login de usuário do laboratório; cliente do cartão sintético (id 42) respondido pelo teste, só `/api/protetico`, `/api/collaborator/me`, `/api/ceo/visoes/clinicas` e atlas vão ao servidor; escrita é abortada pelo teste. Nunca ler paciente real da empresa 5.
+- Clínica odontológica com a especialidade HOF mostra "HOF — ANTES E DEPOIS" no 3º botão (regra anterior); sem HOF, "PLANO DE TRATAMENTO".
+- `matrix.test.ts` tem 2 testes VERMELHOS DE PROPÓSITO (arcada sintética 16 dentes, motor devolve 14, faltam 18/28/38/48): bloqueio documentado, motor DRESTEVES intocável; não ajustar o esperado.
+**Why:** o Dr. Caio exigiu prova contra a versão anterior, segurança intacta e distinção entre prévia do CEO e login normal.
+**How to apply:** ver `docs/odonto/dentalworks-regressao-20-12-2026.md` antes de mexer em guardas de gravação ou testes de navegador do laboratório.

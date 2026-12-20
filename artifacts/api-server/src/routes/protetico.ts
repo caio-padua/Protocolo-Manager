@@ -23,10 +23,11 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
   };
   const perfilDe = (req: Request): string => String(req.tenantContext?.perfilPlataforma ?? "");
   const inteiro = (v: unknown): number => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : -1; };
-  // Gravação só na empresa da sessão; se o dono pediu outra empresa, recusa.
+  // Gravação só na empresa da sessão. O dono da plataforma que escolheu uma clínica (x-empresa-id ou ?empresaId=) só LÊ:
+  // o tenantContext já trocou a empresa da sessão para a escolhida, então comparar "pedida" com "propria" não basta.
   const gravavel = (req: Request, res: Response, propria: number): boolean => {
     const pedida = req.query.empresaId === undefined ? propria : inteiro(req.query.empresaId);
-    if (pedida !== propria) { res.status(403).json({ error: "Gravação só na própria empresa." }); return false; }
+    if (pedida !== propria || req.tenantContext.empresaSelecionadaPeloDono === true) { res.status(403).json({ error: "Gravação só na própria empresa." }); return false; }
     return true;
   };
 
