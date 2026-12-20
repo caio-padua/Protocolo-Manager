@@ -11,6 +11,7 @@ import type { TipoAvaliacao } from "@workspace/avaliacoes-corporais";
 import { FotosModal } from "./fotos/FotosModal";
 import { useContextoOdontologico } from "@/lib/categoria-contexto";
 import { ODONTO_IMAGENS } from "./odonto/odontoMapa";
+import { FotosClinicas } from "./odonto/fotos/FotosClinicas";
 import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
 import { useFotosCorpo } from "./fotos/api";
 import { AvaliacaoModal } from "./avaliacoes/AvaliacaoModal";
@@ -189,7 +190,7 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
             {client.photoUrl
               ? <img src={client.photoUrl} alt={`Foto cadastrada de ${client.name}`} />
               : <Camera size={23} aria-hidden="true" />}
-            <div>
+            <div className={odontologia && imagemOdonto === "fotos-clinicas" ? "cc-photo-larga" : undefined}>
               <strong>Foto do cadastro</strong>
               <p>{client.photoUrl ? "Imagem de identificação do cliente." : "Nenhuma foto de cadastro informada."}</p>
               <p>{resumoFotos}</p>
@@ -208,7 +209,8 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
                       </button>
                     ))}
                   </div>
-                  {ODONTO_IMAGENS.filter((entrada) => entrada.id === imagemOdonto).map((entrada) => (
+                  {imagemOdonto === "fotos-clinicas" && <FotosClinicas clientId={client.id} clienteNome={tituloProprio(client.name)} />}
+                  {ODONTO_IMAGENS.filter((entrada) => entrada.id === imagemOdonto && entrada.id !== "fotos-clinicas").map((entrada) => (
                     <OdontoIndisponivel key={entrada.id} titulo={entrada.rotulo} pendente={entrada.pendente} />
                   ))}
                 </div>

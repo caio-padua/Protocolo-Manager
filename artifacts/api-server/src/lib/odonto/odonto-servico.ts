@@ -106,7 +106,9 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
 export async function listarExames(exec: Executor, empresaId: number, clientId: number): Promise<Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>> {
   await exigirCliente(exec, empresaId, clientId);
   const r = await exec(sql`SELECT id::text AS id, categoria AS category, titulo AS title, nome_arquivo AS file_name, storage_path, bytes AS byte_size, status, notas AS notes, created_at::text AS created_at, client_id, nome_origem, grupo_importacao, data_exame, papel
-    FROM odonto_exames x WHERE x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND ${visivelParaEmpresa('x', empresaId)} ORDER BY created_at DESC, id DESC LIMIT 200`);
+    FROM odonto_exames x WHERE x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND ${visivelParaEmpresa('x', empresaId)}
+    AND NOT (x.categoria = 'photo' AND x.nome_arquivo LIKE 'foto-clinica-%') -- fotos clínicas têm galeria própria (Imagens → Fotos Clínicas)
+    ORDER BY created_at DESC, id DESC LIMIT 200`);
   return r.rows as Array<ClinicalExam & { client_id: number; nome_origem: string | null; grupo_importacao: string | null; data_exame: string | null; papel: string | null }>;
 }
 

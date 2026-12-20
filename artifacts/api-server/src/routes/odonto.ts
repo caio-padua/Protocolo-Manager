@@ -13,6 +13,7 @@ import {
   type ArmazenamentoOdonto, type Executor,
 } from "../lib/odonto/odonto-servico";
 import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/estudo-matrix";
+import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
@@ -86,6 +87,31 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
         dataExame: texto(req.query.dataExame, 20), papel: texto(req.query.papel, 60),
       });
       res.status(r.duplicado ? 200 : 201).json(r);
+    } catch (e) { falha(res, e); }
+  });
+  // Fotos Clínicas (Imagens → Odontologia). Mesma clínica da sessão; sem IA, sem cobrança, sem envio externo.
+  const brutoFoto = express.raw({ type: "application/octet-stream", limit: MAX_FOTO_BYTES + 1024 });
+  router.get("/odonto/clientes/:clientId/fotos-clinicas", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ grupos: GRUPOS_FOTOS, fotos: await listarFotosClinicas(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/fotos-clinicas", brutoFoto, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try {
+      const r = await registrarFotoClinica(exec, armazenamento(), emp, {
+        clientId: inteiro(req.params.clientId), vista: String(req.query.vista ?? ""), dataFoto: String(req.query.dataFoto ?? ""),
+        nomeOrigem: texto(req.query.nomeOrigem, 200), bytes: corpo(req), criadoPor: req.collaborator?.professionalId ?? null,
+      });
+      res.status(r.duplicado ? 200 : 201).json(r);
+    } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/clientes/:clientId/fotos-clinicas/:id/imagem", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try {
+      const r = await lerImagemFotoClinica(exec, armazenamento(), emp, inteiro(req.params.clientId), inteiro(req.params.id));
+      res.setHeader("Cache-Control", "private, no-store"); res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Type", r.mime); res.setHeader("Content-Disposition", "inline");
+      res.send(r.bytes);
     } catch (e) { falha(res, e); }
   });
   router.get("/odonto/clientes/:clientId/arcada", async (req, res) => {

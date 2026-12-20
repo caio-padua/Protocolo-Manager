@@ -502,3 +502,42 @@
 .cc-odonto-slot .cc-context-button > svg.is-open { transform: rotate(180deg); }
 .cc-odonto-slot .cc-odonto-botoes { gap: 7px; }
 .cc-odonto-slot .cc-odonto-rail { gap: 7px; }
+
+/* Fotos Clínicas (Imagens → Odontologia): galeria própria, mesma linguagem navy/ouro e painéis 3D das demais telas. */
+.cc-photo-content > .cc-photo-larga { flex: 1 1 auto; min-width: 0; align-self: stretch; }
+.cc-fotos-clin { margin-top: 10px; display: grid; gap: 10px; min-width: 0; color: #16294a; font-size: 12px; }
+.cc-fotos-clin-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cc-fotos-clin-topo strong { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.cc-fotos-clin-topo span { font-size: 10px; font-weight: 700; color: #9a7b32; }
+.cc-fotos-clin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 10px; padding: 10px; align-items: end; }
+.cc-fotos-clin-form label { display: grid; gap: 3px; min-width: 0; }
+.cc-fotos-clin-form label > span { font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.cc-fotos-clin-form select, .cc-fotos-clin-form input { min-height: 36px; width: 100%; min-width: 0; padding: 4px 8px; font-size: 12px; }
+.cc-fotos-clin-arquivo { grid-column: span 2; }
+.cc-fotos-clin-botao { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+.cc-fotos-clin-aviso { grid-column: 1 / -1; margin: 0; min-height: 16px; font-size: 11px; font-weight: 700; }
+.cc-fotos-clin-aviso[data-tom="ok"] { color: #166534; }
+.cc-fotos-clin-aviso[data-tom="info"] { color: #9a7b32; }
+.cc-fotos-clin-aviso[data-tom="erro"] { color: #b91c1c; }
+.cc-fotos-clin-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.cc-fotos-clin-miniatura { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; padding: 3px; overflow: hidden; cursor: zoom-in; }
+.cc-photo-content .cc-fotos-clin-miniatura img { width: 100%; height: 100%; object-fit: cover; }
+.cc-fotos-clin-legenda { display: grid; margin-top: 4px; line-height: 1.25; }
+.cc-fotos-clin-legenda b { font-size: 11px; }
+.cc-fotos-clin-legenda small { font-size: 10px; color: #9a7b32; font-weight: 700; }
+.cc-fotos-clin-vazio, .cc-fotos-clin-erro { margin: 0; padding: 10px; font-size: 12px; font-weight: 700; color: #9a7b32; }
+.cc-fotos-clin-erro { color: #b91c1c; }
+.cc-fotos-clin-carregando { display: grid; place-items: center; width: 100%; height: 100%; color: #9a7b32; }
+.cc-fotos-clin-ampliada { display: grid; gap: 8px; max-width: min(96vw, 900px); max-height: 94vh; overflow: auto; }
+.cc-fotos-clin-palco { display: grid; place-items: center; min-height: 240px; padding: 4px; }
+.cc-fotos-clin-palco img { max-width: 100%; max-height: 66vh; object-fit: contain; }
+.cc-fotos-clin-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 800; }
+.cc-fotos-clin button:focus-visible, .cc-fotos-clin select:focus-visible, .cc-fotos-clin input:focus-visible { outline: 2px solid #d4ad50; outline-offset: 2px; }
+.cc-shell.dark .cc-fotos-clin, .cc-shell.dark .cc-fotos-clin-vazio { color: #f3ead5; }
+.cc-shell.dark .cc-fotos-clin-topo span, .cc-shell.dark .cc-fotos-clin-legenda small { color: #efd591; }
+.cc-shell.dark .cc-fotos-clin-aviso[data-tom="ok"] { color: #86efac; }
+.cc-shell.dark .cc-fotos-clin-aviso[data-tom="erro"] { color: #fca5a5; }
+@media (max-width: 700px) {
+  .cc-fotos-clin-arquivo { grid-column: 1 / -1; }
+  .cc-fotos-clin-grade { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}
