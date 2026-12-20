@@ -13,3 +13,8 @@ Tela "Protético Pax" (menu esquerdo, rota /protetico-pax) é só simulação lo
 
 **Why:** o protético não pode ter mais trabalho do que já tem; resultados de modelos sintéticos não comprovam precisão em anatomia, fabricação ou missão espacial reais.
 **How to apply:** ao evoluir a tela, manter rótulos de fonte (informado/meta/exemplo) e não afirmar que substitui o Exocad.
+
+## Pax Protético / Coroa (20/12/2026)
+Empresa categoria `protetico` ganha 2º andar com PAX PROTÉTICO + ODONTOGRAMA 3D + botão de recebimento (nome no banco, padrão "Chegada do Caso"); Odontologia não muda. Empresas fictícias: Instituto Anderson (laboratório) e Clínica Odontológica Aurora; "Instituto Pinto" já existia (cadastro de amigo real do Dr. Caio): não mexer. Dono da plataforma só LÊ outra empresa na prévia (`?empresaId=`); gravação só na própria. Pendente: visualizador STL, logo/tela do Dr. Caio, tela admin completa, cobrança.
+**Why:** laboratório e clínica são empresas independentes; o laboratório só vê os próprios casos.
+**How to apply:** ver `specs/pax-protetico.md`; marca textual do protético NÃO foi adicionada em marca-categoria (teste exige 11 categorias).

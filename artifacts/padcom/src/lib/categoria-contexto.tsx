@@ -9,10 +9,18 @@ const CategoriaContexto = createContext<string | null>(null);
 // Especialidades (slugs) da mesma clínica de referência; vazio = nenhuma conhecida.
 const EspecialidadesContexto = createContext<readonly string[]>([]);
 
-export function CategoriaContextoProvider({ slug, especialidades, children }: { slug: string | null | undefined; especialidades?: readonly string[]; children: ReactNode }) {
+// Empresa da clínica de referência (prévia do CEO). null = a própria empresa da sessão.
+const EmpresaReferenciaContexto = createContext<number | null>(null);
+export function useEmpresaReferenciaContexto(): number | null {
+  return useContext(EmpresaReferenciaContexto);
+}
+
+export function CategoriaContextoProvider({ slug, especialidades, empresaReferenciaId, children }: { slug: string | null | undefined; especialidades?: readonly string[]; empresaReferenciaId?: number | null; children: ReactNode }) {
   return (
     <CategoriaContexto.Provider value={slug ?? null}>
-      <EspecialidadesContexto.Provider value={especialidades ?? SEM_ESPECIALIDADES}>{children}</EspecialidadesContexto.Provider>
+      <EspecialidadesContexto.Provider value={especialidades ?? SEM_ESPECIALIDADES}>
+        <EmpresaReferenciaContexto.Provider value={empresaReferenciaId ?? null}>{children}</EmpresaReferenciaContexto.Provider>
+      </EspecialidadesContexto.Provider>
     </CategoriaContexto.Provider>
   );
 }
@@ -51,6 +59,14 @@ export function useCategoriaContexto(): string | null {
 
 export const ehCategoriaOdontologia = (slug: string | null | undefined): boolean => slug === "odontologia";
 
+/** Laboratório de prótese dentária (categoria Protético): usa o odontograma e ganha o Pax Protético. */
+export const ehCategoriaProtetico = (slug: string | null | undefined): boolean => slug === "protetico";
+export function useContextoProtetico(): boolean {
+  return ehCategoriaProtetico(useCategoriaContexto());
+}
+
+/** Segundo andar odontológico: Odontologia e Protético (o laboratório também vê o odontograma). */
 export function useContextoOdontologico(): boolean {
-  return ehCategoriaOdontologia(useCategoriaContexto());
+  const slug = useCategoriaContexto();
+  return ehCategoriaOdontologia(slug) || ehCategoriaProtetico(slug);
 }

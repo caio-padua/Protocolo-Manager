@@ -557,8 +557,10 @@ export function Layout({ children }: LayoutProps) {
   const [giros, setGiros] = useState(0);
   const [categoriaReferencia, setCategoriaReferenciaBruta] = useState<string | null>(null);
   const [especialidadesReferencia, setEspecialidadesReferencia] = useState<string[]>([]);
-  const setCategoriaReferencia = useCallback((slug: string | null, especialidades: string[]) => {
+  const [empresaReferenciaId, setEmpresaReferenciaId] = useState<number | null>(null);
+  const setCategoriaReferencia = useCallback((slug: string | null, especialidades: string[], empresaId: number | null = null) => {
     setCategoriaReferenciaBruta(slug);
+    setEmpresaReferenciaId(empresaId);
     setEspecialidadesReferencia((atual) => (atual.join("|") === especialidades.join("|") ? atual : especialidades));
   }, []);
   const categoriaMarca = categoriaReferencia ?? me?.categoriaEmpresa?.slug;
@@ -1146,7 +1148,7 @@ export function Layout({ children }: LayoutProps) {
               <h2 className="font-semibold uppercase">Acesso restrito neste perfil</h2>
               <p className="text-sm text-muted-foreground">Simulação visual de &quot;{perfilAtual.rotulo}&quot;. Esta tela fica bloqueada para esse perfil. Volte ao Dashboard Geral para sair da simulação.</p>
             </div>
-          ) : <CategoriaContextoProvider slug={categoriaMarca} especialidades={especialidadesMarca}>{children}</CategoriaContextoProvider>}
+          ) : <CategoriaContextoProvider slug={categoriaMarca} especialidades={especialidadesMarca} empresaReferenciaId={empresaReferenciaId}>{children}</CategoriaContextoProvider>}
         </div>
       </main>
 

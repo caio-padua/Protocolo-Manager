@@ -27,7 +27,11 @@ import OdontoReguaSegundoAndar from "./odonto/OdontoReguaSegundoAndar";
 import { OdontoModal } from "./odonto/OdontoModal";
 import { EstudioFacial } from "./odonto/estudio-facial/EstudioFacial";
 import { selecaoValidaParaCategoria, type OdontoGrupoAbertoId, type OdontoSubId } from "./odonto/odontoMapa";
-import { useContextoOdontologico, useEspecialidadeFacial } from "@/lib/categoria-contexto";
+import { useContextoOdontologico, useContextoProtetico, useEmpresaReferenciaContexto, useEspecialidadeFacial } from "@/lib/categoria-contexto";
+import { PaxProteticoModal } from "./odonto/protetico/PaxProteticoModal";
+import { RecepcaoModal } from "./odonto/protetico/RecepcaoModal";
+import { usePanoramaProtetico } from "./odonto/protetico/proteticoApi";
+import { RECEPCAO_ROTULO_PADRAO } from "./odonto/odontoMapa";
 import "./cockpit-identidade.css";
 
 const API = import.meta.env.VITE_API_URL || "/api";
@@ -58,13 +62,17 @@ export default function CockpitShell({
   const [modo, setModo] = useState<ModoCockpit>("abas");
   const odontologia = useContextoOdontologico();
   const facial = useEspecialidadeFacial();
+  const protetico = useContextoProtetico();
+  const empresaRef = useEmpresaReferenciaContexto();
+  const panoramaProt = usePanoramaProtetico(empresaRef, protetico);
   // Vaga do andar extra: nasce dentro do bloco de ferramentas do cartão (ClientIdentity).
   const [vagaOdonto, setVagaOdonto] = useState<HTMLElement | null>(null);
   const [odontoGrupoBruto, setOdontoGrupo] = useState<OdontoGrupoAbertoId | null>(null);
   const [odontoSubBruto, setOdontoSub] = useState<OdontoSubId | null>(null);
   // Fora da Odontologia a seleção odontológica é descartada (Medicina e demais categorias).
   // O botão HOF só existe no contexto HOF; fora dele a seleção "hof" é descartada.
-  const odontoGrupo = selecaoValidaParaCategoria(odontologia, (odontoGrupoBruto === "hof" || odontoGrupoBruto === "bucomaxilo") && odontoGrupoBruto !== facial ? null : odontoGrupoBruto);
+  const exclusivoProtetico = odontoGrupoBruto === "pax-protetico" || odontoGrupoBruto === "recepcao";
+  const odontoGrupo = selecaoValidaParaCategoria(odontologia, ((odontoGrupoBruto === "hof" || odontoGrupoBruto === "bucomaxilo") && odontoGrupoBruto !== facial) || (exclusivoProtetico && !protetico) ? null : odontoGrupoBruto);
   const odontoSub = selecaoValidaParaCategoria(odontologia, odontoSubBruto);
   useEffect(() => {
     if (!odontologia) { setOdontoGrupo(null); setOdontoSub(null); }
@@ -310,9 +318,18 @@ export default function CockpitShell({
         </div>
       )}
       {odontologia && vagaOdonto && createPortal(
-        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} />, vagaOdonto)}
+        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} protetico={protetico} rotuloRecepcao={panoramaProt.data?.rotulos.botao_recepcao} />, vagaOdonto)}
       {odontologia && clientReady && client && (
-        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" || odontoGrupo === "pax-protetico" || odontoGrupo === "recepcao" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+      )}
+      {protetico && clientReady && (
+        <>
+          <PaxProteticoModal aberto={odontoGrupo === "pax-protetico"} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)}
+            panorama={panoramaProt.data} carregando={panoramaProt.isLoading} erro={panoramaProt.isError ? (panoramaProt.error as Error) : null}
+            onTentar={() => void panoramaProt.refetch()} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} />
+          <RecepcaoModal aberto={odontoGrupo === "recepcao"} escuro={theme === "dark"} rotulo={panoramaProt.data?.rotulos.botao_recepcao ?? RECEPCAO_ROTULO_PADRAO}
+            onClose={() => setOdontoGrupo(null)} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} />
+        </>
       )}
       {odontologia && facial && clientReady && client && (
         <EstudioFacial key={`${client.id}-${facial}`} especialidade={facial} aberto={odontoGrupo === facial} clienteId={client.id} clienteNome={client.name} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
