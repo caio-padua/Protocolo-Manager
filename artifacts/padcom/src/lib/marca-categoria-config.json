@@ -21,6 +21,7 @@
     "enfermagem": { "complemento": "Enfer" },
     "farmacia": { "complemento": "Farma" },
     "terapia-ocupacional": { "complemento": "Terap Ocupa" },
-    "terapias-integrativas": { "complemento": "Terap Integra" }
+    "terapias-integrativas": { "complemento": "Terap Integra" },
+    "protetico": { "nome": "PAX DentalWorks", "arte": "oficial-dentalworks" }
   }
 }

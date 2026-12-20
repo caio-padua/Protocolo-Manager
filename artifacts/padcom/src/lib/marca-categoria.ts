@@ -15,6 +15,8 @@ export const MARCA_POR_CATEGORIA: Record<string, string> = {
   farmacia: "PAXFARMA",
   "terapia-ocupacional": "PAXTERAPOCUPA",
   "terapias-integrativas": "PAXTERAPINTEGRA",
+  // Laboratorio de protese: arte oficial PAX DentalWorks fornecida pelo CEO em 20/12/2026 (marca-protetico*.png).
+  protetico: "PAX DentalWorks",
 };
 
 /** Nome da marca para a categoria; null quando e Medicina, sem categoria ou desconhecida (usa a arte oficial). */
