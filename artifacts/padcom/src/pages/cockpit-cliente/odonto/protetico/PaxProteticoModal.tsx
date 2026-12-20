@@ -1,10 +1,10 @@
-// Espaço de trabalho do laboratório (DentalWorks):  do laboratório (9 seções). Tudo lido do banco por empresa (SANDBOX / DADOS SIMULADOS DE PROTÓTIPO).
-import { useState, type ReactElement, type ReactNode } from "react";
+// Espaço de trabalho do laboratório (PAX DentalWorks): 9 seções. Tudo lido do banco por empresa; cada área respeita a assinatura (módulo) e a permissão do perfil.
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { BarChart3, Box, ClipboardList, Cog, Flame, LayoutDashboard, Lock, Package, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { type PanoramaProtetico } from "./proteticoApi";
 import { PAX_PROTETICO_ROTULO } from "../odontoMapa";
-import { BotaoTentar, type FiltroOrdens, type SecaoId, type SecaoProps } from "./proteticoUi";
+import { BotaoTentar, CartaoBloqueio, MODULO_DA_SECAO, acessoDaSecao, type FiltroOrdens, type SecaoId, type SecaoProps } from "./proteticoUi";
 import { VisaoGeral } from "./secoes/VisaoGeral";
 import { OrdensServico } from "./secoes/OrdensServico";
 import { CasoEDentalWorks3D } from "./secoes/CasoEDentalWorks3D";
@@ -22,6 +22,10 @@ interface Props {
   somenteLeitura: boolean; empresaRef: number | null;
   /** Abre o botão de recebimento do caso. */
   onReceber: () => void;
+  /** Abre o Odontograma 3D (fecha este espaço de trabalho). */
+  onOdontograma: () => void;
+  /** Área pedida por um atalho do cockpit; consumida assim que o espaço de trabalho abre nela. */
+  secaoPedida: SecaoId | null; onSecaoConsumida: () => void;
 }
 
 const SECOES: { id: SecaoId; rotulo: string; icone: ReactNode; Tela: (p: SecaoProps) => ReactElement }[] = [
@@ -36,10 +40,13 @@ const SECOES: { id: SecaoId; rotulo: string; icone: ReactNode; Tela: (p: SecaoPr
   { id: "modulos", rotulo: "Módulos", icone: <Lock className="h-4 w-4" />, Tela: Modulos },
 ];
 
-export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregando, erro, onTentar, somenteLeitura, empresaRef, onReceber }: Props) {
+export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregando, erro, onTentar, somenteLeitura, empresaRef, onReceber, onOdontograma, secaoPedida, onSecaoConsumida }: Props) {
   const [secao, setSecao] = useState<SecaoId>("visao-geral");
   const [casoSel, setCasoSel] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<FiltroOrdens>({ etapa: null, clinica: null });
+  useEffect(() => {
+    if (aberto && secaoPedida) { setSecao(secaoPedida); onSecaoConsumida(); }
+  }, [aberto, secaoPedida, onSecaoConsumida]);
   if (!aberto) return null;
 
   const irPara: SecaoProps["irPara"] = (s, ajuste) => {
@@ -69,15 +76,15 @@ export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregand
           <nav aria-label="Seções do laboratório" className="flex gap-1 overflow-x-auto px-3 pb-2 pt-1 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:px-3 lg:pt-4">
             {SECOES.map((s) => {
               const ativo = s.id === secao;
+              const bloqueada = panorama ? !acessoDaSecao(panorama, s.id).liberado : false;
               return (
-                <button key={s.id} type="button" data-testid={`menu-${s.id}`} aria-current={ativo ? "page" : undefined} onClick={() => setSecao(s.id)}
+                <button key={s.id} type="button" data-testid={`menu-${s.id}`} data-bloqueada={bloqueada} aria-current={ativo ? "page" : undefined} onClick={() => setSecao(s.id)}
                   className={`flex shrink-0 items-center gap-2.5 px-3 py-2 text-left text-xs font-bold lg:w-full ${ativo ? "bevel-3d text-[#16284a]" : "text-[#bec8cf] hover:bg-white/10 hover:text-white"}`}>
-                  {s.icone}{s.rotulo}
+                  {s.icone}<span className="flex-1">{s.rotulo}</span>{bloqueada && <Lock className="h-3 w-3 shrink-0" aria-label="Bloqueado" />}
                 </button>
               );
             })}
           </nav>
-          <p className="hidden px-5 pb-4 text-[10px] leading-snug text-[#9eabb5] lg:block">Dados de protótipo (simulados). Nada aqui é registro clínico real.</p>
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -94,7 +101,10 @@ export function PaxProteticoModal({ aberto, escuro, onClose, panorama, carregand
                 <BotaoTentar onTentar={onTentar} />
               </div>
             )}
-            {panorama && <atual.Tela panorama={panorama} somenteLeitura={somenteLeitura} empresaRef={empresaRef} irPara={irPara} casoSel={casoSel} filtro={filtro} onReceber={onReceber} />}
+            {panorama && (acessoDaSecao(panorama, atual.id).liberado
+              ? <atual.Tela panorama={panorama} somenteLeitura={somenteLeitura} empresaRef={empresaRef} irPara={irPara} casoSel={casoSel} filtro={filtro} onReceber={onReceber} onOdontograma={onOdontograma} />
+              : <CartaoBloqueio area={atual.rotulo} motivo={acessoDaSecao(panorama, atual.id).motivo}
+                  nomeModulo={panorama.modulos.find((m) => m.chave === MODULO_DA_SECAO[atual.id])?.nome ?? MODULO_DA_SECAO[atual.id]} />)}
           </div>
         </div>
       </DialogContent>

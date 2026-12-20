@@ -1,8 +1,8 @@
 // Visão geral do laboratório: indicadores, esteira, ordens em destaque, equipamentos e estoque. Tudo vem do servidor (nada calculado aqui).
 import type { ReactElement } from "react";
 import { AlertTriangle, CircleDollarSign, ClipboardList, Clock, Flame, PackageOpen, Wrench } from "lucide-react";
-import { Numeral, Valor } from "@/components/numeral/Numeral";
-import { Cartao, Selo, Vazio, dataBr, osCodigo, seloDaEtapa, ultimaOrdem, type SecaoProps } from "../proteticoUi";
+import { Numeral } from "@/components/numeral/Numeral";
+import { Cartao, Selo, ValorOuBloqueio, Vazio, dataBr, osCodigo, seloDaEtapa, ultimaOrdem, type SecaoProps } from "../proteticoUi";
 
 const saudacao = (): string => {
   const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
@@ -26,9 +26,9 @@ export function VisaoGeral({ panorama: p, irPara }: SecaoProps) {
   const kpis: { rotulo: string; icone: ReactElement; valor: ReactElement; nota: string; alerta?: boolean }[] = [
     { rotulo: "Ordens em produção", icone: <ClipboardList className="h-4 w-4" />, valor: <Numeral>{ind.ordensEmProducao}</Numeral>, nota: "em diferentes etapas" },
     { rotulo: "Entregas de hoje", icone: <Clock className="h-4 w-4" />, valor: <Numeral>{ind.entregasHoje}</Numeral>, nota: "pedidos com prazo hoje" },
-    { rotulo: "Ordens com alerta", icone: <AlertTriangle className="h-4 w-4" />, valor: <Numeral>{ind.ordensComAlerta}</Numeral>, nota: "atraso ou espessura abaixo de 0,30 mm", alerta: ind.ordensComAlerta > 0 },
-    { rotulo: "Itens para repor", icone: <PackageOpen className="h-4 w-4" />, valor: <Numeral>{ind.itensParaRepor}</Numeral>, nota: "abaixo do estoque mínimo", alerta: ind.itensParaRepor > 0 },
-    { rotulo: "Valor em produção", icone: <CircleDollarSign className="h-4 w-4" />, valor: <Valor valor={ind.valorEmProducaoCentavos / 100} />, nota: "ordens ainda no laboratório" },
+    { rotulo: "Ordens com alerta", icone: <AlertTriangle className="h-4 w-4" />, valor: <Numeral>{ind.ordensComAlerta}</Numeral>, nota: "atraso ou espessura abaixo do mínimo do material", alerta: ind.ordensComAlerta > 0 },
+    { rotulo: "Itens para repor", icone: <PackageOpen className="h-4 w-4" />, valor: ind.itensParaRepor === null ? <ValorOuBloqueio centavos={null} /> : <Numeral>{ind.itensParaRepor}</Numeral>, nota: "abaixo do estoque mínimo", alerta: (ind.itensParaRepor ?? 0) > 0 },
+    { rotulo: "Valor em produção", icone: <CircleDollarSign className="h-4 w-4" />, valor: <ValorOuBloqueio centavos={ind.valorEmProducaoCentavos} />, nota: "ordens ainda no laboratório" },
   ];
 
   return (
@@ -101,7 +101,7 @@ export function VisaoGeral({ panorama: p, irPara }: SecaoProps) {
                         <td className="p-1.5">{c.servico}<small className="block text-muted-foreground">Dente {c.dente}{c.material ? ` · ${c.material}` : ""}</small></td>
                         <td className="p-1.5">{seloDaEtapa(p, c)}{c.atrasado && <span className="ml-1"><Selo tom="erro">Atrasada</Selo></span>}</td>
                         <td className="p-1.5 whitespace-nowrap">{dataBr(c.prazo)}</td>
-                        <td className="p-1.5 text-right font-bold"><Valor valor={c.valorCentavos / 100} /></td>
+                        <td className="p-1.5 text-right font-bold"><ValorOuBloqueio centavos={c.valorCentavos} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -141,7 +141,7 @@ export function VisaoGeral({ panorama: p, irPara }: SecaoProps) {
                 ))}
               </ul>
             )}
-            {ind.itensParaRepor > 0 && (
+            {ind.itensParaRepor !== null && ind.itensParaRepor > 0 && (
               <p role="status" className="paxter-alert paxter-alert-amber flex items-center gap-2 px-2.5 py-2 text-[11px] font-bold">
                 <AlertTriangle className="h-4 w-4 shrink-0" /> {ind.itensParaRepor} {ind.itensParaRepor === 1 ? "material abaixo do mínimo" : "materiais abaixo do mínimo"}.
               </p>

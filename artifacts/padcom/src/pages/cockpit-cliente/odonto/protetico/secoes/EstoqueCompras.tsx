@@ -64,7 +64,7 @@ export function EstoqueCompras({ panorama: p, somenteLeitura, empresaRef }: Seca
                 </li>
               ))}
             </ul>
-            <p className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider"><span>Total estimado</span><span data-testid="total-compras"><Valor valor={p.financeiro.custoReposicaoCentavos / 100} /></span></p>
+            <p className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider"><span>Total estimado</span><span data-testid="total-compras"><Valor valor={compras.reduce((s, i) => s + i.custoReposicaoCentavos, 0) / 100} /></span></p>
           </>
         )}
       </Cartao>

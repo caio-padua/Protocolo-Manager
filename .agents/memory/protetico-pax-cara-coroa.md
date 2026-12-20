@@ -32,3 +32,12 @@ Dr. Caio respondeu "TUDO DE MELHOR E MAIS EFICIENTE" à referência: as 9 seçõ
 - Grid de seção com tabela larga no celular precisa de `grid-cols-[minmax(0,1fr)]` e `min-w-0` no cartão, senão o conteúdo vaza para a direita.
 **Why:** cartões cortados no celular só apareceram na captura de tela, não no teste de comportamento.
 **How to apply:** nova seção = cartão com `min-w-0`; conferir captura 402 px antes de dar por pronta.
+
+### Etapa 3: licença, atalhos e espessura por material (20/12/2026)
+Orientação complementar do Dr. Caio: PAX Odonto da clínica (lado Cara) fica EXATAMENTE como está; o laboratório usa o mesmo cockpit com o produto **PAX DentalWorks** (rótulo no banco, até 40 caracteres, refina a escolha "DentalWorks" da etapa 2). Dois botões clínicos sem uso no laboratório (padrão Bioimpedância e Calorimetria) cedem o lugar, na mesma posição da grade, a atalhos configuráveis (Produção 3D e Fresadora; forno e estoque ficam dentro do painel). Os dois substitutos são PROPOSTA: a escolha final é do Dr. Caio.
+- Licença no SERVIDOR: assinatura por módulo (`protetico_modulos`) E perfil permitido; motivos `nao_contratado`/`sem_permissao`; panorama redigido (dinheiro `null`, listas vazias), nunca zero. Dono passa o perfil, não a assinatura. Guarda odonto só falha aberta para tabela inexistente (produção não tem `protetico_*`).
+- Espessura mínima é por (material, indicação), nunca um número universal; sem linha = sem alerta; o valor do caso é espessura INFORMADA, não medida.
+- Interface sem rótulos de simulação; a natureza sintética fica na coluna `simulado` e em `docs/odonto/dentalworks-limitacoes.md`. Antes/depois dos botões em `docs/odonto/dentalworks-botoes-antes-depois.md`.
+- Odontograma 3D no caso = botão que abre o motor existente (atlas de referência); NÃO carrega STL, margem, CAM nem máquina.
+**Why:** o Dr. Caio exige que a clínica não mude, que módulo pago bloqueie de verdade (também no servidor) e que nada seja afirmado além do que existe.
+**How to apply:** nova área do laboratório = declarar o módulo exigido em `MODULO_DA_SECAO` (front) e na guarda da rota (servidor); novo botão no cartão do cliente só entra pelo contexto de atalhos, nunca por condicional solta em `ClientIdentity`.

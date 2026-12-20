@@ -1,8 +1,7 @@
 // Ordens de serviço: lista completa com filtro por etapa e por clínica. O caso abre na seção "Caso e 3D".
 import { PackageOpen } from "lucide-react";
-import { Valor } from "@/components/numeral/Numeral";
 import { PAX_PROTETICO_ROTULO } from "../../odontoMapa";
-import { Cartao, Selo, Vazio, dataBr, osCodigo, seloDaEtapa, type SecaoProps } from "../proteticoUi";
+import { Cartao, Selo, ValorOuBloqueio, Vazio, dataBr, osCodigo, seloDaEtapa, type SecaoProps } from "../proteticoUi";
 
 export function OrdensServico({ panorama: p, irPara, filtro, somenteLeitura, onReceber }: SecaoProps) {
   const lista = p.casos.filter((c) => (filtro.etapa === null || c.etapaOrdem === filtro.etapa) && (filtro.clinica === null || (c.clinicaOrigemNome ?? "Sem clínica informada") === filtro.clinica));
@@ -43,7 +42,7 @@ export function OrdensServico({ panorama: p, irPara, filtro, somenteLeitura, onR
                     <td className="p-1.5">{c.servico}<small className="block text-muted-foreground">Dente {c.dente}{c.material ? ` · ${c.material}` : ""}{c.cor ? ` · ${c.cor}` : ""}</small></td>
                     <td className="p-1.5">{seloDaEtapa(p, c)}{c.atrasado && <span className="ml-1"><Selo tom="erro">Atrasada</Selo></span>}{c.espessuraCritica && <span className="ml-1"><Selo tom="atencao">Fina</Selo></span>}</td>
                     <td className="p-1.5 whitespace-nowrap">{dataBr(c.prazo)}</td>
-                    <td className="p-1.5 text-right font-bold"><Valor valor={c.valorCentavos / 100} /></td>
+                    <td className="p-1.5 text-right font-bold"><ValorOuBloqueio centavos={c.valorCentavos} /></td>
                   </tr>
                 ))}
               </tbody>

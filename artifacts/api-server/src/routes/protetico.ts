@@ -2,9 +2,13 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { sessionEmpresaId } from "../lib/exam-tenant";
 import type { Executor } from "../lib/odonto/odonto-servico";
-import { ErroProtetico, avancarEtapa, casoValido, entradaEstoque, iniciarForno, mudarStatusEquipamento, panorama, registrarCaso, rotuloValido, trocarRotulo } from "../lib/protetico/servico";
+import {
+  ErroProtetico, avancarEtapa, casoValido, entradaEstoque, exigirModulo, historicoDoCaso, iniciarForno, mudarStatusEquipamento, panorama, registrarCaso, rotuloValido,
+  salvarAtalho, salvarEspessura, trocarRotulo,
+} from "../lib/protetico/servico";
 
-// Pax Protético (Coroa). Empresa SEMPRE da sessão. Dono da plataforma pode LER outra empresa (?empresaId=, prévia do CEO); nunca gravar nela.
+// PAX DentalWorks (Coroa). Empresa SEMPRE da sessão. Dono da plataforma pode LER outra empresa (?empresaId=, prévia do CEO); nunca gravar nela.
+// Toda rota exige o módulo base contratado; máquinas, estoque e financeiro exigem o próprio módulo (assinatura da empresa consultada) e perfil permitido.
 export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
   const router: IRouter = Router();
   const exec: Executor = deps?.exec ?? ((q) => db.execute(q) as unknown as Promise<{ rows: any[] }>);
@@ -14,9 +18,10 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     return id;
   };
   const falha = (res: Response, e: unknown): void => {
-    if (e instanceof ErroProtetico) { res.status(e.status).json({ error: e.message }); return; }
+    if (e instanceof ErroProtetico) { res.status(e.status).json({ error: e.message, ...(e.extra ?? {}) }); return; }
     res.status(500).json({ error: "Falha interna no módulo do laboratório." });
   };
+  const perfilDe = (req: Request): string => String(req.tenantContext?.perfilPlataforma ?? "");
   const inteiro = (v: unknown): number => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : -1; };
   // Gravação só na empresa da sessão; se o dono pediu outra empresa, recusa.
   const gravavel = (req: Request, res: Response, propria: number): boolean => {
@@ -34,7 +39,9 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
         if (n < 0) { res.status(400).json({ error: "empresaId inválido." }); return; }
         alvo = n;
       }
-      res.json(await panorama(exec, alvo));
+      const perfil = perfilDe(req);
+      await exigirModulo(exec, alvo, perfil, "base");
+      res.json(await panorama(exec, alvo, new Date(), perfil));
     } catch (e) { falha(res, e); }
   });
 
@@ -43,13 +50,16 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     if (!gravavel(req, res, propria)) return;
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
-    try { res.json(await avancarEtapa(exec, propria, id)); } catch (e) { falha(res, e); }
+    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await avancarEtapa(exec, propria, id)); } catch (e) { falha(res, e); }
   });
 
   router.post("/protetico/casos", async (req, res) => {
     const propria = sessao(req, res); if (propria === null) return;
     if (!gravavel(req, res, propria)) return;
-    try { res.status(201).json(await registrarCaso(exec, propria, casoValido((req.body ?? {}) as Record<string, unknown>))); } catch (e) { falha(res, e); }
+    try {
+      await exigirModulo(exec, propria, perfilDe(req), "base");
+      res.status(201).json(await registrarCaso(exec, propria, casoValido((req.body ?? {}) as Record<string, unknown>)));
+    } catch (e) { falha(res, e); }
   });
 
   router.put("/protetico/equipamentos/:id", async (req, res) => {
@@ -58,7 +68,7 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Equipamento inválido." }); return; }
     const b = (req.body ?? {}) as Record<string, unknown>;
-    try { res.json(await mudarStatusEquipamento(exec, propria, id, b.status, b.casoId)); } catch (e) { falha(res, e); }
+    try { await exigirModulo(exec, propria, perfilDe(req), "maquinas"); res.json(await mudarStatusEquipamento(exec, propria, id, b.status, b.casoId)); } catch (e) { falha(res, e); }
   });
 
   router.post("/protetico/estoque/:id/entrada", async (req, res) => {
@@ -66,7 +76,7 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     if (!gravavel(req, res, propria)) return;
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Item inválido." }); return; }
-    try { res.json(await entradaEstoque(exec, propria, id, (req.body ?? {}).quantidade)); } catch (e) { falha(res, e); }
+    try { await exigirModulo(exec, propria, perfilDe(req), "estoque"); res.json(await entradaEstoque(exec, propria, id, (req.body ?? {}).quantidade)); } catch (e) { falha(res, e); }
   });
 
   router.post("/protetico/forno/:id/iniciar", async (req, res) => {
@@ -74,13 +84,41 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     if (!gravavel(req, res, propria)) return;
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Lote inválido." }); return; }
-    try { res.json(await iniciarForno(exec, propria, id)); } catch (e) { falha(res, e); }
+    try { await exigirModulo(exec, propria, perfilDe(req), "maquinas"); res.json(await iniciarForno(exec, propria, id)); } catch (e) { falha(res, e); }
   });
 
   router.put("/protetico/rotulos/:chave", async (req, res) => {
     const propria = sessao(req, res); if (propria === null) return;
     if (!gravavel(req, res, propria)) return;
-    try { res.json(await trocarRotulo(exec, propria, String(req.params.chave), rotuloValido((req.body ?? {}).valor))); } catch (e) { falha(res, e); }
+    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await trocarRotulo(exec, propria, String(req.params.chave), rotuloValido((req.body ?? {}).valor))); } catch (e) { falha(res, e); }
+  });
+
+  router.get("/protetico/casos/:id/historico", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
+    try {
+      let alvo = propria;
+      if (req.query.empresaId !== undefined && req.tenantContext.isPlatformOwner) {
+        const n = inteiro(req.query.empresaId);
+        if (n < 0) { res.status(400).json({ error: "empresaId inválido." }); return; }
+        alvo = n;
+      }
+      await exigirModulo(exec, alvo, perfilDe(req), "base");
+      res.json(await historicoDoCaso(exec, alvo, id));
+    } catch (e) { falha(res, e); }
+  });
+
+  router.put("/protetico/atalhos/:slot", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await salvarAtalho(exec, propria, req.params.slot, (req.body ?? {}) as Record<string, unknown>)); } catch (e) { falha(res, e); }
+  });
+
+  router.put("/protetico/espessuras", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await salvarEspessura(exec, propria, (req.body ?? {}) as Record<string, unknown>)); } catch (e) { falha(res, e); }
   });
 
   return router;

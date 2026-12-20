@@ -1,7 +1,7 @@
 // Clínicas parceiras: agrupadas pelas ordens recebidas (clínica de origem). Não há cadastro separado nesta etapa.
 import { Users } from "lucide-react";
-import { Numeral, Valor } from "@/components/numeral/Numeral";
-import { Vazio, type SecaoProps } from "../proteticoUi";
+import { Numeral } from "@/components/numeral/Numeral";
+import { ValorOuBloqueio, Vazio, type SecaoProps } from "../proteticoUi";
 
 export function Clinicas({ panorama: p, irPara }: SecaoProps) {
   return (
@@ -18,7 +18,7 @@ export function Clinicas({ panorama: p, irPara }: SecaoProps) {
               <div className="flex justify-between"><span>Ordens</span><strong><Numeral>{c.ordens}</Numeral></strong></div>
               <div className="flex justify-between"><span>Em produção</span><strong><Numeral>{c.emProducao}</Numeral></strong></div>
               <div className="flex justify-between"><span>Prontas para envio</span><strong><Numeral>{c.prontas}</Numeral></strong></div>
-              <div className="flex justify-between"><span>Valor das ordens</span><strong><Valor valor={c.valorCentavos / 100} /></strong></div>
+              <div className="flex justify-between"><span>Valor das ordens</span><strong><ValorOuBloqueio centavos={c.valorCentavos} /></strong></div>
               <button type="button" className="btn-3d-soft mt-1 px-3 py-1.5 text-[11px] font-black uppercase" onClick={() => irPara("ordens", { filtro: { etapa: null, clinica: c.nome } })}>Ver ordens da clínica</button>
             </li>
           ))}

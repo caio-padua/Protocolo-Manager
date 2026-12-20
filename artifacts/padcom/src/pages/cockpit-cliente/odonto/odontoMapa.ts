@@ -6,7 +6,7 @@ export type OdontoGrupoId = "avaliacao" | "odontograma" | "plano";
 export type OdontoGrupoAbertoId = OdontoGrupoId | "hof" | "bucomaxilo" | "pax-protetico" | "recepcao";
 /** Botões exclusivos do laboratório protético (categoria Protético). */
 /** Nome padrão do produto do laboratório; o nome real vem do banco (rótulo `produto_nome`). Decisão do Dr. Caio em 20/12/2026: DentalWorks. */
-export const PAX_PROTETICO_ROTULO = "DentalWorks";
+export const PAX_PROTETICO_ROTULO = "PAX DentalWorks";
 export const RECEPCAO_ROTULO_PADRAO = "Chegada do Caso";
 export const HOF_ROTULO = "HOF — Antes e Depois";
 export const BUCOMAXILO_ROTULO = "Bucomaxilo — Face e Implantes";

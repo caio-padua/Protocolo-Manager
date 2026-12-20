@@ -1,14 +1,31 @@
-// Pax Protético: cálculos puros dos painéis (sem banco, sem relógio). Dinheiro em centavos inteiros; datas civis AAAA-MM-DD.
-export const ESPESSURA_ATENCAO_MM = 0.3;
-
+// PAX DentalWorks: cálculos puros dos painéis (sem banco, sem relógio). Dinheiro em centavos inteiros; datas civis AAAA-MM-DD.
 export interface CasoCalc {
   id: number; clinicaOrigemNome: string | null; etapaOrdem: number; prazo: string | null;
-  espessuraMinMm: number | null; valorCentavos: number;
+  espessuraMinMm: number | null; /** mínimo cadastrado para o material e a indicação do caso; null = sem limite cadastrado */ limiteEspessuraMm: number | null;
+  valorCentavos: number;
 }
 export interface EstoqueCalc { quantidade: number; minimo: number; maximo: number; custoCentavos: number }
 export interface EtapaCalc { ordem: number; rotulo: string }
 
-export const espessuraCritica = (mm: number | null): boolean => mm !== null && mm < ESPESSURA_ATENCAO_MM;
+/** Chave de comparação: sem acento, sem caixa, sem espaço nas pontas (os dois lados passam por aqui). */
+export const chaveTexto = (t: string | null | undefined): string => (t ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+
+export interface LimiteEspessura { material: string; indicacao: string; minimoMm: number }
+
+/** Mínimo de espessura cadastrado para o material E a indicação do caso. Nunca há valor único para todos: sem linha = null. */
+export function limiteDeEspessura(limites: readonly LimiteEspessura[], material: string | null, indicacao: string): number | null {
+  const m = chaveTexto(material), i = chaveTexto(indicacao);
+  if (!m || !i) return null;
+  return limites.find((l) => chaveTexto(l.material) === m && chaveTexto(l.indicacao) === i)?.minimoMm ?? null;
+}
+
+export type EstadoEspessura = "sem_medida" | "sem_limite" | "abaixo" | "ok";
+export function estadoEspessura(medidaMm: number | null, limiteMm: number | null): EstadoEspessura {
+  if (medidaMm === null) return "sem_medida";
+  if (limiteMm === null) return "sem_limite";
+  return medidaMm < limiteMm ? "abaixo" : "ok";
+}
+export const espessuraCritica = (medidaMm: number | null, limiteMm: number | null): boolean => estadoEspessura(medidaMm, limiteMm) === "abaixo";
 
 /** Estoque abaixo do mínimo (mínimo 0 = sem controle). */
 export const abaixoDoMinimo = (quantidade: number, minimo: number): boolean => minimo > 0 && quantidade < minimo;
@@ -28,7 +45,7 @@ export const ultimaEtapa = (etapas: EtapaCalc[]): number => (etapas.length ? Mat
 
 export const emProducao = (c: CasoCalc, ultima: number): boolean => c.etapaOrdem < ultima;
 export const atrasado = (c: CasoCalc, ultima: number, hoje: string): boolean => emProducao(c, ultima) && c.prazo !== null && c.prazo < hoje;
-export const comAlerta = (c: CasoCalc, ultima: number, hoje: string): boolean => atrasado(c, ultima, hoje) || espessuraCritica(c.espessuraMinMm);
+export const comAlerta = (c: CasoCalc, ultima: number, hoje: string): boolean => atrasado(c, ultima, hoje) || espessuraCritica(c.espessuraMinMm, c.limiteEspessuraMm);
 
 export function indicadores(casos: CasoCalc[], estoque: EstoqueCalc[], etapas: EtapaCalc[], hoje: string) {
   const ultima = ultimaEtapa(etapas);

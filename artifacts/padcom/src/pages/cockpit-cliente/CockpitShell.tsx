@@ -30,7 +30,9 @@ import { selecaoValidaParaCategoria, type OdontoGrupoAbertoId, type OdontoSubId 
 import { useContextoOdontologico, useContextoProtetico, useEmpresaReferenciaContexto, useEspecialidadeFacial } from "@/lib/categoria-contexto";
 import { PaxProteticoModal } from "./odonto/protetico/PaxProteticoModal";
 import { RecepcaoModal } from "./odonto/protetico/RecepcaoModal";
-import { usePanoramaProtetico } from "./odonto/protetico/proteticoApi";
+import { usePanoramaProtetico, type AtalhoProtetico } from "./odonto/protetico/proteticoApi";
+import { ProvedorAtalhosProtetico, type AtalhosProtetico } from "./odonto/protetico/atalhosContexto";
+import type { SecaoId } from "./odonto/protetico/proteticoUi";
 import { RECEPCAO_ROTULO_PADRAO } from "./odonto/odontoMapa";
 import "./cockpit-identidade.css";
 
@@ -74,6 +76,17 @@ export default function CockpitShell({
   const exclusivoProtetico = odontoGrupoBruto === "pax-protetico" || odontoGrupoBruto === "recepcao";
   const odontoGrupo = selecaoValidaParaCategoria(odontologia, ((odontoGrupoBruto === "hof" || odontoGrupoBruto === "bucomaxilo") && odontoGrupoBruto !== facial) || (exclusivoProtetico && !protetico) ? null : odontoGrupoBruto);
   const odontoSub = selecaoValidaParaCategoria(odontologia, odontoSubBruto);
+  // Atalhos do laboratório: o botão do cartão pede uma área do PAX DentalWorks; o modal consome o pedido ao abrir.
+  const [secaoPedida, setSecaoPedida] = useState<SecaoId | null>(null);
+  const consumirSecaoPedida = useCallback(() => setSecaoPedida(null), []);
+  const abrirAtalho = useCallback((a: AtalhoProtetico) => {
+    if (a.secao) setSecaoPedida(a.secao as SecaoId);
+    setOdontoGrupo("pax-protetico");
+  }, []);
+  const atalhosProtetico = useMemo<AtalhosProtetico | null>(
+    () => (protetico && panoramaProt.data ? { atalhos: panoramaProt.data.atalhos.filter((a) => a.ativo), abrir: abrirAtalho } : null),
+    [protetico, panoramaProt.data, abrirAtalho],
+  );
   useEffect(() => {
     if (!odontologia) { setOdontoGrupo(null); setOdontoSub(null); }
   }, [odontologia]);
@@ -290,6 +303,7 @@ export default function CockpitShell({
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
+    <ProvedorAtalhosProtetico value={atalhosProtetico}>
     <div className={`cc-shell min-h-screen w-full font-sans ${theme === "dark" ? "dark" : ""}`}>
       <CockpitHeader
         theme={theme}
@@ -318,7 +332,7 @@ export default function CockpitShell({
         </div>
       )}
       {odontologia && vagaOdonto && createPortal(
-        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} protetico={protetico} rotuloRecepcao={panoramaProt.data?.rotulos.botao_recepcao} rotuloProduto={panoramaProt.data?.rotulos.produto_nome} />, vagaOdonto)}
+        <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} protetico={protetico} rotuloRecepcao={panoramaProt.data?.rotulos.botao_recepcao} rotuloProduto={panoramaProt.data?.rotulos.produto_nome} odontogramaBloqueio={protetico && panoramaProt.data ? (panoramaProt.data.acessos.odontograma_3d ?? { liberado: false, motivo: "nao_contratado" }) : undefined} />, vagaOdonto)}
       {odontologia && clientReady && client && (
         <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" || odontoGrupo === "pax-protetico" || odontoGrupo === "recepcao" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
       )}
@@ -326,7 +340,8 @@ export default function CockpitShell({
         <>
           <PaxProteticoModal aberto={odontoGrupo === "pax-protetico"} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)}
             panorama={panoramaProt.data} carregando={panoramaProt.isLoading} erro={panoramaProt.isError ? (panoramaProt.error as Error) : null}
-            onTentar={() => void panoramaProt.refetch()} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} onReceber={() => setOdontoGrupo("recepcao")} />
+            onTentar={() => void panoramaProt.refetch()} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} onReceber={() => setOdontoGrupo("recepcao")}
+            onOdontograma={() => setOdontoGrupo("odontograma")} secaoPedida={secaoPedida} onSecaoConsumida={consumirSecaoPedida} />
           <RecepcaoModal aberto={odontoGrupo === "recepcao"} escuro={theme === "dark"} rotulo={panoramaProt.data?.rotulos.botao_recepcao ?? RECEPCAO_ROTULO_PADRAO}
             onClose={() => setOdontoGrupo(null)} somenteLeitura={empresaRef !== null} empresaRef={empresaRef} />
         </>
@@ -400,5 +415,6 @@ export default function CockpitShell({
       </main>
       </div>
     </div>
+    </ProvedorAtalhosProtetico>
   );
 }

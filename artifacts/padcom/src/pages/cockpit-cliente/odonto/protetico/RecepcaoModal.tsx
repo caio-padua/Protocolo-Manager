@@ -45,7 +45,7 @@ export function RecepcaoModal({ aberto, escuro, rotulo, onClose, somenteLeitura,
           <span className="concave-3d flex h-10 w-10 items-center justify-center text-primary"><PackageOpen className="h-5 w-5" /></span>
           <div>
             <DialogTitle className="text-lg font-black uppercase tracking-wide">{rotulo}</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">Registre o trabalho que chegou da clínica. Dados de protótipo.</DialogDescription>
+            <DialogDescription className="text-xs text-muted-foreground">Registre o trabalho que chegou da clínica.</DialogDescription>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">

@@ -13,6 +13,7 @@ import {
   type ArmazenamentoOdonto, type Executor,
 } from "../lib/odonto/odonto-servico";
 import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/estudo-matrix";
+import { ErroProtetico, guardaOdontogramaLaboratorio } from "../lib/protetico/servico";
 import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
@@ -41,11 +42,20 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   };
   const inteiro = (v: unknown): number => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : -1; };
   const falha = (res: Response, e: unknown): void => {
+    if (e instanceof ErroProtetico) { res.status(e.status).json({ error: e.message, ...(e.extra ?? {}) }); return; }
     if (e instanceof ErroOdonto) { res.status(e.status).json({ error: e.message }); return; }
     res.status(500).json({ error: "Falha interna no módulo odontológico." });
   };
   const texto = (v: unknown, max: number): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
   const corpo = (req: Request): Buffer => (Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+
+  // Empresa-laboratório só usa o Odontograma 3D com o módulo contratado e perfil permitido (licença no SERVIDOR).
+  // Clínica odontológica (sem módulos de laboratório) passa sem nenhuma mudança. Sem sessão: a própria rota responde 401.
+  router.use("/odonto", async (req, res, next) => {
+    const id = sessionEmpresaId(req);
+    if (id === null) { next(); return; }
+    try { await guardaOdontogramaLaboratorio(exec, id, String(req.tenantContext?.perfilPlataforma ?? "")); next(); } catch (e) { falha(res, e); }
+  });
 
   // Atlas anatômico original (DRESTEVES). Referência comum, sem paciente, sem exame, sem crédito.
   // Só nomes da lista fechada saem do armazenamento privado; leitura não consome nada.

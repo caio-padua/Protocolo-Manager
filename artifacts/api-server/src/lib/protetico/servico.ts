@@ -1,20 +1,24 @@
-// Pax Protético (Coroa): regras puras e consultas por empresa. Tudo lido do banco; nada de texto de negócio fixo aqui.
+// PAX DentalWorks (Coroa): regras e consultas por empresa. Tudo lido do banco; nada de texto de negócio fixo aqui.
 import { sql } from "drizzle-orm";
+import { TIPOS_AVALIACAO } from "@workspace/avaliacoes-corporais";
 import type { Executor } from "../odonto/odonto-servico";
 import { brtISODate } from "../brt";
 import {
-  STATUS_EQUIPAMENTO, abaixoDoMinimo, agruparClinicas, atrasado, comAlerta, custoReposicaoCentavos, espessuraCritica, indicadores,
-  quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
+  STATUS_EQUIPAMENTO, abaixoDoMinimo, agruparClinicas, atrasado, comAlerta, custoReposicaoCentavos, espessuraCritica, estadoEspessura, indicadores,
+  limiteDeEspessura, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
 } from "./calculos";
+import {
+  ATALHOS_DENTALWORKS, ehAtalhoValido, liberado, mapaDeAcessos, mensagemBloqueio, type MapaAcesso, type ModuloLinha,
+} from "./licenca";
 
 export class ErroProtetico extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public extra?: Record<string, unknown>) { super(message); }
 }
 
 export const ROTULO_MAX = 40;
 export const ROTULOS_PERMITIDOS = ["botao_recepcao", "produto_nome", "produto_subtitulo"] as const;
 
-export { abaixoDoMinimo, espessuraCritica, ESPESSURA_ATENCAO_MM } from "./calculos";
+export { abaixoDoMinimo, espessuraCritica } from "./calculos";
 
 /** Minutos restantes do lote no forno; null quando ainda não iniciou. Nunca negativo. */
 export function minutosRestantes(iniciadoEm: string | null, duracaoMin: number, agora: Date): number | null {
@@ -44,10 +48,35 @@ export function casoValido(b: Record<string, unknown>): NovoCaso {
   return { clinicaOrigemNome: txt(b.clinicaOrigemNome, 80), clienteRef, dente, servico, material: txt(b.material, 60), cor: txt(b.cor, 20), prazo, valorCentavos };
 }
 
-export async function panorama(exec: Executor, empresaId: number, agora: Date = new Date()) {
-  const [rotulos, etapas, casos, estoque, forno, equipamentos, modulos] = await Promise.all([
+/** Módulos da empresa (assinatura e perfis permitidos). */
+export async function carregarModulos(exec: Executor, empresaId: number): Promise<ModuloLinha[]> {
+  const r = await exec(sql`SELECT chave, nome, descricao, estado, perfis FROM protetico_modulos WHERE empresa_id = ${empresaId} ORDER BY ordem, chave`);
+  return r.rows.map((m: any) => ({
+    chave: String(m.chave), nome: String(m.nome), descricao: String(m.descricao), estado: m.estado === "ativo" ? "ativo" : "disponivel",
+    perfis: Array.isArray(m.perfis) ? m.perfis.map(String) : [],
+  }));
+}
+
+/** Recusa (403) quando o módulo não está contratado pela empresa ou o perfil não tem permissão. A resposta diz qual dos dois. */
+export function exigirAcesso(linhas: readonly ModuloLinha[], perfil: string, chave: string): MapaAcesso {
+  const mapa = mapaDeAcessos(linhas, perfil);
+  const a = mapa[chave];
+  if (!a?.liberado) {
+    const nome = linhas.find((l) => l.chave === chave)?.nome ?? chave;
+    const motivo = a?.motivo ?? "nao_contratado";
+    throw new ErroProtetico(403, mensagemBloqueio(nome, motivo), { modulo: chave, motivo });
+  }
+  return mapa;
+}
+
+export async function exigirModulo(exec: Executor, empresaId: number, perfil: string, chave: string): Promise<MapaAcesso> {
+  return exigirAcesso(await carregarModulos(exec, empresaId), perfil, chave);
+}
+
+export async function panorama(exec: Executor, empresaId: number, agora: Date = new Date(), perfil = "admin") {
+  const [rotulos, etapas, casos, estoque, forno, equipamentos, moduloLinhas, limitesRows, atalhosRows] = await Promise.all([
     exec(sql`SELECT chave, valor FROM protetico_rotulos WHERE empresa_id = ${empresaId}`),
-    exec(sql`SELECT ordem, rotulo FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
+    exec(sql`SELECT id, ordem, rotulo FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
     exec(sql`SELECT id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, to_char(prazo,'YYYY-MM-DD') AS prazo,
                espessura_min_mm::float8 AS espessura_min_mm, valor_centavos, simulado
              FROM protetico_casos WHERE empresa_id = ${empresaId} ORDER BY etapa_ordem DESC, prazo NULLS LAST, id`),
@@ -55,17 +84,27 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
              FROM protetico_estoque WHERE empresa_id = ${empresaId} AND ativo ORDER BY item, cor`),
     exec(sql`SELECT id, programa, casos, duracao_min, iniciado_em FROM protetico_forno_lotes WHERE empresa_id = ${empresaId} ORDER BY id`),
     exec(sql`SELECT id, tipo, nome, status, caso_id, observacao FROM protetico_equipamentos WHERE empresa_id = ${empresaId} AND ativo ORDER BY tipo, nome`),
-    exec(sql`SELECT chave, nome, descricao, estado FROM protetico_modulos WHERE empresa_id = ${empresaId} ORDER BY ordem, chave`),
+    carregarModulos(exec, empresaId),
+    exec(sql`SELECT id, material, indicacao, minimo_mm::float8 AS minimo_mm, ativo FROM protetico_espessura_minima WHERE empresa_id = ${empresaId} ORDER BY material, indicacao`),
+    exec(sql`SELECT slot, substitui, atalho, rotulo, ativo FROM protetico_atalhos WHERE empresa_id = ${empresaId} ORDER BY slot`),
   ]);
   const nome = await exec(sql`SELECT nome FROM empresas WHERE id = ${empresaId}`);
   const hoje = brtISODate(agora);
-  const etapasLista = etapas.rows.map((r: any) => ({ ordem: Number(r.ordem), rotulo: String(r.rotulo) }));
+  const acessos = mapaDeAcessos(moduloLinhas, perfil);
+  const okMaquinas = liberado(acessos, "maquinas"), okEstoque = liberado(acessos, "estoque"), okFinanceiro = liberado(acessos, "financeiro");
+  const limites = limitesRows.rows.filter((r: any) => r.ativo).map((r: any) => ({ material: String(r.material), indicacao: String(r.indicacao), minimoMm: Number(r.minimo_mm) }));
+  const etapasLista = etapas.rows.map((r: any) => ({ id: Number(r.id), ordem: Number(r.ordem), rotulo: String(r.rotulo) }));
   const ultima = ultimaEtapa(etapasLista);
-  const casosLista = casos.rows.map((r: any) => ({
-    id: Number(r.id), clinicaOrigemNome: r.clinica_origem_nome as string | null, clienteRef: r.cliente_ref as string, dente: r.dente as string,
-    servico: r.servico as string, material: r.material as string | null, cor: r.cor as string | null, etapaOrdem: Number(r.etapa_ordem),
-    prazo: r.prazo as string | null, espessuraMinMm: r.espessura_min_mm as number | null, valorCentavos: Number(r.valor_centavos), simulado: Boolean(r.simulado),
-  }));
+  const casosLista = casos.rows.map((r: any) => {
+    const servico = r.servico as string, material = r.material as string | null;
+    const espessuraMinMm = r.espessura_min_mm as number | null;
+    const limiteEspessuraMm = limiteDeEspessura(limites, material, servico);
+    return {
+      id: Number(r.id), clinicaOrigemNome: r.clinica_origem_nome as string | null, clienteRef: r.cliente_ref as string, dente: r.dente as string,
+      servico, material, cor: r.cor as string | null, etapaOrdem: Number(r.etapa_ordem),
+      prazo: r.prazo as string | null, espessuraMinMm, limiteEspessuraMm, valorCentavos: Number(r.valor_centavos), simulado: Boolean(r.simulado),
+    };
+  });
   const estoqueLista = estoque.rows.map((r: any) => {
     const e = { quantidade: Number(r.quantidade), minimo: Number(r.minimo), maximo: Number(r.maximo), custoCentavos: Number(r.custo_centavos) };
     return {
@@ -74,48 +113,106 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
       custoReposicaoCentavos: custoReposicaoCentavos(e),
     };
   });
+  const ind = indicadores(casosLista, estoqueLista, etapasLista, hoje);
+  const fin = resumoFinanceiro(casosLista, estoqueLista, etapasLista);
   return {
     empresaId, empresaNome: (nome.rows[0]?.nome ?? null) as string | null, hoje,
     rotulos: Object.fromEntries(rotulos.rows.map((r: any) => [r.chave, r.valor])) as Record<string, string>,
     etapas: etapasLista,
+    // Valores em dinheiro pertencem ao módulo Financeiro: sem acesso, o servidor nem envia o número.
     casos: casosLista.map((c) => ({
-      ...c, espessuraCritica: espessuraCritica(c.espessuraMinMm), atrasado: atrasado(c, ultima, hoje), comAlerta: comAlerta(c, ultima, hoje),
+      ...c, valorCentavos: okFinanceiro ? c.valorCentavos : null,
+      espessuraEstado: estadoEspessura(c.espessuraMinMm, c.limiteEspessuraMm),
+      espessuraCritica: espessuraCritica(c.espessuraMinMm, c.limiteEspessuraMm), atrasado: atrasado(c, ultima, hoje), comAlerta: comAlerta(c, ultima, hoje),
     })),
-    estoque: estoqueLista,
-    forno: forno.rows.map((r: any) => {
+    estoque: okEstoque ? estoqueLista : [],
+    forno: !okMaquinas ? [] : forno.rows.map((r: any) => {
       const inicio = r.iniciado_em ? new Date(r.iniciado_em).toISOString() : null;
       return { id: Number(r.id), programa: r.programa as string, casos: Number(r.casos), duracaoMin: Number(r.duracao_min), iniciadoEm: inicio,
         minutosRestantes: minutosRestantes(inicio, Number(r.duracao_min), agora) };
     }),
-    equipamentos: equipamentos.rows.map((r: any) => ({
+    equipamentos: !okMaquinas ? [] : equipamentos.rows.map((r: any) => ({
       id: Number(r.id), tipo: r.tipo as "fresadora" | "impressora", nome: r.nome as string, status: r.status as StatusEquipamento,
       casoId: r.caso_id === null ? null : Number(r.caso_id), observacao: r.observacao as string | null,
     })),
-    modulos: modulos.rows.map((r: any) => ({ chave: r.chave as string, nome: r.nome as string, descricao: r.descricao as string, estado: r.estado as "ativo" | "disponivel" })),
-    indicadores: indicadores(casosLista, estoqueLista, etapasLista, hoje),
-    clinicas: agruparClinicas(casosLista, ultima),
-    financeiro: resumoFinanceiro(casosLista, estoqueLista, etapasLista),
+    modulos: moduloLinhas.map((m) => ({
+      chave: m.chave, nome: m.nome, descricao: m.descricao, estado: m.estado, liberado: acessos[m.chave].liberado, motivo: acessos[m.chave].motivo,
+    })),
+    acessos,
+    indicadores: {
+      ...ind, itensParaRepor: okEstoque ? ind.itensParaRepor : null, valorEmProducaoCentavos: okFinanceiro ? ind.valorEmProducaoCentavos : null,
+    },
+    clinicas: agruparClinicas(casosLista, ultima).map((c) => ({ ...c, valorCentavos: okFinanceiro ? c.valorCentavos : null })),
+    financeiro: okFinanceiro ? { ...fin, custoReposicaoCentavos: okEstoque ? fin.custoReposicaoCentavos : null } : null,
+    espessuras: limitesRows.rows.map((r: any) => ({ id: Number(r.id), material: String(r.material), indicacao: String(r.indicacao), minimoMm: Number(r.minimo_mm), ativo: Boolean(r.ativo) })),
+    atalhos: atalhosRows.rows.map((r: any) => {
+      const chave: string = String(r.atalho);
+      const def = ehAtalhoValido(chave) ? ATALHOS_DENTALWORKS[chave] : null;
+      const acesso = def ? acessos[def.modulo] : { liberado: false, motivo: "nao_contratado" as const };
+      return { slot: Number(r.slot), substitui: String(r.substitui), atalho: String(r.atalho), rotulo: String(r.rotulo), ativo: Boolean(r.ativo),
+        secao: def?.secao ?? null, liberado: acesso.liberado, motivo: acesso.motivo };
+    }),
   };
 }
 
 export async function avancarEtapa(exec: Executor, empresaId: number, casoId: number) {
   const c = await exec(sql`SELECT etapa_ordem FROM protetico_casos WHERE id = ${casoId} AND empresa_id = ${empresaId}`);
   if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
-  const max = await exec(sql`SELECT max(ordem)::int AS m FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa`);
   const atual = Number(c.rows[0].etapa_ordem);
-  if (atual >= Number(max.rows[0]?.m ?? 0)) throw new ErroProtetico(409, "O caso já está na última etapa.");
-  // Condição na própria atualização: dois cliques simultâneos não pulam etapa.
-  const r = await exec(sql`UPDATE protetico_casos SET etapa_ordem = ${atual + 1}, atualizado_em = now()
-    WHERE id = ${casoId} AND empresa_id = ${empresaId} AND etapa_ordem = ${atual} RETURNING etapa_ordem`);
+  const prox = await exec(sql`SELECT min(ordem)::int AS o FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa AND ordem > ${atual}`);
+  const proxima = prox.rows[0]?.o;
+  if (proxima === null || proxima === undefined) throw new ErroProtetico(409, "O caso já está na última etapa.");
+  // Uma única instrução: a condição de etapa, a mudança e o histórico acontecem juntos ou nenhum acontece.
+  // Dois cliques simultâneos não pulam etapa.
+  const r = await exec(sql`
+    WITH mudou AS (
+      UPDATE protetico_casos SET etapa_ordem = ${Number(proxima)}, atualizado_em = now()
+      WHERE id = ${casoId} AND empresa_id = ${empresaId} AND etapa_ordem = ${atual} RETURNING id, etapa_ordem
+    ), registro AS (
+      INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo)
+      SELECT ${empresaId}::int, mudou.id,
+        (SELECT id FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ordem = ${atual}),
+        (SELECT id FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ordem = mudou.etapa_ordem),
+        'Avanço de etapa'
+      FROM mudou RETURNING id
+    )
+    SELECT etapa_ordem FROM mudou`);
   if (!r.rows[0]) throw new ErroProtetico(409, "O caso mudou de etapa em outra tela. Atualize.");
   return { id: casoId, etapaOrdem: Number(r.rows[0].etapa_ordem) };
 }
 
 export async function registrarCaso(exec: Executor, empresaId: number, n: NovoCaso) {
-  const r = await exec(sql`INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, valor_centavos, simulado)
-    VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, 0, ${n.prazo ?? null}::date, ${n.valorCentavos}, true)
-    RETURNING id`);
+  const primeira = await exec(sql`SELECT ordem FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem LIMIT 1`);
+  if (!primeira.rows[0]) throw new ErroProtetico(409, "O laboratório ainda não tem etapas de produção cadastradas.");
+  const ordem0 = Number(primeira.rows[0].ordem);
+  const r = await exec(sql`
+    WITH novo AS (
+      INSERT INTO protetico_casos (empresa_id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, prazo, valor_centavos, simulado)
+      VALUES (${empresaId}, ${n.clinicaOrigemNome ?? null}, ${n.clienteRef}, ${n.dente}, ${n.servico}, ${n.material ?? null}, ${n.cor ?? null}, ${ordem0}, ${n.prazo ?? null}::date, ${n.valorCentavos}, true)
+      RETURNING id, empresa_id
+    ), registro AS (
+      INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo)
+      SELECT novo.empresa_id, novo.id, NULL, (SELECT id FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ordem = ${ordem0}), 'Chegada do caso'
+      FROM novo RETURNING id
+    )
+    SELECT id FROM novo`);
   return { id: Number(r.rows[0].id) };
+}
+
+/** Histórico das etapas do caso (só acrescenta). Caso de outra empresa = 404. */
+export async function historicoDoCaso(exec: Executor, empresaId: number, casoId: number) {
+  const c = await exec(sql`SELECT id FROM protetico_casos WHERE id = ${casoId} AND empresa_id = ${empresaId}`);
+  if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
+  const r = await exec(sql`SELECT h.id, h.criado_em, h.motivo, h.etapa_de_id, h.etapa_para_id, de.rotulo AS de, para.rotulo AS para
+    FROM protetico_caso_historico h
+    LEFT JOIN protetico_etapas de ON de.id = h.etapa_de_id
+    JOIN protetico_etapas para ON para.id = h.etapa_para_id
+    WHERE h.empresa_id = ${empresaId} AND h.caso_id = ${casoId} ORDER BY h.id`);
+  return r.rows.map((x: any) => ({
+    id: Number(x.id), em: new Date(x.criado_em).toISOString(), motivo: String(x.motivo),
+    etapaDeId: x.etapa_de_id === null ? null : Number(x.etapa_de_id), etapaParaId: Number(x.etapa_para_id),
+    de: (x.de ?? null) as string | null, para: String(x.para),
+  }));
 }
 
 export async function trocarRotulo(exec: Executor, empresaId: number, chave: string, valor: string) {
@@ -166,4 +263,68 @@ export async function iniciarForno(exec: Executor, empresaId: number, loteId: nu
   const existe = await exec(sql`SELECT id FROM protetico_forno_lotes WHERE id = ${loteId} AND empresa_id = ${empresaId}`);
   if (!existe.rows[0]) throw new ErroProtetico(404, "Lote não encontrado.");
   throw new ErroProtetico(409, "O ciclo já está em andamento.");
+}
+
+const violacaoUnica = (e: unknown): boolean => {
+  const x = e as { code?: string; cause?: { code?: string } };
+  return x?.code === "23505" || x?.cause?.code === "23505";
+};
+
+/** Atalho do cockpit: qual botão de avaliação ele substitui, para onde leva e como se chama. Nada é apagado (ativo = falso devolve o botão original). */
+export async function salvarAtalho(exec: Executor, empresaId: number, slotBruto: unknown, b: Record<string, unknown>) {
+  const slot = Number(slotBruto);
+  if (slot !== 1 && slot !== 2) throw new ErroProtetico(400, "Posição de atalho inválida (use 1 ou 2).");
+  if (typeof b.substitui !== "string" || !(TIPOS_AVALIACAO as readonly string[]).includes(b.substitui)) throw new ErroProtetico(400, "Botão a substituir inválido.");
+  if (!ehAtalhoValido(b.atalho)) throw new ErroProtetico(400, "Atalho inválido.");
+  const rotulo = typeof b.rotulo === "string" ? b.rotulo.trim() : "";
+  if (!rotulo || rotulo.length > 24) throw new ErroProtetico(400, "O nome do atalho deve ter de 1 a 24 caracteres.");
+  if (b.ativo !== undefined && typeof b.ativo !== "boolean") throw new ErroProtetico(400, "Campo ativo inválido.");
+  const ativo = b.ativo === undefined ? true : b.ativo;
+  try {
+    await exec(sql`INSERT INTO protetico_atalhos (empresa_id, slot, substitui, atalho, rotulo, ativo) VALUES (${empresaId}, ${slot}, ${b.substitui}, ${b.atalho}, ${rotulo}, ${ativo})
+      ON CONFLICT (empresa_id, slot) DO UPDATE SET substitui = EXCLUDED.substitui, atalho = EXCLUDED.atalho, rotulo = EXCLUDED.rotulo, ativo = EXCLUDED.ativo, atualizado_em = now()`);
+  } catch (e) {
+    if (violacaoUnica(e)) throw new ErroProtetico(409, "Outro atalho ativo já substitui esse botão.");
+    throw e;
+  }
+  return { slot, substitui: b.substitui, atalho: b.atalho, rotulo, ativo };
+}
+
+/** Espessura mínima por material e indicação. Edita ou desativa; nunca apaga. */
+export async function salvarEspessura(exec: Executor, empresaId: number, b: Record<string, unknown>) {
+  const txt = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null);
+  const material = txt(b.material, 60), indicacao = txt(b.indicacao, 80);
+  if (!material || !indicacao) throw new ErroProtetico(400, "Informe o material e a indicação.");
+  const mm = typeof b.minimoMm === "number" ? b.minimoMm : typeof b.minimoMm === "string" && b.minimoMm.trim() ? Number(b.minimoMm.replace(",", ".")) : NaN;
+  if (!Number.isFinite(mm) || mm < 0.05 || mm > 20) throw new ErroProtetico(400, "A espessura mínima deve ficar entre 0,05 e 20 mm.");
+  const minimo = Math.round(mm * 100) / 100;
+  if (b.ativo !== undefined && typeof b.ativo !== "boolean") throw new ErroProtetico(400, "Campo ativo inválido.");
+  const ativo = b.ativo === undefined ? true : b.ativo;
+  const r = await exec(sql`INSERT INTO protetico_espessura_minima (empresa_id, material, indicacao, minimo_mm, ativo) VALUES (${empresaId}, ${material}, ${indicacao}, ${minimo}, ${ativo})
+    ON CONFLICT (empresa_id, lower(material), lower(indicacao)) DO UPDATE SET minimo_mm = EXCLUDED.minimo_mm, ativo = EXCLUDED.ativo, atualizado_em = now()
+    RETURNING id`);
+  return { id: Number(r.rows[0].id), material, indicacao, minimoMm: minimo, ativo };
+}
+
+const tabelaInexistente = (e: unknown): boolean => {
+  const x = e as { code?: string; cause?: { code?: string } };
+  return x?.code === "42P01" || x?.cause?.code === "42P01";
+};
+
+/**
+ * Guarda das rotas do Odontograma 3D (PAX Odonto) para empresas-laboratório.
+ * Clínica odontológica (sem linhas em protetico_modulos) passa SEM alteração: o PAX Odonto continua como estava.
+ * Laboratório precisa ter o módulo "odontograma_3d" contratado e o perfil permitido.
+ * Tabela inexistente (ambiente sem o módulo de laboratório, como a produção) = libera; qualquer outro erro = 503, nunca libera por falha.
+ */
+export async function guardaOdontogramaLaboratorio(exec: Executor, empresaId: number, perfil: string): Promise<void> {
+  let linhas: ModuloLinha[];
+  try {
+    linhas = await carregarModulos(exec, empresaId);
+  } catch (e) {
+    if (tabelaInexistente(e)) return;
+    throw new ErroProtetico(503, "Não foi possível conferir a licença do laboratório. Tente novamente.");
+  }
+  if (linhas.length === 0) return;
+  exigirAcesso(linhas, perfil, "odontograma_3d");
 }
