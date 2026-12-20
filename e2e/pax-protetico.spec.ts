@@ -62,6 +62,11 @@ function montarPanorama(v: Variante = {}) {
     atalhos: v.atalhos ?? [
       { slot: 1, substitui: "bioimpedancia", atalho: "producao_3d", rotulo: "Produção 3D", ativo: true, secao: "caso", liberado: true, motivo: null },
       { slot: 2, substitui: "calorimetria", atalho: "fresadora", rotulo: "Fresadora", ativo: true, secao: "fresadora", liberado: acessos.maquinas.liberado, motivo: acessos.maquinas.motivo },
+      { slot: 3, substitui: "antropometria", atalho: "ordens", rotulo: "Ordens de serviço", ativo: true, secao: "ordens", liberado: true, motivo: null },
+      { slot: 4, substitui: "dinamometria", atalho: "forno", rotulo: "Forno", ativo: true, secao: "forno", liberado: acessos.maquinas.liberado, motivo: acessos.maquinas.motivo },
+      { slot: 5, substitui: "ultrassom", atalho: "estoque", rotulo: "Estoque e compras", ativo: true, secao: "estoque", liberado: acessos.estoque.liberado, motivo: acessos.estoque.motivo },
+      { slot: 6, substitui: "outras", atalho: "clinicas", rotulo: "Clínicas", ativo: true, secao: "clinicas", liberado: true, motivo: null },
+      { slot: 7, substitui: "pulso_diario", atalho: "visao_geral", rotulo: "Visão geral", ativo: true, secao: "visao-geral", liberado: true, motivo: null },
     ],
   };
 }
@@ -110,7 +115,7 @@ async function coletarBotoes(page: Page, esperaMinima: number) {
   const grade = page.locator(".cc-context-grid > button strong");
   await expect.poll(() => grade.count(), { timeout: 90_000 }).toBeGreaterThanOrEqual(esperaMinima);
   const textos = async (l: ReturnType<Page["locator"]>) => (await l.allTextContents()).map((t) => t.trim());
-  return { grade: await textos(grade), regua: await textos(page.locator(".cc-odonto-botoes > button strong")) };
+  return { grade: await textos(grade), pulso: await textos(page.locator(".cc-context-grid > .cc-pulso-wrap > button strong")), regua: await textos(page.locator(".cc-odonto-botoes > button strong")) };
 }
 
 for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["celular", { width: 402, height: 874 }]] as const) {
@@ -201,6 +206,9 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(modal.getByTestId("modulo-base")).toContainText("Liberado");
       // Atalhos configuráveis: troca o nome do segundo e grava
       const editor = modal.getByTestId("editor-atalhos");
+      await expect(editor.locator('[data-testid^="atalho-slot-"]')).toHaveCount(7);
+      await expect(editor.getByTestId("atalho-substitui-7")).toHaveValue("pulso_diario");
+      await expect(editor.getByTestId("atalho-destino-7")).toHaveValue("visao_geral");
       await expect(editor.getByTestId("atalho-substitui-1")).toHaveValue("bioimpedancia");
       await expect(editor.getByTestId("atalho-destino-2")).toHaveValue("fresadora");
       await editor.getByTestId("atalho-rotulo-2").fill("Fresadora CNC");
@@ -213,28 +221,30 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(page.getByTestId("odonto-modal")).toBeVisible();
     });
 
-    test("Protético: atalhos ocupam o lugar de Bioimpedância e Calorimetria e abrem a área certa", async ({ page }) => {
+    test("Protético: os botões clínicos que o protético não usa viram atalhos, no mesmo lugar, e abrem a área certa", async ({ page }) => {
       await preparar(page, "protetico");
       await abrir(page);
       const caixa = await page.getByTestId("atalho-dentalworks-producao_3d").boundingBox({ timeout: 90_000 });
       expect(caixa).not.toBeNull();
-      const { grade } = await coletarBotoes(page, 6);
-      expect(grade).toContain("PRODUÇÃO 3D");
-      expect(grade).toContain("FRESADORA");
-      for (const original of ["BIOIMPEDÂNCIA", "CALORIMETRIA"]) expect(grade).not.toContain(original);
-      for (const mantido of ["ANTROPOMETRIA", "DINAMOMETRIA", "ULTRASSOM", "OUTRAS AVALIAÇÕES"]) expect(grade).toContain(mantido);
-      await expect(page.getByTestId("atalho-dentalworks-producao_3d")).toHaveAttribute("data-substitui", "bioimpedancia");
-      await expect(page.getByTestId("atalho-dentalworks-fresadora")).toHaveAttribute("data-substitui", "calorimetria");
+      const { grade, pulso } = await coletarBotoes(page, 6);
+      for (const novo of ["PRODUÇÃO 3D", "ORDENS DE SERVIÇO", "FORNO", "FRESADORA", "ESTOQUE E COMPRAS", "CLÍNICAS"]) expect(grade).toContain(novo);
+      for (const original of ["BIOIMPEDÂNCIA", "ANTROPOMETRIA", "DINAMOMETRIA", "CALORIMETRIA", "ULTRASSOM", "OUTRAS AVALIAÇÕES"]) expect(grade).not.toContain(original);
+      for (const mantido of ["RESUMO", "MENSAGENS", "IMAGENS"]) expect(grade).toContain(mantido);
+      // Pulso Diário e Diretriz saem juntos; um único botão largo ocupa o lugar do par
+      expect(pulso).toEqual(["VISÃO GERAL"]);
+      const substituicoes: Record<string, string> = { producao_3d: "bioimpedancia", ordens: "antropometria", forno: "dinamometria", fresadora: "calorimetria", estoque: "ultrassom", clinicas: "outras", visao_geral: "pulso_diario" };
+      for (const [atalho, original] of Object.entries(substituicoes)) await expect(page.getByTestId(`atalho-dentalworks-${atalho}`)).toHaveAttribute("data-substitui", original);
       await page.getByTestId("atalho-dentalworks-fresadora").screenshot({ path: `generated-artifacts/dentalworks-atalho-${nome}.png` });
       await page.locator(".cc-context-grid").screenshot({ path: `generated-artifacts/dentalworks-botoes-cartao-${nome}.png` });
-      await page.getByTestId("atalho-dentalworks-fresadora").click();
       const modal = page.getByTestId("pax-protetico-modal");
-      await expect(modal.getByTestId("menu-fresadora")).toHaveAttribute("aria-current", "page");
-      await expect(modal.getByTestId("maquina-1")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await page.getByTestId("atalho-dentalworks-producao_3d").click();
-      await expect(page.getByTestId("pax-protetico-modal").getByTestId("menu-caso")).toHaveAttribute("aria-current", "page");
-      await expect(page.getByTestId("pax-protetico-modal").getByTestId("secao-caso")).toBeVisible();
+      const destinos: Array<[string, string]> = [["fresadora", "menu-fresadora"], ["producao_3d", "menu-caso"], ["ordens", "menu-ordens"], ["forno", "menu-forno"], ["estoque", "menu-estoque"], ["clinicas", "menu-clinicas"], ["visao_geral", "menu-visao-geral"]];
+      for (const [atalho, menu] of destinos) {
+        await page.getByTestId(`atalho-dentalworks-${atalho}`).click();
+        await expect(modal.getByTestId(menu)).toHaveAttribute("aria-current", "page");
+        if (atalho === "fresadora") await expect(modal.getByTestId("maquina-1")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(modal).toHaveCount(0);
+      }
     });
 
     test("Protético: módulo não contratado e módulo sem permissão bloqueiam, cada um com seu motivo", async ({ page }) => {
@@ -318,14 +328,15 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
     });
 
-    test("Odontologia: continua com os 3 botões originais, Bioimpedância e Calorimetria, sem DentalWorks", async ({ page }) => {
+    test("Odontologia: continua com os 3 botões originais, todos os botões clínicos e o Pulso Diário, sem DentalWorks", async ({ page }) => {
       await preparar(page, "odontologia");
       await abrir(page);
       const andar = page.getByTestId("odonto-regua");
       await expect(andar.locator(".cc-odonto-botoes > button strong")).toHaveText(["AVALIAÇÃO ODONTOLÓGICA", "ODONTOGRAMA 3D", "PLANO DE TRATAMENTO"], { timeout: 90_000 });
       await expect(page.getByTestId("odonto-grupo-pax-protetico")).toHaveCount(0);
       const { grade } = await coletarBotoes(page, 6);
-      for (const original of ["BIOIMPEDÂNCIA", "CALORIMETRIA"]) expect(grade).toContain(original);
+      for (const original of ["BIOIMPEDÂNCIA", "ANTROPOMETRIA", "DINAMOMETRIA", "CALORIMETRIA", "ULTRASSOM", "OUTRAS AVALIAÇÕES"]) expect(grade).toContain(original);
+      expect((await coletarBotoes(page, 6)).pulso).toEqual(["PULSO DIÁRIO", "DIRETRIZ"]);
       await expect(page.locator('[data-testid^="atalho-dentalworks-"]')).toHaveCount(0);
     });
 
@@ -335,30 +346,34 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       await expect(page.locator(".cc-rail-list .cc-rail-item")).toHaveCount(13, { timeout: 90_000 });
       await expect(page.getByTestId("odonto-regua")).toHaveCount(0);
       const { grade } = await coletarBotoes(page, 6);
-      for (const original of ["BIOIMPEDÂNCIA", "CALORIMETRIA"]) expect(grade).toContain(original);
+      for (const original of ["BIOIMPEDÂNCIA", "ANTROPOMETRIA", "DINAMOMETRIA", "CALORIMETRIA", "ULTRASSOM", "OUTRAS AVALIAÇÕES"]) expect(grade).toContain(original);
+      expect((await coletarBotoes(page, 6)).pulso).toEqual(["PULSO DIÁRIO", "DIRETRIZ"]);
       await expect(page.locator('[data-testid^="atalho-dentalworks-"]')).toHaveCount(0);
     });
 
     test("Antes e depois dos botões por categoria (registro em arquivo)", async ({ page, context }) => {
-      const resultado: Record<string, { cartao: string[]; regua: string[] }> = {};
+      const resultado: Record<string, { cartao: string[]; pulso: string[]; regua: string[] }> = {};
       for (const categoria of ["medicina", "odontologia", "protetico"]) {
         const aba = await context.newPage();
         await preparar(aba, categoria);
         await abrir(aba);
         if (categoria === "protetico") await expect(aba.getByTestId("atalho-dentalworks-producao_3d")).toBeVisible({ timeout: 90_000 });
-        const { grade, regua } = await coletarBotoes(aba, 6);
-        resultado[categoria] = { cartao: grade, regua };
+        const { grade, pulso, regua } = await coletarBotoes(aba, 6);
+        resultado[categoria] = { cartao: grade, pulso, regua };
         await aba.close();
       }
-      // Mesma quantidade de botões e mesmas posições, exceto nas duas posições trocadas no laboratório.
+      // Mesma quantidade de botões e mesmas posições, exceto as seis posições trocadas no laboratório.
       expect(resultado.protetico.cartao).toHaveLength(resultado.odontologia.cartao.length);
-      const trocadas = resultado.odontologia.cartao.map((t, i) => (t === resultado.protetico.cartao[i] ? null : i)).filter((i): i is number => i !== null);
-      expect(trocadas).toHaveLength(2);
-      expect(resultado.odontologia.cartao[trocadas[0]]).toBe("BIOIMPEDÂNCIA");
-      expect(resultado.odontologia.cartao[trocadas[1]]).toBe("CALORIMETRIA");
-      expect(resultado.protetico.cartao[trocadas[0]]).toBe("PRODUÇÃO 3D");
-      expect(resultado.protetico.cartao[trocadas[1]]).toBe("FRESADORA");
+      const trocas = resultado.odontologia.cartao.map((t, i) => (t === resultado.protetico.cartao[i] ? null : [t, resultado.protetico.cartao[i]])).filter((x): x is string[] => x !== null);
+      expect(trocas).toEqual([
+        ["BIOIMPEDÂNCIA", "PRODUÇÃO 3D"], ["ANTROPOMETRIA", "ORDENS DE SERVIÇO"], ["DINAMOMETRIA", "FORNO"],
+        ["CALORIMETRIA", "FRESADORA"], ["ULTRASSOM", "ESTOQUE E COMPRAS"], ["OUTRAS AVALIAÇÕES", "CLÍNICAS"],
+      ]);
+      expect(resultado.protetico.cartao.slice(0, 3)).toEqual(["RESUMO", "MENSAGENS", "IMAGENS"]);
+      expect(resultado.odontologia.pulso).toEqual(["PULSO DIÁRIO", "DIRETRIZ"]);
+      expect(resultado.protetico.pulso).toEqual(["VISÃO GERAL"]);
       expect(resultado.medicina.cartao).toEqual(resultado.odontologia.cartao);
+      expect(resultado.medicina.pulso).toEqual(resultado.odontologia.pulso);
       expect(resultado.medicina.regua).toEqual([]);
       expect(resultado.odontologia.regua).toEqual(["AVALIAÇÃO ODONTOLÓGICA", "ODONTOGRAMA 3D", "PLANO DE TRATAMENTO"]);
       expect(resultado.protetico.regua).toEqual(["PAX DENTALWORKS", "ODONTOGRAMA 3D", "CHEGADA DO CASO"]);

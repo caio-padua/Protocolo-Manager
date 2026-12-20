@@ -47,6 +47,25 @@ Preserva tudo das etapas 1 e 2 (ids, colunas, rotas). Só acrescenta.
 22. Atalhos no cockpit do laboratório (`protetico_atalhos`, 2 posições, configuráveis em Módulos): cada posição substitui UM botão de avaliação (padrão: Bioimpedância por "Produção 3D" e Calorimetria por "Fresadora"; destinos possíveis: Produção 3D, Fresadora, Forno, Estoque). O atalho ocupa o MESMO lugar do botão substituído (Lei do lugar fixo), só na categoria Protético. Desativar o atalho devolve o botão original. Medicina, Odontologia e demais categorias ficam intactas. Os dois substitutos são PROPOSTA configurável; a escolha final é do Dr. Caio.
 23. Dados de homologação privada: sintéticos e coerentes (clientes por nome e inicial, duas clínicas de origem, materiais com limites). A interface não exibe rótulos de simulação; a natureza sintética fica na coluna `simulado` e nestes documentos.
 
+### Ampliação da etapa 3 — "substituir esses e outros que um protético nunca usaria" (ordem do Dr. Caio, 20/12/2026)
+24. Os sete botões clínicos do cartão que um protético não usa passam a poder virar atalhos do PAX DentalWorks: Bioimpedância, Antropometria, Dinamometria, Calorimetria, Ultrassom, Outras avaliações e Pulso Diário. Ficam como estão, em qualquer categoria: Resumo, Mensagens e Imagens (servem também ao laboratório).
+25. O botão Diretriz (janela da média, 7 dias) pertence ao Pulso Diário e não existe sozinho. Quando o Pulso Diário vira atalho, o par inteiro (Pulso e Diretriz) cede o lugar a um único botão largo, no mesmo lugar. Ao desativar o atalho, os dois voltam.
+26. Posições de atalho: 1 a 7 (antes 1 e 2). A chave `pulso_diario` passa a ser aceita em `substitui`, além das seis avaliações. Destinos possíveis (catálogo no servidor, cada um com o módulo que exige): Produção 3D, Fresadora, Forno, Estoque e compras, Ordens de serviço, Clínicas, Financeiro, Visão geral, Módulos. Mesma regra de licença: atalho cujo módulo não está liberado mostra cadeado e o motivo.
+27. Proposta inicial (configurável, só no laboratório de homologação; a escolha final continua do Dr. Caio):
+
+| Botão substituído | Atalho | Abre |
+|---|---|---|
+| Bioimpedância | Produção 3D | Caso e 3D |
+| Antropometria | Ordens de serviço | Ordens de serviço |
+| Dinamometria | Forno | Forno |
+| Calorimetria | Fresadora | Fresadora |
+| Ultrassom | Estoque e compras | Estoque e compras |
+| Outras avaliações | Clínicas | Clínicas |
+| Pulso Diário (com Diretriz) | Visão geral | Visão geral |
+
+Financeiro e Módulos continuam no menu lateral do painel; podem ocupar qualquer posição pela tela de Módulos.
+28. Nada muda em Medicina, Odontologia e demais categorias. Nada é apagado: desativar uma posição devolve o botão original. Migração `20261220e_dentalworks_atalhos_ampliados.sql` só amplia a faixa de posições e acrescenta linhas.
+
 Definição de PRONTO da etapa 3: migração aplicada em DEV; testes de API (licença, redação, isolamento, histórico, atalhos, espessura) PASS; regressão odonto PASS; e2e nos dois tamanhos (1366 e 402 px) PASS; documentos `docs/odonto/dentalworks-botoes-antes-depois.md` e `docs/odonto/dentalworks-limitacoes.md`.
 
 ## Fora de escopo (PENDENTE, declarado)

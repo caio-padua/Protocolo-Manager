@@ -30,6 +30,9 @@ beforeAll(async () => {
   await pg.pool.query(sqlTabelas2);
   const sqlTabelas3 = readFileSync(new URL("../../../../scripts/migrations/20261220d_dentalworks_licenca_espessura_atalhos.sql", import.meta.url), "utf8").split("DO $$")[0];
   await pg.pool.query(sqlTabelas3);
+  // Ampliação dos atalhos (7 posições): o primeiro bloco da migração troca a faixa permitida de posições.
+  const sqlTabelas4 = readFileSync(new URL("../../../../scripts/migrations/20261220e_dentalworks_atalhos_ampliados.sql", import.meta.url), "utf8").split("DO $$");
+  await pg.pool.query("DO $$" + sqlTabelas4[1]);
   // Laboratório A (1) com todos os módulos contratados; financeiro só para o perfil admin. Laboratório B (2) só com a base.
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),
@@ -408,7 +411,7 @@ describe("PAX DentalWorks — licença no servidor, isolamento e histórico (det
   it("atalhos do cockpit: validação, unicidade, isolamento e gravação só na própria empresa", async () => {
     const ok = await request(app).put("/protetico/atalhos/1").send({ substitui: "bioimpedancia", atalho: "producao_3d", rotulo: "Produção 3D" });
     expect(ok.status).toBe(200);
-    expect((await request(app).put("/protetico/atalhos/3").send({ substitui: "bioimpedancia", atalho: "producao_3d", rotulo: "X" })).status).toBe(400);
+    expect((await request(app).put("/protetico/atalhos/8").send({ substitui: "bioimpedancia", atalho: "producao_3d", rotulo: "X" })).status).toBe(400);
     expect((await request(app).put("/protetico/atalhos/2").send({ substitui: "nao_existe", atalho: "fresadora", rotulo: "X" })).status).toBe(400);
     expect((await request(app).put("/protetico/atalhos/2").send({ substitui: "calorimetria", atalho: "inexistente", rotulo: "X" })).status).toBe(400);
     expect((await request(app).put("/protetico/atalhos/2").send({ substitui: "calorimetria", atalho: "fresadora", rotulo: "" })).status).toBe(400);
@@ -429,6 +432,34 @@ describe("PAX DentalWorks — licença no servidor, isolamento e histórico (det
     como(1, "platform_owner", true);
     expect((await request(app).put("/protetico/atalhos/1?empresaId=2").send({ substitui: "ultrassom", atalho: "estoque", rotulo: "Estoque" })).status).toBe(403);
     restaurar();
+  });
+
+  it("atalhos ampliados: sete posições, Pulso Diário substituível, Resumo/Mensagens/Imagens nunca, cada destino com a licença do seu módulo", async () => {
+    const pos = (n: number | string, c: Record<string, unknown>) => request(app).put(`/protetico/atalhos/${n}`).send(c);
+    expect((await pos(0, { substitui: "ultrassom", atalho: "estoque", rotulo: "X" })).status).toBe(400);
+    expect((await pos(8, { substitui: "ultrassom", atalho: "estoque", rotulo: "X" })).status).toBe(400);
+    expect((await pos("2.5", { substitui: "ultrassom", atalho: "estoque", rotulo: "X" })).status).toBe(400);
+    for (const fixo of ["resumo", "mensagens", "imagens"]) expect((await pos(3, { substitui: fixo, atalho: "ordens", rotulo: "X" })).status).toBe(400);
+    const plano: [number, string, string, string][] = [
+      [3, "antropometria", "ordens", "ordens"], [4, "dinamometria", "forno", "forno"], [5, "ultrassom", "estoque", "estoque"],
+      [6, "outras", "clinicas", "clinicas"], [7, "pulso_diario", "visao_geral", "visao-geral"],
+    ];
+    for (const [n, sub, dest] of plano) expect((await pos(n, { substitui: sub, atalho: dest, rotulo: dest })).status).toBe(200);
+    const lido = (await request(app).get("/protetico/panorama")).body.atalhos.filter((a: any) => a.slot >= 3);
+    expect(lido.map((a: any) => [a.slot, a.substitui, a.atalho, a.secao, a.liberado])).toEqual(plano.map(([n, sub, dest, secao]) => [n, sub, dest, secao, true]));
+    // o mesmo botão não pode ser substituído por duas posições ativas
+    expect((await pos(3, { substitui: "pulso_diario", atalho: "ordens", rotulo: "Ordens" })).status).toBe(409);
+    // os demais destinos existem e carregam o módulo certo: financeiro exige permissão própria
+    expect((await pos(3, { substitui: "antropometria", atalho: "financeiro", rotulo: "Financeiro" })).status).toBe(200);
+    expect((await pos(4, { substitui: "dinamometria", atalho: "modulos", rotulo: "Módulos" })).status).toBe(200);
+    como(1, "enfermeira");
+    const enf = (await request(app).get("/protetico/panorama")).body.atalhos;
+    expect(enf.find((a: any) => a.slot === 3)).toMatchObject({ atalho: "financeiro", liberado: false, motivo: "sem_permissao" });
+    expect(enf.find((a: any) => a.slot === 4)).toMatchObject({ atalho: "modulos", secao: "modulos", liberado: true });
+    restaurar();
+    // desativar o Pulso Diário devolve o botão original e a linha continua no banco
+    expect((await pos(7, { substitui: "pulso_diario", atalho: "visao_geral", rotulo: "Visão geral", ativo: false })).status).toBe(200);
+    expect((await pg.pool.query("SELECT ativo FROM protetico_atalhos WHERE empresa_id=1 AND slot=7")).rows[0].ativo).toBe(false);
   });
 
   it("espessuras: valida faixa, atualiza sem duplicar, desativa sem apagar e não vale para outra empresa", async () => {

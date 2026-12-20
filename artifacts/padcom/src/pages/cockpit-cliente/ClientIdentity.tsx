@@ -11,7 +11,8 @@ import type { TipoAvaliacao } from "@workspace/avaliacoes-corporais";
 import { FotosModal } from "./fotos/FotosModal";
 import { useContextoOdontologico } from "@/lib/categoria-contexto";
 import { ODONTO_IMAGENS } from "./odonto/odontoMapa";
-import { VISUAL_ATALHO, useAtalhosProtetico } from "./odonto/protetico/atalhosContexto";
+import { SUBSTITUI_PULSO, VISUAL_ATALHO, useAtalhosProtetico, type AtalhosProtetico } from "./odonto/protetico/atalhosContexto";
+import type { AtalhoProtetico } from "./odonto/protetico/proteticoApi";
 import { FotosClinicas } from "./odonto/fotos/FotosClinicas";
 import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
 import { useFotosCorpo } from "./fotos/api";
@@ -91,6 +92,22 @@ interface ClientIdentityProps {
   onMensagens: () => void;
 }
 
+/** Atalho do PAX DentalWorks no lugar de um botão clínico. Cadeado e motivo quando o módulo não está liberado. */
+function BotaoAtalhoDentalWorks({ atalho, contexto, largo = false }: { atalho: AtalhoProtetico; contexto: AtalhosProtetico; largo?: boolean }) {
+  const visual = VISUAL_ATALHO[atalho.atalho];
+  const Icone = visual?.Icone ?? Stethoscope;
+  const motivo = atalho.motivo === "sem_permissao" ? "Sem permissão" : "Não contratado";
+  return (
+    <button type="button" className="cc-context-button" data-testid={`atalho-dentalworks-${atalho.atalho}`} data-largo={largo ? "true" : undefined}
+      data-bloqueado={atalho.liberado ? undefined : "true"} data-substitui={atalho.substitui} onClick={() => contexto.abrir(atalho)}
+      title={atalho.liberado ? `Abre ${atalho.rotulo} no PAX DentalWorks` : `${atalho.rotulo}: ${motivo}`}>
+      <Icone size={15} aria-hidden="true" />
+      <span><strong>{atalho.rotulo.toUpperCase()}</strong><small>{atalho.liberado ? (visual?.apoio ?? "PAX DentalWorks") : motivo}</small></span>
+      {atalho.liberado ? null : <Lock size={13} aria-label="Bloqueado" />}
+    </button>
+  );
+}
+
 export default function ClientIdentity({ client, onMensagens }: ClientIdentityProps) {
   const [janelaPulso, setJanelaPulso] = useState<Janela>("diretriz");
   const [aberto, setAberto] = useState<"resumo" | "imagem" | "pulso" | null>(null);
@@ -124,8 +141,9 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
     setPulsoAberto(true);
   };
   const odontologia = useContextoOdontologico();
-  // Laboratório: até dois botões de avaliação cedem o lugar a atalhos do PAX DentalWorks (sem provedor = nada muda).
+  // Laboratório: os botões clínicos que um protético não usa cedem o lugar a atalhos do PAX DentalWorks (sem provedor = nada muda).
   const atalhosLab = useAtalhosProtetico();
+  const atalhoPulso = atalhosLab?.atalhos.find((a) => a.substitui === SUBSTITUI_PULSO);
   const [imagemOdonto, setImagemOdonto] = useState<string | null>(null);
   const fotos = useFotosCorpo(client.id);
   const [fotosAberto, setFotosAberto] = useState(false);
@@ -171,20 +189,7 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
           {odontologia && <div id="cc-odonto-slot" className="cc-odonto-slot" />}
           {TIPOS_AVALIACAO.map((tipo) => {
             const atalho = atalhosLab?.atalhos.find((a) => a.substitui === tipo);
-            if (atalho && atalhosLab) {
-              const visual = VISUAL_ATALHO[atalho.atalho];
-              const IconeAtalho = visual?.Icone ?? Stethoscope;
-              const motivo = atalho.motivo === "sem_permissao" ? "Sem permissão" : "Não contratado";
-              return (
-                <button key={tipo} type="button" className="cc-context-button" data-testid={`atalho-dentalworks-${atalho.atalho}`}
-                  data-bloqueado={atalho.liberado ? undefined : "true"} data-substitui={tipo} onClick={() => atalhosLab.abrir(atalho)}
-                  title={atalho.liberado ? `Abre ${atalho.rotulo} no PAX DentalWorks` : `${atalho.rotulo}: ${motivo}`}>
-                  <IconeAtalho size={15} aria-hidden="true" />
-                  <span><strong>{atalho.rotulo.toUpperCase()}</strong><small>{atalho.liberado ? (visual?.apoio ?? "PAX DentalWorks") : motivo}</small></span>
-                  {atalho.liberado ? null : <Lock size={13} aria-label="Bloqueado" />}
-                </button>
-              );
-            }
+            if (atalho && atalhosLab) return <BotaoAtalhoDentalWorks key={tipo} atalho={atalho} contexto={atalhosLab} />;
             const Icone = ICONES_AVALIACAO[tipo];
             return (
               <button key={tipo} type="button" className="cc-context-button" onClick={() => abrirAvaliacao(tipo)}
@@ -194,9 +199,14 @@ export default function ClientIdentity({ client, onMensagens }: ClientIdentityPr
               </button>
             );
           })}
-          <PulsoDiarioBotao clientId={client.id} aberto={pulsoAberto}
-            onToggle={abrirPulso}
-            janela={janelaPulso} onJanela={setJanelaPulso} />
+          {atalhoPulso && atalhosLab ? (
+            // Laboratório: o par Pulso Diário e Diretriz cede o lugar a um único atalho largo, na mesma posição.
+            <div className="cc-pulso-wrap" style={{ gridTemplateColumns: "minmax(0,1fr)" }}><BotaoAtalhoDentalWorks atalho={atalhoPulso} contexto={atalhosLab} largo /></div>
+          ) : (
+            <PulsoDiarioBotao clientId={client.id} aberto={pulsoAberto}
+              onToggle={abrirPulso}
+              janela={janelaPulso} onJanela={setJanelaPulso} />
+          )}
         </div>
         {aberto === "resumo" && (
           <div id="cc-resumo-cliente" className="cc-context-content">

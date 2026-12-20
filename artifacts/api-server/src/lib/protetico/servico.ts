@@ -1,6 +1,5 @@
 // PAX DentalWorks (Coroa): regras e consultas por empresa. Tudo lido do banco; nada de texto de negócio fixo aqui.
 import { sql } from "drizzle-orm";
-import { TIPOS_AVALIACAO } from "@workspace/avaliacoes-corporais";
 import type { Executor } from "../odonto/odonto-servico";
 import { brtISODate } from "../brt";
 import {
@@ -8,7 +7,7 @@ import {
   limiteDeEspessura, quantidadeEntradaValida, resumoFinanceiro, sugestaoCompra, ultimaEtapa, valorCentavosValido, type StatusEquipamento,
 } from "./calculos";
 import {
-  ATALHOS_DENTALWORKS, ehAtalhoValido, liberado, mapaDeAcessos, mensagemBloqueio, type MapaAcesso, type ModuloLinha,
+  ATALHOS_DENTALWORKS, POSICOES_ATALHO, ehAtalhoValido, ehBotaoSubstituivel, liberado, mapaDeAcessos, mensagemBloqueio, type MapaAcesso, type ModuloLinha,
 } from "./licenca";
 
 export class ErroProtetico extends Error {
@@ -273,8 +272,8 @@ const violacaoUnica = (e: unknown): boolean => {
 /** Atalho do cockpit: qual botão de avaliação ele substitui, para onde leva e como se chama. Nada é apagado (ativo = falso devolve o botão original). */
 export async function salvarAtalho(exec: Executor, empresaId: number, slotBruto: unknown, b: Record<string, unknown>) {
   const slot = Number(slotBruto);
-  if (slot !== 1 && slot !== 2) throw new ErroProtetico(400, "Posição de atalho inválida (use 1 ou 2).");
-  if (typeof b.substitui !== "string" || !(TIPOS_AVALIACAO as readonly string[]).includes(b.substitui)) throw new ErroProtetico(400, "Botão a substituir inválido.");
+  if (!Number.isInteger(slot) || slot < 1 || slot > POSICOES_ATALHO) throw new ErroProtetico(400, `Posição de atalho inválida (use de 1 a ${POSICOES_ATALHO}).`);
+  if (typeof b.substitui !== "string" || !ehBotaoSubstituivel(b.substitui)) throw new ErroProtetico(400, "Botão a substituir inválido.");
   if (!ehAtalhoValido(b.atalho)) throw new ErroProtetico(400, "Atalho inválido.");
   const rotulo = typeof b.rotulo === "string" ? b.rotulo.trim() : "";
   if (!rotulo || rotulo.length > 24) throw new ErroProtetico(400, "O nome do atalho deve ter de 1 a 24 caracteres.");

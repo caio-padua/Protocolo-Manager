@@ -39,8 +39,19 @@ export const ATALHOS_DENTALWORKS = {
   fresadora: { secao: "fresadora", modulo: "maquinas" },
   forno: { secao: "forno", modulo: "maquinas" },
   estoque: { secao: "estoque", modulo: "estoque" },
+  ordens: { secao: "ordens", modulo: "base" },
+  clinicas: { secao: "clinicas", modulo: "base" },
+  financeiro: { secao: "financeiro", modulo: "financeiro" },
+  visao_geral: { secao: "visao-geral", modulo: "base" },
+  modulos: { secao: "modulos", modulo: "base" },
 } as const satisfies Record<string, { secao: string; modulo: ModuloChave }>;
 export type AtalhoChave = keyof typeof ATALHOS_DENTALWORKS;
+/** Botões do cartão do cliente que um atalho pode substituir: as seis avaliações e o Pulso Diário (que leva junto o botão Diretriz). */
+export const BOTOES_SUBSTITUIVEIS = ["bioimpedancia", "antropometria", "dinamometria", "calorimetria", "ultrassom", "outras", "pulso_diario"] as const;
+export const ehBotaoSubstituivel = (v: unknown): boolean => typeof v === "string" && (BOTOES_SUBSTITUIVEIS as readonly string[]).includes(v);
+/** Posições de atalho: uma por botão substituível. */
+export const POSICOES_ATALHO = BOTOES_SUBSTITUIVEIS.length;
+
 export const ehAtalhoValido = (v: unknown): v is AtalhoChave => typeof v === "string" && Object.prototype.hasOwnProperty.call(ATALHOS_DENTALWORKS, v);
 
 export function mensagemBloqueio(nomeModulo: string, motivo: MotivoBloqueio): string {
