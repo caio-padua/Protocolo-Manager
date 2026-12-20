@@ -2650,3 +2650,31 @@ mtime_ms = 1797780460365
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/03d9b1c5-585d-4101-8db1-d2bd9f7f05f3/0f24d1fe-7403-48ab-a813-b456eef618c4"
 storage_version_token = "1797780831010946"
 content_type = "image/png"
+
+[[outputs]]
+id = "TNPsP-lIxzkLuFuYLJ3Lo"
+uri = "file://docs/blueprints/blueprint-projeto-20-12-2026.pdf"
+type = "pdf"
+title = "Blueprint do projeto em PDF (12 páginas)"
+description = "Para baixar e ler: conclusão primeiro, organogramas, fluxo do protético, IAs e o que não foi provado."
+logical_id = "4db9303d-1ab6-4d17-bfd4-6017880cce45"
+content_hash = "sha256:dde7a16a3b3a73657e1881589418c4310db3bf1bb1a2a496de432176b86d79e3"
+size = 201791
+mtime_ms = 1797787387555
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4db9303d-1ab6-4d17-bfd4-6017880cce45/34eb2056-b84e-4e36-93ba-dbb70b9afc01"
+storage_version_token = "1797787418773631"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "mQJLDwYQp_x4T_rMc2hOW"
+uri = "file://docs/blueprints/blueprint-projeto-20-12-2026.md"
+type = "text"
+title = "Blueprint do projeto em Markdown"
+description = "Para colar no chat de conferência: mesmas tabelas, organogramas em texto e em Mermaid."
+logical_id = "b0f61a64-7ef7-4228-86a9-953588b57c92"
+content_hash = "sha256:929bc228071d413f818deb67687231262077139351f7ed592a64b5a696f42645"
+size = 23045
+mtime_ms = 1797787384879
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/b0f61a64-7ef7-4228-86a9-953588b57c92/3ddbf284-c408-44be-8aff-998440030228"
+storage_version_token = "1797787419301710"
+content_type = "text/markdown"
