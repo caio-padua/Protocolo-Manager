@@ -2706,3 +2706,31 @@ mtime_ms = 1797789970407
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/f6fe5744-ee47-40c3-a6e3-a58d6881b285/542e6609-3789-4db2-83a7-f90c1a030d5e"
 storage_version_token = "1797790725889086"
 content_type = "image/png"
+
+[[outputs]]
+id = "OCTpYfhI8FUvep4sna4wM"
+uri = "file://generated-artifacts/empresa-comunicacao/comunicacao-computador.png"
+type = "image"
+title = "Aba Comunicação no cadastro da empresa (computador)"
+description = "Cadastro da empresa Instituto Pádua, aba Comunicação, com o 11 97715-4000 no WhatsApp por API."
+logical_id = "63397905-34e0-4016-a267-47727202ed99"
+content_hash = "sha256:78cbfc992d406e085ad74f9ba2ebc5d7f6095ac152e01ed871c1eb421501fe01"
+size = 379085
+mtime_ms = 1797893265970
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/63397905-34e0-4016-a267-47727202ed99/dcb02b9f-43fa-4660-ae6e-70d434b7eb05"
+storage_version_token = "1797893353966452"
+content_type = "image/png"
+
+[[outputs]]
+id = "tqmgtVofON9JcW9GQxnCD"
+uri = "file://generated-artifacts/empresa-comunicacao/comunicacao-celular.png"
+type = "image"
+title = "Aba Comunicação no cadastro da empresa (celular)"
+description = "Mesma aba em tela de celular."
+logical_id = "10d59f9d-93fa-4f36-98ad-664c2683253b"
+content_hash = "sha256:7aa7751569b8be479ea7b8e062bf2bda914545fded0f02a698494d1648288632"
+size = 176394
+mtime_ms = 1797893299962
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/10d59f9d-93fa-4f36-98ad-664c2683253b/6d5ab3dd-9c79-47fe-a953-a9cfd6dfbec0"
+storage_version_token = "1797893354408928"
+content_type = "image/png"

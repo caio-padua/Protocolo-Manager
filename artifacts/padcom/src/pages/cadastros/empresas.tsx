@@ -347,9 +347,28 @@ function iniciais(nome: string): string {
   const palavras = nome.split(/\s+/).filter((p) => p && p.toLowerCase() !== "instituto");
   return (palavras.length ? palavras : nome.split(/\s+/)).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
 }
-function LogoEmpresa({ empresaId, nome }: { empresaId: number; nome: string }) {
+/**
+ * Só busca os dados extras de um cartão (logotipo, responsável) quando ele entra na tela.
+ * Antes, abrir a lista disparava cerca de 280 chamadas de uma vez (2 por empresa), estourava o limite do servidor (erro 429)
+ * e fazia as abas do cadastro falharem logo depois. Uma vez visível, continua marcado como visível.
+ */
+function useVisivel<T extends Element>(): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [visivel, setVisivel] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (visivel || !el) return;
+    const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setVisivel(true); o.disconnect(); } }, { rootMargin: "150px" });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [visivel]);
+  return [ref, visivel];
+}
+
+function LogoEmpresa({ empresaId, nome, ativo = true }: { empresaId: number; nome: string; ativo?: boolean }) {
   const { data: url } = useQuery<string | null>({
     queryKey: ["empresa-simbolo", empresaId],
+    enabled: ativo,
     retry: false,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -365,15 +384,16 @@ function LogoEmpresa({ empresaId, nome }: { empresaId: number; nome: string }) {
 }
 
 // Nome do Responsável empresarial vindo do cadastro novo (abas de responsáveis); sem acesso do dono da plataforma, não mostra nada.
-function useResponsavelEmpresarial(empresaId: number): string | null {
+function useResponsavelEmpresarial(empresaId: number, ativo = true): string | null {
   const [nome, setNome] = useState<string | null>(null);
   useEffect(() => {
+    if (!ativo) return;
     let vivo = true;
     ceoApi<{ responsavelEmpresarial: { nome: string } | null }>(`/ceo/empresas/${empresaId}/responsaveis`)
       .then(d => { if (vivo) setNome(d.responsavelEmpresarial?.nome ?? null); })
       .catch(() => { if (vivo) setNome(null); });
     return () => { vivo = false; };
-  }, [empresaId]);
+  }, [empresaId, ativo]);
   return nome;
 }
 
@@ -385,9 +405,10 @@ function EmpresaCard({ empresa, onEdit, onToggleAtiva, onOpen }: {
 }) {
   // O Instituto Pádua é a empresa de acesso do sistema: desativá-lo derrubaria o login (regra também no servidor).
   const protegida = ehInstitutoPadua(empresa.nome) && empresa.ativa;
-  const respEmpresarial = useResponsavelEmpresarial(empresa.id);
+  const [cartaoRef, visivel] = useVisivel<HTMLDivElement>();
+  const respEmpresarial = useResponsavelEmpresarial(empresa.id, visivel);
   return (
-    <div className={`panel-3d relative overflow-hidden flex flex-col cursor-default ${protegida ? "panel-3d-active" : ""} ${empresa.ativa ? "" : "opacity-60"}`} data-testid={`empresa-card-${empresa.id}`}>
+    <div ref={cartaoRef} className={`panel-3d relative overflow-hidden flex flex-col cursor-default ${protegida ? "panel-3d-active" : ""} ${empresa.ativa ? "" : "opacity-60"}`} data-testid={`empresa-card-${empresa.id}`}>
       {/* Faixa lateral: genesis=dourado, ativa=teal, inativa=amber */}
       <div className={`absolute left-0 top-0 bottom-0 w-[4px] rounded-l-[6px] ${
         empresa.tipo === "genesis_seed" ? "bg-amber-400" :
@@ -403,7 +424,7 @@ function EmpresaCard({ empresa, onEdit, onToggleAtiva, onOpen }: {
               <p className="mt-1 truncate text-[10px] text-muted-foreground">{empresa.nomeFantasia}</p>
             )}
           </div>
-          <LogoEmpresa empresaId={empresa.id} nome={empresa.nome} />
+          <LogoEmpresa empresaId={empresa.id} nome={empresa.nome} ativo={visivel} />
         </div>
 
         {/* Cada dado na sua janelinha: rótulo escrito + valor, alinhados numa linha vertical imaginária */}
