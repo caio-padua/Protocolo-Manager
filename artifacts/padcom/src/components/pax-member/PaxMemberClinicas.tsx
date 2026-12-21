@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Numeral } from "@/components/numeral/Numeral";
+import AvaliarClinica from "./AvaliarClinica";
 import {
-  categoriaInicial, filtrarClinicas, localDaClinica, minhasClinicas,
+  categoriaInicial, filtrarClinicas, localDaClinica,
   type CategoriaDto, type ClinicaDto, type DiretorioDto,
 } from "@/lib/pax-member-diretorio";
+import { EVENTO_VINCULO_MUDOU, minhasPorCategoria } from "@/lib/pax-member-vitrine";
 
 // PAXCARE > PAX MEMBER: todas as clínicas da rede por categoria e especialidade, com marca onde a pessoa JÁ é cliente.
-// Somente leitura: não cria vínculo, não libera exame nem documento. Lista e categorias vêm do servidor (cadastro), nunca daqui.
+// "Onde sou cliente" agrupa por categoria e especialidade e deixa avaliar a clínica. Não cria vínculo, não libera exame nem documento.
+// Lista e categorias vêm do servidor (cadastro), nunca daqui. Aceitar um pedido de clínica recarrega esta lista sozinha (evento de janela).
 const API = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
 const PASSO = 10;
 
@@ -44,27 +47,33 @@ export default function PaxMemberClinicas({ token, previa = false }: { token: st
   const [soMinhas, setSoMinhas] = useState(false);
   const [busca, setBusca] = useState("");
   const [limite, setLimite] = useState(PASSO);
+  const [avaliando, setAvaliando] = useState<{ empresaId: number; nome: string; escuro: boolean } | null>(null);
+  const raiz = useRef<HTMLElement>(null);
+  const corrida = useRef(0);
 
   const carregar = useCallback(async () => {
     if (previa) return;
+    const minha = ++corrida.current;
     try {
       const r = await fetch(`${API}/area-paciente/pax-member/clinicas`, { headers: { Authorization: `Bearer ${token}` } });
       const j = await r.json().catch(() => ({}));
+      if (minha !== corrida.current) return; // resposta atrasada de uma carga anterior nunca vence a mais nova
       if (!r.ok) { setErro(j.error ?? "Não foi possível carregar as clínicas."); return; }
       if (!j || typeof j !== "object" || !j.totais || !Array.isArray(j.categorias)) { setErro("Resposta inesperada do servidor. Tente novamente."); return; }
       setDir(j as DiretorioDto); setErro(""); setCatId((atual) => atual ?? categoriaInicial(j as DiretorioDto));
-    } catch { setErro("Sem conexão com o servidor. Tente novamente."); }
+    } catch { if (minha === corrida.current) setErro("Sem conexão com o servidor. Tente novamente."); }
   }, [token, previa]);
-  useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => { void carregar(); return () => { corrida.current += 1; }; }, [carregar]);
+  useEffect(() => { const h = () => void carregar(); window.addEventListener(EVENTO_VINCULO_MUDOU, h); return () => window.removeEventListener(EVENTO_VINCULO_MUDOU, h); }, [carregar]);
 
   const cat: CategoriaDto | undefined = dir?.categorias.find((c) => c.id === catId);
   const visiveis = useMemo(() => (cat ? filtrarClinicas(cat, { especialidade: esp, soMinhas, busca }) : []), [cat, esp, soMinhas, busca]);
-  const minhas = useMemo(() => (dir ? minhasClinicas(dir) : []), [dir]);
+  const grupos = useMemo(() => (dir ? minhasPorCategoria(dir) : []), [dir]);
   const escolherCategoria = (id: number) => { setCatId(id); setEsp(null); setBusca(""); setLimite(PASSO); };
 
   const topo = (
     <div className="login-card-topbar px-4 py-3">
-      <p className="text-accent text-[9px] font-black uppercase tracking-widest">PAX MEMBER</p>
+      <p className="rotulo-ouro text-[9px] font-black uppercase tracking-widest">PAX MEMBER</p>
       <h2 className="text-primary font-black text-xl" style={{ fontFamily: "'EB Garamond', serif" }}>Clínicas por categoria</h2>
     </div>
   );
@@ -82,7 +91,7 @@ export default function PaxMemberClinicas({ token, previa = false }: { token: st
   );
 
   return (
-    <section className="panel-3d rounded-xl overflow-hidden" data-testid="pax-member-clinicas" aria-label="PAX Member: clínicas">
+    <section ref={raiz} className="panel-3d rounded-xl overflow-hidden" data-testid="pax-member-clinicas" aria-label="PAX Member: clínicas">
       {topo}
       <div className="space-y-4 p-4">
         <p className="text-xs text-muted-foreground">Todas as clínicas da rede, por categoria e especialidade. As marcadas com "Sou cliente" já atendem você. Esta tela só mostra: não cria vínculo nem libera dados.</p>
@@ -96,18 +105,30 @@ export default function PaxMemberClinicas({ token, previa = false }: { token: st
             </div>))}
         </div>
 
-        <div className="space-y-2" data-testid="minhas-clinicas">
+        <div className="space-y-3" data-testid="minhas-clinicas">
           <h3 className="bevel-3d inline-block rounded px-2 py-1 text-[10px] font-black uppercase tracking-widest">Onde sou cliente</h3>
-          {minhas.length === 0
+          {grupos.length === 0
             ? <p className="concave-3d rounded-lg p-3 text-sm" data-testid="minhas-vazio">Você ainda não aparece como cliente em nenhuma clínica da rede.</p>
-            : <ul className="space-y-2">{minhas.map((m) => (
-                <li key={m.empresaId} data-testid="minha-linha" className="bevel-3d grid grid-cols-[minmax(0,1fr)_7.25rem] items-stretch gap-2 rounded-lg p-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
-                  <div className="min-w-0 self-center">
-                    <p className="truncate text-sm font-black">{m.nome}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{localDaClinica(m)} · {m.categorias.join(", ")}</p>
-                  </div>
-                  <Selo ativo origem={m.origens.join(" + ")} />
-                </li>))}</ul>}
+            : grupos.map((g) => (
+              <div key={g.slug} className="space-y-2" data-testid="minha-categoria" data-categoria={g.slug}>
+                <p className="concave-3d flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-widest">
+                  <span className="truncate">{g.categoria}</span><span className="whitespace-nowrap"><Numeral>{g.clinicas.length}</Numeral> {g.clinicas.length === 1 ? "clínica" : "clínicas"}</span>
+                </p>
+                <ul className="space-y-2">{g.clinicas.map((m) => (
+                  <li key={m.empresaId} data-testid="minha-linha" data-empresa-id={m.empresaId} className="bevel-3d space-y-2 rounded-lg p-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_7.25rem] items-stretch gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                      <div className="min-w-0 self-center">
+                        <p className="truncate text-sm font-black">{m.nome}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{localDaClinica(m)}</p>
+                        <p className="truncate text-[11px] text-muted-foreground" data-testid="minha-especialidades">{m.especialidades.length ? m.especialidades.join(", ") : "Sem especialidade informada"}</p>
+                      </div>
+                      <Selo ativo origem={m.origens.join(" + ")} />
+                    </div>
+                    {/* Botão sempre no mesmo lugar: último item da linha, largura total (Lei do Lugar Fixo). */}
+                    <button type="button" data-testid="minha-avaliar" aria-label={`Avaliar ${m.nome}`} onClick={() => setAvaliando({ empresaId: m.empresaId, nome: m.nome, escuro: !!raiz.current?.closest(".dark") })}
+                      className="btn-3d-soft min-h-[44px] w-full px-3 text-[10px] font-black uppercase tracking-widest">Avaliar atendimento e qualidade</button>
+                  </li>))}</ul>
+              </div>))}
         </div>
 
         <div className="space-y-3" data-testid="todas-clinicas">
@@ -158,6 +179,7 @@ export default function PaxMemberClinicas({ token, previa = false }: { token: st
           </>}
         </div>
       </div>
+      {avaliando && <AvaliarClinica token={token} empresaId={avaliando.empresaId} nome={avaliando.nome} escuro={avaliando.escuro} onFechar={() => setAvaliando(null)} />}
     </section>
   );
 }

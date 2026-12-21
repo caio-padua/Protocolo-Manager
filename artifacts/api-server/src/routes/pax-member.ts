@@ -18,6 +18,8 @@ import * as M from "../lib/pax-member/servico";
 import { garantirPaxMember } from "../lib/pax-member/schema";
 import { MARCAS, GRUPOS, INSTITUTOS_IDS } from "../lib/pax-member/catalogo";
 import * as R from "../lib/pax-member/reconhecimento";
+import * as VC from "../lib/pax-member/vinculo-clinica";
+import * as VT from "../lib/pax-member/vitrine";
 import { UNIDADES_RECONHECIMENTO } from "../lib/pax-member/catalogo";
 import { semearSinteticos } from "../lib/pax-member/sinteticos";
 import { statusTolerante } from "../lib/pax-member/conector";
@@ -192,6 +194,75 @@ router.post("/area-paciente/pax-member/unidade-pedidos/:id/decidir", exigePacien
   res.json(await R.decidirVinculoUnidade({ clientId: cid(req), pedidoId: Number(req.params["id"]), decisao: b.data.decisao, ip: ip(req) }));
 }));
 router.post("/area-paciente/pax-member/unidade-vinculos/:unidade/revogar", exigePaciente, envolve(async (req, res) => { res.json(await R.revogarVinculoUnidade({ clientId: cid(req), unidadeId: String(req.params["unidade"]) })); }));
+
+// ------------------------------------------------------------ 2c. VÍNCULO DE CLÍNICA (recepção pede, só o titular aceita)
+/** Clínica comum age só pela própria casa; o dono da plataforma age por qualquer clínica ativa. Pedir por outra clínica = 403, nunca troca em silêncio. */
+async function clinicaDoOperador(req: Request, res: Response): Promise<{ empresaId: number; c: Awaited<ReturnType<typeof contexto>> } | null> {
+  const c = await contexto(req);
+  const pedida = req.body?.empresaId ?? req.query["empresaId"];
+  if (pedida !== undefined && pedida !== null && pedida !== "") {
+    const id = Number(pedida);
+    if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Clínica inválida." }); return null; }
+    if (!c.owner && !c.emp.has(id)) { res.status(403).json({ error: "Você não pode agir em nome desta clínica.", codigo: "empresa_nao_permitida" }); return null; }
+    return { empresaId: id, c };
+  }
+  return { empresaId: empresaAlvo(req, c.emp, c.owner), c };
+}
+router.post("/pax-member/recepcao/vinculo-clinica", requireCollaborator, envolve(async (req, res) => {
+  const b = z.object({ cpf: z.string().min(1), nascimento: z.string().min(1), finalidade: z.string().optional(), empresaId: z.number().int().optional() }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Informe o CPF e a data de nascimento." }); return; }
+  const o = await clinicaDoOperador(req, res); if (!o) return;
+  res.status(201).json(await VC.solicitarVinculoClinica({ empresaId: o.empresaId, cpf: b.data.cpf, nascimento: b.data.nascimento, finalidade: b.data.finalidade, operador: `colab:${o.c.p}` }));
+}));
+router.get("/pax-member/recepcao/vinculo-clinica", requireCollaborator, envolve(async (req, res) => {
+  const o = await clinicaDoOperador(req, res); if (!o) return;
+  res.json({ empresaId: o.empresaId, clinica: await VC.nomeClinicaDoOperador(o.empresaId), pedidos: await VC.listarPedidosClinicaDaEmpresa(o.empresaId) });
+}));
+router.post("/pax-member/recepcao/vinculo-clinica/:id/cancelar", requireCollaborator, envolve(async (req, res) => {
+  // Mesma regra da lista e do pedido: clínica comum só age pela própria casa (403 se pedir outra); o dono da plataforma cancela por qualquer clínica.
+  const o = await clinicaDoOperador(req, res); if (!o) return;
+  res.json(await VC.cancelarPedidoClinica(Number(req.params["id"]), o.c.owner ? null : o.empresaId, `colab:${o.c.p}`));
+}));
+router.get("/area-paciente/pax-member/pedidos-clinica", exigePaciente, envolve(async (req, res) => { res.json({ pedidos: await VC.pedidosClinicaDoTitular(cid(req)) }); }));
+router.post("/area-paciente/pax-member/pedidos-clinica/:id/decidir", exigePaciente, envolve(async (req, res) => {
+  const b = z.object({ decisao: z.enum(["SIM", "NAO"]) }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Responda SIM ou NÃO." }); return; }
+  res.json(await VC.decidirVinculoClinica({ clientId: cid(req), pedidoId: Number(req.params["id"]), decisao: b.data.decisao, ip: ip(req) }));
+}));
+
+// ------------------------------------------------------------ 2d. VITRINE, RECOMENDAÇÕES E NOTA
+const texto = (v: unknown): string | undefined => (typeof v === "string" && v.trim() && v.length <= 80 ? v : undefined);
+router.get("/area-paciente/pax-member/recomendacoes", exigePaciente, envolve(async (req, res) => {
+  const q = req.query;
+  res.json(await VT.recomendacoesDoTitular(cid(req), { categoria: texto(q["categoria"]), especialidade: texto(q["especialidade"]), regiao: texto(q["regiao"]), estado: texto(q["estado"]), cidade: texto(q["cidade"]) }));
+}));
+router.get("/area-paciente/pax-member/vitrine/:empresaId", exigePaciente, envolve(async (req, res) => { res.json(await VT.vitrineParaTitular(cid(req), Number(req.params["empresaId"]))); }));
+router.get("/area-paciente/pax-member/clinicas/:empresaId/avaliacao", exigePaciente, envolve(async (req, res) => { res.json(await VT.avaliacaoDoTitular(cid(req), Number(req.params["empresaId"]))); }));
+router.put("/area-paciente/pax-member/clinicas/:empresaId/avaliacao", exigePaciente, envolve(async (req, res) => { res.json(await VT.avaliarClinica(cid(req), Number(req.params["empresaId"]), req.body)); }));
+
+/** Edição da vitrine: dono da plataforma ou colaborador vinculado àquela clínica. O módulo pago só o dono liga. */
+async function podeEditarVitrine(req: Request, res: Response): Promise<{ empresaId: number; owner: boolean; p: number } | null> {
+  const empresaId = Number(req.params["empresaId"]);
+  if (!Number.isSafeInteger(empresaId) || empresaId <= 0) { res.status(400).json({ error: "Clínica inválida." }); return null; }
+  const c = await contexto(req);
+  if (!c.owner && !c.emp.has(empresaId)) { res.status(403).json({ error: "Você não pode editar a vitrine desta clínica.", codigo: "empresa_nao_permitida" }); return null; }
+  return { empresaId, owner: c.owner, p: c.p };
+}
+router.get("/pax-member/vitrine/:empresaId", requireCollaborator, envolve(async (req, res) => {
+  const o = await podeEditarVitrine(req, res); if (!o) return;
+  res.json({ ...(await VT.lerVitrineAdmin(o.empresaId)), podeAlterarModulo: o.owner });
+}));
+router.put("/pax-member/vitrine/:empresaId", requireCollaborator, envolve(async (req, res) => {
+  const o = await podeEditarVitrine(req, res); if (!o) return;
+  res.json({ ...(await VT.salvarVitrine(o.empresaId, req.body)), podeAlterarModulo: o.owner });
+}));
+router.put("/pax-member/vitrine/:empresaId/modulo", requireCollaborator, envolve(async (req, res) => {
+  const o = await podeEditarVitrine(req, res); if (!o) return;
+  if (!o.owner) { res.status(403).json({ error: "Somente o titular da plataforma liga ou desliga o módulo.", codigo: "so_titular" }); return; }
+  const b = z.object({ ativo: z.boolean() }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Informe se o módulo fica ativo." }); return; }
+  res.json({ ...(await VT.definirModulo(o.empresaId, b.data.ativo, `titular_${o.p}`)), podeAlterarModulo: true });
+}));
 
 // ------------------------------------------------------------ cadastro único (PAXCARE <-> PAXMED)
 const tratarCad = (res: Response, e: unknown): void => { if (e instanceof CAD.ErroCadastro) { res.status(e.http).json({ error: e.message }); return; } res.status(500).json({ error: "Falha interna no cadastro." }); };

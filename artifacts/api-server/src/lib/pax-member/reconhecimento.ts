@@ -20,12 +20,12 @@ export type ContextoConsulta = "cadastro" | "checkout" | "atendimento";
 
 // ---- limites (memória do processo; em produção migrar para o banco/Redis)
 const tent = new Map<string, { n: number; ate: number }>();
-function conta(chave: string, max: number, ms: number): boolean {
+export function conta(chave: string, max: number, ms: number): boolean {
   const agora = Date.now(); const j = tent.get(chave);
   if (!j || j.ate < agora) { tent.set(chave, { n: 1, ate: agora + ms }); return true; }
   j.n += 1; return j.n <= max;
 }
-function bloqueado(chave: string, max: number): boolean { const j = tent.get(chave); return !!j && j.ate > Date.now() && j.n >= max; }
+export function bloqueado(chave: string, max: number): boolean { const j = tent.get(chave); return !!j && j.ate > Date.now() && j.n >= max; }
 export function _zerarLimitesParaTeste(): void { tent.clear(); }
 
 function unidadeHabilitada(id: string): Marca {

@@ -18,7 +18,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2, Minus, Plus, FileText, Upload, Download, ExternalLink, X, FolderSearch, Check, AlertCircle,
-  Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned,
+  Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned, Store,
 } from "lucide-react";
 import { AbasRolaveis, type AbaItem } from "@/components/AbasRolaveis";
 import { PlacaSecao } from "@/components/ui/placa-secao";
@@ -34,6 +34,7 @@ import { ChaveOuro } from "@/components/ui/chave-ouro";
 import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
 import { LocaisExternosAba } from "@/components/empresa/LocaisExternosAba";
+import { VitrinePaxMemberAba } from "@/components/empresa/VitrinePaxMemberAba";
 import { ResponsavelEmpresaAba } from "@/components/empresa/ResponsavelEmpresaAba";
 import { CertificadoEmpresaCampo } from "@/components/empresa/CertificadoEmpresaCampo";
 import { EquipeEmpresaAba, EquipeResumoJanela } from "@/components/empresa/EquipeEmpresa";
@@ -220,7 +221,7 @@ const EMPTY: FormValues = {
   googleCalendarId: "", googleDriveFolderId: "",
 };
 
-const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico", "equipe"];
+const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico", "equipe", "vitrine-pax-member"];
 
 // ── Labels de referência ───────────────────────────────────────────────────────
 const TIPO_LABELS: Record<string, string> = {
@@ -301,6 +302,7 @@ const ABAS_EMPRESA: AbaItem[] = [
   { value: "contratos", label: "Contratos", Icon: FileSignature },
   { value: "locais-atendimento", label: "Agendas", Icon: CalendarDays },
   { value: "locais-externos", label: "Local externo", Icon: MapPinned },
+  { value: "vitrine-pax-member", label: "Vitrine PAX Member", Icon: Store },
 ];
 
 // ── Seções do cadastro (Padrões 37 e 40): título em placa Saliente de largura fixa, sem símbolo e sem contador ──────
@@ -2140,6 +2142,14 @@ export default function CadastroEmpresas() {
                   )}
                 </TabsContent>
 
+                <TabsContent value="vitrine-pax-member" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
+                  {!editingId ? (
+                    <p className="concave-3d p-4 text-xs">Salve a empresa primeiro e depois abra sua edição para montar a vitrine PAX Member.</p>
+                  ) : (
+                    <VitrinePaxMemberAba key={editingId} empresaId={editingId} />
+                  )}
+                </TabsContent>
+
                 <TabsContent value="equipe" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
                   {!editingId ? (
                     <p className="concave-3d p-4 text-xs">Salve a empresa primeiro e depois abra sua edição para ver a equipe.</p>
@@ -2163,7 +2173,7 @@ export default function CadastroEmpresas() {
 
               {/* Rodapé fixo com botões */}
               <div className="flex justify-end gap-2 px-6 py-3 border-t border-border/40 shrink-0" data-testid="empresa-dialogo-rodape">
-                {activeFormTab === "locais-externos" || activeFormTab === "locais-atendimento" || activeFormTab === "resp-empresarial" || activeFormTab === "resp-medico" ? (
+                {activeFormTab === "locais-externos" || activeFormTab === "locais-atendimento" || activeFormTab === "vitrine-pax-member" || activeFormTab === "resp-empresarial" || activeFormTab === "resp-medico" ? (
                   // Estas abas não usam o salvar da empresa (externos têm botão próprio); aqui só fecha a janela.
                   <Button type="button" className="btn-3d-soft" onClick={() => handleFormOpen(false)}>FECHAR</Button>
                 ) : (

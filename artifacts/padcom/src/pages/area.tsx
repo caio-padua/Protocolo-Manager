@@ -38,6 +38,8 @@ const PaxCareDadosCadastrais = lazy(() => import("@/components/pax-member/PaxCar
 const PaxOneCard = lazy(() => import("@/components/pax-member/PaxOneCard"));
 const PaxMemberClinicas = lazy(() => import("@/components/pax-member/PaxMemberClinicas"));
 const PaxMemberCarteira = lazy(() => import("@/components/pax-member/PaxMemberCarteira"));
+const PaxMemberPedidosClinica = lazy(() => import("@/components/pax-member/PaxMemberPedidosClinica"));
+const PaxMemberRecomendacoes = lazy(() => import("@/components/pax-member/PaxMemberRecomendacoes"));
 const MeuPulsoCliente = lazy(() => import("@/components/MeuPulsoCliente"));
 const MeusMedicamentos = lazy(() => import("@/components/MeusMedicamentos"));
 const RecursosPremiumCliente = lazy(() => import("@/components/RecursosPremiumCliente"));
@@ -356,7 +358,9 @@ export default function Area() {
             <MeusMedicamentos token={client.token} somenteLeitura={adminMode} />
             <PaxCareDadosCadastrais token={client.token} somenteLeitura={adminMode} />
             <PaxMemberCarteira token={client.token} somenteLeitura={adminMode} />
+            <PaxMemberPedidosClinica token={client.token} somenteLeitura={adminMode} />
             <PaxMemberClinicas token={client.token} previa={adminMode} />
+            <PaxMemberRecomendacoes token={client.token} previa={adminMode} />
             <PaxOneCard token={client.token} somenteLeitura={adminMode} />
             <PaxCareCofre token={client.token} />
           </div>

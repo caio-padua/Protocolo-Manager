@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
+import VincularMembroClinica from "@/components/pax-member/VincularMembroClinica";
 
 // PAXMED > recepção: localizar, conferir documento, pedir vínculo. O funcionário NUNCA aceita pelo paciente.
 const API = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
@@ -102,6 +103,8 @@ export default function PaxMemberRecepcaoPage() {
             <button type="button" onClick={() => void solicitarUnidade()} disabled={rfin.trim().length < 10} className="btn-3d min-h-[44px] w-full text-xs font-black uppercase tracking-widest disabled:opacity-50">SOLICITAR VÍNCULO</button></>}
         </div> : <p className="concave-3d rounded-lg px-3 py-2 text-sm">{rec.mensagem}</p>)}
       </section>
+
+      <VincularMembroClinica />
 
       <section className="space-y-2" aria-label="Pedidos"><h2 className="font-black text-xs uppercase tracking-widest">Pedidos desta clínica</h2>
         {peds.length === 0 && <p className="concave-3d rounded-lg px-4 py-3 text-sm">Nenhum pedido ainda.</p>}

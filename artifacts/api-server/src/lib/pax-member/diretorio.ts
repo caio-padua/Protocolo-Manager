@@ -108,6 +108,11 @@ export async function diretorioDoTitular(clientId: number): Promise<DiretorioDto
     especialidadeId: r.esp_id, especialidadeNome: r.esp_nome, especialidadeOrdem: r.esp_ordem,
   }));
 
+  return montarDiretorio(linhas, await origensDoCliente(clientId));
+}
+
+/** Empresas onde a pessoa é cliente, com a origem de cada vínculo. Fonte única do diretório, das recomendações e das avaliações. */
+export async function origensDoCliente(clientId: number): Promise<Map<number, Set<OrigemCliente>>> {
   const origens = new Map<number, Set<OrigemCliente>>();
   const marcar = (empresaId: number, o: OrigemCliente) => { const s = origens.get(empresaId) ?? new Set<OrigemCliente>(); s.add(o); origens.set(empresaId, s); };
   for (const r of await rows<{ empresa_id: number | null }>(sql`SELECT empresa_id FROM clients WHERE id = ${clientId} AND deleted_at IS NULL`)) {
@@ -119,5 +124,5 @@ export async function diretorioDoTitular(clientId: number): Promise<DiretorioDto
   for (const r of await rows<{ empresa_id: number }>(sql`SELECT empresa_id FROM pax_member_vinculos WHERE client_id = ${clientId} AND estado = 'ativo' AND revogado_em IS NULL`)) {
     marcar(r.empresa_id, "pax_member");
   }
-  return montarDiretorio(linhas, origens);
+  return origens;
 }

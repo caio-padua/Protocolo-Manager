@@ -94,7 +94,9 @@ for (const [nome, largura, altura] of [["computador", 1366, 900], ["celular", 40
     const protetora = psql(`SELECT e.nome FROM clients c JOIN empresas e ON e.id=c.empresa_id WHERE c.id=${CLIENTE}`);
     const minhas = await painel.getByTestId("minha-linha").locator("p.font-black").allTextContents();
     expect(minhas).toContain(protetora);
-    expect(minhas).toHaveLength(dados.totais.souClienteEm);
+    // Clínica de duas categorias aparece nos dois grupos: a conta certa é por clínica (id único), não por linha.
+    const idsMinhas = await painel.getByTestId("minha-linha").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-empresa-id"))));
+    expect(new Set(idsMinhas).size).toBe(dados.totais.souClienteEm);
 
     // 3. Categoria aberta ao chegar = a primeira em que sou cliente; mostra só as 10 primeiras e o botão de mais
     const inicial = dados.categorias.find((c) => c.souClienteEm > 0)!;
