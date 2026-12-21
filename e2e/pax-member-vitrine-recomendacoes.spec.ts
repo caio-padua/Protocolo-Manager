@@ -245,6 +245,109 @@ for (const [nome, largura, altura] of [["computador", 1366, 900], ["celular", 40
   }
 }
 
+// ---------------------------------------------------------------- PARTE 1b: aba "Vitrine PAX Member" no cadastro da empresa (somente leitura)
+// O cadastro de empresas é tela de equipe e só existe no tema claro (o escuro é das telas do cliente), por isso aqui só há computador e celular no claro.
+for (const [nome, largura, altura] of [["computador", 1366, 900], ["celular", 402, 874]] as const) {
+  for (const tema of ["light"] as const) {
+    test(`cadastro da empresa, aba Vitrine PAX Member, ${nome}, tema claro: campos = servidor, módulo só o dono liga, legível, nada gravado`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: altura });
+      const sessao = await (await fetch(`${API}/collaborator/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier: process.env.PAXTER_OPERATOR_LOGIN_RETRY || process.env.PAXTER_OPERATOR_LOGIN, password: process.env.PAXTER_OPERATOR_PASSWORD }) })).json() as { token: string; professional: unknown };
+      const vit = await colab<{ moduloAtivo: boolean; publicada: boolean; chamada: string; diferencial: string; destaques: string[]; podeAlterarModulo: boolean }>("GET", `/pax-member/vitrine/${ESTEVES}`);
+      expect(vit.chamada.length).toBeGreaterThan(5);
+      await esconderAvisoDev(page);
+      await page.addInitScript(([x, t]) => { localStorage.setItem("padcom_collab_token", (x as { token: string }).token); localStorage.setItem("padcom_collab_prof", JSON.stringify((x as { professional: unknown }).professional)); localStorage.setItem("paxter.theme", t as string); }, [sessao, tema] as const);
+      const gravacoes: string[] = [];
+      await page.route("**/api/**", (r) => { const q = r.request(); if (q.method() !== "GET" && !q.url().includes("/collaborator/")) { gravacoes.push(`${q.method()} ${new URL(q.url()).pathname}`); return r.abort("blockedbyclient"); } return r.fallback(); });
+      // A tela de empresas pede, para CADA empresa da lista (141), os responsáveis e o símbolo: cerca de 280 chamadas ao abrir, acima do limite do servidor (200 por minuto).
+      // Isso é anterior à vitrine e não é o que este teste mede; sem estas duas famílias a cota sobra para a vitrine.
+      await page.route(/\/api\/(ceo\/empresas\/\d+\/responsaveis|paxmed-2b\/empresas-simbolos\/\d+)/, (r) => r.abort("blockedbyclient"));
+      await page.goto(`/cadastros/empresas?empresa=${ESTEVES}&aba=vitrine-pax-member`);
+      const aba = page.getByTestId("vitrine-aba");
+      await expect(aba).toBeVisible({ timeout: 60_000 });
+      await expect(aba.getByTestId("vitrine-chamada-campo")).toHaveValue(vit.chamada, { timeout: 30_000 });
+      await expect(aba.getByTestId("vitrine-diferencial-campo")).toHaveValue(vit.diferencial);
+      await expect(aba.getByTestId("vitrine-destaques-campo")).toHaveValue(vit.destaques.join("\n"));
+      await expect(aba.getByTestId("vitrine-modulo-ligado")).toHaveAttribute("aria-pressed", String(vit.moduloAtivo));
+      await expect(aba.getByTestId("vitrine-modulo-desligado")).toHaveAttribute("aria-pressed", String(!vit.moduloAtivo));
+      await expect(aba.getByTestId("vitrine-publicada-ligado")).toHaveAttribute("aria-pressed", String(vit.publicada));
+      expect(vit.podeAlterarModulo, "o operador do teste é o dono da plataforma").toBe(true);
+      await expect(aba.getByTestId("vitrine-modulo-ligado")).toBeEnabled();
+      await expect(aba.getByTestId("vitrine-modulo-aviso")).toContainText("titular da plataforma");
+      await expect(aba.getByTestId("vitrine-salvar")).toBeDisabled(); // nada mudou: não há o que salvar
+      await expect(aba.getByTestId("vitrine-nota-atual")).toBeVisible();
+      // digitar habilita salvar e valida na hora; sem salvar nada
+      await aba.getByTestId("vitrine-chamada-campo").fill("");
+      await expect(aba.getByTestId("vitrine-salvar")).toBeDisabled(); // publicada exige chamada
+      await expect(aba.getByTestId("vitrine-mensagem")).not.toHaveText("");
+      await page.screenshot({ path: `${SAIDA}/aba-vitrine-empresa-${nome}-${tema}.png` });
+      expect(await contrasteBaixo(page, '[data-testid="vitrine-aba"]', [255, 255, 255]), `contraste da aba (${tema})`).toEqual([]);
+      expect(gravacoes, "só leitura").toEqual([]);
+    });
+  }
+}
+
+// PARTE 1c: grava pela aba (liga/desliga o módulo e salva o conteúdo) e SEMPRE devolve a clínica ao estado de partida
+for (const [nome, largura, altura, tema] of [["computador", 1366, 900, "light"], ["celular", 402, 874, "light"]] as const) {
+  test(`cadastro da empresa, aba Vitrine PAX Member, ${nome}, tema claro: dono liga e desliga o módulo sem apagar nada e salva o conteúdo (tudo revertido)`, async ({ page }) => {
+    type V = { moduloAtivo: boolean; publicada: boolean; chamada: string; diferencial: string; sobre: string; destaques: string[] };
+    const inicio = await colab<V>("GET", `/pax-member/vitrine/${ESTEVES}`);
+    const restaurar = async () => {
+      await colab("PUT", `/pax-member/vitrine/${ESTEVES}`, { chamada: inicio.chamada, diferencial: inicio.diferencial, sobre: inicio.sobre, destaques: inicio.destaques, publicada: inicio.publicada });
+      await colab("PUT", `/pax-member/vitrine/${ESTEVES}/modulo`, { ativo: inicio.moduloAtivo });
+    };
+    try {
+      expect(inicio.moduloAtivo && inicio.publicada, "partida: Esteves com módulo ligado e vitrine publicada").toBe(true);
+      expect((await recs(SINTETICO)).recomendacoes.map((r) => r.empresaId), "partida: sintético já recebe a recomendação").toContain(ESTEVES);
+      const sessao = await (await fetch(`${API}/collaborator/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier: process.env.PAXTER_OPERATOR_LOGIN_RETRY || process.env.PAXTER_OPERATOR_LOGIN, password: process.env.PAXTER_OPERATOR_PASSWORD }) })).json() as { token: string; professional: unknown };
+      await page.setViewportSize({ width: largura, height: altura });
+      await esconderAvisoDev(page);
+      await page.addInitScript(([x, t]) => { localStorage.setItem("padcom_collab_token", (x as { token: string }).token); localStorage.setItem("padcom_collab_prof", JSON.stringify((x as { professional: unknown }).professional)); localStorage.setItem("paxter.theme", t as string); }, [sessao, tema] as const);
+      await page.route(/\/api\/(ceo\/empresas\/\d+\/responsaveis|paxmed-2b\/empresas-simbolos\/\d+)/, (r) => r.abort("blockedbyclient"));
+      await page.goto(`/cadastros/empresas?empresa=${ESTEVES}&aba=vitrine-pax-member`);
+      const aba = page.getByTestId("vitrine-aba");
+      await expect(aba.getByTestId("vitrine-chamada-campo")).toHaveValue(inicio.chamada, { timeout: 60_000 });
+      const salvar = aba.getByTestId("vitrine-salvar");
+
+      // 1. DESLIGAR o módulo pela tela: o servidor desliga, nada do conteúdo some, a clínica sai das recomendações
+      await aba.getByTestId("vitrine-modulo-desligado").click();
+      await expect(aba.getByTestId("vitrine-mensagem")).toContainText("Módulo desligado. O conteúdo foi preservado.", { timeout: 20_000 });
+      await expect(aba.getByTestId("vitrine-modulo-desligado")).toHaveAttribute("aria-pressed", "true");
+      await expect(aba.getByTestId("vitrine-aparece")).toHaveAttribute("data-aparece", "false");
+      await expect(aba.getByTestId("vitrine-pendencias")).toContainText("módulo ainda não foi ligado");
+      const apos = await colab<V>("GET", `/pax-member/vitrine/${ESTEVES}`);
+      expect(apos.moduloAtivo).toBe(false);
+      expect({ c: apos.chamada, d: apos.diferencial, s: apos.sobre, x: apos.destaques, p: apos.publicada }).toEqual({ c: inicio.chamada, d: inicio.diferencial, s: inicio.sobre, x: inicio.destaques, p: inicio.publicada });
+      expect((await recs(SINTETICO)).recomendacoes.map((r) => r.empresaId)).not.toContain(ESTEVES);
+      await page.screenshot({ path: `${SAIDA}/aba-vitrine-modulo-desligado-${nome}-${tema}.png` });
+
+      // 2. LIGAR de novo: volta a aparecer
+      await aba.getByTestId("vitrine-modulo-ligado").click();
+      await expect(aba.getByTestId("vitrine-mensagem")).toContainText("Módulo ligado.", { timeout: 20_000 });
+      await expect(aba.getByTestId("vitrine-aparece")).toHaveAttribute("data-aparece", "true");
+      expect((await recs(SINTETICO)).recomendacoes.map((r) => r.empresaId)).toContain(ESTEVES);
+
+      // 3. SALVAR conteúdo: o botão só liga quando algo mudou; o servidor guarda; a tela mostra "Vitrine salva."
+      const marca = `${inicio.sobre} (teste de tela ${nome})`.trim();
+      await aba.getByTestId("vitrine-sobre-campo").fill(marca);
+      await expect(salvar).toBeEnabled();
+      await salvar.click();
+      await expect(aba.getByTestId("vitrine-mensagem")).toContainText("Vitrine salva.", { timeout: 20_000 });
+      expect((await colab<V>("GET", `/pax-member/vitrine/${ESTEVES}`)).sobre).toBe(marca);
+      await expect(salvar).toBeDisabled(); // salvo: nada pendente
+      // a tela cheia que o cliente vê já traz o texto novo
+      expect((await chamar<{ sobre: string }>(SINTETICO, "GET", `/area-paciente/pax-member/vitrine/${ESTEVES}`)).sobre).toBe(marca);
+
+      // 4. Texto longo demais é barrado na própria tela, antes de enviar
+      await aba.getByTestId("vitrine-chamada-campo").fill("x".repeat(130));
+      await expect(salvar).toBeDisabled();
+      await expect(aba.getByTestId("vitrine-mensagem")).toContainText("até 120 caracteres");
+      expect((await colab<V>("GET", `/pax-member/vitrine/${ESTEVES}`)).chamada, "nada foi enviado").toBe(inicio.chamada);
+    } finally { await restaurar(); }
+    const fim = await colab<V>("GET", `/pax-member/vitrine/${ESTEVES}`);
+    expect(fim, "a clínica voltou ao estado de partida").toMatchObject({ moduloAtivo: inicio.moduloAtivo, publicada: inicio.publicada, chamada: inicio.chamada, diferencial: inicio.diferencial, sobre: inicio.sobre, destaques: inicio.destaques });
+  });
+}
+
 // ---------------------------------------------------------------- PARTE 2: fluxo completo, cliente sintético, reversível
 async function contextoTitular(browser: Browser, largura: number, altura: number) {
   return browser.newContext({ baseURL: process.env.PADCOM_BASE_URL || "http://localhost:18148", viewport: { width: largura, height: altura } });
