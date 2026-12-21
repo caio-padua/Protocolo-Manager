@@ -22,6 +22,7 @@ import { UNIDADES_RECONHECIMENTO } from "../lib/pax-member/catalogo";
 import { semearSinteticos } from "../lib/pax-member/sinteticos";
 import { statusTolerante } from "../lib/pax-member/conector";
 import * as PO from "../lib/pax-member/paxone";
+import { diretorioDoTitular } from "../lib/pax-member/diretorio";
 import * as CAD from "../lib/cadastro-titular";
 import { gerarPdfTermoVigente } from "../lib/pax-member/termo-pdf";
 import { CLAUSULAS, TERMO_TITULO, TERMO_VERSAO, DECLARACAO, anexoMarcas } from "../lib/pax-member/termo";
@@ -123,6 +124,8 @@ router.post("/area-paciente/pax-member/pedidos/:id/decidir", exigePaciente, envo
   const zap = out.estado === "aceito" ? await M.enfileirarFormalizacaoPorEmail(cid(req)) : null;
   res.json({ ...out, formalizacaoPorEmail: zap });
 }));
+// Diretório de clínicas por categoria e especialidade, com marca onde o titular já é cliente (somente leitura).
+router.get("/area-paciente/pax-member/clinicas", exigePaciente, envolve(async (req, res) => { res.json(await diretorioDoTitular(cid(req))); }));
 router.post("/area-paciente/pax-member/iniciar", exigePaciente, envolve(async (req, res) => { res.json(await M.iniciarAdesaoTitular(cid(req))); }));
 
 // PAXONE (círculo por convite do PAXCARE)
