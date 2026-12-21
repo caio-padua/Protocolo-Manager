@@ -18,7 +18,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2, Minus, Plus, FileText, Upload, Download, ExternalLink, X, FolderSearch, Check, AlertCircle,
-  Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned, Store,
+  Users, Building2, Tags, MapPin, Fingerprint, Landmark, Receipt, ShieldCheck, Compass, UserCog, Stethoscope, Plug, FileSignature, CalendarDays, MapPinned, Store, MessagesSquare,
 } from "lucide-react";
 import { AbasRolaveis, type AbaItem } from "@/components/AbasRolaveis";
 import { PlacaSecao } from "@/components/ui/placa-secao";
@@ -35,6 +35,7 @@ import { BarraGrupo } from "@/components/ui/barra-grupo";
 import { JanelaDado } from "@/components/ui/janela-dado";
 import { LocaisExternosAba } from "@/components/empresa/LocaisExternosAba";
 import { VitrinePaxMemberAba } from "@/components/empresa/VitrinePaxMemberAba";
+import { ComunicacaoEmpresaAba } from "@/components/empresa/ComunicacaoEmpresaAba";
 import { ResponsavelEmpresaAba } from "@/components/empresa/ResponsavelEmpresaAba";
 import { CertificadoEmpresaCampo } from "@/components/empresa/CertificadoEmpresaCampo";
 import { EquipeEmpresaAba, EquipeResumoJanela } from "@/components/empresa/EquipeEmpresa";
@@ -221,7 +222,7 @@ const EMPTY: FormValues = {
   googleCalendarId: "", googleDriveFolderId: "",
 };
 
-const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico", "equipe", "vitrine-pax-member"];
+const ABAS_VALIDAS = ["ident", "classificacao", "marca-documento", "fiscal", "end", "referencias", "nfe", "certificado", "integ", "contratos", "locais-externos", "resp-empresarial", "resp-medico", "equipe", "vitrine-pax-member", "comunicacao"];
 
 // ── Labels de referência ───────────────────────────────────────────────────────
 const TIPO_LABELS: Record<string, string> = {
@@ -298,6 +299,7 @@ const ABAS_EMPRESA: AbaItem[] = [
   { value: "resp-empresarial", label: "Responsável empresarial", Icon: UserCog },
   { value: "resp-medico", label: "Responsável técnico", Icon: Stethoscope },
   { value: "equipe", label: "Equipe", Icon: Users },
+  { value: "comunicacao", label: "Comunicação", Icon: MessagesSquare },
   { value: "integ", label: "Integrações", Icon: Plug },
   { value: "contratos", label: "Contratos", Icon: FileSignature },
   { value: "locais-atendimento", label: "Agendas", Icon: CalendarDays },
@@ -1999,76 +2001,8 @@ export default function CadastroEmpresas() {
                     )} />
                   </div>
 
-                  <SecaoEmpresa id="whatsapp" />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="waNumero" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Número WhatsApp (+55...)</FormLabel>
-                        <FormControl><Input placeholder="+5511999999999" {...field} className="field-engraved font-mono" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="waPhoneNumberId" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Phone Number ID (Meta)</FormLabel>
-                        <FormControl><Input {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="waBusinessAccountId" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">WABA ID (WhatsApp Business Account)</FormLabel>
-                        <FormControl><Input {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="waToken" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Token de Acesso WA</FormLabel>
-                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-
-                  <SecaoEmpresa id="twilio" />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="twilioAccountSid" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Twilio Account SID</FormLabel>
-                        <FormControl><Input placeholder="ACxxxxxxxx" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="twilioNumero" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Número Sender Twilio</FormLabel>
-                        <FormControl><Input placeholder="+14155238886" {...field} className="field-engraved font-mono" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="twilioAuthToken" render={({ field }) => (
-                      <FormItem className="md:col-span-2">
-                        <FormLabel className="lbl">Twilio Auth Token</FormLabel>
-                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-
-                  <SecaoEmpresa id="telegram" />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="telegramBotUsername" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Username do Bot (@)</FormLabel>
-                        <FormControl><Input placeholder="@PaxterClinicaBot" {...field} className="field-engraved font-mono" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="telegramChatId" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="lbl">Chat ID</FormLabel>
-                        <FormControl><Input {...field} className="field-engraved font-mono" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="telegramBotToken" render={({ field }) => (
-                      <FormItem className="md:col-span-2">
-                        <FormLabel className="lbl">Bot Token</FormLabel>
-                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
-                      </FormItem>
-                    )} />
+                  <div className="concave-3d p-3 text-[10px] text-muted-foreground" data-testid="integ-aviso-comunicacao">
+                    O WhatsApp (Meta e API), o Telegram, o Instagram e o Twilio agora ficam na aba <strong>Comunicação</strong>, no cartão de cada canal. Os mesmos campos, no mesmo formulário: nada foi apagado.
                   </div>
 
                   <SecaoEmpresa id="zoho" />
@@ -2112,6 +2046,91 @@ export default function CadastroEmpresas() {
                       </FormItem>
                     )} />
                   </div>
+                </TabsContent>
+
+                {/* ── ABA: COMUNICAÇÃO (canais oficiais da empresa; credenciais técnicas vieram da aba Integrações) ── */}
+                <TabsContent value="comunicacao" className="flex-1 overflow-y-auto px-6 py-4 mt-0">
+                  {!editingId ? (
+                    <p className="concave-3d p-4 text-xs">Salve a empresa primeiro e depois abra sua edição para cadastrar os canais de comunicação.</p>
+                  ) : (
+                    <ComunicacaoEmpresaAba key={editingId} empresaId={editingId} credenciais={{
+                      whatsapp_meta: (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="waNumero" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Número WhatsApp (+55...)</FormLabel>
+                        <FormControl><Input placeholder="+5511999999999" {...field} className="field-engraved font-mono" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="waPhoneNumberId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Phone Number ID (Meta)</FormLabel>
+                        <FormControl><Input {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="waBusinessAccountId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">WABA ID (WhatsApp Business Account)</FormLabel>
+                        <FormControl><Input {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="waToken" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Token de Acesso WA</FormLabel>
+                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                      ),
+                      telegram: (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="telegramBotUsername" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Username do Bot (@)</FormLabel>
+                        <FormControl><Input placeholder="@PaxterClinicaBot" {...field} className="field-engraved font-mono" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="telegramChatId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Chat ID</FormLabel>
+                        <FormControl><Input {...field} className="field-engraved font-mono" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="telegramBotToken" render={({ field }) => (
+                      <FormItem className="md:col-span-2">
+                        <FormLabel className="lbl">Bot Token</FormLabel>
+                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                      ),
+                      telefone_voz: (
+                        <>
+                          <p className="m-0 text-[10px] text-muted-foreground">Conta Twilio da empresa (SMS, WhatsApp de teste e, no futuro, ligações).</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="twilioAccountSid" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Twilio Account SID</FormLabel>
+                        <FormControl><Input placeholder="ACxxxxxxxx" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="twilioNumero" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="lbl">Número Sender Twilio</FormLabel>
+                        <FormControl><Input placeholder="+14155238886" {...field} className="field-engraved font-mono" /></FormControl>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="twilioAuthToken" render={({ field }) => (
+                      <FormItem className="md:col-span-2">
+                        <FormLabel className="lbl">Twilio Auth Token</FormLabel>
+                        <FormControl><Input type="password" placeholder="••••••••••••••••" {...field} className="field-engraved font-mono text-[11px]" /></FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
+                        </>
+                      ),
+                    }} />
+                  )}
                 </TabsContent>
 
                 {/* ── ABA 6: CONTRATOS ──────────────────────────────────────────── */}
