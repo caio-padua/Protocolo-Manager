@@ -2734,3 +2734,31 @@ mtime_ms = 1797893299962
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/10d59f9d-93fa-4f36-98ad-664c2683253b/6d5ab3dd-9c79-47fe-a953-a9cfd6dfbec0"
 storage_version_token = "1797893354408928"
 content_type = "image/png"
+
+[[outputs]]
+id = "k-ycfH9g_Fw07nASzh2Sx"
+uri = "file://generated-artifacts/empresa-comunicacao/menu-4-gavetas.png"
+type = "image"
+title = "Menu lateral em 4 gavetas de Comunicação"
+description = "Gaveta Canais da clínica com o item novo no topo; Atendimento, Automações e Governança abaixo."
+logical_id = "1e8e39e6-c6c9-4ff5-833e-87659fcc52d2"
+content_hash = "sha256:0690d9ddc2ba1d8d54506a122459c0d62fb82cd5e28b3235d5617c6c1b182708"
+size = 106967
+mtime_ms = 1797898104399
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/1e8e39e6-c6c9-4ff5-833e-87659fcc52d2/99664d2c-0f56-4085-8894-f80e4c32a8fa"
+storage_version_token = "1797898401858695"
+content_type = "image/png"
+
+[[outputs]]
+id = "7rVtOBlLGo2ez3vd2HQ4s"
+uri = "file://generated-artifacts/empresa-comunicacao/canais-menu-editado.png"
+type = "image"
+title = "Tela Canais da clínica com o número editado"
+description = "Número do WhatsApp por API editado e salvo pelo menu (valor de teste, já restaurado para 11 97715-4000)."
+logical_id = "e1df27c6-5da4-49eb-a068-ba26ee499673"
+content_hash = "sha256:190dbb7d07b909c6cff2f4b0b842d6684c323a760eb90130d42ff7a7e8965c06"
+size = 440404
+mtime_ms = 1797897990535
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/e1df27c6-5da4-49eb-a068-ba26ee499673/61a1262d-1e57-463e-9ed8-df2224e22e40"
+storage_version_token = "1797898402320071"
+content_type = "image/png"
