@@ -54,7 +54,7 @@ for (const [rotulo, width] of [["computador", 1365], ["celular", 390]] as const)
 
     const porAba: Record<string, string[]> = {};
     for (const nome of abas) {
-      const antes = erros.length; console.log("ABRINDO:", nome);
+      const antes = erros.length;
       const aba = trilho.getByRole("tab", { name: new RegExp(`^${nome}$`, "i") });
       await aba.scrollIntoViewIfNeeded();
       await aba.click({ timeout: 8000 });

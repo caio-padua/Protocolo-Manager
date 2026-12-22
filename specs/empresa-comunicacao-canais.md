@@ -1,6 +1,6 @@
 # Cadastro da empresa: aba "Comunicação" (canais oficiais da empresa)
 
-Estado de engenharia: EM CONSTRUCAO. Ambiente: somente DEV. Ordem do Dr. Caio (21/12/2026): o canal oficial pertence à EMPRESA, nunca a um cliente.
+Estado de engenharia: EM CONSTRUCAO (segunda fase: menu lateral em 4 gavetas + tela editavel no menu). Ambiente: somente DEV. Ordem do Dr. Caio (21/12/2026): o canal oficial pertence à EMPRESA, nunca a um cliente.
 
 ## Objetivo
 
@@ -27,6 +27,24 @@ Cada empresa cadastra, numa aba própria "Comunicação" do cadastro da empresa,
 8. As credenciais técnicas de WhatsApp Meta, Twilio e Telegram MUDAM DE LUGAR (mesmos campos do formulário, mesmos nomes, mesmo salvamento) da aba Integrações para o cartão do canal correspondente. Nada é apagado nem renomeado. Integrações mantém ZapSign, Zoho e Google e um aviso apontando para a aba Comunicação.
 9. Migração idempotente: o cadastro de cliente marcado como celular oficial da empresa tem o telefone copiado para `whatsapp_api` da empresa dele (se ainda não existir linha). O cadastro do cliente NÃO é alterado.
 10. Nenhuma mensagem real é enviada; nenhum segredo é devolvido pela rota (credenciais seguem nas rotas atuais da empresa).
+
+## Segunda fase (ordem do Dr. Caio, 21/12/2026): menu lateral e edição pelo menu
+
+11. O grupo lateral "Comunicação" (14 itens soltos) vira 4 gavetas, sem remover nem renomear nenhum item existente nem mudar nenhuma rota: "Comunicação: Canais da clínica", "Comunicação: Atendimento", "Comunicação: Automações", "Comunicação: Governança". Todas seguem o mesmo módulo contratado "comunicacao" e o mesmo cadeado.
+12. Item novo no topo de "Canais da clínica": "Canais da clínica" (`/comunicacao/canais`). Abre a MESMA aba de canais do cadastro da empresa (mesmo componente, mesma rota de gravação), com seletor de empresa quando o usuário tem mais de uma.
+13. O número de cada canal é EDITÁVEL nas duas portas (cadastro da empresa e menu), com o mesmo salvamento. Editar, salvar e recarregar mantém o valor.
+14. `GET /api/empresa-comunicacao/minhas-empresas`: dono da plataforma vê as empresas clínicas ativas; os demais veem só as empresas vinculadas a eles. Nunca devolve segredo.
+15. Credenciais técnicas (token) ficam só no cadastro da empresa; a tela do menu mostra link "Abrir cadastro da empresa" para elas.
+
+### Falhas previstas (segunda fase)
+
+| Falha | Barreira |
+|---|---|
+| Usuário de uma clínica editar outra | 403 no servidor (rota existente) e lista de empresas filtrada |
+| Menu perder item | Teste conta os 14 itens antigos + 1 novo e confere que cada rota continua existindo |
+| Gaveta nova escapar do cadeado do módulo | `GRUPO_MODULO` com as 4 gavetas |
+| Duas telas editando o mesmo número em conflito | Mesma rota, servidor é a fonte da verdade, tela relê após salvar |
+| Usuário sem empresa | Mensagem clara, sem tela vazia |
 
 ## Fora de escopo (decisão pendente do Dr. Caio)
 

@@ -5,6 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { carregarVinculosEmpresa } from "./professional-empresas";
 import {
   CANAIS, ErroCanal, canalDeNumero, canalWhatsapp, estadoDaConexao, normalizarIdentificador, normalizarTexto,
   type Canal, type EstadoConexao, type FatosConexao,
@@ -126,4 +127,17 @@ export async function salvarCanal(empresaId: number, canal: Canal, entrada: Entr
     throw e;
   }
   return lerComunicacao(empresaId);
+}
+
+export interface EmpresaEditavel { id: number; nome: string }
+
+/** Empresas cuja comunicação o usuário pode editar pelo menu. Dono da plataforma: clínicas ativas; demais: as vinculadas a ele. */
+export async function empresasEditaveis(professionalId: number, dono: boolean): Promise<EmpresaEditavel[]> {
+  if (dono) {
+    return rows<EmpresaEditavel>(sql`SELECT id, nome FROM empresas
+      WHERE tipo IN ('clinic','genesis_seed') AND coalesce(status,'') <> 'ARQUIVADA' AND NOT coalesce(is_platform_owner,false) AND coalesce(ativa,true)
+      ORDER BY (id = 5) DESC, nome ASC`);
+  }
+  const v = (await carregarVinculosEmpresa(professionalId)) ?? [];
+  return v.filter((x) => x.ativa).map((x) => ({ id: x.empresaId, nome: x.nome }));
 }

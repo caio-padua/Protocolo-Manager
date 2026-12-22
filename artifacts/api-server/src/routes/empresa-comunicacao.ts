@@ -7,7 +7,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { isPlatformOwner } from "../lib/clinical-access";
 import { empresaIdsDoProfissional } from "../lib/professional-empresas";
 import { ErroCanal, ehCanal } from "../lib/empresa-comunicacao-regras";
-import { lerComunicacao, salvarCanal } from "../lib/empresa-comunicacao";
+import { lerComunicacao, salvarCanal, empresasEditaveis } from "../lib/empresa-comunicacao";
 
 const router: IRouter = Router();
 
@@ -27,6 +27,15 @@ async function autorizar(req: Request, res: Response): Promise<{ empresaId: numb
   }
   return { empresaId, por: `colab:${p}` };
 }
+
+// Empresas que o usuário pode editar na tela do menu (dono da plataforma: todas as clínicas ativas; demais: só as vinculadas).
+router.get("/empresa-comunicacao/minhas-empresas", requireCollaborator, (req, res): void => {
+  res.setHeader("Cache-Control", "private, no-store");
+  void (async () => {
+    const p = Number(req.collaborator?.professionalId);
+    res.json({ empresas: await empresasEditaveis(p, await isPlatformOwner(p)) });
+  })().catch((e) => responderErro(res, e));
+});
 
 router.get("/empresas/:id/comunicacao", requireCollaborator, (req, res): void => {
   res.setHeader("Cache-Control", "private, no-store");

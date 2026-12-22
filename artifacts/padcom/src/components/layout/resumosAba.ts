@@ -67,6 +67,7 @@ export const RESUMO_ABA: Record<string, string> = {
   "/payments": "Pagamentos recebidos",
   "/financeiro/conciliacao": "Conferir extrato e cobranças",
   "/financeiro/metas": "Metas e evolução do faturamento",
+  "/comunicacao/canais": "Número e nome dos canais oficiais da empresa",
   "/comunicacao/gateways": "Canais de envio de mensagens",
   "/comunicacao/mensageria": "Mensagens enviadas ao cliente",
   "/comunicacao/duvidas-orientacoes": "Dúvidas e orientações aos clientes",
