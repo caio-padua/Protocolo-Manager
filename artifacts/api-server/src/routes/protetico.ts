@@ -6,6 +6,7 @@ import {
   ErroProtetico, avancarEtapa, casoValido, entradaEstoque, exigirModulo, historicoDoCaso, iniciarForno, mudarStatusEquipamento, panorama, registrarCaso, rotuloValido,
   salvarAtalho, salvarEspessura, trocarRotulo,
 } from "../lib/protetico/servico";
+import { historicoDeAceites, registrarAceite, situacaoDoAceite } from "../lib/protetico/aceite";
 
 // PAX DentalWorks (Coroa). Empresa SEMPRE da sessão. Dono da plataforma pode LER outra empresa (?empresaId=, prévia do CEO); nunca gravar nela.
 // Toda rota exige o módulo base contratado; máquinas, estoque e financeiro exigem o próprio módulo (assinatura da empresa consultada) e perfil permitido.
@@ -52,6 +53,33 @@ export function criarRotasProtetico(deps?: { exec: Executor }): IRouter {
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
     try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await avancarEtapa(exec, propria, id)); } catch (e) { falha(res, e); }
+  });
+
+  // Aceite da peça pelo protético (trava de etapa). Registros só se acrescentam; o servidor recalcula a validação da linha enviada.
+  router.get("/protetico/casos/:id/aceite", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
+    try {
+      let alvo = propria;
+      if (req.query.empresaId !== undefined && req.tenantContext.isPlatformOwner) {
+        const n = inteiro(req.query.empresaId);
+        if (n < 0) { res.status(400).json({ error: "empresaId inválido." }); return; }
+        alvo = n;
+      }
+      await exigirModulo(exec, alvo, perfilDe(req), "base");
+      res.json({ situacao: await situacaoDoAceite(exec, alvo, id), registros: await historicoDeAceites(exec, alvo, id) });
+    } catch (e) { falha(res, e); }
+  });
+  router.post("/protetico/casos/:id/aceite", async (req, res) => {
+    const propria = sessao(req, res); if (propria === null) return;
+    if (!gravavel(req, res, propria)) return;
+    const id = inteiro(req.params.id);
+    if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
+    try {
+      await exigirModulo(exec, propria, perfilDe(req), "base");
+      res.status(201).json(await registrarAceite(exec, propria, id, req.collaborator?.professionalId ?? null, (req.body ?? {}) as Record<string, unknown>));
+    } catch (e) { falha(res, e); }
   });
 
   router.post("/protetico/casos", async (req, res) => {

@@ -13,12 +13,19 @@ import {
   type ArmazenamentoOdonto, type Executor,
 } from "../lib/odonto/odonto-servico";
 import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/estudo-matrix";
+import { chaveCasoValida, gravarVersao, listarCasos, listarVersoes } from "../lib/odonto/linha-unica";
+import { agregadoPaxInvest, cronometroDoCaso, fixarCoorte, lerParametros, marcarTempo } from "../lib/odonto/metricas";
+import { PAPEIS_IA, executarIA, listarContratos, type PapelIA, type Provedor } from "../lib/odonto-ia/contratos";
 import { ErroProtetico, guardaOdontogramaLaboratorio } from "../lib/protetico/servico";
 import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
+import {
+  catalogoConsentimento, decidirConsentimento, derivadosDoCliente, exigirAutorizacaoCaptura, gravarAnamnese, lerAnamnese,
+  marcarDerivadoExcluido, pendenciasDeExclusao, revogarConsentimento, roteiroCapturaGuiada,
+} from "../lib/odonto/consentimento";
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
-export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto }
+export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor }
 
 function armazenamentoPadrao(): ArmazenamentoOdonto {
   const svc = new ObjectStorageService();
@@ -194,6 +201,105 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
       const r = await gravarEstudo(exec, emp, inteiro(req.params.clientId), req.collaborator?.professionalId ?? null, b.arcada, texto(b.nome, 80), b.estudo);
       res.status(r.repetido ? 200 : 201).json(r);
     } catch (e) { falha(res, e); }
+  });
+  // Linha Única 3D (estudo sintético): casos por clínica e versões que só crescem. O servidor recalcula a validação; sem cobrança, sem envio.
+  router.get("/odonto/linha-unica/casos", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ casos: await listarCasos(exec, emp) }); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/linha-unica/casos/:chave/versoes", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    if (!chaveCasoValida(req.params.chave)) { res.status(400).json({ error: "Identificação do caso inválida." }); return; }
+    try { res.json({ versoes: await listarVersoes(exec, emp, req.params.chave) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/linha-unica/casos/:chave/versoes", express.json({ limit: "200kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    if (!chaveCasoValida(req.params.chave)) { res.status(400).json({ error: "Identificação do caso inválida." }); return; }
+    const b = (req.body ?? {}) as { nome?: unknown };
+    try {
+      const r = await gravarVersao(exec, emp, req.collaborator?.professionalId ?? null, req.params.chave, texto(b.nome, 80), req.body);
+      res.status(r.repetido ? 200 : 201).json(r);
+    } catch (e) { falha(res, e); }
+  });
+  // PAX-MASTER-05, frente B: anamnese odontológica (separada da médica), autorização por finalidade e categoria, derivados e captura guiada.
+  // Sem pré-marcação, sem IA, sem envio externo. Recusar nunca bloqueia o atendimento nem a foto comum.
+  const jsonPequeno = express.json({ limit: "20kb" });
+  const profissional = (req: Request): number | null => req.collaborator?.professionalId ?? null;
+  router.get("/odonto/clientes/:clientId/anamnese", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await lerAnamnese(exec, emp, inteiro(req.params.clientId))); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/anamnese", jsonPequeno, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { const r = await gravarAnamnese(exec, emp, profissional(req), inteiro(req.params.clientId), (req.body ?? {}).respostas); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/clientes/:clientId/consentimentos", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ itens: await catalogoConsentimento(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/consentimentos", jsonPequeno, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { const r = await decidirConsentimento(exec, emp, profissional(req), inteiro(req.params.clientId), req.body ?? {}); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/consentimentos/revogar", jsonPequeno, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await revogarConsentimento(exec, emp, profissional(req), inteiro(req.params.clientId), req.body ?? {})); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/clientes/:clientId/consentimentos/derivados", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ derivados: await derivadosDoCliente(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/consentimentos/pendencias-exclusao", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ pendencias: await pendenciasDeExclusao(exec, emp) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/consentimentos/derivados/:id/exclusao", jsonPequeno, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await marcarDerivadoExcluido(exec, emp, profissional(req), inteiro(req.params.id), (req.body ?? {}).nota)); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/clientes/:clientId/captura-guiada", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json({ passos: await roteiroCapturaGuiada(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/clientes/:clientId/captura-guiada", brutoFoto, async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try {
+      const clientId = inteiro(req.params.clientId), vista = String(req.query.vista ?? "");
+      await exigirAutorizacaoCaptura(exec, emp, clientId, vista);
+      const r = await registrarFotoClinica(exec, armazenamento(), emp, { clientId, vista, dataFoto: String(req.query.dataFoto ?? ""), nomeOrigem: texto(req.query.nomeOrigem, 200), bytes: corpo(req), criadoPor: profissional(req) });
+      res.status(r.duplicado ? 200 : 201).json(r);
+    } catch (e) { falha(res, e); }
+  });
+  // PAX-MASTER-05, frente C: contratos versionados das 3 IAs. Nenhum provedor é configurado nesta fase: toda execução responde "nao_executado".
+  router.get("/odonto/ia/contratos", (req, res) => { if (empresa(req, res) === null) return; res.json({ contratos: listarContratos() }); });
+  router.post("/odonto/ia/:papel/executar", express.json({ limit: "200kb" }), async (req, res) => {
+    if (empresa(req, res) === null) return;
+    const papel = req.params.papel as PapelIA;
+    if (!(PAPEIS_IA as readonly string[]).includes(papel)) { res.status(404).json({ error: "Papel de IA desconhecido." }); return; }
+    const r = await executarIA(papel, req.body, deps?.provedorIA ?? null);
+    res.status(r.estado === "entrada_invalida" ? 422 : r.estado === "falha_provedor" ? 502 : r.estado === "saida_invalida" ? 502 : 200).json(r);
+  });
+  // PAX-MASTER-05, frente E: cronômetro por etapa (cada clínica só vê o próprio) e agregado do PAX Invest (só dono da plataforma, com grupo mínimo). Só dado sintético.
+  router.get("/odonto/metricas/parametros", async (req, res) => {
+    if (empresa(req, res) === null) return;
+    try { res.json(await lerParametros(exec)); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/metricas/coortes", express.json({ limit: "20kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { const r = await fixarCoorte(exec, emp, req.body ?? {}); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/metricas/marcos", express.json({ limit: "20kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { const r = await marcarTempo(exec, emp, req.collaborator?.professionalId ?? null, req.body ?? {}); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/metricas/casos/:casoChave", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await cronometroDoCaso(exec, emp, req.params.casoChave)); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/metricas/agregado", async (req, res) => {
+    if (empresa(req, res) === null) return;
+    if (req.tenantContext?.isPlatformOwner !== true) { res.status(403).json({ error: "O agregado do PAX Invest é restrito ao dono da plataforma." }); return; }
+    try { res.json(await agregadoPaxInvest(exec)); } catch (e) { falha(res, e); }
   });
   router.get("/odonto/consumo", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;

@@ -20,6 +20,8 @@ export interface CasoProtetico {
   quantidade: number;
   /** Último movimento da ordem (ISO); null quando o servidor não informa. */
   atualizadoEm: string | null;
+  /** "pendente" = a etapa atual pede aceite da peça e ainda não há; "aceito" = há; null = a etapa não pede aceite. */
+  aceite: "pendente" | "aceito" | null;
 }
 export interface ItemEstoque {
   id: number; item: string; cor: string | null; unidade: string; quantidade: number; minimo: number; maximo: number; custoCentavos: number;
@@ -41,7 +43,7 @@ export interface Financeiro {
   porEtapa: { ordem: number; rotulo: string; ordens: number; valorCentavos: number }[]; custoReposicaoCentavos: number | null;
 }
 export interface PanoramaProtetico {
-  empresaId: number; empresaNome: string | null; hoje: string; rotulos: Record<string, string>; etapas: { ordem: number; rotulo: string }[];
+  empresaId: number; empresaNome: string | null; hoje: string; rotulos: Record<string, string>; etapas: { ordem: number; rotulo: string; exigeAceite: boolean }[];
   casos: CasoProtetico[]; estoque: ItemEstoque[]; forno: LoteForno[]; equipamentos: Equipamento[]; modulos: ModuloProtetico[];
   indicadores: Indicadores; clinicas: ClinicaResumo[]; financeiro: Financeiro | null;
   acessos: Record<string, AcessoModulo>; espessuras: EspessuraMinima[]; atalhos: AtalhoProtetico[];
@@ -83,6 +85,7 @@ async function enviar(metodo: string, caminho: string, corpo?: unknown): Promise
 }
 export const avancarCaso = (id: number) => enviar("POST", `/casos/${id}/avancar`);
 export const registrarCasoProtetico = (c: { clienteRef: string; dente: string; servico: string; material?: string; cor?: string; clinicaOrigemNome?: string; prazo?: string; valorCentavos?: number; quantidade?: number }) => enviar("POST", "/casos", c);
+export const registrarAceitePeca = (id: number, corpo: { decisao: "aceita"; caso: unknown; nota?: string } | { decisao: "recusada"; nota: string }) => enviar("POST", `/casos/${id}/aceite`, corpo);
 export const mudarStatusEquipamento = (id: number, status: StatusEquipamento, casoId?: number) => enviar("PUT", `/equipamentos/${id}`, { status, casoId });
 export const registrarEntradaEstoque = (id: number, quantidade: number) => enviar("POST", `/estoque/${id}/entrada`, { quantidade });
 export const iniciarCicloForno = (id: number) => enviar("POST", `/forno/${id}/iniciar`, {});

@@ -78,3 +78,10 @@ Doutrina do CEO sobre autonomia (22/12/2026): as IAs devem ter autonomia máxima
 **How to apply:** peça sai pré-pronta com zonas estimadas marcadas; manter só travas mecânicas (malha fechada, espessura mínima) que não exigem humano; prova física vira placar de aprendizado, não porta. Segmentação de gengiva/cervical/papila é o núcleo do produto e vem antes de fabricabilidade e máquina; papila não é classe no código (só rótulos 0, gengiva 1, FDI e cervical 100+FDI).
 CORREÇÃO: cartas e specs gravados no repositório são salvos e enviados ao GitHub pela plataforma sem eu pedir; o ChatGPT lê o repositório. Nunca afirmar "nada commitado" sem rodar git status e comparar com a origem.
 Crítica do ChatGPT aceita: segmentação por IA estava na 7ª posição da ordem de construção; spec diz "GLB 2 = plano" e a carta diz "GLB 4 = apresentação" (unificar em 4 GLB). Números do ChatGPT (raízes 18/32 etc.) não foram reproduzidos aqui.
+
+## PAX-MASTER-05 — lições da revisão independente (23/12/2026)
+Contrato de IA com lista de chaves proibidas NÃO basta: campo em outro idioma ou grafia passa. Usar esquema FECHADO por objeto (allowlist), na entrada e na saída, em todos os níveis; as listas proibidas ficam só como mensagem específica.
+**Why:** o revisor reprovou a primeira versão (`approved`, `canManufacture`, `vertex`, `nomePaciente` passariam).
+**How to apply:** todo contrato novo de IA ou de integração nasce com allowlist e teste negativo com chaves compostas e `__proto__`.
+Consentimento: revogar e registrar derivado simultâneos exigem gatilho no banco com `pg_advisory_xact_lock` por (empresa, cliente, finalidade, categoria); checar só no código deixa corrida. Erro de gatilho vem com prefixo (`consent_corrida:`) e o serviço traduz em 409, olhando `message` e `cause.message`. Filtro de pendência/busca por id vai no SQL, nunca em memória depois de `LIMIT`.
+Cronômetro de métricas usa o relógio do servidor. Tabela "só acrescenta" precisa de gatilho de verdade: conferir por teste de UPDATE/DELETE direto antes de escrever "o banco garante" no status. Semente de flag em migração repetível deve nascer junto com a coluna, para não religar o que alguém desligou.

@@ -251,6 +251,9 @@ importers:
       '@workspace/integrations-gemini-ai':
         specifier: workspace:*
         version: link:../../lib/integrations-gemini-ai
+      '@workspace/linha-unica':
+        specifier: workspace:*
+        version: link:../../lib/linha-unica
       '@workspace/password-policy':
         specifier: workspace:*
         version: link:../../lib/password-policy
@@ -803,6 +806,9 @@ importers:
       '@workspace/governanca':
         specifier: workspace:*
         version: link:../../lib/governanca
+      '@workspace/linha-unica':
+        specifier: workspace:*
+        version: link:../../lib/linha-unica
       '@workspace/password-policy':
         specifier: workspace:*
         version: link:../../lib/password-policy
@@ -1345,6 +1351,12 @@ importers:
       p-retry:
         specifier: ^7.1.1
         version: 7.1.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.3.5
+
+  lib/linha-unica:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

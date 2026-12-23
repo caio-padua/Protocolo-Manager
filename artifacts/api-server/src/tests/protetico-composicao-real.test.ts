@@ -47,6 +47,7 @@ beforeAll(async () => {
   await q("DO $$" + bloco("20261220e_dentalworks_atalhos_ampliados.sql").split("DO $$")[1]);
   // Jornada do paciente Anderson: arquivo inteiro (aqui não existe a empresa 143, então só a coluna quantidade e a restrição entram).
   await q(bloco("20261220f_dentalworks_jornada_anderson.sql"));
+  await q(bloco("pax-master-05-dentalworks-aceite.sql"));
   await q(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),
     (1,'financeiro','Financeiro','x','ativo',5,'{admin}'),(2,'base','Base do laboratório','x','ativo',1,'{}')`);

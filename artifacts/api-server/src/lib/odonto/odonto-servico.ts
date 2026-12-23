@@ -3,6 +3,7 @@
 // Sem tarifa, sem saldo e sem limite: o consumo so e MEDIDO (unidades), nunca cobrado nem bloqueado.
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
+import { inspecionarStl, MENSAGEM_STL_COM_COR } from "./stl-sem-cor";
 import { classifyExam, maxExamBytes, scanPair, validBinaryStl, validateExamFile } from "./exam-catalog";
 import type { ClinicalExam } from "./exam-catalog";
 import { visivelParaEmpresa } from "../exames-cofre/visibilidade";
@@ -79,6 +80,7 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
     const ab = e.bytes.buffer.slice(e.bytes.byteOffset, e.bytes.byteOffset + e.bytes.byteLength) as ArrayBuffer;
     const ascii = e.bytes.subarray(0, 5).toString("latin1").toLowerCase() === "solid" && e.bytes.toString("latin1").includes("endsolid");
     if (!ascii && !validBinaryStl(ab)) throw new ErroOdonto(400, "Arquivo STL incompleto ou corrompido.");
+    if (inspecionarStl(e.bytes).temCor) throw new ErroOdonto(422, MENSAGEM_STL_COM_COR); // B5: STL é só geometria; cor vai em PLY ou OBJ separado
   }
   if (/\.zip$/i.test(e.nomeArquivo)) validarZip(e.bytes);
   const hash = sha(e.bytes);

@@ -28,6 +28,9 @@
       "path": "./lib/governanca"
     },
     {
+      "path": "./lib/linha-unica"
+    },
+    {
       "path": "./lib/password-policy"
     },
     {

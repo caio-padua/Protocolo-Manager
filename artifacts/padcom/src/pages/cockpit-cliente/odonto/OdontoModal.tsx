@@ -8,6 +8,7 @@ import { ODONTO_GRUPOS, subsDoGrupo, type OdontoGrupoId } from "./odontoMapa";
 import { OdontoIndisponivel } from "./OdontoIndisponivel";
 import { MinhaArcadaPrevia } from "./MinhaArcadaPrevia";
 import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
+import { LinhaUnicaPainel } from "./linha/LinhaUnicaPainel";
 import { AtlasCena } from "./atlas/AtlasCena";
 import { CaraCoroaDemo } from "./caracoroa/CaraCoroaDemo";
 
@@ -59,6 +60,11 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
                       <button type="button" data-testid="experimentar-caso" className="btn-3d px-4 py-2 text-sm font-bold uppercase" onClick={() => setCaraCoroa(true)}>Experimentar caso</button></div>
                   : <CaraCoroaDemo />}
               </PainelRecolhivel>
+              <div className="mt-3" data-testid="linha-unica-entrada">
+                <PainelRecolhivel chave="odonto-linha-unica" titulo="PAX ODONTO LINHA ÚNICA 3D (ESTUDO, CASO SINTÉTICO)" padraoAberto testId="linha-unica-recolhivel">
+                  <LinhaUnicaPainel />
+                </PainelRecolhivel>
+              </div>
             </div>
           )}
           {sub?.id === "estudio-lentes" && (

@@ -8,6 +8,7 @@ import {
   trabalhoDoCaso, ultimaOrdem, useAcao, type SecaoProps,
 } from "../proteticoUi";
 import { Medida } from "@/components/numeral/Numeral";
+import { AceitePeca } from "./AceitePeca";
 import { HistoricoCaso } from "./HistoricoCaso";
 import { ParametrosEspessura } from "./ParametrosEspessura";
 
@@ -76,7 +77,7 @@ export function CasoEDentalWorks3D({ panorama: p, casoSel, irPara, somenteLeitur
               );
             })}
           </ol>
-          <button type="button" data-testid="avancar-etapa" disabled={acao.ocupado || somenteLeitura || caso.etapaOrdem >= ultima} onClick={() => void acao.rodar(() => avancarCaso(caso.id))}
+          <button type="button" data-testid="avancar-etapa" disabled={acao.ocupado || somenteLeitura || caso.etapaOrdem >= ultima || caso.aceite === "pendente"} title={caso.aceite === "pendente" ? "Registre o aceite da peça para avançar." : undefined} onClick={() => void acao.rodar(() => avancarCaso(caso.id))}
             className="btn-3d flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-black uppercase">
             Avançar para {caso.etapaOrdem >= ultima ? "—" : rotuloDaEtapa(p, caso.etapaOrdem + 1)} <ArrowRight className="h-4 w-4" />
           </button>
@@ -84,6 +85,7 @@ export function CasoEDentalWorks3D({ panorama: p, casoSel, irPara, somenteLeitur
           <Aviso msg={acao.msg} />
           <p className="text-[11px] text-muted-foreground">Máquina: <strong className="text-foreground">{maquina ? maquina.nome : "nenhuma atribuída"}</strong></p>
         </Cartao>
+        <AceitePeca caso={caso} somenteLeitura={somenteLeitura} empresaRef={empresaRef} />
         <HistoricoCaso caso={caso} empresaRef={empresaRef} />
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { sessionEmpresaId } from "../lib/exam-tenant";
 import * as S from "../lib/odonto-4d/servico";
+import * as R from "../lib/odonto-4d/resultados";
 
 // PAX Odonto 4D — Cara e Coroa (HOMOLOGAÇÃO, dados sintéticos). Exige sessão do Manager.
 // O cabeçalho x-odonto4d-papel só escolhe a visão DENTRO do caso demonstrativo; não concede nada em contas reais.
@@ -36,6 +37,9 @@ router.post("/odonto4d/demo/plano/assinar", rota((e, p, r) => S.assinarPlano(e, 
 router.post("/odonto4d/demo/plano/renovar", rota((e, p, r) => S.renovarPlano(e, p, String(r.body?.competencia))));
 router.post("/odonto4d/demo/plano/cancelar", rota((e, p) => S.cancelarPlano(e, p)));
 router.post("/odonto4d/demo/estornar", rota((e, p, r) => S.estornar(e, p, String(r.body?.chave), String(r.body?.motivo ?? ""))));
+router.post("/odonto4d/demo/resultado", rota((e, p, r) => R.registrarResultado(e, p, r.body ?? {})));
+router.get("/odonto4d/demo/resultados", rota((e, p) => R.resumoResultados(e, p)));
+router.post("/odonto4d/demo/refacao", rota((e, p, r) => R.refazer(e, p, r.body ?? {})));
 router.post("/odonto4d/demo/ordem/audio", rota((e, p, r) => S.anotarAudio(e, p, r.body)));
 router.post("/odonto4d/demo/ordem/anotar", rota((e, p, r) => S.anotar(e, p, r.body)));
 router.post("/odonto4d/demo/ordem/devolver", rota((e, p) => S.devolver(e, p)));

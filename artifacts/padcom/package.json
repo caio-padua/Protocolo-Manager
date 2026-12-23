@@ -55,6 +55,7 @@
     "@workspace/api-client-react": "workspace:*",
     "@workspace/avaliacoes-corporais": "workspace:*",
     "@workspace/governanca": "workspace:*",
+    "@workspace/linha-unica": "workspace:*",
     "@workspace/password-policy": "workspace:*",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",

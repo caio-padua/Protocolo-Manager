@@ -76,9 +76,9 @@ export async function exigirModulo(exec: Executor, empresaId: number, perfil: st
 }
 
 export async function panorama(exec: Executor, empresaId: number, agora: Date = new Date(), perfil = "admin") {
-  const [rotulos, etapas, casos, estoque, forno, equipamentos, moduloLinhas, limitesRows, atalhosRows] = await Promise.all([
+  const [rotulos, etapas, casos, estoque, forno, equipamentos, moduloLinhas, limitesRows, atalhosRows, aceites] = await Promise.all([
     exec(sql`SELECT chave, valor FROM protetico_rotulos WHERE empresa_id = ${empresaId}`),
-    exec(sql`SELECT id, ordem, rotulo FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
+    exec(sql`SELECT id, ordem, rotulo, exige_aceite FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa ORDER BY ordem`),
     exec(sql`SELECT id, clinica_origem_nome, cliente_ref, dente, servico, material, cor, etapa_ordem, to_char(prazo,'YYYY-MM-DD') AS prazo,
                espessura_min_mm::float8 AS espessura_min_mm, valor_centavos, quantidade, atualizado_em, simulado
              FROM protetico_casos WHERE empresa_id = ${empresaId} ORDER BY etapa_ordem DESC, prazo NULLS LAST, id`),
@@ -89,13 +89,16 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
     carregarModulos(exec, empresaId),
     exec(sql`SELECT id, material, indicacao, minimo_mm::float8 AS minimo_mm, ativo FROM protetico_espessura_minima WHERE empresa_id = ${empresaId} ORDER BY material, indicacao`),
     exec(sql`SELECT slot, substitui, atalho, rotulo, ativo FROM protetico_atalhos WHERE empresa_id = ${empresaId} ORDER BY slot`),
+    exec(sql`SELECT DISTINCT ON (caso_id) caso_id, (decisao = 'aceita' AND COALESCE((validacao->>'ok')::boolean, false)) AS aceito FROM protetico_caso_aceites WHERE empresa_id = ${empresaId} ORDER BY caso_id, id DESC`),
   ]);
   const nome = await exec(sql`SELECT nome FROM empresas WHERE id = ${empresaId}`);
   const hoje = brtISODate(agora);
   const acessos = mapaDeAcessos(moduloLinhas, perfil);
   const okMaquinas = liberado(acessos, "maquinas"), okEstoque = liberado(acessos, "estoque"), okFinanceiro = liberado(acessos, "financeiro");
   const limites = limitesRows.rows.filter((r: any) => r.ativo).map((r: any) => ({ material: String(r.material), indicacao: String(r.indicacao), minimoMm: Number(r.minimo_mm) }));
-  const etapasLista = etapas.rows.map((r: any) => ({ id: Number(r.id), ordem: Number(r.ordem), rotulo: String(r.rotulo) }));
+  const etapasLista = etapas.rows.map((r: any) => ({ id: Number(r.id), ordem: Number(r.ordem), rotulo: String(r.rotulo), exigeAceite: Boolean(r.exige_aceite) }));
+  const exigeAceiteNaOrdem = new Set(etapasLista.filter((e) => e.exigeAceite).map((e) => e.ordem));
+  const aceitoPorCaso = new Map<number, boolean>(aceites.rows.map((r: any) => [Number(r.caso_id), Boolean(r.aceito)]));
   const ultima = ultimaEtapa(etapasLista);
   const casosLista = casos.rows.map((r: any) => {
     const servico = r.servico as string, material = r.material as string | null;
@@ -106,6 +109,8 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
       servico, material, cor: r.cor as string | null, etapaOrdem: Number(r.etapa_ordem),
       prazo: r.prazo as string | null, espessuraMinMm, limiteEspessuraMm, valorCentavos: Number(r.valor_centavos), quantidade: Number(r.quantidade),
       atualizadoEm: r.atualizado_em ? new Date(r.atualizado_em).toISOString() : null, simulado: Boolean(r.simulado),
+      // "pendente" = a etapa atual pede aceite da peça e ainda não há aceite válido; "aceito" = há; null = a etapa não pede.
+      aceite: (exigeAceiteNaOrdem.has(Number(r.etapa_ordem)) ? (aceitoPorCaso.get(Number(r.id)) === true ? "aceito" : "pendente") : null) as "pendente" | "aceito" | null,
     };
   });
   const estoqueLista = estoque.rows.map((r: any) => {
@@ -158,6 +163,18 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
   };
 }
 
+export const MSG_ACEITE_PENDENTE = "A peça ainda não foi aceita pelo protético. Registre o aceite antes de avançar.";
+
+/** A etapa de origem pede aceite? Se pedir, só passa quando o ÚLTIMO registro do caso é "aceita" com validação mecânica ok. Vale no banco, na mesma instrução do avanço. */
+async function aceitePendente(exec: Executor, empresaId: number, casoId: number, etapaOrdem: number): Promise<boolean> {
+  const r = await exec(sql`SELECT (
+      EXISTS (SELECT 1 FROM protetico_etapas e WHERE e.empresa_id = ${empresaId} AND e.ordem = ${etapaOrdem} AND e.exige_aceite)
+      AND NOT COALESCE((SELECT a.decisao = 'aceita' AND COALESCE((a.validacao->>'ok')::boolean, false)
+        FROM protetico_caso_aceites a WHERE a.empresa_id = ${empresaId} AND a.caso_id = ${casoId} ORDER BY a.id DESC LIMIT 1), false)
+    ) AS pendente`);
+  return Boolean(r.rows[0]?.pendente);
+}
+
 export async function avancarEtapa(exec: Executor, empresaId: number, casoId: number) {
   const c = await exec(sql`SELECT etapa_ordem FROM protetico_casos WHERE id = ${casoId} AND empresa_id = ${empresaId}`);
   if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
@@ -165,12 +182,17 @@ export async function avancarEtapa(exec: Executor, empresaId: number, casoId: nu
   const prox = await exec(sql`SELECT min(ordem)::int AS o FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa AND ordem > ${atual}`);
   const proxima = prox.rows[0]?.o;
   if (proxima === null || proxima === undefined) throw new ErroProtetico(409, "O caso já está na última etapa.");
-  // Uma única instrução: a condição de etapa, a mudança e o histórico acontecem juntos ou nenhum acontece.
-  // Dois cliques simultâneos não pulam etapa.
+  if (await aceitePendente(exec, empresaId, casoId, atual)) throw new ErroProtetico(409, MSG_ACEITE_PENDENTE, { codigo: "aceite_pendente" });
+  // Uma única instrução: a condição de etapa, a trava de aceite, a mudança e o histórico acontecem juntos ou nenhum acontece.
+  // Dois cliques simultâneos não pulam etapa; uma recusa que chega no meio também segura o avanço.
   const r = await exec(sql`
     WITH mudou AS (
       UPDATE protetico_casos SET etapa_ordem = ${Number(proxima)}, atualizado_em = now()
-      WHERE id = ${casoId} AND empresa_id = ${empresaId} AND etapa_ordem = ${atual} RETURNING id, etapa_ordem
+      WHERE id = ${casoId} AND empresa_id = ${empresaId} AND etapa_ordem = ${atual}
+        AND (NOT EXISTS (SELECT 1 FROM protetico_etapas e WHERE e.empresa_id = ${empresaId} AND e.ordem = ${atual} AND e.exige_aceite)
+          OR COALESCE((SELECT a.decisao = 'aceita' AND COALESCE((a.validacao->>'ok')::boolean, false)
+               FROM protetico_caso_aceites a WHERE a.empresa_id = ${empresaId} AND a.caso_id = ${casoId} ORDER BY a.id DESC LIMIT 1), false))
+      RETURNING id, etapa_ordem
     ), registro AS (
       INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo)
       SELECT ${empresaId}::int, mudou.id,
@@ -180,7 +202,10 @@ export async function avancarEtapa(exec: Executor, empresaId: number, casoId: nu
       FROM mudou RETURNING id
     )
     SELECT etapa_ordem FROM mudou`);
-  if (!r.rows[0]) throw new ErroProtetico(409, "O caso mudou de etapa em outra tela. Atualize.");
+  if (!r.rows[0]) {
+    if (await aceitePendente(exec, empresaId, casoId, atual)) throw new ErroProtetico(409, MSG_ACEITE_PENDENTE, { codigo: "aceite_pendente" });
+    throw new ErroProtetico(409, "O caso mudou de etapa em outra tela. Atualize.");
+  }
   return { id: casoId, etapaOrdem: Number(r.rows[0].etapa_ordem) };
 }
 

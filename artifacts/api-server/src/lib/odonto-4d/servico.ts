@@ -8,6 +8,7 @@ import { conceder, pode, revogar, type Concessao } from "./acesso-laboratorio";
 import { analisar, paraStlAscii, validacaoTecnicaAutomatica, type Tri } from "./malha";
 import { metricas, type EventoPeca } from "./metricas";
 import { interpretar } from "./pedido";
+import { resolverProposta, CAMPO_POR_REGIAO } from "./ajuste";
 import { paraGlb } from "./glb";
 import { createHash } from "node:crypto";
 import { motorIAReal, type MotorIA, type RevisaoIA } from "./ia-real";
@@ -20,7 +21,7 @@ export class ErroDemo extends Error { constructor(readonly status: number, m: st
 export type Papel = "paciente" | "dentista" | "protetico" | "gestor" | "lab_b";
 export const PAPEIS: Papel[] = ["paciente", "dentista", "protetico", "gestor", "lab_b"];
 type Linha = Record<string, any>;
-const q = async (c: any, s: any): Promise<Linha[]> => (await c.execute(s)).rows as Linha[];
+export const q = async (c: any, s: any): Promise<Linha[]> => (await c.execute(s)).rows as Linha[];
 
 export const CUSTO_OPERACAO: Record<string, { creditos: number; custoRealCentavos: number; rotulo: string }> = {
   analisar_arcada: { creditos: 300, custoRealCentavos: 90, rotulo: "Analisar arcada inteira" },
@@ -73,14 +74,14 @@ export async function restaurar(empresaId: number) {
   await evento(db, id, null, "cenario_restaurado", "gestor", {});
   return id;
 }
-async function casoDemo(empresaId: number): Promise<number> {
+export async function casoDemo(empresaId: number): Promise<number> {
   await garantirEsquema();
   const [c] = await q(db, sql`SELECT id FROM odonto4d_casos WHERE empresa_id = ${empresaId} AND demo`);
   return c ? (c.id as number) : restaurar(empresaId);
 }
-const evento = (c: any, caso: number, fdi: number | null, tipo: string, papel: string, detalhe: object) =>
+export const evento = (c: any, caso: number, fdi: number | null, tipo: string, papel: string, detalhe: object) =>
   c.execute(sql`INSERT INTO odonto4d_eventos (caso_id, fdi, tipo, papel, detalhe) VALUES (${caso}, ${fdi}, ${tipo}, ${papel}, ${JSON.stringify(detalhe)}::jsonb)`);
-function exigir(p: Papel, ...ok: Papel[]) { if (!ok.includes(p)) throw new ErroDemo(403, `O papel "${p}" não pode executar esta ação.`); }
+export function exigir(p: Papel, ...ok: Papel[]) { if (!ok.includes(p)) throw new ErroDemo(403, `O papel "${p}" não pode executar esta ação.`); }
 
 // ---------- Relato de lentes/facetas ----------
 export async function relatar(empresaId: number, papel: Papel, b: { fdi?: number; relato: "sim" | "nao" | "nao_sei" | "nao_lembro_onde"; dentes?: number[]; tipo?: string; dataAprox?: string; material?: string; evidencia?: string; texto?: string }) {
@@ -314,13 +315,21 @@ async function ordemAutorizada(caso: number, papel: Papel) {
   }
   return o;
 }
-export async function anotar(empresaId: number, papel: Papel, b: { fdi: number; texto: string; regiao?: string; vista?: Record<string, number>; propostaMargemDistalMm?: number }) {
+export async function anotar(empresaId: number, papel: Papel, b: { fdi: number; texto: string; regiao?: string; vista?: Record<string, number>; propostaMargemDistalMm?: number; propostaMm?: number }) {
   exigir(papel, "protetico", "lab_b");
   const caso = await casoDemo(empresaId);
   const o = await ordemAutorizada(caso, papel);
   const i = interpretar(b.texto);
-  if (i.tipo === "esclarecer" && b.propostaMargemDistalMm === undefined) throw new ErroDemo(422, `Pedido ambíguo: ${i.perguntas.join(" ")}`);
-  const nota = { em: new Date().toISOString(), fdi: b.fdi, regiao: b.regiao ?? (i.tipo === "ajuste" ? i.regiao : null), texto: b.texto, vista: b.vista ?? { azimute: 30, elevacao: 10, corte: 0.5 }, propostaMargemDistalMm: b.propostaMargemDistalMm ?? null, interpretado: i };
+  const temProposta = b.propostaMargemDistalMm !== undefined || b.propostaMm !== undefined;
+  if (i.tipo === "esclarecer" && !temProposta) throw new ErroDemo(422, `Pedido ambíguo: ${i.perguntas.join(" ")}`);
+  const regiao = b.regiao ?? (i.tipo === "ajuste" ? i.regiao : null);
+  // A proposta é validada já na anotação: região sem campo, medida fora do intervalo ou número inválido não viram nota aceitável.
+  const prop = resolverProposta({ regiao, propostaMm: b.propostaMm, propostaMargemDistalMm: b.propostaMargemDistalMm });
+  if (!prop.ok) throw new ErroDemo(prop.status, prop.mensagem);
+  const proposta = prop.semProposta ? null : { regiao: prop.regiao, campo: prop.campo, valorMm: prop.valorMm };
+  const nota = { em: new Date().toISOString(), fdi: b.fdi, regiao: proposta?.regiao ?? regiao, texto: b.texto, vista: b.vista ?? { azimute: 30, elevacao: 10, corte: 0.5 },
+    // Campo antigo preservado (só distal) para as telas e notas já gravadas; o contrato geral é "proposta".
+    propostaMargemDistalMm: proposta?.campo === "margemDistalMm" ? proposta.valorMm : null, proposta, interpretado: i };
   await db.execute(sql`UPDATE odonto4d_ordens SET anotacoes = anotacoes || ${JSON.stringify([nota])}::jsonb WHERE id=${o.id}`);
   await evento(db, caso, b.fdi, "anotacao_laboratorio", papel, { regiao: nota.regiao });
   return { ok: true, nota };
@@ -338,12 +347,20 @@ export async function decidirAjuste(empresaId: number, papel: Papel, b: { decisa
   const nota = (o.anotacoes as any[])[b.notaIndice];
   if (!nota) throw new ErroDemo(404, "Anotação inexistente.");
   if (b.decisao === "pedir_ajuste") { await evento(db, caso, nota.fdi, "ajuste_recusado", papel, {}); return { ok: true }; }
-  if (nota.propostaMargemDistalMm === null) throw new ErroDemo(422, "A anotação não traz medida proposta; peça esclarecimento ao laboratório. Nenhuma medida foi inventada.");
+  // Notas novas trazem "proposta"; notas antigas só têm a margem distal. As duas formas continuam valendo.
+  const antiga = nota.propostaMargemDistalMm === null || nota.propostaMargemDistalMm === undefined ? null : { regiao: "distal", campo: "margemDistalMm", valorMm: Number(nota.propostaMargemDistalMm) };
+  const proposta = (nota.proposta ?? antiga) as { regiao: string; campo: string; valorMm: number } | null;
+  if (!proposta) throw new ErroDemo(422, "A anotação não traz medida proposta; peça esclarecimento ao laboratório. Nenhuma medida foi inventada.");
+  // Reconferência na hora de decidir: o mapa região -> campo e os limites podem ter mudado desde a anotação.
+  const def = CAMPO_POR_REGIAO[proposta.regiao];
+  if (!def || def.campo !== proposta.campo) throw new ErroDemo(422, `A região "${proposta.regiao}" não tem campo aplicável no modelo atual da peça; nada foi alterado.`);
+  const conf = resolverProposta({ regiao: proposta.regiao, propostaMm: proposta.valorMm });
+  if (!conf.ok) throw new ErroDemo(conf.status, conf.mensagem);
   const c = await carregar(caso, empresaId);
-  c.editar(nota.fdi, c.atual(nota.fdi).numero, { margemDistalMm: nota.propostaMargemDistalMm }, "dentista (aceitou proposta do laboratório)", new Date().toISOString());
+  c.editar(nota.fdi, c.atual(nota.fdi).numero, { [proposta.campo]: proposta.valorMm }, "dentista (aceitou proposta do laboratório)", new Date().toISOString());
   await gravarPecas(caso, c, [nota.fdi], "proposta_laboratorio_aceita");
   await db.execute(sql`UPDATE odonto4d_ordens SET status='ajuste_aceito' WHERE id=${o.id}`);
-  await evento(db, caso, nota.fdi, "ajuste_aceito", papel, { margemDistalMm: nota.propostaMargemDistalMm });
+  await evento(db, caso, nota.fdi, "ajuste_aceito", papel, { regiao: proposta.regiao, campo: proposta.campo, valorMm: proposta.valorMm, ...(proposta.campo === "margemDistalMm" ? { margemDistalMm: proposta.valorMm } : {}) });
   return { ok: true };
 }
 export async function revogarAcesso(empresaId: number, papel: Papel) {
@@ -462,17 +479,19 @@ export async function estornar(empresaId: number, papel: Papel, chaveOperacao: s
   exigir(papel, "dentista", "gestor");
   if (!motivo.trim()) throw new ErroDemo(400, "Informe o motivo do estorno.");
   const caso = await casoDemo(empresaId);
-  return db.transaction(async (tx) => {
-    const [liq] = await q(tx, sql`SELECT carteira_id, valor, operacao FROM odonto4d_lancamentos WHERE caso_id=${caso} AND chave=${"liquidacao:" + chaveOperacao}`);
-    if (!liq) throw new ErroDemo(404, "Operação liquidada inexistente.");
-    await q(tx, sql`SELECT id FROM odonto4d_carteiras WHERE id=${liq.carteira_id} FOR UPDATE`);
-    const ch = `estorno:${chaveOperacao}`;
-    const [ja] = await q(tx, sql`SELECT 1 FROM odonto4d_lancamentos WHERE chave=${ch}`);
-    if (ja) throw new ErroDemo(409, "Esta operação já foi estornada.");
-    await tx.execute(sql`UPDATE odonto4d_carteiras SET saldo = saldo + ${liq.valor} WHERE id=${liq.carteira_id}`);
-    await tx.execute(sql`INSERT INTO odonto4d_lancamentos (carteira_id, caso_id, operacao, tipo, valor, chave, resultado) VALUES (${liq.carteira_id}, ${caso}, ${liq.operacao}, 'estorno', ${liq.valor}, ${ch}, ${JSON.stringify({ motivo })}::jsonb)`);
-    return { ok: true, devolvido: liq.valor as number };
-  });
+  return db.transaction((tx) => estornarNoTx(tx, caso, chaveOperacao, motivo));
+}
+/** Corpo do estorno dentro de uma transação já aberta (usado também pela refação, para que tudo valha junto ou nada valha). */
+export async function estornarNoTx(tx: any, caso: number, chaveOperacao: string, motivo: string) {
+  const [liq] = await q(tx, sql`SELECT carteira_id, valor, operacao FROM odonto4d_lancamentos WHERE caso_id=${caso} AND chave=${"liquidacao:" + chaveOperacao}`);
+  if (!liq) throw new ErroDemo(404, "Operação liquidada inexistente.");
+  await q(tx, sql`SELECT id FROM odonto4d_carteiras WHERE id=${liq.carteira_id} FOR UPDATE`);
+  const ch = `estorno:${chaveOperacao}`;
+  const [ja] = await q(tx, sql`SELECT 1 FROM odonto4d_lancamentos WHERE chave=${ch}`);
+  if (ja) throw new ErroDemo(409, "Esta operação já foi estornada.");
+  await tx.execute(sql`UPDATE odonto4d_carteiras SET saldo = saldo + ${liq.valor} WHERE id=${liq.carteira_id}`);
+  await tx.execute(sql`INSERT INTO odonto4d_lancamentos (carteira_id, caso_id, operacao, tipo, valor, chave, resultado) VALUES (${liq.carteira_id}, ${caso}, ${liq.operacao}, 'estorno', ${liq.valor}, ${ch}, ${JSON.stringify({ motivo })}::jsonb)`);
+  return { ok: true, devolvido: liq.valor as number };
 }
 
 // ---------- Anotação por áudio (gravada no navegador; SEM transcrição automática) ----------
