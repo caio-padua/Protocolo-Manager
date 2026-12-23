@@ -62,3 +62,8 @@ Implante ligado ao motor já copiado (nenhuma biblioteca faltava; eu havia afirm
 Preenchimento do dente usa só coroa "own" do motor (botão desligado por padrão; no STL real: 26 de 31 preenchidos). Estudo gravado por cliente + chave = hash do conteúdo do STL, versões que só crescem, formato validado no servidor.
 **Why:** tela do Lovable preenche dente pela anatomia; o Dr. Caio exigiu implante/versões sobreviverem ao fechar.
 **How to apply:** tabela odonto_estudos_matrix existe só no DEV (migração em scripts/migrations); produção só com ordem escrita; teste de tela `-g "GRAVAR e CARREGAR"`; o 401 do Atlas no teste é sessão sintética, não defeito.
+
+## Programa Mastermind Cara-Coroa (22/12/2026) — decisões de método
+Spec de auditoria sem código em specs/cara-coroa-mastermind.md. IA = receita fechada validada por esquema; motor mede e fecha malha; nenhum modelo escreve vértice nem libera peça. Torneio entre os três provedores com canário de orientação (esquerda/direita) em toda chamada de visão.
+**Why:** teste real com imagem sintética de 3 faixas (1 amostra): GPT-6 Astra e GPT-6.3 Astra inverteram esquerda/direita; Opus 5.6, Fable 5.2 e Gemini 4 Neon acertaram. Não é ranking, mas FDI depende de lado. Integração Replit não tem embeddings nem ajuste fino em nenhum provedor; Teeth3DS+ tem artigo CC BY-NC-ND (uso comercial não presumido).
+**How to apply:** não afirmar "melhor IA" sem placar medido; STL não tem cor (papila inflamada só por proxy geométrico ou foto/PLY); implantes só liberam todas as combinações em modo estudo rotulado. Decisão pendente do Dr. Caio: ondas contínuas sem pausa por degrau (parar só em dinheiro real, produção, paciente real, apagar, teste vermelho proposital).

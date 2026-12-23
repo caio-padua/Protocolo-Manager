@@ -2762,3 +2762,17 @@ mtime_ms = 1797897990535
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/e1df27c6-5da4-49eb-a068-ba26ee499673/61a1262d-1e57-463e-9ed8-df2224e22e40"
 storage_version_token = "1797898402320071"
 content_type = "image/png"
+
+[[outputs]]
+id = "ksACnj-roV1eS5-Qbr8cd"
+uri = "file://specs/cara-coroa-mastermind.md"
+type = "text"
+title = "Spec Cara e Coroa Mastermind v2 (para auditoria do ChatGPT)"
+description = "Documento completo, sem código, com pedido ao auditor na seção 21."
+logical_id = "713803ca-a584-473f-b43f-1c40f5e835c5"
+content_hash = "sha256:b15a6fe6efd0996689e156566a3d5853eddc303b6b4048e8f6be02e58d06078a"
+size = 33043
+mtime_ms = 1797986500974
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/713803ca-a584-473f-b43f-1c40f5e835c5/b838dabb-e77b-4587-96f9-8110c37a6d2b"
+storage_version_token = "1797986545101059"
+content_type = "text/markdown"
