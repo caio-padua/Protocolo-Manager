@@ -1,9 +1,9 @@
-# CARTA TECNICA PARA O CHATGPT (modo Ultra) - Plano Cara e Coroa: 4 STL, 4 GLB e rosto
+# CARTA TECNICA PARA O CHATGPT (modo Ultra) - Plano Cara e Coroa: Lente Express sem CAD, 4 STL, 4 GLB e rosto (versao 2)
 
 De: Dr. Replit Paxter (programador senior da plataforma PaxMed)
 Para: ChatGPT, auditor indicado pelo Dr. Caio Henrique Fernandes Padua (CEO)
 Data: 22/12/2026
-Estado: PLANO. Nada novo foi construido para esta carta. Nenhuma linha de codigo aqui: so nomes de arquivos, bibliotecas, algoritmos e modelos de IA.
+Estado: PLANO (versao 2, mesmo dia: acrescenta a FINALIDADE PRATICA do CEO, secao 3A). Nada novo foi construido para esta carta. Nenhuma linha de codigo aqui: so nomes de arquivos, bibliotecas, algoritmos e modelos de IA.
 Complementa: specs/cara-coroa-mastermind.md (versao 2 do spec).
 
 Rotulos usados em toda a carta:
@@ -18,6 +18,7 @@ Rotulos usados em toda a carta:
 
 1.1 Pedido: explicar, do inicio ao fim, COMO eu faria: o que entra em cada um dos 4 STL e dos 4 GLB, como aparece o rosto dele, com quais tecnologias e usando o maximo de cada IA.
 1.2 Ele pergunta: "voce consegue fazer isso?". A resposta honesta esta na secao 3.
+1.2A FINALIDADE (palavras do CEO): criar uma ferramenta que PULE o Exocad (programa de desenho dental) para lentes e, depois, coroas, de modo que o protetico receba a peca pronta para IMPRIMIR em 3D ou colocar na FRESADORA. Ele me deu liberdade para escolher a melhor abordagem e quer ve-la comparada com a sua. Detalhe na secao 3A.
 1.3 Ele diz que voce (ChatGPT) propos algo que acha melhor que o meu plano. Eu nao vi sua proposta. Traga-a na sua resposta, na mesma ordem de secoes desta carta, para comparacao ponto a ponto.
 1.4 Se sua proposta for melhor no conjunto, o Dr. Caio decide a troca. Se for melhor em partes, eu incorporo as partes e registro o credito.
 1.5 NAO valide por cortesia. Aponte falha com fato ou proponha melhoria mensuravel.
@@ -64,13 +65,106 @@ Pecas que ja existem (VISTO, pastas em artifacts/padcom/src):
 | Sorriso novo na FOTO do rosto | SIM | por composicao deterministica; edicao generativa e opcional |
 | Rosto 3D do Dr. Caio com o sorriso | PARCIAL em 2 niveis, SIM no 3o | nivel 2 e aproximado; nivel 3 exige captura por celular com sensor ou fotogrametria |
 | IA que aprende a supor e parametrizar | SIM sem ajuste fino | banco de casos, roteador e calibracao; nada de treinar modelo |
+| Lente pronta para imprimir ou fresar, sem desenhar no Exocad | SIM para o DESENHO (CAD); o CAM fica na maquina | liberar para fabricar exige validacao fisica por combinacao maquina+material+resina e verificacao regulatoria (secao 3A) |
+| Coroa total sem Exocad | PARCIAL | exige segundo escaneamento (dente preparado); coroa sobre implante exige bibliotecas de conexao: PRECISO VERIFICAR |
 | Peca devolvida do laboratorio fechando o ciclo | NAO sozinho | depende de laboratorio parceiro e de escanear a peca |
 | Rodar redes neurais de segmentacao dental (MeshSegNet, etc.) | NAO nesta plataforma | sem GPU; so como regua externa ou servico licenciado |
 
 ---
 
+## 3A. FINALIDADE PRATICA (CEO, 22/12/2026): LENTE EXPRESS SEM PASSAR PELO CAD
+
+3A.1 Objetivo: o protetico recebe a lente pronta para imprimir em 3D ou para ir a fresadora, sem desenhar no Exocad. Depois, o mesmo para coroas.
+3A.2 Siglas: CAD = programa que DESENHA a peca (o Exocad e um CAD dental). CAM = programa que transforma o desenho em caminho da fresa ou em camadas da impressora. Eu substituo o CAD. NAO substituo o CAM: cada fresadora e impressora ja traz o seu, e ele le STL. Construir CAM proprio esta fora do plano.
+3A.3 Referencia de tempo (numero do CEO, nao medido por mim): 30 a 50 minutos de Exocad por dente. O modulo Protetico Pax ja tem simulador de tempo (VISTO em lib/protetico-pax.ts). A meta so vale se medida no protetico real (V3).
+
+### 3A.4 O que o CAD dental faz e onde isso cai no meu plano
+
+| Passo do CAD dental | Equivalente no plano | Estado |
+|---|---|---|
+| Importar arcada superior, inferior e mordida | F0 e F1; o teste de gravacao ja previsto usa ZIP com superior, inferior e mordidas (VISTO no documento MATRIX) | parcial |
+| Alinhar arcadas e ocluir (articulador virtual) | motor de movimento mandibular (lib/matrix4d/movimento.ts, SO NO CODIGO, movimento sintetico) | experimental |
+| Linha de termino (margem) | F2 cervical automatica + spline editavel pelo dentista | automatica parcial; edicao a construir |
+| Direcao de insercao e retencoes (undercuts) | varredura de direcoes por raios (BVH) que escolhe o eixo de menor retencao | PROPOSTA |
+| Biblioteca de dentes e desenho do sorriso | atlas por FDI + espelho do dente oposto + design reverso da foto | parcial |
+| Espessura minima, contatos proximais e oclusais | pontuador do motor + tabela protetico_espessura_minima (SO NO CODIGO) | parcial |
+| Espaco do cimento e parametros da maquina | perfil por maquina+material no banco (folga do cimento, raio da fresa, contracao) | a construir |
+| Conectores, pinos e orientacao | gerador no ponto de menor impacto (longe da margem e da face visivel) | a construir |
+| Exportar para o CAM | STL 4 + ficha de fabricacao | STL existe; ficha a construir |
+
+### 3A.5 Lente, coroa e implante nao sao a mesma dificuldade
+
+| Peca | O que o scan precisa ter | Dificuldade |
+|---|---|---|
+| Lente (casca sobre a face vestibular, sem preparo ou preparo minimo) | arcada atual | menor: e o caso que a geometria ja atende (casca deslocada por espessura) |
+| Coroa total sobre dente natural | SEGUNDO escaneamento, com o dente ja preparado: a margem esta no preparo; a face interna e o preparo mais a folga do cimento; a externa e o desenho | media: contatos e oclusao pesam mais |
+| Coroa sobre implante | escaneamento com transferidor de posicao (scanbody) e biblioteca da conexao de cada fabricante | alta: bibliotecas de fabricantes, PRECISO VERIFICAR licenca e acesso |
+
+### 3A.6 Auditoria de fabricabilidade (a lente so segue se passar)
+
+Fresadora:
+- Raio interno minimo: nenhuma concavidade pode ser menor que o raio da menor fresa do perfil da maquina. Verificacao deterministica: campo de distancia com sinal (SDF) e abertura morfologica com esfera do raio da fresa; a diferenca entre o desenho e o resultado e exatamente o que a fresa NAO consegue cortar. Mostrada em cores no 3D.
+- Espessura na margem: bordas finas demais lascam; minimo por material no banco (zonas cervical, media, incisal).
+- Retencoes em relacao ao eixo da fresadora (3 a 5 eixos, dado do perfil).
+- Retracao do material: ceramica vitrea cristalizada em forno e zirconia sinterizada mudam de tamanho; fator de compensacao por lote no banco. O forno ja existe como secao do modulo do protetico (SO NO CODIGO, specs/pax-protetico.md).
+Impressao 3D (resina):
+- Orientacao: busca determinista entre cerca de 200 direcoes (grade de pontos na esfera); nota = degraus visiveis na face externa + area de suporte + protecao da margem.
+- Suportes e pinos: fora da margem, fora dos contatos e fora da face visivel.
+- Parede minima imprimivel e compensacao de contracao por resina.
+- Fluxo "injetada": imprimir em resina de queima, incluir em revestimento, queimar e injetar ceramica (e o fluxo que o CEO descreveu: "resina, revestimento, injecao"); neste caso o ponto de entrada do canal (sprue) e parametro do perfil.
+Comum aos dois:
+- Folga do cimento (em mm, por material e indicacao, no banco).
+- Mapa de espessura local em cores e relatorio assinado por hash.
+- Cada reprovacao traz correcao automatica e deterministica quando existe (espessar, aliviar raio, mover pino) e vai ao dentista quando muda o desenho.
+
+### 3A.7 Gemeo digital da maquina (compensacao que aprende)
+
+- Cada combinacao maquina + material + resina (ou disco) tem um perfil versionado no banco: raios das fresas, parede minima, contracao, folga.
+- Modelo atual (VISTO em lib/matrix4d/industrial.ts, so simulacao): medido = k vezes projeto + b; k e b por minimos quadrados; projeto compensado = (alvo menos b) dividido por k. A verdade desse teste e sintetica.
+- Versao real: peca de calibracao padrao (cunhas e degraus de medida conhecida) mais uma lente-amostra sao fabricadas, escaneadas de volta e comparadas; o perfil e recalculado; tudo versionado, nada apagado.
+- PERGUNTA ABERTA ao auditor: compensacao linear basta ou precisa ser por eixo e por regiao?
+
+### 3A.8 Estados da peca (STL 4)
+
+ESTUDO -> GEOMETRIA APROVADA -> FABRICAVEL NA MAQUINA X -> APROVADA PELO DENTISTA -> VALIDADA FISICAMENTE -> LIBERADA PARA FABRICAR (ordem escrita)
+- Hoje o codigo declara de proposito "nao imprimivel nem aprovado clinicamente" (VISTO em stl4.ts). Esse aviso so some, para uma combinacao especifica de maquina+material+resina+laboratorio, depois de VALIDADA FISICAMENTE.
+- O avanco para a etapa "Na fresadora" no modulo do protetico hoje NAO exige peca aprovada (VISTO): sera trancado pelo estado.
+
+### 3A.9 Como provar que substitui o CAD
+
+| Prova | O que se faz | Criterio |
+|---|---|---|
+| V1 Digital | casos sinteticos: fechamento, espessura, fabricabilidade | zero reprovacoes do motor |
+| V2 Fisica | imprimir o modelo da arcada a partir do STL 1; fabricar as lentes; provar no modelo; escanear de volta; mapa de desvio em mm | desvio marginal dentro da tolerancia definida pelo protetico e pelo dentista (a literatura classica cita ate 120 micrometros para ajuste marginal; citado de memoria, PRECISO VERIFICAR) |
+| V3 Contra o Exocad | o mesmo caso desenhado pelo protetico no Exocad e pela ferramenta; comparar tempo, mapa de espessura e desvio de forma; avaliacao as cegas pelo protetico e pelo dentista | igual ou melhor em qualidade e menor tempo, medidos |
+| V4 Clinica | uso em paciente | somente com ordem escrita do CEO |
+
+### 3A.10 Portao regulatorio (nao bloqueia o desenvolvimento; bloqueia a liberacao)
+
+- A peca sob medida e responsabilidade sanitaria do laboratorio. Software usado para PROJETAR pecas pode ser tratado como software de dispositivo medico. Citado de memoria: RDC 657/2022 da Anvisa trata de software como dispositivo medico. PRECISO VERIFICAR com consultoria regulatoria antes de oferecer a ferramenta a OUTRAS clinicas (o produto e licenciado como servico).
+- Uso interno do laboratorio do CEO, com protetico responsavel e validacao por combinacao, e outro cenario que o de comercializacao; a diferenca precisa de parecer, nao de suposicao.
+
+### 3A.11 Minhas 12 ideias (para voce atacar ou superar)
+
+1. Lente Express em um botao: roda F0 a F5 para todos os dentes do sorriso (6 a 10 por arcada), entrega 3 desenhos candidatos e a ficha de fabricacao.
+2. Gemeo digital da maquina (3A.7), com perfil por maquina+material+resina.
+3. Auditoria de fabricabilidade com mapa de calor e correcao automatica (3A.6).
+4. "Fresa virtual": a abertura morfologica mostra exatamente o que a fresa nao corta (sem programa CAM).
+5. Otimizador de orientacao de impressao por busca em 200 direcoes, com semente fixa e resultado reproduzivel.
+6. Pino ou canal automatico no ponto de menor impacto, longe de margem e face visivel.
+7. Ficha de fabricacao rastreavel: material, cor, espessuras, orientacao, compensacao aplicada, versao do perfil, hashes, dentista e laboratorio responsaveis, codigo para leitura no balcao.
+8. Mapa de desvio da peca devolvida, que realimenta o gemeo (pouso 3 do foguete).
+9. Guia de "mock-up" (prova do sorriso na boca) a partir do STL 3: nota antiga do CEO previa 3 STL: original, peca tecnica fechada e modelo/guia; esta ideia recupera o guia.
+10. Tres desenhos candidatos por dente, com custo de material estimado do banco, para o dentista escolher.
+11. Texto para o protetico em portugues claro, gerado pela IA SOMENTE a partir de numeros do motor (nenhum numero inventado).
+12. Teste cego contra o Exocad (V3) como criterio de aceite do programa inteiro.
+
+
+---
+
 ## 4. Os 4 STL e os 4 GLB
 
+Decisao de desenho (o CEO disse: "faca o que voce achar melhor"): escolhi GLB espelhando STL. Proponha algo melhor se houver.
 Nota ao auditor: a definicao dos 4 STL ja existe por escrito (docs/odonto/MATRIX-ETAPA1-PAXTER-LOOP.md). A definicao dos 4 GLB NAO existe: eu a proponho espelhando os STL. Uma nota antiga do CEO falava em 3 STL (original, peca tecnica fechada, modelo/guia); o documento atual fala em 4. Mantenho 4 e aviso o CEO.
 
 ### 4.1 Os 4 STL (formato de malha 3D triangulada, em milimetros)
@@ -80,7 +174,7 @@ Nota ao auditor: a definicao dos 4 STL ja existe por escrito (docs/odonto/MATRIX
 | STL 1 Original | bytes exatos do escaner, nunca alterados | upload e cofre | SHA-256; conferencia por bytes iniciais; reabrir e comparar o hash |
 | STL 2 Superficies de estudo | cada triangulo com classe: dente (numero FDI = numeracao internacional dos dentes), gengiva, cervical, papila, sem classe | segmentacao em tres camadas (secao 5, F2) | curvatura e ilhas (motor existente) + IA multivista + refino por grafo |
 | STL 3 Projeto individual | por dente: coroa observada fechada (criterio A), raiz inferida (criterio B, opcional), espacos com vizinhos e antagonista, margem revisada | completar e projetar (F3 e F4) | modelo estatistico de forma por dente, espelho contralateral, deformacao limitada, booleanas |
-| STL 4 Peca de estudo | lente, coroa, coroa sobre implante ou proposta de dente ausente, solida e fechada | receita fechada executada pelo motor (F4) e prova (F5) | casca com offset, booleanas, suavizacao, releitura independente |
+| STL 4 Peca | lente, coroa, coroa sobre implante ou proposta de dente ausente, solida e fechada; evolui por estados ate "liberada para fabricar" (3A.8) | receita fechada executada pelo motor (F4), prova (F5) e preparo de fabricacao (3A.6) | casca com offset, booleanas, suavizacao, folga do cimento, compensacao da maquina, releitura independente |
 
 ### 4.2 Os 4 GLB (formato glTF binario, para visualizar e compartilhar; PROPOSTA)
 
@@ -89,7 +183,7 @@ Nota ao auditor: a definicao dos 4 STL ja existe por escrito (docs/odonto/MATRIX
 | GLB 1 Original | STL 1 | arcada inteira em uma malha leve (versao reduzida) para abrir rapido no celular; cor so se o arquivo de origem tiver cor | decimacao quadratica na copia; compressao meshopt ou Draco |
 | GLB 2 Superficies | STL 2 | nos nomeados por FDI, gengiva (translucida), cervical, papila e sem classe em ambar; dados extras por no: classe, confianca, estado | GLTFExporter ou glTF-Transform; material com transmissao para a gengiva |
 | GLB 3 Projeto | STL 3 | dentes completos (criterio A solido, B em outro tom), margens como linhas, espacos, gengiva proposta como variante rotulada simulacao, implantes em modo estudo | mesma montagem, mais nos de variante |
-| GLB 4 Apresentacao | STL 4 | lentes de todos os dentes escolhidos, as 3 vistas da Vitrine (sem gengiva, com gengiva, com lentes), cameras predefinidas e, opcional, o rosto | variantes de material (KHR_materials_variants: PRECISO VERIFICAR suporte nos visualizadores) ou visibilidade por camada na Vitrine |
+| GLB 4 Apresentacao | STL 4 | lentes de todos os dentes escolhidos, as 3 vistas da Vitrine (sem gengiva, com gengiva, com lentes), mapa de espessura em cores, cameras predefinidas e, opcional, o rosto | variantes de material (KHR_materials_variants: PRECISO VERIFICAR suporte nos visualizadores) ou visibilidade por camada na Vitrine |
 
 Regras comuns: unidade em metros no GLB (o pacote atual ja usa a conversao de milimetros para metros, VISTO em review-package), eixos convertidos explicitamente, validador oficial da Khronos (glTF-Validator) no teste, selo "simulacao" gravado em cada GLB e nunca so na tela.
 
@@ -221,9 +315,9 @@ Teste real que fiz hoje (1 amostra, imagem sintetica de 3 faixas, pergunta "core
 
 ---
 
-## 11. Ordem de construcao quando o CEO mandar (uma implementacao por vez, sem agentes paralelos)
+## 11. Ordem de construcao quando o CEO mandar (uma implementacao por vez, sem agentes paralelos, em corrida continua)
 
-B1 Vitrine em 3 estados e lentes em todos os dentes (sem IA) -> B2 GLB 1 a 4 com camadas e validador -> B3 reconstrucao com uniao volumetrica e STL 3 -> B4 fabrica de casos sinteticos, torneio e placar -> B5 rosto nivel 1 -> B6 rosto nivel 2 -> B7 ficha de suposicao e banco de casos -> B8 gravacao no servidor, concessao por ordem e bloqueio no modulo do protetico. O CEO ainda nao autorizou comecar.
+B1 Vitrine em 3 estados com lentes em todos os dentes (sem IA) -> B2 margem editavel + mapa de espessura + auditoria de fabricabilidade + folga do cimento (3A.6) -> B3 gemeo de maquina e compensacao no banco, com tela (3A.7) -> B4 STL 4 por estados, ficha de fabricacao e pacote do protetico, GLB 1 a 4 com validador -> B5 reconstrucao com uniao volumetrica e STL 3 -> B6 fabrica de casos sinteticos, torneio das IAs e placar -> B7 segmentacao por IA multivista -> B8 rosto nivel 1 e 2 -> B9 importar o scan da peca devolvida, mapa de desvio e recalibracao (pouso 3; precisa do laboratorio) -> B10 coroa com segundo escaneamento. O CEO ainda nao autorizou comecar.
 
 ---
 
@@ -239,5 +333,9 @@ B1 Vitrine em 3 estados e lentes em todos os dentes (sem IA) -> B2 GLB 1 a 4 com
 8. O papel de cada IA (secao 7) faz sentido? Qual combinacao voce usaria?
 9. O que a matriz de falhas esqueceu (risco clinico, legal, seguranca, privacidade)?
 10. Sua proposta e melhor em que pontos? Cite a secao desta carta e o motivo mensuravel.
+11. A lista de verificacoes de fabricabilidade (3A.6) esta completa? O que um protetico experiente exigiria e faltou?
+12. O gemeo de maquina com compensacao linear (3A.7) basta, ou deve ser por eixo e por regiao? Que peca de calibracao voce recomenda?
+13. Existe caminho melhor para substituir o CAD de lentes sem que o programa vire dispositivo medico de risco alto? Qual o caminho regulatorio minimo no Brasil? Cite a fonte.
+14. Das 12 ideias da secao 3A.11, quais voce cortaria, quais manteria e quais acrescentaria?
 
 FIM DA CARTA
