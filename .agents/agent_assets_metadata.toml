@@ -2776,3 +2776,17 @@ mtime_ms = 1797986500974
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/713803ca-a584-473f-b43f-1c40f5e835c5/b838dabb-e77b-4587-96f9-8110c37a6d2b"
 storage_version_token = "1797986545101059"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "nx3IjQKg_AImSLBV5fP1b"
+uri = "file://cartas/2026-12-22_CHATGPT_cara-coroa-plano-tecnico-4stl-4glb-rosto.md"
+type = "text"
+title = "Carta para o ChatGPT: plano tecnico 4 STL, 4 GLB e rosto (copiar e colar)"
+description = "Arquivo em texto puro (ASCII, sem codigo) com tecnologias, sequencia F0 a F9, rosto em 3 niveis, elenco de IA e 10 perguntas de auditoria."
+logical_id = "612cedff-a33f-4c6c-9dbb-91757dcd5715"
+content_hash = "sha256:f9dcf0f35d02d33255828b3d3d6efbda23ba0742fa05b21aaf860f607079d347"
+size = 22585
+mtime_ms = 1797988303095
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/612cedff-a33f-4c6c-9dbb-91757dcd5715/87b90dc1-ce2a-491f-a94a-425949d1b247"
+storage_version_token = "1797988320671957"
+content_type = "text/markdown"
