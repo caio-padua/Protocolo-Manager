@@ -2790,3 +2790,17 @@ mtime_ms = 1797988925804
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/612cedff-a33f-4c6c-9dbb-91757dcd5715/b5227139-f014-4dba-a460-76d25523a790"
 storage_version_token = "1797988927805473"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "rjngSOWpr2VJphvUWztUL"
+uri = "file://cartas/2026-12-22_CHATGPT_cara-coroa-carta-v3-linha-unica-livro-de-falhas.md"
+type = "text"
+title = "Carta v3 para o ChatGPT: Linha Unica da gengiva e Livro de Falhas (copiar e colar)"
+description = "Versao 3 (texto puro, sem codigo): autonomia maxima das IAs, Linha Unica para o protetico, ciclo IA + motor, livro de falhas, nova ordem de construcao e 12 perguntas de auditoria."
+logical_id = "8a474796-44b1-44de-81c9-459099d88dfe"
+content_hash = "sha256:984626beb272fb7115ee2b80fe318ce1d218e969f2bccadc1595f504797d8036"
+size = 23353
+mtime_ms = 1797991581631
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/8a474796-44b1-44de-81c9-459099d88dfe/330cfab6-1ee4-437d-a869-710c4b675148"
+storage_version_token = "1797991583648118"
+content_type = "text/markdown"
