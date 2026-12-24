@@ -17,6 +17,8 @@ import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/es
 import { chaveCasoValida, gravarVersao, listarCasos, listarVersoes } from "../lib/odonto/linha-unica";
 import { agregadoPaxInvest, cronometroDoCaso, fixarCoorte, lerParametros, marcarTempo } from "../lib/odonto/metricas";
 import { PAPEIS_IA, executarIA, listarContratos, type PapelIA, type Provedor } from "../lib/odonto-ia/contratos";
+import { executarRodada, lerEscopo, lerRodada, reconciliarChamada, type DepsRodada } from "../lib/odonto-ia/rodada-e1";
+import { gerarPacoteSintetico, VARIANTE_BASE, type VarianteVisual } from "../lib/odonto-ia/canal-visual-e1";
 import { conferirSaida, lerManifesto, montarManifesto, registrarSaidaIA } from "../lib/odonto/manifesto";
 import { ErroProtetico, guardaOdontogramaLaboratorio } from "../lib/protetico/servico";
 import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
@@ -27,7 +29,7 @@ import {
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
-export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor }
+export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor; /** Só testes/ensaio offline: toda chamada da rodada vira dublê DECLARADO (duble=true). Ausente = serviço real, com limite autorizado. */ transporteIADuble?: DepsRodada["transporteDuble"] }
 
 export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   const router: IRouter = Router();
@@ -283,6 +285,30 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   router.post("/odonto/manifestos", express.json({ limit: "20kb" }), async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
     try { const r = await montarManifesto(exec, armazenamento(), emp, profissional(req), req.body); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  // PX-E1-24F: rodada de 3 inferências. O escopo (clínica, ordem, dente, revisão) é do SERVIDOR: o corpo só aponta a ordem e o dente, que são conferidos no banco.
+  // A fixture visual é SINTÉTICA e gerada no servidor; do corpo só entram campos de uma lista fechada (dente do defeito, ruído, oclusão). Nada aqui libera fabricação.
+  router.post("/odonto/ia/rodadas", express.json({ limit: "4kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const casoChave = texto(b.casoChave, 120), fdi = inteiro(b.fdi);
+    if (!casoChave || fdi < 11 || fdi > 85) { res.status(400).json({ error: "Informe casoChave e fdi (dente de 11 a 85)." }); return; }
+    const v = (b.variante ?? {}) as Record<string, unknown>;
+    const variante: VarianteVisual = { ...VARIANTE_BASE, ...(v.defeitoFdi === 21 ? { defeitoFdi: 21 as const } : {}), ...(typeof v.ruido === "number" && v.ruido >= 0 && v.ruido <= 1 ? { ruido: v.ruido } : {}), ...(v.oclusao === true ? { oclusao: true } : {}) };
+    try {
+      const dentes = await lerEscopo(exec, emp, casoChave, fdi);
+      const pacote = gerarPacoteSintetico(casoChave, fdi, dentes, variante);
+      const r = await executarRodada({ exec, ...(deps?.transporteIADuble ? { transporteDuble: deps.transporteIADuble } : {}) }, { empresaId: emp, profissionalId: profissional(req), casoChave, fdi, pacote, testeCego: b.testeCego === true });
+      res.status(r.estado === "consolidada" ? 200 : r.estado === "bloqueada" ? 403 : 409).json(r);
+    } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/ia/rodadas/:id", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await lerRodada(exec, emp, inteiro(req.params.id))); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/ia/chamadas/:id/reconciliar", express.json({ limit: "2kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await reconciliarChamada(exec, emp, inteiro(req.params.id), String((req.body as { motivo?: unknown } | undefined)?.motivo ?? ""))); } catch (e) { falha(res, e); }
   });
   router.get("/odonto/manifestos/:id", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;

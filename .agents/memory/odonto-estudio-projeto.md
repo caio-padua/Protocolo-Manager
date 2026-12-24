@@ -96,3 +96,9 @@ Teste de rota que mocka o banco com `rows: []` quebra quando a rota passa a grav
 Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem downgrade; GLB nasce com finalidade e hash do STL-pai calculado no servidor; Kaizen existe só como módulos puros em `lib/odonto/kaizen/`, ninguém os chama. Plano e limitações em specs/pax-odonto-e1-r3-plano.md.
 **Why:** o CEO autorizou só a ETAPA 1; E2/E3 e qualquer ativação do Kaizen dependem de ordem escrita.
 **How to apply:** concorrência de aceite usa cadeia otimista (`anterior_id` + índice único parcial) e o anterior tem de ser LIDO ANTES da conferência de vigência; calcular dentro da gravação deixa a corrida passar. Prova de corrida precisa de barreira no limite do banco (segurar o INSERT até todos chegarem), não de `Promise.all` puro; barreira em leitura de arquivo trava quando o caminho de recusa não lê arquivo. Teste de mutação achou lacuna real (faltava decisão em sequência no mesmo dente): sempre rodar mutações depois de corrigir.
+
+## Rodada de 3 IAs (PX-E1-24F)
+- Limite de custo autorizado em `odonto_ia_limites`: sem linha ativa = BLOQUEADO; o código nunca inventa limite, nunca compra crédito e nunca troca serviço real por dublê.
+- Transporte real se testa contra servidor HTTP local (env `AI_INTEGRATIONS_*_BASE_URL`) com `logAiUsage` mockado (senão grava no banco de dev).
+- `Executor` não tem transação: reserva de custo + chamada em UMA instrução (CTE); timeout pós-envio = incerta, nunca reenvia.
+- **Why:** ordem escrita do Dr. Caio (sem gasto não autorizado, sem recibo fabricado).

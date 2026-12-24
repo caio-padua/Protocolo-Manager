@@ -23,11 +23,19 @@ export interface LeituraGlb {
   caixa: CaixaGlb | null; temTransformacao: boolean; vertices: number; triangulos: number;
   /** Triângulos por camada real (só quando pedido em `incluirTriangulos`). */
   malhas?: MalhaGlb[];
+  /** Nomes das camadas tratadas como guia decorativa (fora da prova) quando `camadasSuperficie` foi informada. */
+  guias?: string[];
 }
 export interface LimitesGlb { maxBytes: number; maxJsonBytes: number; maxNos: number; maxAcessores: number; maxVertices: number }
 /** Valores de partida. Em produção de homologação vêm do banco (odonto_manifesto_parametros), editáveis sem mexer no código. */
 export const LIMITES_GLB_PADRAO: Readonly<LimitesGlb> = { maxBytes: 200 * 1024 * 1024, maxJsonBytes: 2_000_000, maxNos: 512, maxAcessores: 1024, maxVertices: 4_000_000 };
-export interface OpcoesLeituraGlb { limites?: Partial<LimitesGlb>; incluirTriangulos?: boolean }
+export interface OpcoesLeituraGlb {
+  limites?: Partial<LimitesGlb>; incluirTriangulos?: boolean;
+  /** PX-E1-24F: perfil estrito de SUPERFÍCIE. Toda camada de superfície precisa ser só triângulos (modo 4), com área positiva e índices válidos. Sem triângulo na cena = não verificável. */
+  exigirSuperficies?: boolean;
+  /** PX-E1-24F: nomes das camadas DECLARADAS como superfície. Sem a lista, toda camada é superfície. Camada fora da lista é guia decorativa: o perfil estrito não a julga e ela fica fora da prova (triângulos e caixa). */
+  camadasSuperficie?: readonly string[];
+}
 
 const nat = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 const num3 = (v: unknown): V3 | null => (Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number" && Number.isFinite(x)) ? [v[0] as number, v[1] as number, v[2] as number] : null);
@@ -35,6 +43,16 @@ const IDENT = { translation: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1]
 const igualA = (v: unknown, ref: readonly number[]) => Array.isArray(v) && v.length === ref.length && v.every((x, i) => x === ref[i]);
 /** Nó com matriz, translação, rotação ou escala que NÃO seja a identidade: a posição não pode ser verificada no servidor. */
 const nóTransforma = (n: any): boolean => !!n && (["translation", "rotation", "scale", "matrix"] as const).some((k) => n[k] !== undefined && !igualA(n[k], IDENT[k]));
+
+/** Área total (soma de metade do produto vetorial) de triângulos soltos, 9 números por triângulo. */
+function areaTotal(t: Float64Array): number {
+  let a = 0;
+  for (let o = 0; o + 8 < t.length; o += 9) {
+    const ux = t[o + 3]! - t[o]!, uy = t[o + 4]! - t[o + 1]!, uz = t[o + 5]! - t[o + 2]!, vx = t[o + 6]! - t[o]!, vy = t[o + 7]! - t[o + 1]!, vz = t[o + 8]! - t[o + 2]!;
+    a += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+  }
+  return a;
+}
 
 class Parada extends Error { constructor(public estado: EstadoGlb, message: string) { super(message); } }
 const invalido = (m: string): never => { throw new Parada("invalido", m); };
@@ -47,14 +65,14 @@ export function lerGlb(b: Buffer, opcoes: OpcoesLeituraGlb = {}): LeituraGlb {
   const lim: LimitesGlb = { ...LIMITES_GLB_PADRAO, ...(opcoes.limites ?? {}) };
   let camadas: string[] = [], temTransformacao = false;
   try {
-    return lerGlbInterno(b, lim, opcoes.incluirTriangulos === true, (c, t) => { camadas = c; temTransformacao = t; });
+    return lerGlbInterno(b, lim, opcoes.incluirTriangulos === true, opcoes.exigirSuperficies === true, opcoes.camadasSuperficie, (c, t) => { camadas = c; temTransformacao = t; });
   } catch (e) {
     if (e instanceof Parada) return vazio(e.estado, e.message, { camadas, temTransformacao });
     throw e;
   }
 }
 
-function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: (camadas: string[], transforma: boolean) => void): LeituraGlb {
+function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, exigirSuperficies: boolean, camadasSuperficie: readonly string[] | undefined, marcar: (camadas: string[], transforma: boolean) => void): LeituraGlb {
   // ---------- contêiner ----------
   if (b.length > lim.maxBytes) return naoVerificavel(`arquivo com ${b.length} bytes: acima do limite de ${lim.maxBytes} para conferir`);
   if (b.length < 28) return invalido("arquivo menor que o cabeçalho mínimo de um GLB");
@@ -143,6 +161,8 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
     if (!nat(a.count) || a.count === 0 || a.count > orcamento) return invalido(`acessor ${i}: contagem de vértices inválida ou maior que o buffer`);
     if (a.count > lim.maxVertices) return naoVerificavel(`acessor ${i}: ${a.count} vértices, acima do limite de ${lim.maxVertices} para conferir`);
     orcamento -= a.count;
+    // PX-E1-24F: null explícito NÃO é "ausente". Antes, `?? 0` transformava offset ou passo nulo em zero e o arquivo passava.
+    if (views[a.bufferView]?.byteOffset === null || a.byteOffset === null || views[a.bufferView]?.byteStride === null) return invalido(`acessor ${i}: deslocamento ou passo nulo em POSITION`);
     const v = views[a.bufferView], off = v?.byteOffset ?? 0, local = a.byteOffset ?? 0, passo = v?.byteStride ?? 12;
     if (v?.extensions?.EXT_meshopt_compression) return naoVerificavel("visão de buffer comprimida (EXT_meshopt_compression)");
     if (v?.buffer !== 0 || !nat(v.byteLength) || !nat(off) || !nat(local) || !nat(passo) || passo < 12 || passo > 252 || passo % 4 || off % 4 || local % 4
@@ -158,7 +178,7 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
     }
     for (let k = 0; k < 3; k++) if (mn[k] !== Math.fround(lo[k]!) || mx[k] !== Math.fround(hi[k]!)) return invalido(`acessor ${i}: os vértices reais não batem com os limites declarados no eixo ${"XYZ"[k]} (real ${mn[k]} a ${mx[k]}, declarado ${lo[k]} a ${hi[k]})`);
     vertices += a.count;
-    cacheVertices.set(i, incluirTri ? real : null);
+    cacheVertices.set(i, incluirTri || exigirSuperficies ? real : null);
     caixaDe.set(i, { min: mn, max: mx });
   }
 
@@ -172,9 +192,12 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
     malhasVivas.set(m, [...(malhasVivas.get(m) ?? []), nome]);
   }
   if (malhasVivas.size === 0) return invalido("a cena ativa não exibe nenhuma malha");
-  const camadasReais: CamadaGlb[] = [], saidaMalhas: MalhaGlb[] = [];
+  const camadasReais: CamadaGlb[] = [], saidaMalhas: MalhaGlb[] = [], guias: string[] = [];
   let triangulos = 0;
   for (const [m, nomes] of malhasVivas) {
+    // PX-E1-24F: camada fora da lista declarada de superfície é guia decorativa: não é julgada pelo perfil estrito e não entra na prova.
+    if (camadasSuperficie && !nomes.some((n) => camadasSuperficie.includes(n))) { guias.push(...nomes); continue; }
+    let areaCamada = 0;
     const caixa: CaixaGlb = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
     let vm = 0, tm = 0; const partes: Float64Array[] = [];
     for (const p of malhas[m].primitives) {
@@ -182,6 +205,7 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
       for (let k = 0; k < 3; k++) { caixa.min[k] = Math.min(caixa.min[k]!, cx.min[k]!); caixa.max[k] = Math.max(caixa.max[k]!, cx.max[k]!); }
       vm += ac.count as number;
       const modo = p.mode ?? 4;
+      if (exigirSuperficies && modo !== 4) return naoVerificavel(`camada "${nomes[0]}": o perfil de superfície exige triângulos em cada primitiva (modo ${modo} recusado)`);
       let ordem: Uint32Array | null = null;
       if (p.indices !== undefined) {
         const ai = acessores[p.indices];
@@ -189,6 +213,7 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
         if (ai.sparse !== undefined || ai.normalized) return naoVerificavel("acessor de índices esparso ou normalizado");
         const tamComp = ai.componentType === 5121 ? 1 : ai.componentType === 5123 ? 2 : ai.componentType === 5125 ? 4 : 0;
         if (!tamComp) return invalido("índices precisam ser inteiros sem sinal de 8, 16 ou 32 bits");
+        if (views[ai.bufferView]?.byteOffset === null || ai.byteOffset === null) return invalido("deslocamento nulo em índices");
         const v = views[ai.bufferView], off = v?.byteOffset ?? 0, local = ai.byteOffset ?? 0;
         if (v?.extensions?.EXT_meshopt_compression) return naoVerificavel("visão de índices comprimida (EXT_meshopt_compression)");
         if (v?.buffer !== 0 || v.byteStride !== undefined || !nat(v.byteLength) || !nat(off) || !nat(local) || off % tamComp || local % tamComp
@@ -206,13 +231,16 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
       if (modo === 4) {
         if (total % 3 !== 0) return invalido("quantidade de índices não é múltipla de 3 em primitiva de triângulos");
         tm += total / 3;
-        if (incluirTri) {
+        if (incluirTri || exigirSuperficies) {
           const v = cacheVertices.get(pos)!; const t = new Float64Array(total * 3);
           for (let q = 0; q < total; q++) { const vi = (ordem ? ordem[q]! : q) * 3; t[q * 3] = v[vi]!; t[q * 3 + 1] = v[vi + 1]!; t[q * 3 + 2] = v[vi + 2]!; }
-          partes.push(t);
+          if (exigirSuperficies) areaCamada += areaTotal(t);
+          if (incluirTri) partes.push(t);
         }
       }
     }
+    if (exigirSuperficies && !tm) return naoVerificavel(`camada "${nomes[0]}" sem triângulos: não há superfície para conferir`);
+    if (exigirSuperficies && !(areaCamada > 1e-18)) return invalido(`camada "${nomes[0]}" de superfície com área nula (triângulos degenerados)`);
     camadasReais.push({ nome: nomes[0]!, nomes, malha: m, vertices: vm, triangulos: tm, caixa });
     triangulos += tm;
     for (let k = 0; k < 3; k++) { minTotal[k] = Math.min(minTotal[k]!, caixa.min[k]!); maxTotal[k] = Math.max(maxTotal[k]!, caixa.max[k]!); }
@@ -221,8 +249,9 @@ function lerGlbInterno(b: Buffer, lim: LimitesGlb, incluirTri: boolean, marcar: 
       saidaMalhas.push({ nome: nomes[0]!, nomes, malha: m, triangulos: t });
     }
   }
+  if (exigirSuperficies && !triangulos) return naoVerificavel("cena sem superfície triangular para conferência");
   return {
     valido: true, estado: "verificado", motivo: null, visualizavel: true, camadas, camadasReais, caixa: { min: minTotal, max: maxTotal },
-    temTransformacao, vertices, triangulos, ...(incluirTri ? { malhas: saidaMalhas } : {}),
+    temTransformacao, vertices, triangulos, ...(incluirTri ? { malhas: saidaMalhas } : {}), ...(guias.length ? { guias } : {}),
   };
 }

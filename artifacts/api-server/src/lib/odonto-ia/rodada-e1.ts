@@ -1,0 +1,327 @@
+// PX-E1-24F: RODADA de 3 inferências (visão -> projeto -> auditoria) com serviço real por papel, reserva ANTES da rede, recibo por chamada e limite de custo AUTORIZADO.
+//
+// Garantias (cada uma tem teste):
+//   escopo        clínica, ordem, dente e revisão nascem no SERVIDOR (sessão + banco); o corpo da requisição nunca os define;
+//   reserva       a chamada é gravada como "reservada" e o limite de custo é debitado de forma atômica ANTES de qualquer rede; nenhuma transação fica aberta durante a chamada;
+//   recibo        modelo pedido e resolvido, uso em tokens, latência, hashes e status ficam gravados mesmo quando a chamada falha (recibo parcial);
+//   incerteza     timeout ou queda depois do envio vira "incerta": nunca reenvia no escuro, só uma reconciliação explícita libera nova tentativa;
+//   duas abas     índice único parcial: no máximo UMA tentativa viva por papel; a segunda aba encontra a primeira e não duplica;
+//   edição        entrada idêntica (mesmo hash) reaproveita a chamada concluída; só o que depende da mudança é refeito;
+//   dublê         só entra por injeção explícita (testes/ensaio offline), marcado duble=true em todo registro; falha de serviço real NUNCA cai em dublê;
+//   limite        sem limite ativo cadastrado = BLOQUEADO (padrão). O código não inventa limite, não compra crédito e não debita dentista.
+import { sql } from "drizzle-orm";
+import { ErroOdonto, type Executor } from "../odonto/odonto-servico";
+import { hashDe } from "../odonto/manifesto-tipos";
+import { logAiUsage } from "../ai-central";
+import { CONTRATOS, PAPEIS_IA, VERSAO_CONTRATO_IA, executarIA, type PapelIA, type Provedor } from "./contratos";
+import { ErroTransporte, integracaoPresente, transporteReal, type ImagemIA, type RespostaTransporte, type ServicoIA, type Transporte } from "./transportes";
+import { compararRevisoesPorDente, hashDoEnvelope, type Anexo, type DecisaoDente, type PacoteVisual } from "./canal-visual-e1";
+import { createHash } from "node:crypto";
+
+export interface DepsRodada {
+  exec: Executor;
+  /** SÓ para ensaio offline e testes. Presente = TODA chamada é dublê declarado (duble=true). Ausente = serviço real. */
+  transporteDuble?: (servico: ServicoIA) => Transporte;
+}
+export interface PedidoRodada { empresaId: number; profissionalId: number | null; casoChave: string; fdi: number; pacote: PacoteVisual; testeCego?: boolean }
+export interface ChamadaResumo {
+  id: number; papel: PapelIA; tentativa: number; estado: string; servico: string; modeloPedido: string; modeloResolvido: string | null; duble: boolean; testeCego: boolean;
+  recibo: string | null; tokensEntrada: number | null; tokensSaida: number | null; latenciaMs: number | null; custoUsd: number | null; motivo: string | null; reaproveitada: boolean;
+}
+export type EstadoRodada = "consolidada" | "em_andamento" | "bloqueada" | "incerta" | "falhou" | "preservada_anterior";
+export interface ResultadoRodada {
+  estado: EstadoRodada; rodadaId: number; revisao: number; nova: boolean; real: boolean; motivo: string | null;
+  chamadas: ChamadaResumo[]; compartilhaModelo: boolean; decisaoPorDente: DecisaoDente[] | null;
+}
+
+const ORDEM: readonly PapelIA[] = ["visao", "projeto", "auditoria"];
+const sha = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+const resumirRecibo = (r: string | null) => (r ? (r.length > 14 ? `${r.slice(0, 6)}...${r.slice(-4)}` : r) : null);
+
+// ---------- instruções FIXAS (o teste cego depende de elas nunca mudarem entre rodadas) ----------
+export const INSTRUCOES_FIXAS: Readonly<Record<PapelIA, string>> = {
+  visao: "Você é a IA 1 (visão) de um fluxo odontológico SINTÉTICO. Descreva em 2D normalizado (0 a 1) os segmentos visíveis nas imagens recebidas. Marque origem observado só para o que aparece nos pixels. Liste em naoVisto os dentes que não consegue ver. Nunca devolva coordenadas 3D, nunca identifique pessoas. Responda SOMENTE com um objeto JSON válido, sem markdown.",
+  projeto: "Você é a IA 2 (projeto). Com a segmentação e as medidas recebidas, proponha a receita em milímetros dentro do vocabulário do contrato. Cada medida citada na justificativa precisa existir na receita. Você não escreve malha 3D e não libera fabricação. Responda SOMENTE com um objeto JSON válido, sem markdown.",
+  auditoria: "Você é a IA 3 (auditoria), independente do projeto. Compare as imagens originais, as reprojeções da peça e as medidas. Aponte achados com evidência textual; se a imagem não oferece evidência confiável (ruído, oclusão), ABSTENHA-SE: devolva um único achado de severidade info cuja descrição começa com 'Abstenção:'. Se a localização do defeito mudou entre as imagens e o projeto, aponte o dente correto. Você nunca libera fabricação. Responda SOMENTE com um objeto JSON válido, sem markdown.",
+};
+const esquemaSaida = (papel: PapelIA) => JSON.stringify(Object.values(CONTRATOS[papel]).map((c) => ({ saida: c.saida, naoFaz: c.naoFaz })));
+
+function semJustificativa(projeto: unknown): unknown {
+  if (!projeto || typeof projeto !== "object") return projeto;
+  const p = structuredClone(projeto) as { propostas?: Array<Record<string, unknown>> };
+  if (Array.isArray(p.propostas)) for (const x of p.propostas) delete x.justificativa;
+  return p;
+}
+interface Contexto { resposta: RespostaTransporte | null; erro: unknown; latenciaMs: number | null }
+const paraImagens = (a: readonly Anexo[]): ImagemIA[] => a.map((x) => ({ mime: x.mime, base64: x.bytes.toString("base64") }));
+function extrasDe(papel: PapelIA, p: PacoteVisual): { extras: unknown; anexos: Anexo[] } {
+  if (papel === "visao") return { extras: { pose: p.pose, parametros: p.parametros }, anexos: p.vistas };
+  if (papel === "projeto") return { extras: { medidas: p.medidas, parametros: p.parametros }, anexos: [] };
+  // auditor independente: originais + reprojeções + medidas; a justificativa do projeto é removida da entrada (ver montarProvedor)
+  return { extras: { medidas: p.medidas, imagensOriginais: p.vistas.map((v) => v.id), reprojecoes: p.reprojecoes.map((v) => v.id), justificativaDoProjeto: "não fornecida ao auditor" }, anexos: [...p.vistas, ...p.reprojecoes] };
+}
+function extrairJson(texto: string): unknown {
+  let s = texto.trim();
+  const f = s.match(/```(?:json)?\s*([\s\S]*?)```/i); if (f) s = f[1]!.trim();
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) throw new Error("resposta sem objeto JSON");
+  return JSON.parse(s.slice(a, b + 1));
+}
+function montarProvedor(args: { papel: PapelIA; servico: ServicoIA; modelo: string; maxTokens: number; timeoutMs: number; empresaId: number; transporte: Transporte; duble: boolean; extras: unknown; anexos: Anexo[]; ctx: Contexto }): Provedor {
+  const { papel, ctx } = args;
+  const fn = (async (entrada: unknown) => {
+    const t0 = Date.now(), ac = new AbortController(), timer = setTimeout(() => ac.abort(), args.timeoutMs);
+    const vista = papel === "auditoria" ? { ...(entrada as object), projeto: semJustificativa((entrada as { projeto?: unknown }).projeto) } : entrada;
+    const usuario = `ENTRADA (contrato v${VERSAO_CONTRATO_IA}):\n${JSON.stringify(vista)}\n\nEVIDÊNCIAS LOCAIS:\n${JSON.stringify(args.extras)}\n\nCONTRATO DE SAÍDA:\n${esquemaSaida(papel)}`;
+    try {
+      const r = await args.transporte({ empresaId: args.empresaId, modelo: args.modelo, sistema: INSTRUCOES_FIXAS[papel], usuario, imagens: paraImagens(args.anexos), maxTokens: args.maxTokens, sinal: ac.signal });
+      ctx.resposta = r; ctx.latenciaMs = Date.now() - t0; (fn as Provedor).modelo = r.modeloResolvido;
+      return extrairJson(r.texto);
+    } catch (e) {
+      if (!ctx.resposta) { ctx.erro = e; ctx.latenciaMs = Date.now() - t0; }
+      throw e;
+    } finally { clearTimeout(timer); }
+  }) as Provedor;
+  fn.identificacao = `${args.servico}${args.duble ? ":duble" : ""}`; fn.duble = args.duble; fn.modelo = args.modelo;
+  return fn;
+}
+
+// ---------- escopo e configuração (tudo vem do servidor) ----------
+export async function lerEscopo(exec: Executor, empresaId: number, casoChave: string, fdi: number): Promise<number[]> {
+  const c = await exec(sql`SELECT id FROM protetico_casos WHERE clinica_empresa_id = ${empresaId} AND ordem_ref = ${casoChave} ORDER BY id`);
+  if (!c.rows[0]) throw new ErroOdonto(404, "Ordem não encontrada nesta clínica.");
+  if (c.rows.length > 1) throw new ErroOdonto(409, "A ordem foi enviada a mais de um laboratório: não há um único escopo para a rodada.");
+  const p = await exec(sql`SELECT DISTINCT fdi FROM protetico_caso_pecas WHERE caso_id = ${Number(c.rows[0].id)} ORDER BY fdi`);
+  const fdis = p.rows.map((x) => Number(x.fdi));
+  if (!fdis.includes(fdi)) throw new ErroOdonto(400, `O dente ${fdi} não faz parte da ordem ${casoChave} (dentes da ordem: ${fdis.join(", ") || "nenhum"}).`);
+  return fdis;
+}
+interface Config { servico: ServicoIA; modelo: string; precoIn: number | null; precoOut: number | null; maxTokens: number; timeoutMs: number }
+async function lerConfig(exec: Executor, papel: PapelIA): Promise<Config | null> {
+  const r = await exec(sql`SELECT servico, modelo, preco_entrada_usd_por_mtok::float8 AS pi, preco_saida_usd_por_mtok::float8 AS po, max_tokens_saida, timeout_ms FROM odonto_ia_config WHERE papel = ${papel} AND ativo`);
+  const x = r.rows[0]; if (!x) return null;
+  return { servico: x.servico as ServicoIA, modelo: String(x.modelo), precoIn: x.pi === null ? null : Number(x.pi), precoOut: x.po === null ? null : Number(x.po), maxTokens: Number(x.max_tokens_saida), timeoutMs: Number(x.timeout_ms) };
+}
+const custoDe = (c: Config, r: RespostaTransporte | null): number | null => (r && r.tokensEntrada !== null && r.tokensSaida !== null && c.precoIn !== null && c.precoOut !== null ? (r.tokensEntrada * c.precoIn + r.tokensSaida * c.precoOut) / 1e6 : null);
+
+// ---------- rodada ----------
+async function abrirRodada(exec: Executor, p: PedidoRodada, envelope: string, entradas: unknown, metricas: unknown): Promise<{ r: any; nova: boolean }> {
+  for (let i = 0; i < 5; i++) {
+    const ins = await exec(sql`INSERT INTO odonto_ia_rodadas (empresa_id, caso_chave, fdi, revisao, envelope_sha256, entradas_sha256, metricas, criado_por)
+      SELECT ${p.empresaId}, ${p.casoChave}, ${p.fdi}, COALESCE(max(r.revisao), 0) + 1, ${envelope}, ${JSON.stringify(entradas)}::jsonb, ${JSON.stringify(metricas)}::jsonb, ${p.profissionalId}
+      FROM (SELECT 1) u LEFT JOIN odonto_ia_rodadas r ON r.empresa_id = ${p.empresaId} AND r.caso_chave = ${p.casoChave} AND r.fdi = ${p.fdi}
+      ON CONFLICT DO NOTHING RETURNING *`);
+    if (ins.rows[0]) return { r: ins.rows[0], nova: true };
+    const ex = await exec(sql`SELECT * FROM odonto_ia_rodadas WHERE empresa_id = ${p.empresaId} AND caso_chave = ${p.casoChave} AND fdi = ${p.fdi} AND envelope_sha256 = ${envelope}`);
+    if (ex.rows[0]) return { r: ex.rows[0], nova: false };
+  }
+  throw new ErroOdonto(409, "Outra rodada deste dente foi aberta ao mesmo tempo. Tente de novo.");
+}
+async function devolverReserva(exec: Executor, empresaId: number, reservado: number, duble: boolean): Promise<void> {
+  if (duble || !(reservado > 0)) return;
+  await exec(sql`UPDATE odonto_ia_limites SET usado_usd = GREATEST(0, usado_usd - ${reservado}), chamadas_usadas = GREATEST(0, chamadas_usadas - 1) WHERE empresa_id = ${empresaId}`);
+}
+/** Varredura de pendências: reserva abandonada antes do envio vira "falhou" (nada saiu); envio sem resposta registrada vira "incerta" (pode ter saído). */
+async function varrer(exec: Executor, empresaId: number, rodadaId: number): Promise<void> {
+  const a = await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'falhou', motivo = 'reserva abandonada antes do envio: nada foi enviado'
+    WHERE rodada_id = ${rodadaId} AND empresa_id = ${empresaId} AND estado = 'reservada' AND reservada_em < now() - interval '120 seconds' RETURNING custo_reservado_usd::float8 AS r, duble`);
+  for (const x of a.rows) await devolverReserva(exec, empresaId, Number(x.r), Boolean(x.duble));
+  await exec(sql`UPDATE odonto_ia_chamadas c SET estado = 'incerta', motivo = 'enviada sem resposta registrada: conferir com o serviço antes de qualquer novo envio'
+    WHERE c.rodada_id = ${rodadaId} AND c.empresa_id = ${empresaId} AND c.estado = 'enviada'
+      AND c.enviada_em < now() - ((SELECT COALESCE(max(cf.timeout_ms), 90000) FROM odonto_ia_config cf WHERE cf.papel = c.papel) / 1000.0 + 30) * interval '1 second'`);
+}
+const VIVAS = ["reservada", "enviada", "incerta", "concluida", "reconciliada"];
+async function chamadasDe(exec: Executor, empresaId: number, rodadaId: number): Promise<ChamadaResumo[]> {
+  const r = await exec(sql`SELECT * FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND empresa_id = ${empresaId} ORDER BY id`);
+  return r.rows.map((x) => ({
+    id: Number(x.id), papel: x.papel as PapelIA, tentativa: Number(x.tentativa), estado: String(x.estado), servico: String(x.servico), modeloPedido: String(x.modelo_pedido), modeloResolvido: x.modelo_resolvido ?? null,
+    duble: Boolean(x.duble), testeCego: Boolean(x.teste_cego), recibo: resumirRecibo(x.recibo_id ?? null), tokensEntrada: x.tokens_entrada === null ? null : Number(x.tokens_entrada), tokensSaida: x.tokens_saida === null ? null : Number(x.tokens_saida),
+    latenciaMs: x.latencia_ms === null ? null : Number(x.latencia_ms), custoUsd: x.custo_usd === null ? null : Number(x.custo_usd), motivo: x.motivo ?? null, reaproveitada: typeof x.motivo === "string" && x.motivo.startsWith("reaproveitada"),
+  }));
+}
+
+type SaidaPapel = { estado: "ok"; saida: Record<string, unknown>; chamadaId: number } | { estado: "parou"; como: Exclude<EstadoRodada, "consolidada" | "preservada_anterior">; motivo: string };
+
+async function executarPapel(deps: DepsRodada, p: PedidoRodada, rodada: any, papel: PapelIA, fdisOrdem: number[], anterior: Record<string, unknown>): Promise<SaidaPapel> {
+  const { exec } = deps, duble = !!deps.transporteDuble, rodadaId = Number(rodada.id);
+  // 1) já existe tentativa viva para este papel? (outra aba, ou execução anterior desta rodada)
+  const viva = (await exec(sql`SELECT id, estado FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel} AND estado IN ('reservada', 'enviada', 'incerta', 'concluida', 'reconciliada')`)).rows[0];
+  if (viva?.estado === "concluida" || viva?.estado === "reconciliada") {
+    const s = (await exec(sql`SELECT saida FROM odonto_ia_saidas WHERE chamada_id = ${Number(viva.id)} AND empresa_id = ${p.empresaId}`)).rows[0];
+    if (s) return { estado: "ok", saida: s.saida as Record<string, unknown>, chamadaId: Number(viva.id) };
+    return { estado: "parou", como: "falhou", motivo: `chamada ${papel} concluída sem saída gravada: inconsistência` };
+  }
+  if (viva?.estado === "incerta") return { estado: "parou", como: "incerta", motivo: `A chamada de ${papel} está INCERTA (sem resposta confirmada). Nada será reenviado até a reconciliação explícita.` };
+  if (viva) return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} já está em andamento (outra aba ou execução).` };
+
+  // 2) entrada do papel, montada no servidor a partir da saída anterior da MESMA rodada
+  const base = { versaoContrato: VERSAO_CONTRATO_IA, casoChave: p.casoChave, sintetico: true };
+  const entrada = papel === "visao" ? { ...base, vistas: p.pacote.vistas.map((v) => ({ id: v.id, sha256: v.sha256, formato: v.formato })) }
+    : papel === "projeto" ? { ...base, dentes: fdisOrdem, segmentacao: anterior.visao }
+    : { ...base, projeto: anterior.projeto };
+  const { extras, anexos } = extrasDe(papel, p.pacote);
+  const cfg = await lerConfig(exec, papel);
+  const entradaSha = hashDe({ entrada, extras, anexos: anexos.map((a) => a.sha256), instrucoes: sha(INSTRUCOES_FIXAS[papel]) });
+  const origem = papel === "projeto" ? hashDe((entrada as { segmentacao: unknown }).segmentacao) : papel === "auditoria" ? hashDe((entrada as { projeto: unknown }).projeto) : null;
+  const registrarBloqueio = async (motivo: string): Promise<SaidaPapel> => {
+    const u = (await exec(sql`SELECT estado, motivo FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel} ORDER BY tentativa DESC LIMIT 1`)).rows[0];
+    if (!(u?.estado === "bloqueada" && u.motivo === motivo)) {
+      await exec(sql`INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, duble, teste_cego, entrada_sha256, origem_sha256, motivo)
+        SELECT ${rodadaId}, ${p.empresaId}, ${papel}, COALESCE(max(tentativa), 0) + 1, 'bloqueada', ${cfg?.servico ?? "não configurado"}, ${cfg?.modelo ?? "não configurado"}, ${duble}, ${p.testeCego === true}, ${entradaSha}, ${origem}, ${motivo}
+        FROM (SELECT 1) u LEFT JOIN odonto_ia_chamadas c ON c.rodada_id = ${rodadaId} AND c.papel = ${papel}`);
+    }
+    return { estado: "parou", como: "bloqueada", motivo };
+  };
+  if (!cfg) return registrarBloqueio(`Nenhum serviço de IA configurado para o papel ${papel} (odonto_ia_config). Nada foi enviado.`);
+
+  // 3) reaproveitamento: mesma entrada, mesmo modelo, mesmo modo, mesmo dente/ordem
+  const ant = (await exec(sql`SELECT c.id FROM odonto_ia_chamadas c JOIN odonto_ia_rodadas r ON r.id = c.rodada_id AND r.empresa_id = c.empresa_id
+    WHERE c.empresa_id = ${p.empresaId} AND r.caso_chave = ${p.casoChave} AND r.fdi = ${p.fdi} AND c.papel = ${papel} AND c.entrada_sha256 = ${entradaSha} AND c.modelo_pedido = ${cfg.modelo}
+      AND c.duble = ${duble} AND c.estado IN ('concluida', 'reconciliada') AND c.rodada_id <> ${rodadaId} ORDER BY c.id DESC LIMIT 1`)).rows[0];
+  if (ant) {
+    const r = await exec(sql`WITH nova AS (
+        INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, modelo_resolvido, duble, teste_cego, entrada_sha256, origem_sha256, saida_sha256, recibo_id, recibo_sha256, tokens_entrada, tokens_saida, latencia_ms, custo_usd, motivo, concluida_em)
+        SELECT ${rodadaId}, o.empresa_id, o.papel, (SELECT COALESCE(max(tentativa), 0) + 1 FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel}), 'concluida', o.servico, o.modelo_pedido, o.modelo_resolvido, o.duble, ${p.testeCego === true}, o.entrada_sha256, ${origem}, o.saida_sha256, o.recibo_id, o.recibo_sha256, o.tokens_entrada, o.tokens_saida, o.latencia_ms, 0,
+          ${"reaproveitada da chamada " + Number(ant.id) + ": entrada idêntica (nenhuma chamada nova, custo zero)"}, now()
+        FROM odonto_ia_chamadas o WHERE o.id = ${Number(ant.id)} ON CONFLICT DO NOTHING RETURNING id, empresa_id, papel)
+      INSERT INTO odonto_ia_saidas (empresa_id, caso_chave, papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256, rodada_id, chamada_id)
+      SELECT s.empresa_id, s.caso_chave, s.papel, s.saida, s.saida_sha256, s.provedor_identificacao, s.duble, s.fdis, s.entrada_sha256, s.contrato_versao, s.modelo, ${origem}, ${rodadaId}, n.id
+      FROM nova n JOIN odonto_ia_saidas s ON s.chamada_id = ${Number(ant.id)} RETURNING chamada_id, saida`);
+    if (r.rows[0]) return { estado: "ok", saida: r.rows[0].saida as Record<string, unknown>, chamadaId: Number(r.rows[0].chamada_id) };
+    return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi tomada por outra aba durante o reaproveitamento.` };
+  }
+
+  // 4) bloqueios ANTES de reservar
+  if (!duble && !integracaoPresente(cfg.servico)) return registrarBloqueio(`Integração ${cfg.servico} ausente neste ambiente (papel ${papel}). Nada foi enviado e nenhum dublê foi usado no lugar.`);
+  const fdisPapel = fdisOrdem; // o auditor pode apontar QUALQUER dente da ordem (defeito que mudou de lugar); o servidor ainda recusa dente fora da ordem
+
+  // 5) RESERVA (uma instrução atômica: limite de custo + linha da chamada). Sem rede e sem transação aberta.
+  let chamadaId: number, reservado = 0;
+  if (duble) {
+    const r = await exec(sql`INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, duble, teste_cego, entrada_sha256, origem_sha256)
+      SELECT ${rodadaId}, ${p.empresaId}, ${papel}, COALESCE(max(tentativa), 0) + 1, 'reservada', ${cfg.servico}, ${cfg.modelo}, true, ${p.testeCego === true}, ${entradaSha}, ${origem}
+      FROM (SELECT 1) u LEFT JOIN odonto_ia_chamadas c ON c.rodada_id = ${rodadaId} AND c.papel = ${papel} ON CONFLICT DO NOTHING RETURNING id`);
+    if (!r.rows[0]) return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` };
+    chamadaId = Number(r.rows[0].id);
+  } else {
+    const r = await exec(sql`WITH l AS (
+        UPDATE odonto_ia_limites SET usado_usd = usado_usd + custo_max_chamada_usd, chamadas_usadas = chamadas_usadas + 1
+        WHERE empresa_id = ${p.empresaId} AND ativo AND usado_usd + custo_max_chamada_usd <= teto_custo_usd AND chamadas_usadas + 1 <= teto_chamadas
+          AND NOT EXISTS (SELECT 1 FROM odonto_ia_chamadas v WHERE v.rodada_id = ${rodadaId} AND v.papel = ${papel} AND v.estado IN ('reservada', 'enviada', 'incerta', 'concluida', 'reconciliada'))
+        RETURNING custo_max_chamada_usd),
+      ins AS (
+        INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, duble, teste_cego, entrada_sha256, origem_sha256, custo_reservado_usd)
+        SELECT ${rodadaId}, ${p.empresaId}, ${papel}, (SELECT COALESCE(max(tentativa), 0) + 1 FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel}), 'reservada', ${cfg.servico}, ${cfg.modelo}, false, ${p.testeCego === true}, ${entradaSha}, ${origem}, l.custo_max_chamada_usd
+        FROM l ON CONFLICT DO NOTHING RETURNING id, custo_reservado_usd)
+      SELECT (SELECT count(*) FROM l)::int AS consumiu, (SELECT id FROM ins) AS id, (SELECT custo_reservado_usd::float8 FROM ins) AS reservado, (SELECT custo_max_chamada_usd::float8 FROM l) AS max`);
+    const x = r.rows[0];
+    if (!x.id) {
+      if (Number(x.consumiu) > 0) { await devolverReserva(exec, p.empresaId, Number(x.max), false); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` }; }
+      const lim = (await exec(sql`SELECT ativo, usado_usd::float8 AS u, teto_custo_usd::float8 AS t, chamadas_usadas AS cu, teto_chamadas AS tc FROM odonto_ia_limites WHERE empresa_id = ${p.empresaId}`)).rows[0];
+      const viva2 = (await exec(sql`SELECT 1 FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel} AND estado IN ('reservada', 'enviada', 'incerta', 'concluida', 'reconciliada')`)).rows[0];
+      if (viva2) return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` };
+      return registrarBloqueio(!lim || !lim.ativo ? "Sem limite de custo de IA AUTORIZADO e ativo para esta clínica (padrão: bloqueado). Nada foi enviado, nenhum crédito foi comprado e nenhum dublê foi usado no lugar."
+        : `Limite de custo autorizado atingido (usado ${Number(lim.u).toFixed(4)} de ${Number(lim.t).toFixed(4)} USD; chamadas ${lim.cu} de ${lim.tc}). Nada foi enviado.`);
+    }
+    chamadaId = Number(x.id); reservado = Number(x.reservado);
+  }
+
+  // 6) marcar ENVIADA (confirma a posse) e só então chamar a rede
+  const env = await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'enviada', enviada_em = now() WHERE id = ${chamadaId} AND empresa_id = ${p.empresaId} AND estado = 'reservada' RETURNING id`);
+  if (!env.rows[0]) { await devolverReserva(exec, p.empresaId, reservado, duble); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} mudou de estado antes do envio.` }; }
+  const transporte = duble ? deps.transporteDuble!(cfg.servico) : transporteReal(cfg.servico);
+  const ctx: Contexto = { resposta: null, erro: null, latenciaMs: null };
+  const prov = montarProvedor({ papel, servico: cfg.servico, modelo: cfg.modelo, maxTokens: cfg.maxTokens, timeoutMs: cfg.timeoutMs, empresaId: p.empresaId, transporte, duble, extras, anexos, ctx });
+  const exe = await executarIA(papel, entrada, prov, { fdiAutorizados: fdisPapel });
+
+  // 7) desfecho: recibo SEMPRE gravado (parcial inclusive)
+  const rc = ctx.resposta, custo = custoDe(cfg, rc), reciboHash = rc ? sha(rc.texto) : null;
+  const recibo = sql`modelo_resolvido = ${rc?.modeloResolvido ?? null}, recibo_id = ${rc?.reciboId ?? null}, recibo_sha256 = ${reciboHash}, tokens_entrada = ${rc?.tokensEntrada ?? null}, tokens_saida = ${rc?.tokensSaida ?? null}, latencia_ms = ${ctx.latenciaMs}, custo_usd = ${custo}`;
+  const ajustarLimite = async () => { if (!duble && reservado > 0 && custo !== null) await exec(sql`UPDATE odonto_ia_limites SET usado_usd = GREATEST(0, usado_usd - ${reservado} + ${custo}) WHERE empresa_id = ${p.empresaId}`); };
+  if (!duble && rc) void logAiUsage({ empresaId: p.empresaId, provider: cfg.servico, tipo: "other", ...(rc.tokensEntrada !== null ? { inputTokens: rc.tokensEntrada } : {}), ...(rc.tokensSaida !== null ? { outputTokens: rc.tokensSaida } : {}), ...(custo !== null ? { custoUsd: custo } : {}) });
+  if (exe.estado === "executado") {
+    const saidaSha = hashDe(exe.saida), fdis = JSON.stringify(exe.fdiAutorizados ?? []);
+    const r = await exec(sql`WITH c AS (UPDATE odonto_ia_chamadas SET estado = 'concluida', ${recibo}, saida_sha256 = ${saidaSha}, concluida_em = now()
+        WHERE id = ${chamadaId} AND empresa_id = ${p.empresaId} AND estado IN ('enviada', 'incerta') RETURNING id)
+      INSERT INTO odonto_ia_saidas (empresa_id, caso_chave, papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256, rodada_id, chamada_id)
+      SELECT ${p.empresaId}, ${p.casoChave}, ${papel}, ${JSON.stringify(exe.saida)}::jsonb, ${saidaSha}, ${exe.provedor.identificacao}, ${exe.provedor.duble}, ARRAY(SELECT jsonb_array_elements_text(${fdis}::jsonb)::int), ${hashDe(entrada)}, ${VERSAO_CONTRATO_IA}, ${rc?.modeloResolvido ?? cfg.modelo}, ${origem}, ${rodadaId}, c.id FROM c RETURNING id`);
+    if (!r.rows[0]) return { estado: "parou", como: "falhou", motivo: `A chamada de ${papel} não pôde ser concluída (estado alterado durante a resposta).` };
+    await ajustarLimite();
+    return { estado: "ok", saida: exe.saida, chamadaId };
+  }
+  const motivo = exe.estado === "falha_provedor" ? exe.erro : exe.estado === "nao_executado" ? exe.motivo : exe.problemas.join(" | ").slice(0, 500);
+  const definitivo = ctx.erro instanceof ErroTransporte && ctx.erro.definitivo;
+  if (exe.estado === "falha_provedor" && !rc && !definitivo) {
+    // pode ter saído: INCERTA (reserva mantida, nada de reenvio automático)
+    await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'incerta', latencia_ms = ${ctx.latenciaMs}, motivo = ${("Resultado incerto após o envio (" + motivo + "). Reconciliar antes de reenviar.").slice(0, 500)} WHERE id = ${chamadaId} AND empresa_id = ${p.empresaId} AND estado = 'enviada'`);
+    return { estado: "parou", como: "incerta", motivo: `A chamada de ${papel} ficou INCERTA: ${motivo}` };
+  }
+  await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'falhou', ${recibo}, motivo = ${String(motivo).slice(0, 500)} WHERE id = ${chamadaId} AND empresa_id = ${p.empresaId} AND estado IN ('enviada', 'incerta')`);
+  if (!rc) await devolverReserva(exec, p.empresaId, reservado, duble); else await ajustarLimite();
+  return { estado: "parou", como: "falhou", motivo: `A chamada de ${papel} falhou: ${motivo}` };
+}
+
+// ---------- orquestração ----------
+export async function executarRodada(deps: DepsRodada, p: PedidoRodada): Promise<ResultadoRodada> {
+  const { exec } = deps;
+  const fdisOrdem = await lerEscopo(exec, p.empresaId, p.casoChave, p.fdi); // escopo do SERVIDOR; o corpo da requisição não decide nada disto
+  const envelope = hashDoEnvelope(p.pacote);
+  const entradasBase = { vistas: p.pacote.vistas.map((v) => v.sha256), reprojecoes: p.pacote.reprojecoes.map((v) => v.sha256), instrucoes: Object.fromEntries(ORDEM.map((x) => [x, sha(INSTRUCOES_FIXAS[x])])), fdisOrdem };
+  const { r: rodada, nova } = await abrirRodada(exec, p, envelope, entradasBase, p.pacote.metricasPorDente);
+  const rodadaId = Number(rodada.id);
+  const pronto = async (estado: EstadoRodada, motivo: string | null, decisao: DecisaoDente[] | null = null): Promise<ResultadoRodada> => {
+    const atual = (await exec(sql`SELECT revisao, real FROM odonto_ia_rodadas WHERE id = ${rodadaId} AND empresa_id = ${p.empresaId}`)).rows[0];
+    const ch = await chamadasDe(exec, p.empresaId, rodadaId);
+    const vivos = ch.filter((c) => VIVAS.includes(c.estado) && c.modeloResolvido);
+    return { estado, rodadaId, revisao: Number(atual.revisao), nova, real: Boolean(atual.real), motivo, chamadas: ch, compartilhaModelo: new Set(vivos.map((c) => c.modeloResolvido)).size < vivos.length, decisaoPorDente: decisao };
+  };
+  if (rodada.estado === "consolidada") return pronto("consolidada", null);
+  if (rodada.estado === "bloqueada") return pronto("preservada_anterior", String(rodada.motivo ?? "revisão bloqueada"));
+  await varrer(exec, p.empresaId, rodadaId);
+  const saidas: Record<string, unknown> = {};
+  for (const papel of ORDEM) {
+    const r = await executarPapel(deps, p, rodada, papel, fdisOrdem, saidas);
+    if (r.estado === "parou") return pronto(r.como, r.motivo);
+    saidas[papel] = r.saida;
+  }
+  // comparação por dente com a última revisão consolidada: piorou, preserva a anterior (esta fica bloqueada, com os recibos guardados)
+  const prev = (await exec(sql`SELECT metricas FROM odonto_ia_rodadas WHERE empresa_id = ${p.empresaId} AND caso_chave = ${p.casoChave} AND fdi = ${p.fdi} AND estado = 'consolidada' AND id <> ${rodadaId} ORDER BY revisao DESC LIMIT 1`)).rows[0];
+  const decisao = prev?.metricas ? compararRevisoesPorDente(prev.metricas as never, p.pacote.metricasPorDente) : null;
+  if (decisao?.some((d) => d.decisao === "preservar_anterior")) {
+    const motivo = `Revisão preservada: ${decisao.filter((d) => d.decisao === "preservar_anterior").map((d) => `dente ${d.fdi} (${d.motivos.join("; ")})`).join(" | ")}`.slice(0, 500);
+    await exec(sql`UPDATE odonto_ia_rodadas SET estado = 'bloqueada', motivo = ${motivo} WHERE id = ${rodadaId} AND empresa_id = ${p.empresaId} AND estado = 'aberta'`);
+    return pronto("preservada_anterior", motivo, decisao);
+  }
+  // consolidação ATÔMICA (uma instrução): três papéis concluídos, com saída gravada, e a cadeia visão -> projeto -> auditoria íntegra
+  const c = await exec(sql`UPDATE odonto_ia_rodadas r SET estado = 'consolidada', consolidada_em = now(),
+      real = NOT EXISTS (SELECT 1 FROM odonto_ia_chamadas d WHERE d.rodada_id = r.id AND d.duble AND d.estado IN ('concluida', 'reconciliada'))
+    WHERE r.id = ${rodadaId} AND r.empresa_id = ${p.empresaId} AND r.estado = 'aberta'
+      AND (SELECT count(DISTINCT c.papel) FROM odonto_ia_chamadas c JOIN odonto_ia_saidas s ON s.chamada_id = c.id AND s.empresa_id = c.empresa_id WHERE c.rodada_id = r.id AND c.estado IN ('concluida', 'reconciliada')) = 3
+      AND EXISTS (SELECT 1 FROM odonto_ia_chamadas a JOIN odonto_ia_chamadas b ON b.rodada_id = a.rodada_id AND b.papel = 'visao' WHERE a.rodada_id = r.id AND a.papel = 'projeto' AND a.estado IN ('concluida', 'reconciliada') AND b.estado IN ('concluida', 'reconciliada') AND a.origem_sha256 = b.saida_sha256)
+      AND EXISTS (SELECT 1 FROM odonto_ia_chamadas a JOIN odonto_ia_chamadas b ON b.rodada_id = a.rodada_id AND b.papel = 'projeto' WHERE a.rodada_id = r.id AND a.papel = 'auditoria' AND a.estado IN ('concluida', 'reconciliada') AND b.estado IN ('concluida', 'reconciliada') AND a.origem_sha256 = b.saida_sha256)
+    RETURNING id`);
+  if (!c.rows[0]) {
+    const de = (await exec(sql`SELECT estado FROM odonto_ia_rodadas WHERE id = ${rodadaId} AND empresa_id = ${p.empresaId}`)).rows[0];
+    if (de?.estado === "consolidada") return pronto("consolidada", null, decisao);
+    return pronto("falhou", "Consolidação recusada: cadeia visão -> projeto -> auditoria incompleta ou inconsistente.", decisao);
+  }
+  return pronto("consolidada", null, decisao);
+}
+
+export async function lerRodada(exec: Executor, empresaId: number, rodadaId: number): Promise<Omit<ResultadoRodada, "nova" | "decisaoPorDente"> & { casoChave: string; fdi: number }> {
+  const r = (await exec(sql`SELECT * FROM odonto_ia_rodadas WHERE id = ${rodadaId} AND empresa_id = ${empresaId}`)).rows[0];
+  if (!r) throw new ErroOdonto(404, "Rodada não encontrada nesta clínica.");
+  const ch = await chamadasDe(exec, empresaId, rodadaId), vivos = ch.filter((c) => VIVAS.includes(c.estado) && c.modeloResolvido);
+  const estado: EstadoRodada = r.estado === "consolidada" ? "consolidada" : r.estado === "bloqueada" ? "preservada_anterior" : ch.some((c) => c.estado === "incerta") ? "incerta" : ch.some((c) => c.estado === "reservada" || c.estado === "enviada") ? "em_andamento" : "bloqueada";
+  return { estado, rodadaId, revisao: Number(r.revisao), real: Boolean(r.real), motivo: r.motivo ?? null, chamadas: ch, compartilhaModelo: new Set(vivos.map((c) => c.modeloResolvido)).size < vivos.length, casoChave: String(r.caso_chave), fdi: Number(r.fdi) };
+}
+
+/** Reconciliação EXPLÍCITA de chamada incerta: quem confere decide. Descartar libera uma nova tentativa (a reserva de custo permanece: pode ter sido cobrada). */
+export async function reconciliarChamada(exec: Executor, empresaId: number, chamadaId: number, motivo: string): Promise<{ estado: "descartada" }> {
+  const m = motivo.trim();
+  if (m.length < 10 || m.length > 400) throw new ErroOdonto(400, "Informe o motivo da reconciliação (10 a 400 caracteres).");
+  const r = await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'falhou', motivo = ${("Descartada na reconciliação: " + m).slice(0, 500)} WHERE id = ${chamadaId} AND empresa_id = ${empresaId} AND estado = 'incerta' RETURNING id`);
+  if (!r.rows[0]) throw new ErroOdonto(404, "Chamada incerta não encontrada nesta clínica.");
+  return { estado: "descartada" };
+}
+export { PAPEIS_IA };

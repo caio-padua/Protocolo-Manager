@@ -1,0 +1,224 @@
+// PX-E1-24F: canal visual da rodada. TUDO sintético e gerado NO SERVIDOR (nenhum upload, nenhum dado de paciente):
+//   1) fotos sintéticas (PNG) com defeito em um dente, ruído e oclusão controlados por semente fixa;
+//   2) peça sintética (STL e GLB dos 4 estágios), gravada e REABERTA pelo próprio leitor do servidor antes de qualquer medida;
+//   3) o motor mede a peça reaberta (dimensão, volume, fechamento, distância entre superfícies, cobertura por dente, pontos reservados);
+//   4) reprojeção da peça reaberta (silhueta, com a pose validada) para o auditor;
+//   5) pose rígida validada no servidor (ortonormal, determinante +1, lastro com resíduo calculado aqui; nada de "confirmed" autodeclarado).
+// Nada aqui chama IA, banco ou rede. A decisão final é sempre humana; nenhuma rotina daqui libera fabricação.
+import { createHash } from "node:crypto";
+import { PNG } from "pngjs";
+import { paraGlb } from "../odonto-4d/glb";
+import { lerGlb } from "../odonto/glb-leitura";
+import { inspecionarStl } from "../odonto/stl-sem-cor";
+import { triangulosDoStl } from "../odonto/espessura-stl";
+import { compararSuperficies, distanciaPontosAoAlvo } from "../odonto/distancia-superficies";
+import { analisarIntegridade } from "../odonto/integridade-malha";
+import { conferirLastro, validarPoseRigida } from "../odonto/pose-rigida";
+import { hashDe } from "../odonto/manifesto-tipos";
+
+type V3 = [number, number, number];
+type Tri = [V3, V3, V3];
+export interface Anexo { id: string; mime: "image/png"; bytes: Buffer; sha256: string; formato: "png" }
+export interface MetricaDente { mediaMm: number; p95Mm: number; coberturaPct: number; pontosReservados: number; pontosReservadosPerdidos: number }
+export interface ContagemArquivos { stlGerados: number; stlReabertos: number; glbGerados: number; glbReabertos: number }
+export interface VarianteVisual {
+  /** Dente onde o defeito sintético aparece na foto (11 ou 21). */ defeitoFdi: 11 | 21;
+  /** 0 a 1: amplitude do ruído por pixel. */ ruido: number;
+  /** Bloco cinza de oclusão na foto. */ oclusao: boolean;
+  /** Se informado, a alteração vale só para este dente (comparação por dente). */ pecaAlteradaFdi?: number;
+  /** Mexe num vértice INTERIOR da peça do STL4 e do GLB4 sem mudar rótulos nem nomes (teste de envelope). */ pecaAlterada?: boolean;
+  /** Versão dos parâmetros locais (muda só o que o projeto usa). */ parametrosVersao?: string;
+  /** Altura da lente em mm (parâmetro do projeto; muda só STL3/STL4/GLB3/GLB4). */ espessuraMm?: number;
+}
+export const VARIANTE_BASE: Readonly<VarianteVisual> = { defeitoFdi: 11, ruido: 0, oclusao: false };
+export interface PacoteVisual {
+  casoChave: string; fdi: number; dentes: number[]; variante: VarianteVisual;
+  vistas: Anexo[]; reprojecoes: Anexo[];
+  medidas: Record<string, unknown>;
+  pose: { matriz: number[]; lastro: { confirmada: boolean; rmsMm: number | null; maximoMm: number | null } };
+  parametros: { versao: string; valores: Record<string, number> };
+  metricasPorDente: Record<number, MetricaDente>;
+  contagem: ContagemArquivos;
+  arquivosSha256: Record<string, string>;
+  /** Tudo que entra no envelope da rodada: bytes das fotos, das reprojeções e dos 8 arquivos, medidas, pose e parâmetros. */
+  envelope: unknown;
+}
+
+const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const semente = (s: string) => parseInt(createHash("sha256").update(s).digest("hex").slice(0, 8), 16);
+
+// ---------- geometria sintética ----------
+function caixaTris(o: V3, d: V3, n = 1): Tri[] {
+  const t: Tri[] = [], [ox, oy, oz] = o, [dx, dy, dz] = d;
+  const P = (u: number, v: number, w: number): V3 => [ox + u * dx, oy + v * dy, oz + w * dz];
+  const face = (f: (a: number, b: number) => V3, inv: boolean) => {
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const a = f(i / n, j / n), b = f((i + 1) / n, j / n), c = f((i + 1) / n, (j + 1) / n), e = f(i / n, (j + 1) / n);
+      if (inv) t.push([a, c, b], [a, e, c]); else t.push([a, b, c], [a, c, e]);
+    }
+  };
+  face((a, b) => P(a, b, 0), true); face((a, b) => P(a, b, 1), false);
+  face((a, b) => P(a, 0, b), false); face((a, b) => P(a, 1, b), true);
+  face((a, b) => P(0, a, b), true); face((a, b) => P(1, a, b), false);
+  return t;
+}
+function stlBinarioTris(tris: Tri[], cab: string): Buffer {
+  const b = Buffer.alloc(84 + tris.length * 50); b.write(cab.slice(0, 79), 0, "latin1"); b.writeUInt32LE(tris.length, 80);
+  tris.forEach((t, i) => { const o = 84 + i * 50; t.forEach((v, j) => v.forEach((c, k) => b.writeFloatLE(c, o + 12 + j * 12 + k * 4))); });
+  return b;
+}
+const flat = (t: Tri[]): Float64Array => Float64Array.from(t.flat(2));
+const DX: Record<number, number> = { 11: 0, 21: 12, 46: 30, 48: 40 };
+const dxDe = (fdi: number) => DX[fdi] ?? ((fdi % 100) * 3);
+
+/** GLB com uma camada REAL por nome (malhas separadas sobre a mesma geometria): o GLB2 do perfil EXP exige camadas reais, não só nomes de nós. */
+function glbCamadas(tris: Tri[], nomes: string[]): Buffer {
+  const pos = new Float32Array(tris.length * 9), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  tris.forEach((t, i) => t.forEach((v, j) => v.forEach((c, k) => { pos[i * 9 + j * 3 + k] = c; min[k] = Math.min(min[k]!, c); max[k] = Math.max(max[k]!, c); })));
+  const bin = Buffer.from(pos.buffer), pad4 = (n: number) => (n + 3) & ~3;
+  const json = { asset: { version: "2.0", generator: "PAX sintetico 24F" }, scene: 0, scenes: [{ nodes: nomes.map((_, i) => i) }], nodes: nomes.map((nome, i) => ({ mesh: i, name: nome })), meshes: nomes.map((nome) => ({ name: nome, primitives: [{ attributes: { POSITION: 0 }, mode: 4 }] })),
+    buffers: [{ byteLength: bin.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bin.length }], accessors: [{ bufferView: 0, componentType: 5126, count: tris.length * 3, type: "VEC3", min, max }] };
+  let j = Buffer.from(JSON.stringify(json)); j = Buffer.concat([j, Buffer.alloc(pad4(j.length) - j.length, 0x20)]);
+  const b = Buffer.concat([bin, Buffer.alloc(pad4(bin.length) - bin.length, 0)]);
+  const h = Buffer.alloc(12); h.write("glTF", 0, "ascii"); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + j.length + 8 + b.length, 8);
+  const c1 = Buffer.alloc(8); c1.writeUInt32LE(j.length, 0); c1.write("JSON", 4, "ascii"); const c2 = Buffer.alloc(8); c2.writeUInt32LE(b.length, 0); c2.write("BIN\0", 4, "latin1");
+  return Buffer.concat([h, c1, j, c2, b]);
+}
+export interface ArquivosDente { stl: Record<"stl1" | "stl2" | "stl3" | "stl4", Buffer>; glb: Record<"glb1" | "glb2" | "glb3" | "glb4", Buffer> }
+export function arquivosSinteticosDoDente(casoChave: string, fdi: number, v: VarianteVisual): ArquivosDente {
+  const dx = dxDe(fdi), esp = v.espessuraMm ?? 0.6, cab = (x: string) => `PAX sintetico 24F ${casoChave} ${fdi} ${x}`;
+  const projeto = caixaTris([25 + dx, 15, 3], [8, 6, esp], 2);
+  let peca = caixaTris([25.2 + dx, 15, 3], [8, 6, esp], 2);
+  if (v.pecaAlterada && (v.pecaAlteradaFdi === undefined || v.pecaAlteradaFdi === fdi)) { // desloca UM vértice interior da face de cima (grade 2x2: vértice central) em 0,15 mm para dentro; caixa, contagem e rótulos ficam iguais
+    const alvo = (p: V3) => Math.abs(p[0] - (25.2 + dx + 4)) < 1e-9 && Math.abs(p[1] - 18) < 1e-9 && Math.abs(p[2] - (3 + esp)) < 1e-9;
+    peca = peca.map((t) => t.map((p) => (alvo(p) ? [p[0], p[1], p[2] - 0.15] : p)) as Tri);
+  }
+  const arcada = caixaTris([0, 0, 0], [60, 40, 15], 3), estudo = caixaTris([10 + dx, 10, 2], [20, 15, 8], 1);
+  return {
+    stl: { stl1: stlBinarioTris(arcada, cab("stl1")), stl2: stlBinarioTris(estudo, cab("stl2")), stl3: stlBinarioTris(projeto, cab("stl3")), stl4: stlBinarioTris(peca, cab("stl4")) },
+    glb: { glb1: paraGlb(caixaTris([0, 0, 0], [60, 40, 15], 1), "arcada"), glb2: glbCamadas(estudo, ["dente", "gengiva"]), glb3: paraGlb([...projeto, ...caixaTris([34 + dx, 15, 3], [2, 2, esp])], "projeto-margens"), glb4: paraGlb([...peca, ...caixaTris([20 + dx, 10, 2.5], [30, 16, 1])], "apresentacao") },
+  };
+}
+
+// ---------- fotos sintéticas ----------
+const REGIAO_DENTE: Record<number, [number, number]> = { 11: [70, 94], 21: [98, 122] };
+function fotoSintetica(casoChave: string, dentes: number[], v: VarianteVisual): Buffer {
+  const L = 192, A = 128, png = new PNG({ width: L, height: A }), rnd = mulberry32(semente(`${casoChave}|${v.defeitoFdi}|${v.ruido}|${v.oclusao}`));
+  const pixel = (x: number, y: number, c: [number, number, number]) => { const i = (y * L + x) * 4; const r = v.ruido * 120; png.data[i] = c[0]; png.data[i + 1] = c[1]; png.data[i + 2] = c[2]; png.data[i + 3] = 255; if (r > 0) for (let k = 0; k < 3; k++) png.data[i + k] = Math.max(0, Math.min(255, c[k]! + Math.round((rnd() * 2 - 1) * r))); };
+  for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) {
+    let c: [number, number, number] = [200, 150, 140];
+    for (const f of dentes) { const reg = REGIAO_DENTE[f]; if (reg && x >= reg[0] && x < reg[1] && y >= 40 && y < 90) c = [236, 234, 224]; }
+    const reg = REGIAO_DENTE[v.defeitoFdi]; // defeito: mancha escura 10x10 no centro do dente indicado
+    if (reg && x >= (reg[0] + reg[1]) / 2 - 5 && x < (reg[0] + reg[1]) / 2 + 5 && y >= 60 && y < 70) c = [30, 20, 20];
+    if (v.oclusao && x >= 20 && x < 70 && y >= 95 && y < 125) c = [110, 110, 110];
+    pixel(x, y, c);
+  }
+  return PNG.sync.write(png);
+}
+function reprojecao(tris: Float64Array, matriz: number[]): Buffer {
+  const L = 128, A = 96, png = new PNG({ width: L, height: A });
+  png.data.fill(0); for (let i = 3; i < png.data.length; i += 4) png.data[i] = 255;
+  const proj = (x: number, y: number, z: number): [number, number] => [matriz[0]! * x + matriz[1]! * y + matriz[2]! * z + matriz[3]!, matriz[4]! * x + matriz[5]! * y + matriz[6]! * z + matriz[7]!];
+  let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity; const P: Array<[number, number]> = [];
+  for (let i = 0; i < tris.length; i += 3) { const p = proj(tris[i]!, tris[i + 1]!, tris[i + 2]!); P.push(p); minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); }
+  const esc = Math.min((L - 8) / Math.max(1e-6, maxx - minx), (A - 8) / Math.max(1e-6, maxy - miny));
+  const px = (p: [number, number]): [number, number] => [4 + (p[0] - minx) * esc, 4 + (p[1] - miny) * esc];
+  for (let t = 0; t + 2 < P.length; t += 3) {
+    const [a, b, c] = [px(P[t]!), px(P[t + 1]!), px(P[t + 2]!)], x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), x1 = Math.min(L - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+    const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), y1 = Math.min(A - 1, Math.ceil(Math.max(a[1], b[1], c[1]))), den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if (Math.abs(den) < 1e-9) continue;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / den, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den;
+      if (l1 >= -0.01 && l2 >= -0.01 && 1 - l1 - l2 >= -0.01) { const i = (y * L + x) * 4; png.data[i] = png.data[i + 1] = png.data[i + 2] = 255; }
+    }
+  }
+  return PNG.sync.write(png);
+}
+const anexo = (id: string, bytes: Buffer): Anexo => ({ id, mime: "image/png", bytes, sha256: sha(bytes), formato: "png" });
+
+/** Lê de volta o PNG e devolve o que um observador independente veria: dente com a mancha e ruído estimado. Só o dublê de teste e os testes usam. */
+export function lerFotoSintetica(bytes: Buffer): { defeitoFdi: number | null; ruidoEstimado: number } {
+  const png = PNG.sync.read(bytes), L = png.width, luma = (x: number, y: number) => { const i = (y * L + x) * 4; return 0.3 * png.data[i]! + 0.59 * png.data[i + 1]! + 0.11 * png.data[i + 2]!; };
+  // ruído: desvio-padrão em região de fundo sem dente nem oclusão (x 130..180, y 5..35)
+  let s = 0, s2 = 0, n = 0; for (let y = 5; y < 35; y++) for (let x = 130; x < 180; x++) { const l = luma(x, y); s += l; s2 += l * l; n++; }
+  const ruidoEstimado = Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2));
+  let achado: number | null = null, melhor = 0.4;
+  for (const [f, [a, b]] of Object.entries(REGIAO_DENTE)) { let escuros = 0, tot = 0; for (let y = 60; y < 70; y++) for (let x = Math.floor((a + b) / 2) - 5; x < Math.floor((a + b) / 2) + 5; x++) { tot++; if (luma(x, y) < 70) escuros++; } if (escuros / tot > melhor) { melhor = escuros / tot; achado = Number(f); } }
+  return { defeitoFdi: achado, ruidoEstimado };
+}
+
+// ---------- pacote completo ----------
+export function gerarPacoteSintetico(casoChave: string, fdi: number, dentes: number[], variante: VarianteVisual = VARIANTE_BASE): PacoteVisual {
+  const contagem: ContagemArquivos = { stlGerados: 0, stlReabertos: 0, glbGerados: 0, glbReabertos: 0 };
+  const arquivosSha256: Record<string, string> = {}, metricasPorDente: Record<number, MetricaDente> = {}, medidas: Record<string, unknown> = {};
+  const reproj: Anexo[] = [];
+  const th = 0.0872665, c = Math.cos(th), s = Math.sin(th); // 5 graus
+  const matriz = [c, -s, 0, 1, s, c, 0, 2, 0, 0, 1, 0.5, 0, 0, 0, 1];
+  const validacaoPose = validarPoseRigida({ matriz });
+  const parametros = { versao: variante.parametrosVersao ?? "param-local-v1", valores: { espessuraMinMm: 0.3, toleranciaCoberturaMm: 0.5, espessuraProjetoMm: variante.espessuraMm ?? 0.6 } };
+  let lastro = { confirmada: false, rmsMm: null as number | null, maximoMm: null as number | null };
+  for (const d of dentes) {
+    const a = arquivosSinteticosDoDente(casoChave, d, variante);
+    const tris: Record<string, Float64Array> = {};
+    for (const [k, b] of Object.entries(a.stl)) {
+      contagem.stlGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
+      const ins = inspecionarStl(b); // REABERTO: lido de volta pelo leitor do servidor
+      if (ins.formato === "invalido" || ins.temCor) throw new Error(`peça sintética ${k} do dente ${d} não reabre: ${ins.motivo}`);
+      const t = triangulosDoStl(b); if (!t) throw new Error(`triângulos de ${k} ilegíveis`);
+      contagem.stlReabertos++; tris[k] = t;
+    }
+    for (const [k, b] of Object.entries(a.glb)) {
+      contagem.glbGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
+      const g = lerGlb(b, { incluirTriangulos: true, exigirSuperficies: true });
+      if (!g.valido || !g.malhas) throw new Error(`GLB ${k} do dente ${d} não reabre: ${g.motivo}`);
+      contagem.glbReabertos++; const parts = g.malhas.map((m) => m.triangulos); const all = new Float64Array(parts.reduce((x, p) => x + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } tris[k] = all;
+    }
+    const sf = compararSuperficies(tris.glb4!, tris.stl4!, { amostrasMax: 400_000 });
+    const ref = tris.stl3!, peca = tris.stl4!, tol = parametros.valores.toleranciaCoberturaMm!;
+    const dv = distanciaPontosAoAlvo(ref, peca), dvt = typeof dv === "string" ? null : dv;
+    const pr = distanciaPontosAoAlvo(Float64Array.from(caixaTris([25 + dxDe(d), 15, 3], [8, 6, variante.espessuraMm ?? 0.6], 1).flatMap((t) => t[0]!)), peca); // pontos reservados = cantos do projeto
+    const m = compararSuperficies(peca, ref, { amostrasMax: 400_000 });
+    metricasPorDente[d] = {
+      mediaMm: m.medido ? m.mediaMm : Number.NaN, p95Mm: m.medido ? m.p95Mm : Number.NaN,
+      coberturaPct: dvt ? (100 * dvt.filter((x) => x <= tol).length) / dvt.length : 0,
+      pontosReservados: typeof pr === "string" ? 0 : pr.length, pontosReservadosPerdidos: typeof pr === "string" ? 0 : pr.filter((x) => x > tol).length,
+    };
+    const ig4 = analisarIntegridade(peca), ig1 = analisarIntegridade(tris.stl1!);
+    medidas[`dente${d}`] = {
+      stl4: { triangulos: peca.length / 9, fechada: ig4.fechada, arestasAbertas: ig4.arestasAbertas }, stl1: { triangulos: tris.stl1!.length / 9, arestasAbertasCatalogadas: ig1.arestasAbertas },
+      glb4VsStl4: sf.medido ? { maximoMm: sf.maximoMm, p95Mm: sf.p95Mm, mediaMm: sf.mediaMm, interiorMedido: sf.interiorMedido } : { medido: false, motivo: sf.motivo },
+      metricas: metricasPorDente[d],
+    };
+    reproj.push(anexo(`reprojecao-${d}`, reprojecao(tris.glb4!, matriz)));
+    if (d === fdi) lastro = conferirLastroDe(matriz, d, variante);
+  }
+  const vistas = [anexo("frontal-oclusao", fotoSintetica(casoChave, dentes, variante))];
+  const pose = { matriz, lastro };
+  if (!validacaoPose.ok || !lastro.confirmada) throw new Error(`pose não confirmada pelo servidor: ${validacaoPose.motivo ?? "lastro fora da tolerância"}`);
+  const envelope = { casoChave, fdi, dentes, vistas: vistas.map((x) => x.sha256), reprojecoes: reproj.map((x) => x.sha256), arquivos: arquivosSha256, medidas, pose, parametros };
+  return { casoChave, fdi, dentes, variante, vistas, reprojecoes: reproj, medidas, pose, parametros, metricasPorDente, contagem, arquivosSha256, envelope };
+}
+function conferirLastroDe(matriz: number[], fdi: number, v: VarianteVisual) {
+  const dx = dxDe(fdi), esp = v.espessuraMm ?? 0.6, ref: V3[] = [[25 + dx, 15, 3], [33 + dx, 15, 3], [25 + dx, 21, 3], [25 + dx, 15, 3 + esp]];
+  const alvo = ref.map(([x, y, z]) => [matriz[0]! * x + matriz[1]! * y + matriz[2]! * z + matriz[3]!, matriz[4]! * x + matriz[5]! * y + matriz[6]! * z + matriz[7]!, matriz[8]! * x + matriz[9]! * y + matriz[10]! * z + matriz[11]!] as V3);
+  const r = conferirLastro({ matriz }, ref, alvo, 0.05);
+  return { confirmada: r.confirmada, rmsMm: r.rmsMm, maximoMm: r.maximoMm };
+}
+export const hashDoEnvelope = (p: PacoteVisual): string => hashDe(p.envelope);
+
+// ---------- comparação por dente entre revisões ----------
+export interface DecisaoDente { fdi: number; decisao: "aceitar" | "preservar_anterior"; motivos: string[] }
+const EPS = 1e-6;
+/** Compara, DENTE A DENTE, as métricas da revisão nova com as da anterior. Piorou em qualquer eixo (média, P95, cobertura, perda de pontos reservados): preserva a anterior daquele dente. */
+export function compararRevisoesPorDente(anterior: Record<number, MetricaDente>, nova: Record<number, MetricaDente>): DecisaoDente[] {
+  return Object.keys(nova).map(Number).sort((a, b) => a - b).map((fdi) => {
+    const a = anterior[fdi], n = nova[fdi]!, motivos: string[] = [];
+    if (!a || !Number.isFinite(a.mediaMm) || !Number.isFinite(a.p95Mm)) return { fdi, decisao: "aceitar" as const, motivos: ["sem métrica anterior comparável para este dente"] };
+    if (!Number.isFinite(n.mediaMm) || !Number.isFinite(n.p95Mm)) motivos.push("métrica nova não medida");
+    else { if (n.mediaMm > a.mediaMm + EPS) motivos.push(`média piorou de ${a.mediaMm.toFixed(4)} para ${n.mediaMm.toFixed(4)} mm`); if (n.p95Mm > a.p95Mm + EPS) motivos.push(`P95 piorou de ${a.p95Mm.toFixed(4)} para ${n.p95Mm.toFixed(4)} mm`); }
+    if (n.coberturaPct < a.coberturaPct - EPS) motivos.push(`cobertura caiu de ${a.coberturaPct.toFixed(1)}% para ${n.coberturaPct.toFixed(1)}%`);
+    if (n.pontosReservadosPerdidos > a.pontosReservadosPerdidos) motivos.push(`perdeu pontos reservados (${a.pontosReservadosPerdidos} para ${n.pontosReservadosPerdidos})`);
+    return { fdi, decisao: motivos.length ? "preservar_anterior" as const : "aceitar" as const, motivos };
+  });
+}

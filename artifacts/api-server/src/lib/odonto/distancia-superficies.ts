@@ -12,14 +12,22 @@ export interface OpcoesSuperficie {
   triangulosMax: number;
   /** Células por eixo do mapa de desvios. */
   celulasMapa: number;
+  /** PX-E1-24F: teto de tempo da medição (milissegundos). Estourou: "não medido", nunca aprovado. */
+  tempoMaxMs: number;
+  /** PX-E1-24F: teto estimado de memória (bytes) para índice + amostras. Estimativa acima do teto: "não medido". */
+  memoriaMaxBytes: number;
 }
-export const OPCOES_SUPERFICIE_PADRAO: Readonly<OpcoesSuperficie> = { amostrasMax: 400_000, triangulosMax: 300_000, celulasMapa: 8 };
+export const OPCOES_SUPERFICIE_PADRAO: Readonly<OpcoesSuperficie> = { amostrasMax: 400_000, triangulosMax: 300_000, celulasMapa: 8, tempoMaxMs: 120_000, memoriaMaxBytes: 768 * 1024 * 1024 };
 export interface CelulaDesvio { centroMm: V3; maximoMm: number; amostras: number }
 export interface DesvioMedido {
   medido: true;
   /** Maior distância entre as duas superfícies, nos dois sentidos (Hausdorff amostrado). */
   maximoMm: number; p95Mm: number; mediaMm: number;
   maximoABMm: number; maximoBAMm: number; amostrasAB: number; amostrasBA: number;
+  /** PX-E1-24F: nível de subdivisão usado em cada sentido (1 = só vértices). */
+  nivelAmostragemAB: number; nivelAmostragemBA: number;
+  /** PX-E1-24F: BORDA = vértices e pontos sobre as arestas; INTERIOR = pontos dentro da face. Interior só existe a partir do nível 3: com cota menor o interior fica "não medido", dito de forma explícita. */
+  bordaMedida: boolean; interiorMedido: boolean; maximoBordaMm: number; maximoInteriorMm: number | null;
   /** Mapa de desvios: células com amostras, piores primeiro (no máximo 64). */
   mapa: CelulaDesvio[];
 }
@@ -128,12 +136,14 @@ function nivel(nT: number, orcamento: number): number {
   return k;
 }
 
-function amostrar(tri: ArrayLike<number>, k: number, visita: (x: number, y: number, z: number) => void): number {
+class TempoEsgotado extends Error {}
+function amostrar(tri: ArrayLike<number>, k: number, visita: (x: number, y: number, z: number, borda: boolean) => void, prazo: number): number {
   let n = 0;
   for (let o = 0; o < tri.length; o += 9) {
+    if ((o / 9) % 512 === 0 && Date.now() > prazo) throw new TempoEsgotado();
     for (let i = 0; i <= k; i++) for (let j = 0; i + j <= k; j++) {
-      const u = i / k, v = j / k, w = 1 - u - v;
-      visita(w * tri[o]! + u * tri[o + 3]! + v * tri[o + 6]!, w * tri[o + 1]! + u * tri[o + 4]! + v * tri[o + 7]!, w * tri[o + 2]! + u * tri[o + 5]! + v * tri[o + 8]!);
+      const u = i / k, v = j / k, w = 1 - u - v, borda = i === 0 || j === 0 || i + j === k;
+      visita(w * tri[o]! + u * tri[o + 3]! + v * tri[o + 6]!, w * tri[o + 1]! + u * tri[o + 4]! + v * tri[o + 7]!, w * tri[o + 2]! + u * tri[o + 5]! + v * tri[o + 8]!, borda);
       n++;
     }
   }
@@ -148,6 +158,11 @@ export function compararSuperficies(a: ArrayLike<number>, b: ArrayLike<number>, 
   if (!Number.isInteger(op.celulasMapa) || op.celulasMapa < 1 || op.celulasMapa > 32) return { medido: false, motivo: "resolução do mapa de desvios fora de 1 a 32" };
   if (!(op.amostrasMax >= Math.max(nA, nB) * 3)) return { medido: false, motivo: "limite de amostras menor que os vértices das superfícies: nem todo vértice seria conferido" };
   for (const t of [a, b]) for (let i = 0; i < t.length; i++) if (!Number.isFinite(t[i]!)) return { medido: false, motivo: "superfície com coordenada não finita" };
+  if (!(op.tempoMaxMs > 0) || !(op.memoriaMaxBytes > 0)) return { medido: false, motivo: "limites de tempo e de memória precisam ser positivos" };
+  // memória estimada ANTES de montar qualquer coisa: amostras (8 bytes cada, dois sentidos) + índice (até 4 bytes por entrada + células)
+  const memoriaEstimada = 2 * op.amostrasMax * 8 + (nA + nB) * 9 * 8; // o índice é limitado por MAX_ENTRADAS_INDICE e checado na montagem
+  if (memoriaEstimada > op.memoriaMaxBytes) return { medido: false, motivo: `memória estimada de ${Math.round(memoriaEstimada / 1048576)} MB acima do limite de ${Math.round(op.memoriaMaxBytes / 1048576)} MB: não medido` };
+  const prazo = Date.now() + op.tempoMaxMs;
   const iA = montarIndice(a), iB = montarIndice(b);
   if (typeof iA === "string" || typeof iB === "string") return { medido: false, motivo: String(typeof iA === "string" ? iA : iB) };
 
@@ -157,19 +172,25 @@ export function compararSuperficies(a: ArrayLike<number>, b: ArrayLike<number>, 
   const mapaMax = new Float64Array(G * G * G), mapaN = new Uint32Array(G * G * G);
   const medir = (origem: ArrayLike<number>, alvo: Indice) => {
     const k = nivel(origem.length / 9, op.amostrasMax), vistos = new Uint32Array(alvo.tri.length / 9);
-    let carimbo = 0, maximo = 0, soma = 0;
-    const dist: number[] = [];
-    const n = amostrar(origem, k, (x, y, z) => {
+    let carimbo = 0, maximo = 0, soma = 0, maxBorda = 0, maxInterior = -1, q = 0;
+    const dist = new Float64Array((origem.length / 9) * ((k + 1) * (k + 2) / 2));
+    const n = amostrar(origem, k, (x, y, z, borda) => {
       const d = distanciaMinima(alvo, x, y, z, vistos, ++carimbo);
-      dist.push(d); soma += d; if (d > maximo) maximo = d;
+      dist[q++] = d; soma += d; if (d > maximo) maximo = d;
+      if (borda) { if (d > maxBorda) maxBorda = d; } else if (d > maxInterior) maxInterior = d;
       const c = ([x, y, z] as const).map((v, e) => Math.min(G - 1, Math.max(0, Math.floor(((v - lo[e]!) / ext[e]!) * G))));
       const m = (c[0]! * G + c[1]!) * G + c[2]!;
       if (d > mapaMax[m]!) mapaMax[m] = d; mapaN[m]!++;
-    });
-    return { n, maximo, soma, dist };
+    }, prazo);
+    return { n, k, maximo, soma, dist, maxBorda, maxInterior };
   };
-  const ab = medir(a, iB), ba2 = medir(b, iA);
-  const todas = Float64Array.from([...ab.dist, ...ba2.dist]).sort();
+  let ab: ReturnType<typeof medir>, ba2: ReturnType<typeof medir>;
+  try { ab = medir(a, iB); ba2 = medir(b, iA); } catch (e) {
+    if (e instanceof TempoEsgotado) return { medido: false, motivo: `tempo de medição acima de ${op.tempoMaxMs} ms: não medido` };
+    throw e;
+  }
+  const todas = new Float64Array(ab.dist.length + ba2.dist.length); todas.set(ab.dist, 0); todas.set(ba2.dist, ab.dist.length); todas.sort();
+  const maxInt = Math.max(ab.maxInterior, ba2.maxInterior), interiorMedido = ab.k >= 3 && ba2.k >= 3;
   const p95 = todas[Math.max(0, Math.ceil(0.95 * todas.length) - 1)]!;
   const mapa: CelulaDesvio[] = [];
   for (let x = 0; x < G; x++) for (let y = 0; y < G; y++) for (let z = 0; z < G; z++) {
@@ -180,5 +201,21 @@ export function compararSuperficies(a: ArrayLike<number>, b: ArrayLike<number>, 
   return {
     medido: true, maximoMm: Math.max(ab.maximo, ba2.maximo), p95Mm: p95, mediaMm: (ab.soma + ba2.soma) / (ab.n + ba2.n),
     maximoABMm: ab.maximo, maximoBAMm: ba2.maximo, amostrasAB: ab.n, amostrasBA: ba2.n, mapa: mapa.slice(0, MAX_MAPA),
+    nivelAmostragemAB: ab.k, nivelAmostragemBA: ba2.k, bordaMedida: true, interiorMedido,
+    maximoBordaMm: Math.max(ab.maxBorda, ba2.maxBorda), maximoInteriorMm: interiorMedido && maxInt >= 0 ? maxInt : null,
   };
+}
+
+/** PX-E1-24F: distância de cada PONTO (x,y,z em sequência) até a superfície de `alvo`. Usado para cobertura por dente e perda de pontos reservados. Pontos não finitos viram Infinity. */
+export function distanciaPontosAoAlvo(pontos: ArrayLike<number>, alvo: ArrayLike<number>): Float64Array | string {
+  if (!alvo.length || alvo.length % 9) return "superfície-alvo vazia ou incompleta";
+  const ix = montarIndice(alvo);
+  if (typeof ix === "string") return ix;
+  const vistos = new Uint32Array(alvo.length / 9), n = Math.floor(pontos.length / 3), saida = new Float64Array(n);
+  let carimbo = 0;
+  for (let i = 0; i < n; i++) {
+    const x = pontos[i * 3]!, y = pontos[i * 3 + 1]!, z = pontos[i * 3 + 2]!;
+    saida[i] = Number.isFinite(x + y + z) ? distanciaMinima(ix, x, y, z, vistos, ++carimbo) : Infinity;
+  }
+  return saida;
 }

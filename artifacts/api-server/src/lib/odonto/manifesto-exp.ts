@@ -2,6 +2,8 @@
 // O perfil LEGADO (4 STL + 2 GLB) NÃO passa por aqui: continua exatamente como no E1.
 import { PAPEIS_IA, VERSAO_CONTRATO_IA, type PapelIA } from "../odonto-ia/contratos";
 import { compararSuperficies, type DesvioMedido } from "./distancia-superficies";
+import { conferirIntegridade } from "./integridade-malha";
+import { escalaPlausivelMm } from "./pose-rigida";
 import { PAI_DO_GLB, ROTULO_GLB2_EXP, ROTULO_SLOT, SLOTS_GLB, SLOTS_TODOS, fmt, perfis, type Estado, type SlotChave, type SlotLido, type V3, type Verificacao } from "./manifesto-tipos";
 
 type Caixa = { min: V3; max: V3 };
@@ -71,6 +73,7 @@ export function avaliarExp(s: Estado): Verificacao[] {
     if (!sf) ver(`glb_superficie_${k}`, false, c.ok === true ? `Não medida: faltam triângulos legíveis de ${rotuloExp(k)} ou do STL de origem.` : `Não comparada: a caixa de ${rotuloExp(k)} já não confere com o STL de origem (ou o arquivo é inválido).`);
     else if (!sf.medido) ver(`glb_superficie_${k}`, false, `Não medida: ${sf.motivo}.`);
     else {
+      ver(`glb_superficie_interior_${k}`, sf.interiorMedido, sf.interiorMedido ? `${rotuloExp(k)}: interior das faces medido (pior ponto do interior ${fmt(sf.maximoInteriorMm ?? 0)} mm; borda ${fmt(sf.maximoBordaMm)} mm).` : `${rotuloExp(k)}: só vértices e bordas foram medidos (cota de amostras abaixo do necessário para o interior): o interior das faces está NÃO MEDIDO.`);
       const lim = limiteSuperficie(s, k), cobertura = k === "glb3" || k === "glb4";
       const medida = cobertura ? sf.maximoBAMm : sf.maximoMm;
       ver(`glb_superficie_${k}`, medida <= lim, cobertura
@@ -78,6 +81,10 @@ export function avaliarExp(s: Estado): Verificacao[] {
         : `Distância entre as superfícies de ${k.toUpperCase()} e ${PAI_DO_GLB[k].toUpperCase()}, nos dois sentidos: máximo ${fmt(medida)} mm (limite ${fmt(lim)}); percentil 95 ${fmt(sf.p95Mm)} mm.`);
     }
   }
+  // PX-E1-24F: integridade das malhas de STL (STL1 aceita bordas abertas catalogadas; STL4 exige fechamento) e escala plausível em milímetros (conferida uma vez)
+  const i1 = conferirIntegridade(s.lidos.stl1?.tri, "arcada_aberta_catalogada"), i4 = conferirIntegridade(s.lidos.stl4?.tri, "peca_fechada");
+  ver("malha_stl1_catalogada", i1.ok, i1.detalhe); ver("malha_stl4_fechada", i4.ok, i4.detalhe);
+  for (const k of ["stl3", "stl4"] as const) { const l = s.lidos[k]; if (l?.valido && l.dimensoesMm) { const m = Math.max(...l.dimensoesMm); ver(`escala_plausivel_${k}`, escalaPlausivelMm(m), `Maior eixo de ${k.toUpperCase()}: ${fmt(m)} mm (plausível de 2 a 200 mm; fora disso a unidade declarada é suspeita).`); } }
   // laboratório ativo na peça de fabricação
   if (s.peca.estado === "na_ordem") ver("laboratorio_ativo", s.peca.vinculoAtivo, s.peca.vinculoAtivo ? `Laboratório ${s.peca.laboratorioEmpresaId} com vínculo ativo com esta clínica.` : `O vínculo entre esta clínica e o laboratório ${s.peca.laboratorioEmpresaId} está desativado: a saída fica bloqueada.`);
   else ver("laboratorio_ativo", false, "Não conferido: não há peça ativa em laboratório para esta ordem e este dente.");

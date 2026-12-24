@@ -78,15 +78,24 @@ async function lerSlot(exec: Executor, arm: ArmazenamentoOdonto, empresaId: numb
     }
     return s;
   }
-  const g = lerGlb(bytes, { limites: limitesGlb(p), incluirTriangulos: exp }), f = p.glb_unidade_para_mm;
+  const g = lerGlb(bytes, { limites: limitesGlb(p), incluirTriangulos: exp, exigirSuperficies: exp }), f = p.glb_unidade_para_mm;
   const caixaGlbMm = g.caixa ? { min: g.caixa.min.map((x) => x * f) as V3, max: g.caixa.max.map((x) => x * f) as V3 } : null;
   let tri: Float64Array | undefined;
   if (exp && g.malhas) { const t = new Float64Array(g.malhas.reduce((a, m) => a + m.triangulos.length, 0)); let o = 0; for (const m of g.malhas) { for (let i = 0; i < m.triangulos.length; i++) t[o++] = m.triangulos[i]! * f; } tri = t; }
   return { ...comHash, valido: g.valido, motivo: g.motivo, camadas: g.camadas, camadasReais: g.camadasReais.length, estadoGlb: g.estado, caixaGlbMm, temTransformacao: g.temTransformacao, ...(tri ? { tri } : {}) };
 }
 
-async function lerPapeis(exec: Executor, empresaId: number, ordemRef: string): Promise<Record<PapelIA, PapelLido>> {
-  const r = await exec(sql`SELECT DISTINCT ON (papel) papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256 FROM odonto_ia_saidas WHERE empresa_id = ${empresaId} AND caso_chave = ${ordemRef} ORDER BY papel, id DESC`);
+async function lerPapeis(exec: Executor, empresaId: number, ordemRef: string, fdi: number): Promise<Record<PapelIA, PapelLido>> {
+  // PX-E1-24F: se existir RODADA consolidada para esta ordem e dente, os papéis vêm dela (uma rodada = um conjunto coerente de três saídas, sem misturar rodadas).
+  // Sem rodada consolidada, vale o caminho do E1 (últimas saídas sem rodada), exatamente como antes.
+  const tem = (await exec(sql`SELECT to_regclass('odonto_ia_rodadas') IS NOT NULL AS tem`)).rows[0]?.tem === true; // ambiente sem a migração 24F: só o caminho legado
+  const rod = tem ? await exec(sql`SELECT id FROM odonto_ia_rodadas WHERE empresa_id = ${empresaId} AND caso_chave = ${ordemRef} AND fdi = ${fdi} AND estado = 'consolidada' ORDER BY revisao DESC LIMIT 1`) : { rows: [] as any[] };
+  const rodadaId = rod.rows[0] ? Number(rod.rows[0].id) : null;
+  const r = rodadaId !== null
+    ? await exec(sql`SELECT papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256 FROM odonto_ia_saidas WHERE empresa_id = ${empresaId} AND rodada_id = ${rodadaId}`)
+    : tem
+      ? await exec(sql`SELECT DISTINCT ON (papel) papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256 FROM odonto_ia_saidas WHERE empresa_id = ${empresaId} AND caso_chave = ${ordemRef} AND rodada_id IS NULL ORDER BY papel, id DESC`)
+      : await exec(sql`SELECT DISTINCT ON (papel) papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256 FROM odonto_ia_saidas WHERE empresa_id = ${empresaId} AND caso_chave = ${ordemRef} ORDER BY papel, id DESC`);
   const out = Object.fromEntries(PAPEIS_IA.map((p) => [p, { estado: "ausente" } as PapelLido])) as Record<PapelIA, PapelLido>;
   for (const x of r.rows) out[x.papel as PapelIA] = {
     estado: "presente", saidaSha256: hashDe(x.saida), gravadoSha256: String(x.saida_sha256), provedor: String(x.provedor_identificacao), duble: Boolean(x.duble), fdis: (x.fdis as number[]).map(Number),
@@ -111,7 +120,7 @@ async function coletarEstado(exec: Executor, arm: ArmazenamentoOdonto, empresaId
   const params = await carregarParametros(exec, e.perfil);
   const lidos: Partial<Record<SlotChave, SlotLido>> = {};
   for (const k of perfis[e.perfil]) lidos[k] = await lerSlot(exec, arm, empresaId, e.clientId, k, e.slots[k]!, params, e.perfil);
-  const s: Estado = { ...e, lidos, papeis: await lerPapeis(exec, empresaId, e.ordemRef), peca: await lerPeca(exec, empresaId, e.ordemRef, e.fdi), params };
+  const s: Estado = { ...e, lidos, papeis: await lerPapeis(exec, empresaId, e.ordemRef, e.fdi), peca: await lerPeca(exec, empresaId, e.ordemRef, e.fdi), params };
   if (e.perfil === "exp") prepararSuperficiesExp(s);
   return s;
 }
