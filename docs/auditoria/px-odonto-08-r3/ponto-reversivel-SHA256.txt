@@ -1,0 +1,2 @@
+6010fcc89cb0a8b6d9b58be4fbfb551b9b4118cd1c2a698a3a8bdeabcdc01992  generated-artifacts/px-odonto-08-r3/ponto-reversivel-pre-r3/novos-e1.tgz
+eba4822dd4f9dd918081e07caf3b35dfd632512cec30300cc039b7bcff19452e  generated-artifacts/px-odonto-08-r3/ponto-reversivel-pre-r3/modificados.patch

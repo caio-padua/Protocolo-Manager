@@ -1,0 +1,23 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > a mesma superfície dá zero, nos dois sentidos 30ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > a MESMA forma triangulada de outro jeito (caixa simples x caixa em grade) dá zero: triangulação não é forma 10ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > vértice INTERIOR deslocado 1,5 mm com os extremos (e a caixa) idênticos: a caixa não vê, a superfície vê 20ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > o deslocamento tangente (dentro do próprio plano) não muda a superfície e dá zero 12ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > peça ESPELHADA (formas assimétricas): mesma caixa, superfície diferente 3ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > erro de escala de 1000x (metros no lugar de milímetros) aparece como desvio enorme 144ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > escala de 5% a mais (peça um pouco maior): desvio proporcional, igual ao deslocamento do canto 27ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > uma face a menos na outra superfície (malha aberta): o sentido A->B ou B->A acusa a lacuna 15ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > é simétrica e determinística: A contra B dá o mesmo que B contra A, e repetir dá o mesmo resultado 42ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > um ponto isolado ruim sobe o máximo mas não o percentil 95: os dois números são entregues 14ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > GLB real lido do arquivo contra STL real lido do arquivo: forma igual dá zero; vértice interior movido no GLB é acusado 31ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > limites: superfície vazia, triângulos demais, orçamento de amostras curto, mapa fora de 1 a 32, coordenada não finita, sem extensão 1ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > mapa de desvios: no máximo 64 células, piores primeiro, e as amostras de cada célula são contadas 23ms
+ ✓ src/tests/odonto-r3-superficie.test.ts > distância bidirecional entre superfícies > ponto muito longe da outra superfície: a busca termina e devolve a distância real 22ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  01:31:54
+   Duration  735ms (transform 130ms, setup 0ms, import 191ms, tests 398ms, environment 0ms)
+

@@ -151,7 +151,7 @@ export function useAcao(empresaRef: number | null) {
   const [msg, setMsg] = useState<string | null>(null);
   async function rodar(fn: () => Promise<unknown>): Promise<boolean> {
     setOcupado(true); setMsg(null);
-    try { await fn(); await qc.invalidateQueries({ queryKey: chavePanorama(empresaRef) }); return true; }
+    try { await fn(); await qc.invalidateQueries({ queryKey: chavePanorama(empresaRef) }); await qc.invalidateQueries({ queryKey: ["protetico-aceite"] }); return true; }
     catch (e) { setMsg(e instanceof Error ? e.message : "Falha ao gravar."); return false; }
     finally { setOcupado(false); }
   }

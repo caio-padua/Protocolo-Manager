@@ -1,0 +1,115 @@
+// PX-ODONTO-08-R3: conferências do perfil EXP (4 STL + 4 GLB). Funções puras sobre o estado já lido pelo servidor: nada aqui lê banco, arquivo ou rede.
+// O perfil LEGADO (4 STL + 2 GLB) NÃO passa por aqui: continua exatamente como no E1.
+import { PAPEIS_IA, VERSAO_CONTRATO_IA, type PapelIA } from "../odonto-ia/contratos";
+import { compararSuperficies, type DesvioMedido } from "./distancia-superficies";
+import { PAI_DO_GLB, ROTULO_GLB2_EXP, ROTULO_SLOT, SLOTS_GLB, SLOTS_TODOS, fmt, perfis, type Estado, type SlotChave, type SlotLido, type V3, type Verificacao } from "./manifesto-tipos";
+
+type Caixa = { min: V3; max: V3 };
+export const rotuloExp = (k: SlotChave): string => (k === "glb2" ? ROTULO_GLB2_EXP : ROTULO_SLOT[k]);
+
+/** Diferença máxima entre cantos correspondentes de duas caixas. */
+const difCantos = (a: Caixa, b: Caixa): number => Math.max(...[0, 1, 2].flatMap((k) => [Math.abs(a.min[k]! - b.min[k]!), Math.abs(a.max[k]! - b.max[k]!)]));
+/** Quanto a caixa de fora passa da caixa de dentro em cada lado (positivo = passa; negativo = fica aquém). Retorna [maiorExcesso, maiorFalta]. */
+function excessoEFalta(dentro: Caixa, fora: Caixa): { excesso: number; falta: number } {
+  let excesso = 0, falta = 0;
+  for (let k = 0; k < 3; k++) {
+    excesso = Math.max(excesso, dentro.min[k]! - fora.min[k]!, fora.max[k]! - dentro.max[k]!);
+    falta = Math.max(falta, fora.min[k]! - dentro.min[k]!, dentro.max[k]! - fora.max[k]!);
+  }
+  return { excesso, falta };
+}
+interface ResCaixa { ok: boolean | null; detalhe: string }
+/** Caixa do GLB contra a do STL de origem. glb1/glb2: cantos iguais. glb3/glb4: contém o STL (com folga) e não passa dele além do excesso permitido (linhas, implantes, gengiva, rosto opcional). */
+export function conferirCaixaGlb(s: Estado, k: (typeof SLOTS_GLB)[number]): ResCaixa {
+  const g = s.lidos[k]!, pai = s.lidos[PAI_DO_GLB[k]]!, p = s.params;
+  if (!g.valido || !g.caixaGlbMm || !pai.valido || !pai.caixaMm) return { ok: false, detalhe: `Não medido: ${rotuloExp(k)} e ${ROTULO_SLOT[PAI_DO_GLB[k]]} precisam estar presentes e válidos.` };
+  if (k === "glb1" || k === "glb2") {
+    const d = difCantos(g.caixaGlbMm, pai.caixaMm);
+    return { ok: d <= p.tolerancia_glb_mm, detalhe: `Maior diferença de canto entre ${k.toUpperCase()} e ${PAI_DO_GLB[k].toUpperCase()}: ${fmt(d)} mm (limite ${fmt(p.tolerancia_glb_mm)}); diferença grande costuma ser unidade (metro x milímetro) ou orientação.` };
+  }
+  const maxExc = (k === "glb3" ? p.glb3_excesso_max_mm : p.glb4_excesso_max_mm) as number;
+  const { excesso, falta } = excessoEFalta(pai.caixaMm, g.caixaGlbMm);
+  const ok = falta <= p.tolerancia_glb_mm && excesso <= maxExc;
+  return { ok, detalhe: `${k.toUpperCase()} contra ${PAI_DO_GLB[k].toUpperCase()}: falta ${fmt(Math.max(0, falta))} mm para cobrir a caixa do STL (limite ${fmt(p.tolerancia_glb_mm)}); passa ${fmt(Math.max(0, excesso))} mm (limite ${fmt(maxExc)}).` };
+}
+
+/** Compara as superfícies de cada GLB com o STL de origem. Só mede se a caixa já confere (evita varrer objetos que estão em outro lugar ou em outra unidade). */
+export function prepararSuperficiesExp(s: Estado): void {
+  const p = s.params, opcoes = { amostrasMax: p.superficie_amostras_max, triangulosMax: p.superficie_triangulos_max, celulasMapa: p.superficie_celulas_mapa };
+  for (const k of SLOTS_GLB) {
+    const g = s.lidos[k]!, pai = s.lidos[PAI_DO_GLB[k]]!;
+    if (!g.valido || !pai.valido || !g.tri || !pai.tri) continue;
+    const c = conferirCaixaGlb(s, k);
+    if (c.ok !== true) continue;
+    g.superficie = compararSuperficies(g.tri, pai.tri, opcoes);
+  }
+}
+const limiteSuperficie = (s: Estado, k: (typeof SLOTS_GLB)[number]): number => ({ glb1: s.params.tolerancia_superficie_glb1_mm, glb2: s.params.tolerancia_superficie_glb2_mm, glb3: s.params.tolerancia_cobertura_glb3_mm, glb4: s.params.tolerancia_cobertura_glb4_mm })[k] as number;
+
+export function avaliarExp(s: Estado): Verificacao[] {
+  const v: Verificacao[] = [], p = s.params;
+  const ver = (codigo: string, ok: boolean | null, detalhe: string) => { v.push({ codigo, ok, detalhe }); };
+  const faltam = SLOTS_TODOS.filter((k) => !s.lidos[k]);
+  ver("perfil_exp_slots", faltam.length === 0 && Object.keys(s.lidos).length === perfis.exp.length, faltam.length === 0 ? "Perfil EXP: as oito posições (4 STL e 4 GLB) estão presentes, nem uma a mais nem a menos." : `Perfil EXP incompleto: faltam ${faltam.join(", ")}.`);
+  for (const k of SLOTS_GLB) {
+    const g = s.lidos[k]!, pai = s.lidos[PAI_DO_GLB[k]]!;
+    // origem específica: o GLB foi gravado PARA esta finalidade, a partir do exame do STL-pai, e o hash do STL-pai de hoje é o mesmo de quando o GLB foi gravado
+    let ok = false, detalhe: string;
+    if (g.erro !== null || pai.erro !== null) detalhe = `${rotuloExp(k)}: origem não conferida porque um dos arquivos não foi lido.`;
+    else if (!g.finalidade) detalhe = `${rotuloExp(k)}: sem finalidade e sem hash de origem gravados pelo servidor (GLB do E1, envio sem finalidade). No perfil EXP cada GLB precisa ser enviado com a finalidade ${k}.`;
+    else if (g.finalidade !== k) detalhe = `${rotuloExp(k)}: este GLB foi gravado para a finalidade ${g.finalidade}, não para ${k}.`;
+    else if (g.exameId !== pai.exameId) detalhe = `${rotuloExp(k)}: o GLB deriva do exame ${g.exameId}, mas o pai de ${k} é o ${PAI_DO_GLB[k].toUpperCase()} (exame ${pai.exameId}). Exame vinculado a outro STL não basta.`;
+    else if (!g.origemSha256 || g.origemSha256 !== pai.sha256) detalhe = `${rotuloExp(k)}: o hash do ${PAI_DO_GLB[k].toUpperCase()} de origem mudou desde que o GLB foi gravado (gravado ${String(g.origemSha256).slice(0, 12)}, agora ${String(pai.sha256).slice(0, 12)}).`;
+    else { ok = true; detalhe = `${rotuloExp(k)}: gravado para ${k}, derivado do ${PAI_DO_GLB[k].toUpperCase()} (exame ${pai.exameId}), hash de origem ${pai.sha256!.slice(0, 12)} conferido.`; }
+    ver(`proveniencia_${k}`, ok, detalhe);
+  }
+  if (s.lidos.glb2!.valido) ver("glb2_camadas", (s.lidos.glb2!.camadasReais ?? 0) >= (p.glb2_camadas_minimas), `${s.lidos.glb2!.camadasReais ?? 0} camada(s) REAL(is) (malhas exibidas na cena ativa, não nomes de nós); mínimo ${p.glb2_camadas_minimas}.`);
+  for (const k of SLOTS_GLB) {
+    const c = conferirCaixaGlb(s, k);
+    if (k !== "glb1") ver(`glb_caixa_${k}`, c.ok, c.detalhe); // glb1 já tem a verificação glb1_vs_stl1 do E1
+    const sf = s.lidos[k]!.superficie;
+    if (!sf) ver(`glb_superficie_${k}`, false, c.ok === true ? `Não medida: faltam triângulos legíveis de ${rotuloExp(k)} ou do STL de origem.` : `Não comparada: a caixa de ${rotuloExp(k)} já não confere com o STL de origem (ou o arquivo é inválido).`);
+    else if (!sf.medido) ver(`glb_superficie_${k}`, false, `Não medida: ${sf.motivo}.`);
+    else {
+      const lim = limiteSuperficie(s, k), cobertura = k === "glb3" || k === "glb4";
+      const medida = cobertura ? sf.maximoBAMm : sf.maximoMm;
+      ver(`glb_superficie_${k}`, medida <= lim, cobertura
+        ? `Cobertura do STL pelo GLB (${k.toUpperCase()}): pior ponto do ${PAI_DO_GLB[k].toUpperCase()} a ${fmt(medida)} mm da superfície do GLB (limite ${fmt(lim)}); distância média ${fmt(sf.mediaMm)} mm.`
+        : `Distância entre as superfícies de ${k.toUpperCase()} e ${PAI_DO_GLB[k].toUpperCase()}, nos dois sentidos: máximo ${fmt(medida)} mm (limite ${fmt(lim)}); percentil 95 ${fmt(sf.p95Mm)} mm.`);
+    }
+  }
+  // laboratório ativo na peça de fabricação
+  if (s.peca.estado === "na_ordem") ver("laboratorio_ativo", s.peca.vinculoAtivo, s.peca.vinculoAtivo ? `Laboratório ${s.peca.laboratorioEmpresaId} com vínculo ativo com esta clínica.` : `O vínculo entre esta clínica e o laboratório ${s.peca.laboratorioEmpresaId} está desativado: a saída fica bloqueada.`);
+  else ver("laboratorio_ativo", false, "Não conferido: não há peça ativa em laboratório para esta ordem e este dente.");
+  // cada execução de IA ligada à própria entrada, ao contrato e ao modelo; cadeia visão -> projeto -> auditoria
+  for (const papel of PAPEIS_IA) {
+    const x = s.papeis[papel];
+    if (x.estado === "ausente") continue;
+    const ok = x.entradaSha256 !== null && x.contratoVersao === VERSAO_CONTRATO_IA && !!x.modelo;
+    ver(`papel_entrada_${papel}`, ok, ok ? `IA de ${papel}: entrada ${x.entradaSha256!.slice(0, 12)}, contrato ${x.contratoVersao}, modelo ${x.modelo}.` : `IA de ${papel}: execução sem hash da entrada, sem versão de contrato vigente (${VERSAO_CONTRATO_IA}) ou sem modelo gravados (execução anterior ao R3).`);
+  }
+  const cadeia = (papel: PapelIA, de: PapelIA) => {
+    const a = s.papeis[papel], b = s.papeis[de];
+    if (a.estado === "ausente" || b.estado === "ausente") { ver(`papel_cadeia_${papel}`, false, `Cadeia ${de} -> ${papel} não conferida: IA de ${a.estado === "ausente" ? papel : de} ausente.`); return; }
+    const ok = a.origemSha256 !== null && a.origemSha256 === b.saidaSha256;
+    ver(`papel_cadeia_${papel}`, ok, ok ? `IA de ${papel} recebeu exatamente a saída ${b.saidaSha256.slice(0, 12)} da IA de ${de}.` : `IA de ${papel} NÃO foi alimentada pela saída gravada da IA de ${de} (recebeu ${String(a.origemSha256).slice(0, 12)}, a saída gravada é ${b.saidaSha256.slice(0, 12)}).`);
+  };
+  cadeia("projeto", "visao"); cadeia("auditoria", "projeto");
+  return v;
+}
+
+const resumoDesvio = (d: DesvioMedido) => ({ maximoMm: d.maximoMm, p95Mm: d.p95Mm, mediaMm: d.mediaMm, maximoGlbParaStlMm: d.maximoABMm, maximoStlParaGlbMm: d.maximoBAMm, amostras: d.amostrasAB + d.amostrasBA, piores: d.mapa.slice(0, 8) });
+export const resumoSlotExp = (l: SlotLido) => ({
+  finalidade: l.finalidade ?? null, origemSha256: l.origemSha256 ?? null, camadasReais: l.camadasReais, estadoLeitura: l.estadoGlb,
+  superficie: l.superficie ? (l.superficie.medido ? resumoDesvio(l.superficie) : { medido: false, motivo: l.superficie.motivo }) : undefined,
+});
+
+/** Conteúdo EXTRA que entra no selo do perfil EXP (o selo do LEGADO não ganha nenhuma chave). */
+export function conteudoSeladoExp(s: Estado) {
+  return {
+    perfil: "exp", contratoVersao: 2,
+    glbs: Object.fromEntries(SLOTS_GLB.map((k) => [k, { finalidade: s.lidos[k]!.finalidade ?? null, origemSha256: s.lidos[k]!.origemSha256 ?? null, paiSha256: s.lidos[PAI_DO_GLB[k]]!.sha256 }])),
+    papeisVinculo: Object.fromEntries(PAPEIS_IA.map((p) => { const x = s.papeis[p]; return [p, x.estado === "presente" ? { entradaSha256: x.entradaSha256, contratoVersao: x.contratoVersao, modelo: x.modelo, origemSha256: x.origemSha256 } : null]; })),
+    pecaLab: s.peca.estado === "na_ordem" ? { casoId: s.peca.casoId, laboratorioEmpresaId: s.peca.laboratorioEmpresaId, vinculoAtivo: s.peca.vinculoAtivo } : null,
+  };
+}

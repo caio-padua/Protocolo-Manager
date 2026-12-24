@@ -89,7 +89,8 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
     carregarModulos(exec, empresaId),
     exec(sql`SELECT id, material, indicacao, minimo_mm::float8 AS minimo_mm, ativo FROM protetico_espessura_minima WHERE empresa_id = ${empresaId} ORDER BY material, indicacao`),
     exec(sql`SELECT slot, substitui, atalho, rotulo, ativo FROM protetico_atalhos WHERE empresa_id = ${empresaId} ORDER BY slot`),
-    exec(sql`SELECT DISTINCT ON (caso_id) caso_id, (decisao = 'aceita' AND COALESCE((validacao->>'ok')::boolean, false)) AS aceito FROM protetico_caso_aceites WHERE empresa_id = ${empresaId} ORDER BY caso_id, id DESC`),
+    // Mesma função do banco que trava o avanço (leitura única do aceite vigente): painel e trava não podem divergir.
+    exec(sql`SELECT c.id AS caso_id, NOT protetico_aceite_pendente(${empresaId}, c.id, c.etapa_ordem) AS aceito FROM protetico_casos c WHERE c.empresa_id = ${empresaId}`),
   ]);
   const nome = await exec(sql`SELECT nome FROM empresas WHERE id = ${empresaId}`);
   const hoje = brtISODate(agora);
@@ -165,13 +166,10 @@ export async function panorama(exec: Executor, empresaId: number, agora: Date = 
 
 export const MSG_ACEITE_PENDENTE = "A peça ainda não foi aceita pelo protético. Registre o aceite antes de avançar.";
 
-/** A etapa de origem pede aceite? Se pedir, só passa quando o ÚLTIMO registro do caso é "aceita" com validação mecânica ok. Vale no banco, na mesma instrução do avanço. */
+/** A etapa de origem pede aceite? A regra mora numa função do banco (protetico_aceite_pendente): caso com peças vinculadas exige aceite vigente de TODOS os dentes;
+ *  caso antigo exige que o ÚLTIMO registro seja "aceita" com validação mecânica ok. A mesma função trava o avanço na própria instrução abaixo. */
 async function aceitePendente(exec: Executor, empresaId: number, casoId: number, etapaOrdem: number): Promise<boolean> {
-  const r = await exec(sql`SELECT (
-      EXISTS (SELECT 1 FROM protetico_etapas e WHERE e.empresa_id = ${empresaId} AND e.ordem = ${etapaOrdem} AND e.exige_aceite)
-      AND NOT COALESCE((SELECT a.decisao = 'aceita' AND COALESCE((a.validacao->>'ok')::boolean, false)
-        FROM protetico_caso_aceites a WHERE a.empresa_id = ${empresaId} AND a.caso_id = ${casoId} ORDER BY a.id DESC LIMIT 1), false)
-    ) AS pendente`);
+  const r = await exec(sql`SELECT protetico_aceite_pendente(${empresaId}, ${casoId}, ${etapaOrdem}) AS pendente`);
   return Boolean(r.rows[0]?.pendente);
 }
 
@@ -189,9 +187,7 @@ export async function avancarEtapa(exec: Executor, empresaId: number, casoId: nu
     WITH mudou AS (
       UPDATE protetico_casos SET etapa_ordem = ${Number(proxima)}, atualizado_em = now()
       WHERE id = ${casoId} AND empresa_id = ${empresaId} AND etapa_ordem = ${atual}
-        AND (NOT EXISTS (SELECT 1 FROM protetico_etapas e WHERE e.empresa_id = ${empresaId} AND e.ordem = ${atual} AND e.exige_aceite)
-          OR COALESCE((SELECT a.decisao = 'aceita' AND COALESCE((a.validacao->>'ok')::boolean, false)
-               FROM protetico_caso_aceites a WHERE a.empresa_id = ${empresaId} AND a.caso_id = ${casoId} ORDER BY a.id DESC LIMIT 1), false))
+        AND NOT protetico_aceite_pendente(${empresaId}, ${casoId}, ${atual})
       RETURNING id, etapa_ordem
     ), registro AS (
       INSERT INTO protetico_caso_historico (empresa_id, caso_id, etapa_de_id, etapa_para_id, motivo)

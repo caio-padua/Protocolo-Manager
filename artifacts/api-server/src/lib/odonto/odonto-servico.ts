@@ -3,8 +3,9 @@
 // Sem tarifa, sem saldo e sem limite: o consumo so e MEDIDO (unidades), nunca cobrado nem bloqueado.
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
-import { inspecionarStl, MENSAGEM_STL_COM_COR } from "./stl-sem-cor";
-import { classifyExam, maxExamBytes, scanPair, validBinaryStl, validateExamFile } from "./exam-catalog";
+import { validarStlParaGravacao } from "./stl-sem-cor";
+import { lerGlb } from "./glb-leitura";
+import { classifyExam, maxExamBytes, scanPair, validateExamFile } from "./exam-catalog";
 import type { ClinicalExam } from "./exam-catalog";
 import { visivelParaEmpresa } from "../exames-cofre/visibilidade";
 
@@ -49,6 +50,8 @@ export function validarZip(b: Buffer): void {
 
 const TIPOS_3D = new Set(["glb", "stl_derivado", "segmentacao", "marcacao"]);
 const sha = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
+/** Hash SHA-256 em hexadecimal minúsculo: o mesmo cálculo que grava o exame, reutilizado para conferir arquivo relido. */
+export const sha256Hex = sha;
 const ext = (nome: string): string => (nome.split(".").at(-1) ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
 
 /** Cliente existe E pertence a empresa da sessao; senao 404 (sem revelar existencia em outra clinica). */
@@ -77,10 +80,9 @@ export async function registrarExame(exec: Executor, arm: ArmazenamentoOdonto, e
   const sugerida = classifyExam(e.nomeArquivo);
   const categoria = e.categoria ?? sugerida.category;
   if (/\.stl$/i.test(e.nomeArquivo)) {
-    const ab = e.bytes.buffer.slice(e.bytes.byteOffset, e.bytes.byteOffset + e.bytes.byteLength) as ArrayBuffer;
-    const ascii = e.bytes.subarray(0, 5).toString("latin1").toLowerCase() === "solid" && e.bytes.toString("latin1").includes("endsolid");
-    if (!ascii && !validBinaryStl(ab)) throw new ErroOdonto(400, "Arquivo STL incompleto ou corrompido.");
-    if (inspecionarStl(e.bytes).temCor) throw new ErroOdonto(422, MENSAGEM_STL_COM_COR); // B5: STL é só geometria; cor vai em PLY ou OBJ separado
+    // E1: porta única do STL, ANTES de reservar ou gravar qualquer coisa: geometria válida primeiro, política de cor depois (cor vai em PLY ou OBJ separado).
+    const v = validarStlParaGravacao(e.bytes);
+    if (!v.ok) throw new ErroOdonto(v.status, v.mensagem);
   }
   if (/\.zip$/i.test(e.nomeArquivo)) validarZip(e.bytes);
   const hash = sha(e.bytes);
@@ -135,14 +137,60 @@ export async function arcadaDoCliente(exec: Executor, empresaId: number, clientI
   };
 }
 
-export async function registrarResultado3d(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, exameId: number, tipo: string, bytes: Buffer): Promise<{ id: number }> {
+export const FINALIDADES_GLB = ["glb1", "glb2", "glb3", "glb4"] as const;
+export interface OpcoesResultado3d { finalidade?: string }
+
+/** Parâmetros do manifesto que existem no banco; banco sem a tabela (ou sem a linha) devolve mapa vazio e o comportamento do E1 continua. */
+async function parametrosOpcionais(exec: Executor): Promise<Map<string, number>> {
+  const t = await exec(sql`SELECT to_regclass('odonto_manifesto_parametros') IS NOT NULL AS existe`);
+  if (!t.rows[0]?.existe) return new Map();
+  const r = await exec(sql`SELECT chave, valor::float8 AS valor FROM odonto_manifesto_parametros WHERE ativo`);
+  return new Map(r.rows.map((x) => [String(x.chave), Number(x.valor)]));
+}
+
+/**
+ * Grava um resultado 3D. PX-ODONTO-08-R3:
+ *  - GLB cujo arquivo é INVÁLIDO (truncado, número não finito ou limites mínimo/máximo declarados que não batem com os vértices reais) é recusado ANTES de gravar
+ *    e ANTES de medir consumo, enquanto o parâmetro glb_recusar_invalido_no_envio estiver em 1 (reversível). GLB só "não verificável" continua aceito (visualizável).
+ *  - Com `finalidade` (glb1 a glb4): o servidor lê os bytes REAIS do exame pai (que precisa ser um STL válido do mesmo cliente e da mesma clínica), recalcula o hash
+ *    e grava finalidade + origem_sha256. Nada disso vem do cliente além do nome da finalidade.
+ */
+export async function registrarResultado3d(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, exameId: number, tipo: string, bytes: Buffer, opcoes: OpcoesResultado3d = {}): Promise<{ id: number }> {
   const ex = await exigirExame(exec, empresaId, exameId);
   if (!TIPOS_3D.has(tipo)) throw new ErroOdonto(400, "Tipo de resultado 3D inválido.");
   if (bytes.byteLength === 0 || bytes.byteLength > maxExamBytes) throw new ErroOdonto(400, "Resultado 3D vazio ou acima do limite de tamanho.");
+  const finalidade = opcoes.finalidade;
+  if (finalidade !== undefined) {
+    if (!(FINALIDADES_GLB as readonly string[]).includes(finalidade)) throw new ErroOdonto(400, `Finalidade inválida. Use uma de: ${FINALIDADES_GLB.join(", ")}.`);
+    if (tipo !== "glb") throw new ErroOdonto(400, "Finalidade só existe para resultado do tipo glb.");
+  }
+  let origemSha: string | null = null;
+  if (tipo === "glb") {
+    const params = await parametrosOpcionais(exec);
+    if (params.get("glb_recusar_invalido_no_envio") === 1) {
+      const g = lerGlb(bytes, { limites: {
+        ...(params.has("glb_max_bytes") ? { maxBytes: params.get("glb_max_bytes")! } : {}), ...(params.has("glb_max_json_bytes") ? { maxJsonBytes: params.get("glb_max_json_bytes")! } : {}),
+        ...(params.has("glb_max_nos") ? { maxNos: params.get("glb_max_nos")! } : {}), ...(params.has("glb_max_acessores") ? { maxAcessores: params.get("glb_max_acessores")! } : {}),
+        ...(params.has("glb_max_vertices") ? { maxVertices: params.get("glb_max_vertices")! } : {}),
+      } });
+      if (g.estado === "invalido") throw new ErroOdonto(422, `GLB recusado: ${g.motivo}. Nada foi gravado e nenhum consumo foi medido.`);
+    }
+  }
+  if (finalidade !== undefined) {
+    let pai: Buffer;
+    try { pai = await arm.ler(String(ex.storage_path)); } catch { throw new ErroOdonto(409, "O arquivo do exame de origem está indisponível: a origem do GLB não pode ser conferida."); }
+    const v = validarStlParaGravacao(pai);
+    if (!v.ok) throw new ErroOdonto(400, `O exame de origem não é um STL válido (${v.mensagem}): a finalidade ${finalidade} exige um STL de origem.`);
+    origemSha = sha(pai);
+    if (origemSha !== String(ex.sha256)) throw new ErroOdonto(409, "O arquivo do exame de origem não confere com o hash registrado: a origem do GLB não pode ser atestada.");
+  }
   const caminho = `odonto/${empresaId}/${ex.client_id}/resultados/${exameId}-${randomUUID()}.${tipo === "glb" ? "glb" : "bin"}`;
   await arm.gravar(caminho, bytes, "application/octet-stream");
-  const r = await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256)
-    VALUES (${empresaId}, ${exameId}, ${tipo}, ${caminho}, ${bytes.byteLength}, ${sha(bytes)}) RETURNING id`);
+  const r = finalidade !== undefined
+    ? await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256, finalidade, origem_sha256)
+        VALUES (${empresaId}, ${exameId}, ${tipo}, ${caminho}, ${bytes.byteLength}, ${sha(bytes)}, ${finalidade}, ${origemSha}) RETURNING id`)
+    : await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256)
+        VALUES (${empresaId}, ${exameId}, ${tipo}, ${caminho}, ${bytes.byteLength}, ${sha(bytes)}) RETURNING id`);
   const id = Number(r.rows[0].id);
   await medirConsumo(exec, empresaId, exameId, `resultado_3d_${tipo}`, `res3d:${id}`);
   return { id };

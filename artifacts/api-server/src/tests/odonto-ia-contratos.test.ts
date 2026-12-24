@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
 import { CONTRATOS, CAMPOS_DA_RECEITA, consolidarParaDentista, executarIA, listarContratos, medidasNoTexto, type Provedor } from "../lib/odonto-ia/contratos";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { criarRotasOdonto } from "../routes/odonto";
 
 const h = (c: string) => c.repeat(64);
@@ -173,7 +174,9 @@ describe("semântico: texto livre que tenta virar medida, liberação ou identif
 });
 
 describe("rota: sem provedor configurado, toda execução responde 'nao_executado'", () => {
-  const exec = (async () => ({ rows: [] })) as any;
+  // E1: a saída EXECUTADA é gravada pelo servidor (odonto_ia_saidas). O dublê de banco devolve o id só para essa gravação e conta quantas houve.
+  const dialect = new PgDialect(); let gravacoes = 0;
+  const exec = (async (q: any) => { const gravou = dialect.sqlToQuery(q).sql.includes("INSERT INTO odonto_ia_saidas"); if (gravou) gravacoes++; return { rows: gravou ? [{ id: 1 }] : [] }; }) as any;
   const montar = (provedorIA?: Provedor, autenticado = true) => {
     const a = express(); a.use((req, _res, next) => { (req as any).tenantContext = autenticado ? { authenticated: true, empresaId: 1 } : { authenticated: false }; next(); });
     a.use(criarRotasOdonto({ exec, armazenamento: { gravar: async () => {}, ler: async () => Buffer.alloc(0) }, provedorIA })); return a;
@@ -190,8 +193,11 @@ describe("rota: sem provedor configurado, toda execução responde 'nao_executad
     expect((await request(a).post("/odonto/ia/oraculo/executar").send({})).status).toBe(404);
   });
   it("provedor injetado em teste: saída válida 200 executado; saída inválida 502", async () => {
+    gravacoes = 0;
     expect((await request(montar(async () => segmentacao())).post("/odonto/ia/visao/executar").send(entradaVisao())).body.estado).toBe("executado");
+    expect(gravacoes).toBe(1);
     const r = await request(montar(async () => ({ ...segmentacao(), malha: "x" }))).post("/odonto/ia/visao/executar").send(entradaVisao());
     expect(r.status).toBe(502); expect(r.body.estado).toBe("saida_invalida");
+    expect(gravacoes).toBe(1); // saída inválida e execução sem provedor não gravam nada
   });
 });

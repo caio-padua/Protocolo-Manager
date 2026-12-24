@@ -1,0 +1,69 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > GLB bom é válido 3ms
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > GLB com vértice real fora do limite declarado é INVÁLIDO 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > o motivo diz o eixo e o valor real versus o declarado 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: gravador real (paraGlb) com índices 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: glbMinimo de uma camada 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: glbMinimo de três camadas 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite máximo declarado 10, vértice real 25 (o bug original) 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite mínimo falso (declara 1, real 0) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite mínimo ausente 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite máximo ausente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limites com tamanho errado 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com NaN 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com infinito 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com menos infinito 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: BIN ausente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: passo (stride) 24, deslocamento da visão 8 e do acessor 4: layout VÁLIDO 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: passo (stride) 12 explícito: layout VÁLIDO 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) curto (8) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) não múltiplo de 4 (14) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) acima de 252 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem maior que o buffer 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem zero 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem gigantesca (sem alocar memória) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: deslocamento do acessor além da visão 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: deslocamento do acessor sem alinhamento (2) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: visão de buffer além do buffer 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: visão apontando para o buffer 1 (inexistente) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo de componente errado (inteiro sem sinal de 16 bits) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo errado (VEC2) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo errado (SCALAR) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: segunda primitiva SEM POSITION 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: POSITION aponta para acessor inexistente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: malha sem primitivas 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: limite declarado em dupla precisão que arredonda para o mesmo float32 (como os exportadores gravam) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite declarado 1 unidade de float32 acima do real 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > arquivo truncado e cabeçalho que mente sobre o tamanho 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > bloco BIN com tamanho que não fecha com o arquivo, ou fora do alinhamento de 4 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > buffer externo (uri) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > buffer embutido por endereço (data:) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > dois buffers 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > acessor esparso (sparse) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > posições normalizadas 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > animação 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > esqueleto (skin) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > extensão obrigatória 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > compressão Draco 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > compressão de visão (meshopt) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > alvos de morfologia (morph targets) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > sem cena ativa 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > arquivo acima do limite de bytes ou JSON acima do limite: não verificável, nunca válido 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > o inválido de verdade continua inválido e NÃO visualizável 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > camada REAL é malha alcançável na cena, não nome: três nós para a mesma malha contam uma camada real 2ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > duas malhas distintas = duas camadas reais 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > nó com nome mas FORA da cena ativa não conta como camada 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > nó filho alcançável conta; ciclo de nós é recusado 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > cena que aponta para nó inexistente ou sem malha exibida é inválida 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > transformação: translação, rotação, escala e matriz não identidade são sinalizadas; identidade não 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > índices de 8, 16 e 32 bits válidos; índice fora do intervalo e quantidade não múltipla de 3 são recusados 2ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > triângulos devolvidos (para comparar superfície) acompanham os vértices reais e os índices 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > caixa devolvida vem dos vértices reais, e a grade interior (vértices que não são extremos) também é lida 1ms
+
+ Test Files  1 passed (1)
+      Tests  60 passed (60)
+   Start at  01:31:53
+   Duration  376ms (transform 105ms, setup 0ms, import 131ms, tests 31ms, environment 0ms)
+

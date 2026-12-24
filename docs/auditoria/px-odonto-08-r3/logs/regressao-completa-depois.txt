@@ -1,0 +1,35 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+(node:23417) DeprecationWarning: Client.activeQuery is deprecated and will be removed in pg@9.0
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23417) DeprecationWarning: Client.queryQueue is deprecated and will be removed in pg@9.0.
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+error: terminating connection due to administrator command
+ ❯ parseErrorMessage ../../node_modules/.pnpm/pg-protocol@1.13.0/node_modules/pg-protocol/dist/parser.js:305:11
+ ❯ Parser.handlePacket ../../node_modules/.pnpm/pg-protocol@1.13.0/node_modules/pg-protocol/dist/parser.js:143:27
+ ❯ Parser.parse ../../node_modules/.pnpm/pg-protocol@1.13.0/node_modules/pg-protocol/dist/parser.js:37:38
+ ❯ Socket.<anonymous> ../../node_modules/.pnpm/pg-protocol@1.13.0/node_modules/pg-protocol/dist/index.js:11:42
+ ❯ Socket.emit node:events:514:28
+ ❯ addChunk node:internal/streams/readable:575:12
+ ❯ readableAddChunkPushByteMode node:internal/streams/readable:526:3
+ ❯ Socket.Readable.push node:internal/streams/readable:406:5
+ ❯ Pipe.onStreamRead node:internal/stream_base_commons:194:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { ... code: 57P01 (FATAL, conexao encerrada pelo desligamento do banco isolado de teste) ... [linha com dump do cliente truncada para o repositorio; integra em generated-artifacts] }
+This error originated in "src/tests/protetico-composicao-real.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  25 passed (25)
+      Tests  533 passed (533)
+     Errors  1 error
+   Start at  01:31:08
+   Duration  18.03s (transform 7.06s, setup 0ms, import 47.87s, tests 60.51s, environment 3ms)
+

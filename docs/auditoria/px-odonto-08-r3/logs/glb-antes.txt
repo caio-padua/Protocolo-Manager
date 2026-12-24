@@ -1,0 +1,40 @@
+     × GLB com vértice real fora do limite declarado é INVÁLIDO
+     × INVÁLIDO: limite máximo declarado 10, vértice real 25 (o bug original)
+     × INVÁLIDO: limite mínimo falso (declara 1, real 0)
+     × INVÁLIDO: vértice com NaN
+     × INVÁLIDO: vértice com infinito
+     × INVÁLIDO: vértice com menos infinito
+     × INVÁLIDO: BIN ausente
+     × INVÁLIDO: passo (stride) curto (8)
+     × INVÁLIDO: passo (stride) não múltiplo de 4 (14)
+     × INVÁLIDO: passo (stride) acima de 252
+     × INVÁLIDO: contagem maior que o buffer
+     × INVÁLIDO: contagem zero
+     × INVÁLIDO: contagem gigantesca (sem alocar memória)
+     × INVÁLIDO: deslocamento do acessor além da visão
+     × INVÁLIDO: deslocamento do acessor sem alinhamento (2)
+     × INVÁLIDO: visão de buffer além do buffer
+     × INVÁLIDO: visão apontando para o buffer 1 (inexistente)
+     × INVÁLIDO: tipo de componente errado (inteiro sem sinal de 16 bits)
+     × INVÁLIDO: tipo errado (VEC2)
+     × INVÁLIDO: tipo errado (SCALAR)
+     × INVÁLIDO: segunda primitiva SEM POSITION
+     × INVÁLIDO: limite declarado 1 unidade de float32 acima do real
+     × bloco BIN com tamanho que não fecha com o arquivo, ou fora do alinhamento de 4
+     × buffer externo (uri)
+     × buffer embutido por endereço (data:)
+     × dois buffers
+     × acessor esparso (sparse)
+     × posições normalizadas
+     × animação
+     × esqueleto (skin)
+     × extensão obrigatória
+     × compressão Draco
+     × compressão de visão (meshopt)
+     × alvos de morfologia (morph targets)
+     × sem cena ativa
+     × cena que aponta para nó inexistente ou sem malha exibida é inválida
+     × índices de 8, 16 e 32 bits válidos; índice fora do intervalo e quantidade não múltipla de 3 são recusados
+⎯⎯⎯⎯⎯⎯ Failed Tests 37 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  37 failed | 23 passed (60)

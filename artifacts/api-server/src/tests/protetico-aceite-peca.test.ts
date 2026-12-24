@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { casoAnderson, provocarFalha, clonar, superficieSintetica as S, denteDe, type CasoLinha } from "@workspace/linha-unica";
 import { isolatedPostgres } from "./helpers/isolated-postgres";
+import { aplicarEloE1 } from "./helpers/protetico-e1";
 import { criarRotasProtetico } from "../routes/protetico";
 import { MSG_ACEITE_PENDENTE, avancarEtapa } from "../lib/protetico/servico";
 
@@ -40,6 +41,7 @@ beforeAll(async () => {
   await pg.pool.query(mig("20261220f_dentalworks_jornada_anderson.sql"));
   const aceite = mig("pax-master-05-dentalworks-aceite.sql");
   await pg.pool.query(aceite); await pg.pool.query(aceite); // repetível
+  await aplicarEloE1(pg.pool); // E1: leitura única do aceite (função do banco) usada pela trava e pelo painel
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES (1,'base','Base','x','ativo',1,'{}'),(2,'base','Base','x','ativo',1,'{}')`);
   for (const emp of [1, 2]) await pg.pool.query(`INSERT INTO protetico_etapas (empresa_id, ordem, rotulo) VALUES ($1,0,'Recebido'),($1,1,'Ajuste e aprovação'),($1,2,'Na fresadora'),($1,3,'Pronto')`, [emp]);
   await pg.pool.query(`UPDATE protetico_etapas SET exige_aceite = true WHERE rotulo = 'Ajuste e aprovação'`);

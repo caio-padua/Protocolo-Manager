@@ -171,27 +171,71 @@ export const CONTRATOS: Readonly<Record<PapelIA, Readonly<Record<number, Contrat
 };
 export const listarContratos = (): ContratoIA[] => PAPEIS_IA.flatMap((p) => Object.values(CONTRATOS[p]).map(({ validarEntrada: _e, validarSaida: _s, ...meta }) => meta));
 
-export type Provedor = (entrada: unknown, contexto: { papel: PapelIA; versao: number }) => Promise<unknown>;
+/** Provedor de IA. Dublê de teste precisa se declarar (`duble: true` + `identificacao`): o resultado sempre diz quem o produziu e nunca se passa por IA real. */
+export type Provedor = ((entrada: unknown, contexto: { papel: PapelIA; versao: number }) => Promise<unknown>) & { identificacao?: string; duble?: boolean; modelo?: string };
+export interface IdentidadeProvedor { identificacao: string; duble: boolean; modelo?: string }
 export type ResultadoExecucao =
   | { estado: "nao_executado"; motivo: string }
   | { estado: "entrada_invalida"; problemas: string[] }
   | { estado: "falha_provedor"; erro: string }
   | { estado: "saida_invalida"; problemas: string[] }
-  | { estado: "executado"; saida: Record<string, unknown> };
+  | { estado: "executado"; saida: Record<string, unknown>; provedor: IdentidadeProvedor; fdiAutorizados: number[] | null };
 
-/** Única porta de execução. Sem provedor: "não executado", sem chamar nada e sem resultado inventado. Saída inválida é descartada inteira. */
-export async function executarIA(papel: PapelIA, entrada: unknown, provedor?: Provedor | null): Promise<ResultadoExecucao> {
+/** Opções decididas PELO SERVIDOR (nunca pelo navegador): lista de FDI que esta execução pode tocar, vinda do caso gravado. A interseção com a lista da própria entrada vale. */
+export interface OpcoesExecucao { fdiAutorizados?: readonly number[] }
+
+const fdisDe = (v: unknown): number[] => (Array.isArray(v) ? v.filter(fdiOk) : []);
+/** FDI AUTORIZADOS, congelados ANTES de chamar o provedor. projeto: os dentes da entrada. auditoria: os dentes das propostas recebidas. visao: só o que o servidor declarar. */
+function fdiPermitidos(papel: PapelIA, entrada: Record<string, unknown>, opcoes?: OpcoesExecucao): ReadonlySet<number> | null {
+  let base: Set<number> | null = null;
+  if (papel === "projeto") base = new Set(fdisDe(entrada.dentes));
+  else if (papel === "auditoria") base = new Set(objeto(entrada.projeto) && Array.isArray(entrada.projeto.propostas) ? entrada.projeto.propostas.flatMap((p) => (objeto(p) && fdiOk(p.fdi) ? [p.fdi as number] : [])) : []);
+  if (opcoes?.fdiAutorizados) {
+    const srv = new Set(opcoes.fdiAutorizados.filter(fdiOk));
+    base = base === null ? srv : new Set([...base].filter((f) => srv.has(f)));
+  }
+  return base;
+}
+/** Todo FDI citado na saída precisa estar na lista congelada; proposta duplicada para o mesmo dente é ambígua e também é recusada. */
+function conferirFdiDaSaida(papel: PapelIA, saida: Record<string, unknown>, permitidos: ReadonlySet<number> | null): string[] {
+  if (permitidos === null) return [];
+  const p: string[] = [];
+  const checar = (lista: unknown, rotulo: string, chave: string | null) => {
+    if (!Array.isArray(lista)) return;
+    const vistos = new Set<number>();
+    lista.forEach((x, i) => {
+      const f = chave === null ? x : objeto(x) ? x[chave] : undefined;
+      if (typeof f !== "number") return;
+      if (!permitidos.has(f)) p.push(`saida: ${rotulo}[${i}] cita o dente ${f}, que não foi autorizado para esta execução (autorizados: ${[...permitidos].sort((a, b) => a - b).join(", ") || "nenhum"}).`);
+      if (papel === "projeto" && vistos.has(f)) p.push(`saida: ${rotulo}[${i}] repete o dente ${f}; cada dente tem uma única proposta.`);
+      vistos.add(f);
+    });
+  };
+  if (papel === "projeto") checar(saida.propostas, "propostas", "fdi");
+  if (papel === "auditoria") checar(saida.achados, "achados", "fdi");
+  if (papel === "visao") { checar(saida.segmentos, "segmentos", "fdi"); checar(saida.naoVisto, "naoVisto", null); }
+  return p;
+}
+
+/** Única porta de execução. Sem provedor: "não executado", sem chamar nada e sem resultado inventado. Saída inválida é descartada inteira.
+ *  O provedor recebe uma CÓPIA da entrada (mutação do provedor não altera a lista de dentes já congelada) e a saída é copiada antes de validar (o provedor não muda a saída depois). */
+export async function executarIA(papel: PapelIA, entrada: unknown, provedor?: Provedor | null, opcoes?: OpcoesExecucao): Promise<ResultadoExecucao> {
   const c = CONTRATOS[papel]?.[VERSAO_CONTRATO_IA];
   if (!c) return { estado: "entrada_invalida", problemas: [`Papel de IA desconhecido: ${String(papel)}.`] };
   const problemas = c.validarEntrada(entrada);
   if (problemas.length) return { estado: "entrada_invalida", problemas };
   if (!provedor) return { estado: "nao_executado", motivo: "Nenhum provedor de IA está configurado neste ambiente. Nada foi enviado e nenhum resultado foi gerado." };
+  const permitidos = fdiPermitidos(papel, entrada as Record<string, unknown>, opcoes);
+  if (permitidos !== null && permitidos.size === 0) return { estado: "entrada_invalida", problemas: ["entrada: nenhum dente autorizado para esta execução."] };
   let bruta: unknown;
-  try { bruta = await provedor(entrada, { papel, versao: VERSAO_CONTRATO_IA }); } catch (e) { return { estado: "falha_provedor", erro: e instanceof Error ? e.message.slice(0, 300) : "falha desconhecida" }; }
-  const ruins = c.validarSaida(bruta);
+  try { bruta = await provedor(structuredClone(entrada), { papel, versao: VERSAO_CONTRATO_IA }); } catch (e) { return { estado: "falha_provedor", erro: e instanceof Error ? e.message.slice(0, 300) : "falha desconhecida" }; }
+  let saida: unknown;
+  try { saida = structuredClone(bruta); } catch { return { estado: "saida_invalida", problemas: ["saida: não é um dado simples (funções ou referências circulares não são aceitas)."] }; }
+  const ruins = [...c.validarSaida(saida), ...(objeto(saida) ? conferirFdiDaSaida(papel, saida, permitidos) : [])];
   if (ruins.length) return { estado: "saida_invalida", problemas: ruins };
-  return { estado: "executado", saida: bruta as Record<string, unknown> };
+  return { estado: "executado", saida: saida as Record<string, unknown>, provedor: { identificacao: provedor.identificacao ?? "provedor-sem-identificacao", duble: provedor.duble === true, ...(provedor.modelo ? { modelo: provedor.modelo } : {}) }, fdiAutorizados: permitidos === null ? null : [...permitidos].sort((a, b) => a - b) };
 }
+
 
 export interface Divergencia { fdi: number; motivo: string; severidade: "atencao" | "bloqueio" }
 /** Cruza a proposta (IA 2) com a auditoria (IA 3). A decisão é SEMPRE humana: este retorno nunca diz "aprovado". */

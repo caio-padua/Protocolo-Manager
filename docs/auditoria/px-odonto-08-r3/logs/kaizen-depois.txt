@@ -1,0 +1,50 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > concordância total: nada para revisar, mapa zerado, sem recaptura 15ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > uma IA discorda da posição do dente 11: SÓ essa região vai para revisão; o 21 e a papila ficam concordantes; o mapa marca só as células do 11 2ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > região ausente em uma IA: incerteza máxima e a IA ausente é nomeada 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > confianças discordantes com posição igual: revisão pelo motivo de confiança, incerteza = diferença 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > confiança baixa e unânime: vai para revisão E gera pedido de recaptura parcial só dessa região/vista 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > dente 'não visto' pela maioria e achado por nenhuma: recaptura do dente; por uma só IA: nada 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > determinístico: mesma entrada, mesmo resultado; ordem das IAs não muda quais regiões vão para revisão nem o mapa 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > entrada inválida é recusada com 400 e mensagem em português: duas IAs, provedores repetidos, caixa fora do quadro, confiança fora de 0..1, mapa fora de 1..64 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 1 — três IAs, discordância por região e mapa de incerteza > interseção sobre união: valores conhecidos 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > a papila 11-21 existe no caso sintético e o contorno conhecido dá crista, base e altura exatas 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > recusa sem inventar: poucos pontos, sem pico definido (rampa), contorno plano, valor não finito e fora de ordem 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > aplicar = UM passo no histórico; a linha continua editável (segundo arrasto = segundo passo); desfazer volta, byte a byte, ao estado anterior; o observado nunca muda 6ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > proposta que a geometria recusa não registra passo nenhum (mesmo histórico) 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > métrica da meta de -30%: 35% atinge; 20% não atinge; exatamente 30% atinge; casos sem 11/21 não entram na conta 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 2 — crista e base da papila por contorno, linha editável e desfazer > sem amostra mínima ou sem base: NÃO MEDIDO — nunca declara que atingiu a meta 2ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 3 — viabilidade de fresagem antes de fresar (espessura, raio da broca, acesso e material) > peça dentro de tudo: viável, quatro verificações verdadeiras 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 3 — viabilidade de fresagem antes de fresar (espessura, raio da broca, acesso e material) > cada condição falha sozinha e só ela falha 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 3 — viabilidade de fresagem antes de fresar (espessura, raio da broca, acesso e material) > limite exato passa; material diferente usa a própria espessura mínima 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 3 — viabilidade de fresagem antes de fresar (espessura, raio da broca, acesso e material) > medida ausente = NÃO MEDIDO = bloqueia, uma de cada vez 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 3 — viabilidade de fresagem antes de fresar (espessura, raio da broca, acesso e material) > o valor da máquina vem do perfil (argumento): outro perfil, outro resultado, mesmo código 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 4 — regressão geométrica independente da margem (distância bidirecional e mapa de desvios) > peça idêntica: distância zero e passa 52ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 4 — regressão geométrica independente da margem (distância bidirecional e mapa de desvios) > mesma caixa e mesma borda (margem igual), mas vértice interior elevado em 1,5 mm: reprova e aponta ONDE (região central), nos dois sentidos 47ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 4 — regressão geométrica independente da margem (distância bidirecional e mapa de desvios) > peça espelhada (forma assimétrica trocada de lado) reprova mesmo com a mesma caixa 4ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 4 — regressão geométrica independente da margem (distância bidirecional e mapa de desvios) > limite do perfil decide: o mesmo desvio passa em perfil folgado e reprova em perfil rígido 4ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 4 — regressão geométrica independente da margem (distância bidirecional e mapa de desvios) > não medido bloqueia: malha vazia, malha inválida e malha acima do orçamento 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > acerto: sem causa, ligado à versão, ao hash da peça e ao selo do manifesto 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > ajuste e refação: a origem sai da causa do catálogo (máquina x desenho x material x clínica x captura) 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > 'desconhecido' e equivalentes são recusados (maiúsculas, acento, espaços, sinônimos), assim como causa vazia ou ausente 2ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > causa fora do catálogo é recusada; a descrita exige texto de verdade (20+ caracteres, sem 'desconhecido') e origem informada 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > origem enviada que contradiz a causa do catálogo é recusada 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > ligação obrigatória: sem versão, sem hash da peça, sem selo, sem clínica, sem dente válido, sem quem registrou, desfecho inválido 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 5 — desfechos acerto, ajuste e refação ligados à versão e à causa (sem 'desconhecido'); máquina separada de desenho > resumo por clínica separa máquina de desenho e NUNCA conta registro de outra clínica 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > a clínica só enxerga os próprios desfechos 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > consentimento: ativo, revogado, futuro, ausente e data ilegível (lado seguro = fora) 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > global: sem consentimento não entra; com consentimento entra ANONIMIZADO (só grupo do dente, desfecho, causa, origem) e nenhum identificador vaza 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > revogar o consentimento tira a clínica do conjunto global na montagem seguinte 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > piso de k: grupos com menos de k registros iguais são suprimidos (não reidentifica); o piso é parâmetro e kMinimo < 2 é recusado 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > grupo do dente: incisivo, canino, pré-molar, molar e decíduo 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > calibração: nasce como PROPOSTA versionada, nunca aplicada sozinha; aprovar exige pessoa identificada e não repete 1ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > calibração recusa: amostra insuficiente (409), clínica sem clínica, global com clínica, ajuste não finito 0ms
+ ✓ src/tests/odonto-r3-kaizen.test.ts > Kaizen 6 — aprendizado isolado por clínica, global só anonimizado e com consentimento revogável; calibração versionada sem retreino automático > garantia semântica do contrato: o módulo NÃO exporta nenhuma função que treine, retreine ou aplique calibração 0ms
+
+ Test Files  1 passed (1)
+      Tests  41 passed (41)
+   Start at  01:31:50
+   Duration  1.49s (transform 506ms, setup 0ms, import 1.08s, tests 159ms, environment 0ms)
+

@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { sessionEmpresaId } from "../lib/exam-tenant";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { armazenamentoPadrao } from "../lib/odonto/armazenamento-padrao";
 import { planTooth } from "../lib/odonto/periodontal-measures";
 import type { ToothMeasure } from "../lib/odonto/periodontal-measures";
 import {
@@ -16,6 +17,7 @@ import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/es
 import { chaveCasoValida, gravarVersao, listarCasos, listarVersoes } from "../lib/odonto/linha-unica";
 import { agregadoPaxInvest, cronometroDoCaso, fixarCoorte, lerParametros, marcarTempo } from "../lib/odonto/metricas";
 import { PAPEIS_IA, executarIA, listarContratos, type PapelIA, type Provedor } from "../lib/odonto-ia/contratos";
+import { conferirSaida, lerManifesto, montarManifesto, registrarSaidaIA } from "../lib/odonto/manifesto";
 import { ErroProtetico, guardaOdontogramaLaboratorio } from "../lib/protetico/servico";
 import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
 import {
@@ -26,14 +28,6 @@ import {
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
 export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor }
-
-function armazenamentoPadrao(): ArmazenamentoOdonto {
-  const svc = new ObjectStorageService();
-  return {
-    gravar: async (caminho, bytes, tipo) => { await svc.savePrivateObject(caminho, bytes, tipo); },
-    ler: (caminho) => svc.readPrivateObject(caminho),
-  };
-}
 
 export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   const router: IRouter = Router();
@@ -154,7 +148,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   });
   router.post("/odonto/exames/:id/resultados-3d", bruto, async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
-    try { res.status(201).json(await registrarResultado3d(exec, armazenamento(), emp, inteiro(req.params.id), String(req.query.tipo ?? ""), corpo(req))); } catch (e) { falha(res, e); }
+    try { res.status(201).json(await registrarResultado3d(exec, armazenamento(), emp, inteiro(req.params.id), String(req.query.tipo ?? ""), corpo(req), req.query.finalidade === undefined ? {} : { finalidade: String(req.query.finalidade) })); } catch (e) { falha(res, e); }
   });
   router.get("/odonto/resultados-3d/:id/arquivo", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
@@ -277,7 +271,29 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
     const papel = req.params.papel as PapelIA;
     if (!(PAPEIS_IA as readonly string[]).includes(papel)) { res.status(404).json({ error: "Papel de IA desconhecido." }); return; }
     const r = await executarIA(papel, req.body, deps?.provedorIA ?? null);
+    // E1: a saída EXECUTADA fica gravada pelo servidor (papel + hash canônico) para o manifesto referenciar. Sem provedor não há o que gravar: nada de resultado inventado.
+    if (r.estado === "executado") {
+      const emp = empresa(req, res); if (emp === null) return;
+      const chave = (req.body as { casoChave?: unknown } | undefined)?.casoChave;
+      try { await registrarSaidaIA(exec, emp, String(chave), papel, r, req.body); } catch (e) { falha(res, e); return; }
+    }
     res.status(r.estado === "entrada_invalida" ? 422 : r.estado === "falha_provedor" ? 502 : r.estado === "saida_invalida" ? 502 : 200).json(r);
+  });
+  // PX-ODONTO-08 (E1), item 4: manifesto único versionado. O servidor lê, mede e sela; a saída só é permitida se tudo for relido e conferir.
+  router.post("/odonto/manifestos", express.json({ limit: "20kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { const r = await montarManifesto(exec, armazenamento(), emp, profissional(req), req.body); res.status(r.repetido ? 200 : 201).json(r); } catch (e) { falha(res, e); }
+  });
+  router.get("/odonto/manifestos/:id", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await lerManifesto(exec, emp, inteiro(req.params.id))); } catch (e) { falha(res, e); }
+  });
+  router.post("/odonto/manifestos/:id/conferir-saida", express.json({ limit: "2kb" }), async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try {
+      const r = await conferirSaida(exec, armazenamento(), emp, inteiro(req.params.id), (req.body as { fdi?: unknown } | undefined)?.fdi);
+      res.status(r.saidaPermitida ? 200 : 409).json(r);
+    } catch (e) { falha(res, e); }
   });
   // PAX-MASTER-05, frente E: cronômetro por etapa (cada clínica só vê o próprio) e agregado do PAX Invest (só dono da plataforma, com grupo mínimo). Só dado sintético.
   router.get("/odonto/metricas/parametros", async (req, res) => {

@@ -4,6 +4,7 @@ import request from "supertest";
 import { readFileSync } from "node:fs";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { isolatedPostgres } from "./helpers/isolated-postgres";
+import { aplicarEloE1 } from "./helpers/protetico-e1";
 import { criarRotasProtetico } from "../routes/protetico";
 import { criarRotasOdonto } from "../routes/odonto";
 import { abaixoDoMinimo, espessuraCritica, minutosRestantes, rotuloValido, casoValido } from "../lib/protetico/servico";
@@ -38,6 +39,7 @@ beforeAll(async () => {
   // então o bloco de dados de demonstração se recusa a rodar e só a coluna e a restrição de quantidade são criadas.
   await pg.pool.query(readFileSync(new URL("../../../../scripts/migrations/20261220f_dentalworks_jornada_anderson.sql", import.meta.url), "utf8"));
   await pg.pool.query(readFileSync(new URL("../../../../scripts/migrations/pax-master-05-dentalworks-aceite.sql", import.meta.url), "utf8"));
+  await aplicarEloE1(pg.pool);
   // Laboratório A (1) com todos os módulos contratados; financeiro só para o perfil admin. Laboratório B (2) só com a base.
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),

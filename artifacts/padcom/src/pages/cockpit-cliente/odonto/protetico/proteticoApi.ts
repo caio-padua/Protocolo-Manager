@@ -85,7 +85,9 @@ async function enviar(metodo: string, caminho: string, corpo?: unknown): Promise
 }
 export const avancarCaso = (id: number) => enviar("POST", `/casos/${id}/avancar`);
 export const registrarCasoProtetico = (c: { clienteRef: string; dente: string; servico: string; material?: string; cor?: string; clinicaOrigemNome?: string; prazo?: string; valorCentavos?: number; quantidade?: number }) => enviar("POST", "/casos", c);
-export const registrarAceitePeca = (id: number, corpo: { decisao: "aceita"; caso: unknown; nota?: string } | { decisao: "recusada"; nota: string }) => enviar("POST", `/casos/${id}/aceite`, corpo);
+/** Com `fdi`, `versao` e `sha256` o aceite (ou recusa) vale para UM dente, naquela versão e naquele arquivo; o servidor confere os três contra a peça ativa. */
+export interface IdentidadeDaPeca { fdi?: number; versao?: number; sha256?: string }
+export const registrarAceitePeca = (id: number, corpo: ({ decisao: "aceita"; caso: unknown; nota?: string } | { decisao: "recusada"; nota: string }) & IdentidadeDaPeca) => enviar("POST", `/casos/${id}/aceite`, corpo);
 export const mudarStatusEquipamento = (id: number, status: StatusEquipamento, casoId?: number) => enviar("PUT", `/equipamentos/${id}`, { status, casoId });
 export const registrarEntradaEstoque = (id: number, quantidade: number) => enviar("POST", `/estoque/${id}/entrada`, { quantidade });
 export const iniciarCicloForno = (id: number) => enviar("POST", `/forno/${id}/iniciar`, {});
@@ -102,6 +104,30 @@ export function useHistoricoCaso(casoId: number | null, empresaRef: number | nul
       const r = await fetch(`${BASE}/api/protetico/casos/${casoId}/historico${q}`, { headers: collabAuthHeaders(), signal });
       if (!r.ok) throw await erro(r);
       return (await r.json()) as EventoCaso[];
+    },
+  });
+}
+
+// ---------- peças por dente (E1): situação lida da função única do banco ----------
+export type EstadoPecaAceite = "pendente" | "aceito" | "recusada" | "obsoleto" | "validacao_falhou" | "dependencia_mudou";
+export interface PecaAceite { fdi: number; versao: number; sha256: string; hashCurto: string; estado: EstadoPecaAceite; valido: boolean; dependeDe: number[] }
+export interface SituacaoAceite {
+  etapaExigeAceite: boolean; etapa: string | null; aceito: boolean; pendente: boolean;
+  /** true = nesta etapa o caso só avança com TODOS os dentes aceitos na versão e no arquivo ativos. */
+  porPeca: boolean; vinculado: boolean; clinicaNome: string | null; ordemRef: string | null; pecas: PecaAceite[];
+}
+export const chaveAceite = (empresaRef: number | null, casoId: number | null) => ["protetico-aceite", empresaRef, casoId] as const;
+
+export function useSituacaoAceite(casoId: number | null, empresaRef: number | null, habilitado: boolean) {
+  return useQuery<SituacaoAceite>({
+    queryKey: chaveAceite(empresaRef, casoId),
+    enabled: habilitado && casoId !== null,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const q = empresaRef ? `?empresaId=${empresaRef}` : "";
+      const r = await fetch(`${BASE}/api/protetico/casos/${casoId}/aceite${q}`, { headers: collabAuthHeaders(), signal });
+      if (!r.ok) throw await erro(r);
+      return ((await r.json()) as { situacao: SituacaoAceite }).situacao;
     },
   });
 }

@@ -1,0 +1,5 @@
+
+> workspace@0.0.0 typecheck:libs /home/runner/workspace
+> tsc --build
+
+libs rc=0

@@ -1,0 +1,21 @@
+MORTA | Kaizen: IoU invertido na discordância de posição | teste falhou como esperado
+MORTA | Kaizen: aceita 'desconhecido' como causa | teste falhou como esperado
+MORTA | Kaizen: ignora consentimento no conjunto global | teste falhou como esperado
+MORTA | Kaizen: resumo mistura clínicas | teste falhou como esperado
+MORTA | Kaizen: espessura no limite reprova (>= vira >) | teste falhou como esperado
+MORTA | Kaizen: regressão ignora o máximo (só olha p95) | teste falhou como esperado
+MORTA | Kaizen: meta de -30% exige mais que 30 | teste falhou como esperado
+MORTA | Kaizen: anonimização deixa a clínica vazar | teste falhou como esperado
+MORTA | R3: sem downgrade deixa de valer | teste falhou como esperado
+MORTA | R3: interruptor global ignorado | teste falhou como esperado
+MORTA | R3: GLB3 passa a ter o STL4 como pai | teste falhou como esperado
+MORTA | R3: cadeia visão->projeto->auditoria sempre ok | teste falhou como esperado
+MORTA | R3: laboratório desativado sempre ok | teste falhou como esperado
+MORTA | R3: hash do STL de origem não é conferido no envio do GLB | teste falhou como esperado
+MORTA | R3: origem do GLB não é comparada ao hash do pai | teste falhou como esperado
+MORTA | R3: selo do exp não inclui os GLB | teste falhou como esperado
+MORTA | R3: aceite simultâneo sem trava (anterior_id nulo fica fora do índice único) | teste falhou como esperado
+MORTA | R3: aceite simultâneo (anterior sempre 0: decisões em sequência colidem) | teste falhou como esperado
+MORTA | R3 GLB: limites mínimo/máximo falsos aceitos | teste falhou como esperado
+---
+RESULTADO: todas as mutações foram mortas

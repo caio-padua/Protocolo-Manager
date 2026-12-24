@@ -1,0 +1,22 @@
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+ ❯ src/tests/odonto-r3-perfil-exp.test.ts (45 tests | 1 failed) 6641ms
+     × o mesmo aceite enviado duas vezes ao mesmo tempo grava UM registro (um 201 e um 200 repetido) 59ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/tests/odonto-r3-perfil-exp.test.ts > R3 item 1 — aceite e avanço pelas rotas reais: revalidação do arquivo, idempotência e concorrência > o mesmo aceite enviado duas vezes ao mesmo tempo grava UM registro (um 201 e um 200 repetido)
+AssertionError: statuses 201/201: expected 2 to be 1 // Object.is equality
+- Expected
++ Received
+- 1
++ 2
+ ❯ src/tests/odonto-r3-perfil-exp.test.ts:691:59
+    689|     const [a, b] = await Promise.all([request(app).post(`/protetico/ca…
+    690|     const registros = await n("SELECT count(*) AS n FROM protetico_cas…
+    691|     expect(registros, `statuses ${a.status}/${b.status}`).toBe(1);
+       |                                                           ^
+    692|     expect([a.status, b.status].sort()).toEqual([200, 201]);
+    693|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 44 passed (45)
+   Start at  00:59:15
+   Duration  9.58s (transform 1.03s, setup 0ms, import 2.76s, tests 6.64s, environment 0ms)

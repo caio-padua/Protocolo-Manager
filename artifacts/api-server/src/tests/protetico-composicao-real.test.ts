@@ -4,6 +4,7 @@ import request from "supertest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { readFileSync } from "node:fs";
 import { startIsolatedPostgres } from "./helpers/postgres-isolado";
+import { aplicarEloE1 } from "./helpers/protetico-e1";
 
 // PAX DentalWorks na composição REAL: tenantContextMiddleware verdadeiro + rotas verdadeiras + banco descartável.
 // Os testes antigos do laboratório simulavam o tenantContext; por isso não viam que o dono da plataforma, ao escolher uma
@@ -48,6 +49,7 @@ beforeAll(async () => {
   // Jornada do paciente Anderson: arquivo inteiro (aqui não existe a empresa 143, então só a coluna quantidade e a restrição entram).
   await q(bloco("20261220f_dentalworks_jornada_anderson.sql"));
   await q(bloco("pax-master-05-dentalworks-aceite.sql"));
+  await aplicarEloE1(state.pool);
   await q(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES
     (1,'base','Base do laboratório','x','ativo',1,'{}'),(1,'maquinas','Máquinas e forno','x','ativo',3,'{}'),(1,'estoque','Estoque e compras','x','ativo',4,'{}'),
     (1,'financeiro','Financeiro','x','ativo',5,'{admin}'),(2,'base','Base do laboratório','x','ativo',1,'{}')`);

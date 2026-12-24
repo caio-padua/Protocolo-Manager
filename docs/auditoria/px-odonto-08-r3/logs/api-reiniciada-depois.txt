@@ -1,0 +1,15 @@
+== healthz
+200
+== sem sessao (esperado 401)
+GET /api/odonto/manifestos -> 404
+POST /api/odonto/manifestos -> 401
+POST /api/protetico/casos/1/aceite -> 401
+POST /api/protetico/casos/1/avancar -> 401
+aceita_duble_homologacao|0
+glb_recusar_invalido_no_envio|1
+perfil_exp_habilitado|0
+protetico_aceite_fdi_cadeia_uq
+== rotas reais sem sessao (esperado 401)
+GET /api/odonto/manifestos/1 -> 401
+POST /api/odonto/manifestos/1/conferir-saida -> 401
+(nota: GET /api/odonto/manifestos sem id nao existe: 404 e o esperado)

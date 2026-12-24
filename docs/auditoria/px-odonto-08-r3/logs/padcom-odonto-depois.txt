@@ -1,0 +1,84 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/padcom
+
+(node:24699) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ src/pages/cockpit-cliente/odonto/matrix/matrix.test.ts (4 tests | 2 failed) 1440ms
+     × superior • confrontar numeração com todas as peças de referência 536ms
+     × inferior • confrontar numeração com todas as peças de referência 170ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/cockpit-cliente/odonto/matrix/matrix.test.ts > MATRIX • fonte e separação de estudo > superior • confrontar numeração com todas as peças de referência
+AssertionError: expected [ Array(14) ] to deeply equal [ Array(16) ]
+
+- Expected
++ Received
+
+@@ -4,15 +4,13 @@
+    13,
+    14,
+    15,
+    16,
+    17,
+-   18,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+-   28,
+  ]
+
+ ❯ src/pages/cockpit-cliente/odonto/matrix/matrix.test.ts:15:24
+     13|       sc.scan.geometry.dispose();
+     14|       // Teste em vermelho por desenho até explicar a divergência. Não…
+     15|       expect(recebido).toEqual(esperado);
+       |                        ^
+     16|     });
+     17|     it(lado + " • conserva cada face, sem substituir desconhecidos por…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/pages/cockpit-cliente/odonto/matrix/matrix.test.ts > MATRIX • fonte e separação de estudo > inferior • confrontar numeração com todas as peças de referência
+AssertionError: expected [ Array(14) ] to deeply equal [ Array(16) ]
+
+- Expected
++ Received
+
+@@ -4,15 +4,13 @@
+    33,
+    34,
+    35,
+    36,
+    37,
+-   38,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+-   48,
+  ]
+
+ ❯ src/pages/cockpit-cliente/odonto/matrix/matrix.test.ts:15:24
+     13|       sc.scan.geometry.dispose();
+     14|       // Teste em vermelho por desenho até explicar a divergência. Não…
+     15|       expect(recebido).toEqual(esperado);
+       |                        ^
+     16|     });
+     17|     it(lado + " • conserva cada face, sem substituir desconhecidos por…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 15 passed (16)
+      Tests  2 failed | 133 passed | 4 skipped (139)
+   Start at  01:34:09
+   Duration  11.01s (transform 5.43s, setup 0ms, import 9.18s, tests 15.72s, environment 1ms)
+
