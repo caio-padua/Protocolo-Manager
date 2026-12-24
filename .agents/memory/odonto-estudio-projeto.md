@@ -109,3 +109,10 @@ Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem
 - Fixture de GLB2 deve ser partição real (6+6) com papéis declarados no envio; duas etiquetas sobre a mesma malha são reprovadas. Banco descartável de teste precisa aplicar a migração 24G.
 - `alterarUmByte` nos testes depende de existir a string "PAX" no GLB; gravadores novos precisam levá-la no `generator`.
 - Teto de campanha de IA é por linha (`teto_maximo_usd`): padrão 3; só a chave `px-e1-24g-ensaio` na empresa 5 chega a 10, imposto por CHECK no banco e por lista fechada no servidor; ajuste só por script do servidor (nunca rota/body), campanha inativa, com trilha append-only. Limites ativos da clínica também valem na via oficial (contador `chamadas_reservadas`). O teste de concorrência de avanço em `odonto-r3-perfil-exp` é intermitente sob regressão paralela (passa isolado).
+
+## Ficha real do Dr. Caio (cliente 1924, empresa 5) autorizada em DEV
+- Cliente 1924 (empresa 5, Instituto Pádua) é a ficha do próprio Dr. Caio. Em 24/12/2026 ele ordenou, por escrito, trabalho REAL nela (STL + fotos), em DEV, com resultados gravados na ficha, datados, editáveis por Chat/Codex/Gemini. Ele NÃO é cliente da empresa 15 (Odontologia Esteves; 0 clientes).
+- Gravar sempre registro NOVO e datado; ZIP original (exame 1) nunca alterado. Cliente 44 continua protegido.
+- Não repetir pedido de "autorizo": ele já deu e se irritou ao ser perguntado de novo.
+**Why:** ele pediu o trabalho no scan real e rejeitou ficha sintética/avatar.
+**How to apply:** usar `registrarExame` (categoria scan/photo, grupoImportacao real-1924-...); 5 STL (ids 5-9) e 4 fotos (ids 10-13) já gravados. Claude 3D Build não existe como integração; não rotular Claude comum assim.
