@@ -56,7 +56,9 @@ export function criarRotasProtetico(deps?: { exec: Executor; armazenamento?: Arm
     if (!gravavel(req, res, propria)) return;
     const id = inteiro(req.params.id);
     if (id < 0) { res.status(400).json({ error: "Caso inválido." }); return; }
-    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await avancarEtapa(exec, propria, id)); } catch (e) { falha(res, e); }
+    const esperada = (req.body as { etapaEsperada?: unknown } | undefined)?.etapaEsperada;
+    if (esperada !== undefined && (typeof esperada !== "number" || !Number.isInteger(esperada) || esperada < 0)) { res.status(400).json({ error: "etapaEsperada inválida." }); return; }
+    try { await exigirModulo(exec, propria, perfilDe(req), "base"); res.json(await avancarEtapa(exec, propria, id, esperada)); } catch (e) { falha(res, e); }
   });
 
   // Aceite da peça pelo protético (trava de etapa). Registros só se acrescentam; o servidor recalcula a validação da linha enviada.

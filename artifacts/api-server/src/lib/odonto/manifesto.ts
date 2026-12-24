@@ -13,6 +13,7 @@ import { LIMITES_GLB_PADRAO, lerGlb, type LimitesGlb } from "./glb-leitura";
 import { medirMargem, triangulosDoStl } from "./espessura-stl";
 import { visivelParaEmpresa } from "../exames-cofre/visibilidade";
 import { PAPEIS_IA, VERSAO_CONTRATO_IA, type PapelIA, type ResultadoExecucao } from "../odonto-ia/contratos";
+import { resolverRodadaConsolidada, revalidarVinculos } from "../odonto-ia/reconstrucao-peca-e1";
 import { avaliarExp, conteudoSeladoExp, prepararSuperficiesExp, resumoSlotExp, rotuloExp } from "./manifesto-exp";
 import {
   CONTRATO_VERSAO, PARAMETROS, PARAMETROS_R3, PERFIS_CHAVES, ROTULO_SLOT, SLOTS_GLB, SLOTS_STL, SLOTS_TODOS, fdiOk, fmt, hashDe, inteiroPos, perfis,
@@ -96,8 +97,10 @@ async function lerPapeis(exec: Executor, empresaId: number, ordemRef: string, fd
   // PX-E1-24F: se existir RODADA consolidada para esta ordem e dente, os papéis vêm dela (uma rodada = um conjunto coerente de três saídas, sem misturar rodadas).
   // Sem rodada consolidada, vale o caminho do E1 (últimas saídas sem rodada), exatamente como antes.
   const tem = (await exec(sql`SELECT to_regclass('odonto_ia_rodadas') IS NOT NULL AS tem`)).rows[0]?.tem === true; // ambiente sem a migração 24F: só o caminho legado
-  const rod = tem ? await exec(sql`SELECT id FROM odonto_ia_rodadas WHERE empresa_id = ${empresaId} AND caso_chave = ${ordemRef} AND fdi = ${fdi} AND estado = 'consolidada' ORDER BY revisao DESC LIMIT 1`) : { rows: [] as any[] };
-  const rodadaId = rod.rows[0] ? Number(rod.rows[0].id) : null;
+  // PX-E1-24H (L10): a rodada vigente do dente é a de que ele é PRINCIPAL ou em que tem proposta EXPLÍCITA da IA 2 (nunca só vizinho de linha de base); disputa entre rodadas = papéis ausentes (bloqueia), sem cair em revisão velha nem nas saídas sem rodada.
+  const res = tem ? await resolverRodadaConsolidada(exec, empresaId, ordemRef, fdi) : ({ estado: "sem_rodada" } as const);
+  if (res.estado === "ambigua") return Object.fromEntries(PAPEIS_IA.map((p) => [p, { estado: "ausente" } as PapelLido])) as Record<PapelIA, PapelLido>;
+  const rodadaId = res.estado === "ok" ? res.rodadaId : null;
   const r = rodadaId !== null
     ? await exec(sql`SELECT papel, saida, saida_sha256, provedor_identificacao, duble, fdis, entrada_sha256, contrato_versao, modelo, origem_sha256 FROM odonto_ia_saidas WHERE empresa_id = ${empresaId} AND rodada_id = ${rodadaId}`)
     : tem
@@ -128,7 +131,7 @@ async function coletarEstado(exec: Executor, arm: ArmazenamentoOdonto, empresaId
   const lidos: Partial<Record<SlotChave, SlotLido>> = {};
   for (const k of perfis[e.perfil]) lidos[k] = await lerSlot(exec, arm, empresaId, e.clientId, k, e.slots[k]!, params, e.perfil);
   const s: Estado = { ...e, lidos, papeis: await lerPapeis(exec, empresaId, e.ordemRef, e.fdi), peca: await lerPeca(exec, empresaId, e.ordemRef, e.fdi), params };
-  if (e.perfil === "exp") prepararSuperficiesExp(s);
+  if (e.perfil === "exp") { prepararSuperficiesExp(s); s.vinculoPeca = await revalidarVinculos(exec, empresaId, e.ordemRef, e.fdi); }
   return s;
 }
 

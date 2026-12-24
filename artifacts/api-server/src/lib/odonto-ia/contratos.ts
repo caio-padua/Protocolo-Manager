@@ -182,14 +182,18 @@ export type ResultadoExecucao =
   | { estado: "executado"; saida: Record<string, unknown>; provedor: IdentidadeProvedor; fdiAutorizados: number[] | null };
 
 /** Opções decididas PELO SERVIDOR (nunca pelo navegador): lista de FDI que esta execução pode tocar, vinda do caso gravado. A interseção com a lista da própria entrada vale. */
-export interface OpcoesExecucao { fdiAutorizados?: readonly number[] }
+export interface OpcoesExecucao {
+  fdiAutorizados?: readonly number[];
+  /** Só o auditor: vale a lista do SERVIDOR (todos os dentes da ordem), não só os dentes que a IA 2 propôs. O auditor precisa poder apontar o dente vizinho ou o dente onde o defeito de fato está; dente fora da ordem continua recusado. */
+  auditoriaTodaAOrdem?: boolean;
+}
 
 const fdisDe = (v: unknown): number[] => (Array.isArray(v) ? v.filter(fdiOk) : []);
 /** FDI AUTORIZADOS, congelados ANTES de chamar o provedor. projeto: os dentes da entrada. auditoria: os dentes das propostas recebidas. visao: só o que o servidor declarar. */
 function fdiPermitidos(papel: PapelIA, entrada: Record<string, unknown>, opcoes?: OpcoesExecucao): ReadonlySet<number> | null {
   let base: Set<number> | null = null;
   if (papel === "projeto") base = new Set(fdisDe(entrada.dentes));
-  else if (papel === "auditoria") base = new Set(objeto(entrada.projeto) && Array.isArray(entrada.projeto.propostas) ? entrada.projeto.propostas.flatMap((p) => (objeto(p) && fdiOk(p.fdi) ? [p.fdi as number] : [])) : []);
+  else if (papel === "auditoria" && !(opcoes?.auditoriaTodaAOrdem && opcoes.fdiAutorizados)) base = new Set(objeto(entrada.projeto) && Array.isArray(entrada.projeto.propostas) ? entrada.projeto.propostas.flatMap((p) => (objeto(p) && fdiOk(p.fdi) ? [p.fdi as number] : [])) : []);
   if (opcoes?.fdiAutorizados) {
     const srv = new Set(opcoes.fdiAutorizados.filter(fdiOk));
     base = base === null ? srv : new Set([...base].filter((f) => srv.has(f)));

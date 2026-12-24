@@ -1,0 +1,67 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — ANTES (reprodução): o pacote antigo não reage à proposta da IA 2 > o pacote gerado só pela variante entrega ao auditor a MESMA peça e as MESMAS medidas, seja qual for a proposta (falha corrigida) 57ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — receita da IA 2 validada por dente > aceita receita só com espessura; recusa dente fora da ordem, dente repetido, campo fora do vocabulário, valor fora do limite e campo sem cobertura mensurável 2ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — 11 muda de 0,6 para 0,9 mm pela proposta; 21 não muda > medidas, mapas de profundidade e cortes do dente 11 mudam; os do 21 ficam byte a byte iguais 1ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — 11 muda de 0,6 para 0,9 mm pela proposta; 21 não muda > as imagens que vão ao auditor (profundidade e corte por dente) existem no pacote e trazem os bytes da peça reconstruída 0ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — 11 muda de 0,6 para 0,9 mm pela proposta; 21 não muda > o texto da receita nunca vira medida: a medida do pacote sai da geometria reaberta (altura e espessura medidas), não do valor pedido 0ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — 11 muda de 0,6 para 0,9 mm pela proposta; 21 não muda > 8 STL e 8 GLB são reabertos (4 + 4 por dente, 2 dentes) 0ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — pedido x servido, GLB de outra revisão e interface > pedido 0,9 mm servido 0,6 mm é recusado 37ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — pedido x servido, GLB de outra revisão e interface > GLB de OUTRA revisão (STL4 de 0,9 e GLB4 de 0,6) é recusado 38ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — pedido x servido, GLB de outra revisão e interface > dente vizinho sem proposta continua IDÊNTICO à linha de base (preservado) e a interface compartilhada é conferida 48ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — pedido x servido, GLB de outra revisão e interface > gerador que mexe no vizinho sem proposta (mesma altura, vértice interior deslocado) é recusado: vizinho não preservado 64ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — depressão interna de 0,15 mm sem mudar a silhueta > a espessura medida, o mapa de profundidade e o corte mudam; caixa externa (silhueta) e contagem de triângulos ficam iguais 0ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — depressão interna de 0,15 mm sem mudar a silhueta > as funções de medida enxergam a depressão diretamente sobre os triângulos reabertos 1ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — inverter 11 e 21 > proposta (11=0,9; 21=0,6) e a invertida (11=0,6; 21=0,9) produzem peças, medidas e vínculos DIFERENTES por dente, nunca trocados 73ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — oclusão e ruído na foto não fabricam aceite nem mudam a peça > a peça reconstruída e os mapas são idênticos com foto limpa, ruidosa ou ocluída; só a foto (vista) muda 180ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — oclusão e ruído na foto não fabricam aceite nem mudam a peça > receita com campo sem cobertura mensurável nunca vira peça (sem falso aceite) 24ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — escala 10 dentes e repetibilidade 25 vezes (leitura literal de '10/25': a definição não existe no repositório) > ordem com 10 dentes: todos reconstruídos, 40 STL + 40 GLB reabertos, interface conferida 238ms
+ ✓ src/tests/odonto-24h-reconstrucao-peca.test.ts > PX-E1-24H — escala 10 dentes e repetibilidade 25 vezes (leitura literal de '10/25': a definição não existe no repositório) > 25 repetições do mesmo pedido dão exatamente os mesmos hashes (determinístico) 381ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > SEM limite autorizado a rodada é BLOQUEADA antes de qualquer rede, sem dublê no lugar e sem recibo inventado 234ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > com limite: 3 chamadas SEPARADAS (3 serviços), recibo por papel, pixels reais chegam à visão e ao auditor, auditor sem a justificativa, limite debitado pelo custo real 485ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > repetir o mesmo pedido (duas abas, duplicidade) não cria nova rodada nem nova chamada 172ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > duas abas AO MESMO TEMPO: só uma envia cada papel; a outra encontra a primeira 1432ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > timeout depois do envio = INCERTA: nada é reenviado; só a reconciliação explícita libera nova tentativa; a reserva de custo permanece 1301ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > falha DEFINITIVA do serviço (400) grava recibo parcial, devolve a reserva e NÃO usa dublê; visão e projeto concluídos não são refeitos ao tentar de novo 190ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > limite de custo atingido bloqueia a próxima chamada, sem rede 149ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > o escopo é do SERVIDOR: empresa do corpo é ignorada, dente 48 em ordem com 11 e 21 é recusado, outra clínica não enxerga a ordem 120ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > banco recusa chamada de uma clínica ligada à rodada de outra (chave composta) 91ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > teste cego: mesmas instruções e metadados, só os pixels mudam; o auditor aponta o dente certo, se abstém no ruído, e o projeto concluído é reaproveitado 497ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > edição só invalida dependentes; peça com vértice interior alterado muda o envelope e, se piorar o dente, PRESERVA a revisão anterior daquele dente 283ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > dublê offline é DECLARADO: duble=true em toda chamada, real=false, sem custo e sem consumir limite 93ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > integração ausente: bloqueia sem enviar e sem trocar por dublê 53ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > lerEscopo recusa ordem enviada a dois laboratórios e ordem inexistente 2ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — fluxo integrado: rodada consolidada alimenta o manifesto do perfil EXP > 8 arquivos gerados pelo servidor, gravados, reabertos pelo manifesto; os papéis vêm da RODADA (não das últimas saídas soltas) 251ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > servidor local NÃO é origem oficial: sem a permissão de teste a chamada é bloqueada ANTES da rede 49ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > modo oficial SEM campanha, SEM cota verificada ou SEM preço verificado: bloqueado, nada enviado 188ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > oficial com campanha verificada: rodada REAL (recibo, hash, modelo resolvido, uso); pago + reservado fica dentro do teto e a reserva do pior custo é liberada 98ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > local_declarado nunca vira real e NÃO é reaproveitado como oficial: mesmos arquivos, outro modo = outra rodada e novas chamadas 177ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > troca de modo com os mesmos arquivos (local -> dublê) e troca de modelo abrem outras rodadas, sem reaproveitar chamada de outro modo 233ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > chamada reaproveitada NUNCA conta como inferência nova: rodada consolidada com reaproveitamento é real=false e a campanha não é cobrada por ela 175ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > falha DEFINITIVA devolve a reserva; resultado INCERTO mantém a reserva; encerrar desliga sem repor saldo 1172ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > teto cumulativo: pior custo que não cabe bloqueia ANTES da rede; duas rodadas simultâneas nunca passam do teto (banco recusa soma acima) 676ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > reserva abandonada antes do envio é varrida: vira falhou e a reserva volta; campanha sem cota ou sem preço verificado fica DESLIGADA com o bloqueio registrado 176ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > isolamento entre clínicas: reconciliar chamada de outra clínica é recusado e a campanha de uma clínica não paga a chamada de outra 1096ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > dados de teste: a rota nunca liga a permissão local (ausente = origem local é bloqueada) e o registro de preço oficial verificado está gravado nas colunas novas 2ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > antes: o teto fixo de 3 vale (banco recusa 3,01); depois do ajuste: 10 só para o ensaio, com gasto passado e reserva incerta PRESERVADOS e a trilha gravada 28ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > outros ensaios continuam em 3: outra chave, outra empresa, acima de 10 e teto abaixo do gasto são recusados; nenhum outro registro muda 22ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > campanha ATIVA e livro-caixa inconsistente (reserva menor que a das chamadas vivas) recusam o ajuste sem alterar nada 12ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > corrida: dois ajustes ao mesmo tempo gravam UMA mudança e UMA linha na trilha; o gasto não muda 9ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > excesso de UM CENTAVO no teto de 10: o banco recusa pago + reservado = 10,01 e aceita exatamente 10,00 7ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > DESLIGADA e sem cota: a clínica 5 não envia nada, mesmo com teto 10; ligada sem cota também bloqueia; a clínica 2 não usa a campanha da 5 168ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > reserva sob teto 10, em corrida e com UM CENTAVO a mais: não passa; com margem mínima, passa; pago + reservado nunca excede 10 843ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio > limites mais restritos da clínica valem para a chamada oficial: custo máximo por chamada e quantidade; a linha de limites não é alterada 94ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > proposta 0,9 mm no dente 11: o auditor recebe medidas e imagens da peça reconstruída (bytes idênticos), 21 inalterado, 8 STL + 8 GLB reabertos; vínculo gravado por dente 122ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > o vínculo é IMUTÁVEL no banco (alterar e apagar são recusados) e repetir o pedido não duplica 116ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > revalidação reconstrói a peça e confere com o vínculo; saída da IA 2 trocada depois é detectada; vínculo de outra clínica não vale 133ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > manifesto EXP: com rodada consolidada, a verificação vinculo_peca_ia2 existe e passa; com vínculo ausente, falha 166ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > receita sem cobertura mensurável (campo que a malha não materializa) BLOQUEIA a rodada ANTES do auditor; nenhuma chamada de auditoria e nenhum vínculo 46ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > abstenção do auditor (ruído) com proposta 0,9 consolida SEM aprovação: parecer nunca é sem_ressalva e o vínculo continua válido 118ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor > pedido de uma clínica não grava vínculo de outra: o vínculo carrega empresa e ordem do servidor 113ms
+
+ Test Files  2 passed (2)
+      Tests  58 passed (58)
+   Start at  20:46:14
+   Duration  15.43s (transform 1.29s, setup 0ms, import 3.37s, tests 14.15s, environment 0ms)
+

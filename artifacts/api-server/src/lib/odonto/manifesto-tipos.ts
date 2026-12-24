@@ -77,5 +77,7 @@ export type PapelLido = { estado: "ausente" } | {
 export type PecaLida = { estado: "sem_ordem" } | { estado: "ordem_ambigua"; casos: number } | { estado: "fora_da_ordem"; fdisDaOrdem: number[] }
   | { estado: "na_ordem"; casoId: number; versao: number; sha256: string; laboratorioEmpresaId: number; vinculoAtivo: boolean };
 export interface Entrada { perfil: PerfilChave; clientId: number; ordemRef: string; fdi: number; slots: Partial<Record<SlotChave, number>> }
-export interface Estado extends Entrada { lidos: Partial<Record<SlotChave, SlotLido>>; papeis: Record<PapelIA, PapelLido>; peca: PecaLida; params: Params }
+export interface Estado extends Entrada { lidos: Partial<Record<SlotChave, SlotLido>>; papeis: Record<PapelIA, PapelLido>; peca: PecaLida; params: Params;
+  /** PX-E1-24H: revalidação do vínculo proposta da IA 2 -> peça reaberta -> medidas (só perfil EXP, só com rodada consolidada). */
+  vinculoPeca?: { estado: "sem_rodada" } | { estado: "ok" | "falha"; detalhe: string; resumoSha256: string | null; fdi?: number; rodadaId?: number; revisao?: number; pecas?: Array<{ fdi: number; origem: "receita" | "baseline"; stl4Sha256: string; glb4Sha256: string }> } }
 export interface Verificacao { codigo: string; ok: boolean | null; detalhe: string }

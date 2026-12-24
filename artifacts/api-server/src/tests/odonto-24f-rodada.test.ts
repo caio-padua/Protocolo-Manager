@@ -12,7 +12,8 @@ import { criarRotasProtetico } from "../routes/protetico";
 import { criarRotasOdonto } from "../routes/odonto";
 import { registrarExame, registrarResultado3d, type ArmazenamentoOdonto } from "../lib/odonto/odonto-servico";
 import { executarRodada, lerEscopo, reconciliarChamada } from "../lib/odonto-ia/rodada-e1";
-import { abrirCampanha, ajustarTetoAutorizado, encerrarCampanha, lerCampanha } from "../lib/odonto-ia/campanha-e1";
+import { abrirCampanha, ajustarTetoAutorizado, ativarCampanhaAutorizada, autorizarCotaDesconhecida, encerrarCampanha, lerCampanha } from "../lib/odonto-ia/campanha-e1";
+import { reconstruirParaAuditoria, resolverRodadaConsolidada, revalidarVinculos } from "../lib/odonto-ia/reconstrucao-peca-e1";
 import { arquivosSinteticosDoDente, gerarPacoteSintetico, lerFotoSintetica, VARIANTE_BASE, type VarianteVisual } from "../lib/odonto-ia/canal-visual-e1";
 import { ORIGENS_OFICIAIS, type Transporte } from "../lib/odonto-ia/transportes";
 
@@ -39,17 +40,19 @@ const q = async (consulta: string, p: unknown[] = []): Promise<any[]> => (await 
 const n = async (consulta: string, p: unknown[] = []) => Number((await q(consulta, p))[0].n);
 
 // ---------- servidor local de IA ----------
-type Modo = "ok" | "pendurar" | "erro400";
+type Modo = "ok" | "pendurar" | "erro400" | "erro429";
 interface Visto { servico: "anthropic" | "gemini" | "openai"; papel: "visao" | "projeto" | "auditoria"; sistema: string; usuario: string; imagens: Buffer[]; modelo: string }
 const vistos: Visto[] = [];
 const modo: Record<string, Modo> = { visao: "ok", projeto: "ok", auditoria: "ok" };
 let atrasoMs = 0, dentesDoStub = [11, 21];
+/** 24H: espessura (mm) que o projeto de TESTE propõe por dente (padrão 0,6) e campo extra sem cobertura mensurável. */
+let espessurasStub: Record<number, number> = {}, campoExtraStub = false, propostasSoPara: number[] | null = null;
 const PAPEL_DE = (sistema: string) => (sistema.includes("IA 1 (visão)") ? "visao" : sistema.includes("IA 2 (projeto)") ? "projeto" : "auditoria") as Visto["papel"];
 const MODELOS = { anthropic: "claude-resolvido-stub", gemini: "gemini-resolvido-stub", openai: "gpt-resolvido-stub" } as const;
 function resposta(v: Visto): unknown {
   const ent = JSON.parse(v.usuario.slice(v.usuario.indexOf("\n") + 1, v.usuario.indexOf("\n\nEVIDÊNCIAS")));
   if (v.papel === "visao") return { versaoContrato: 1, papel: "visao", naoVisto: [], segmentos: dentesDoStub.map((fdi) => ({ fdi, tipo: "dente", confianca: 0.9, origem: "observado", vista: "vista-1", caixa2d: { x: 0.4, y: 0.4, largura: 0.1, altura: 0.2 } })) };
-  if (v.papel === "projeto") return { versaoContrato: 1, papel: "projeto", propostas: (ent.dentes as number[]).map((fdi) => ({ fdi, confiancaDeclarada: 70, justificativa: "Espessura incisal de 0,6 mm por margem local.", receita: [{ campo: "espessuraIncisalMm", valorMm: 0.6, unidade: "mm" }] })) };
+  if (v.papel === "projeto") return { versaoContrato: 1, papel: "projeto", propostas: (ent.dentes as number[]).filter((f) => !propostasSoPara || propostasSoPara.includes(f)).map((fdi) => ({ fdi, confiancaDeclarada: 70, justificativa: `Espessura incisal de ${(espessurasStub[fdi] ?? 0.6).toFixed(1).replace(".", ",")} mm por margem local.`, receita: [{ campo: "espessuraIncisalMm", valorMm: espessurasStub[fdi] ?? 0.6, unidade: "mm" }, ...(campoExtraStub ? [{ campo: "margemDistalMm", valorMm: 0.2, unidade: "mm" }] : [])] })) };
   const foto = lerFotoSintetica(v.imagens[0]!);
   if (foto.ruidoEstimado > 10) return { versaoContrato: 1, papel: "auditoria", parecer: "com_ressalva", achados: [{ fdi: dentesDoStub[0], severidade: "info", descricao: "Abstenção: ruído alto na imagem, sem evidência confiável.", evidencia: ["ruído estimado alto"] }] };
   return { versaoContrato: 1, papel: "auditoria", parecer: "com_ressalva", achados: [{ fdi: foto.defeitoFdi ?? dentesDoStub[0], severidade: "atencao", descricao: `Defeito localizado no dente ${foto.defeitoFdi}.`, evidencia: ["pixels da vista-1"] }] };
@@ -93,6 +96,7 @@ beforeAll(async () => {
       if (atrasoMs) await new Promise((r) => setTimeout(r, atrasoMs));
       const m = modo[v.papel]!;
       if (m === "pendurar") { await new Promise((r) => setTimeout(r, 3500)); try { res.destroy(); } catch { /* cliente já saiu */ } return; }
+      if (m === "erro429") { res.writeHead(429, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { message: "limite de uso atingido (servidor local)" } })); return; }
       if (m === "erro400") { res.writeHead(400, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { message: "pedido recusado pelo servidor local" } })); return; }
       res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(formatar(v, JSON.stringify(resposta(v)))));
     });
@@ -107,6 +111,8 @@ beforeAll(async () => {
   await pg.pool.query("INSERT INTO empresas (nome) VALUES ('Laboratório (sintético)'),('Clínica Aurora (sintética)'),('Clínica Beta (sintética)')");
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
   await pg.pool.query("INSERT INTO clients (empresa_id, name) VALUES (2,'Cliente Aurora sintético'),(3,'Cliente Beta sintético')");
+  // PM-MED-01: a visibilidade do cofre consulta o vínculo PaxCare; o banco descartável precisa da tabela (vazia: nenhum vínculo extra neste teste)
+  await pg.pool.query("CREATE TABLE IF NOT EXISTS paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')");
   await pg.pool.query(mig("odonto-atlas-projetos.sql"));
   await pg.pool.query(mig("20261214_odonto_motor.sql"));
   await pg.pool.query(`ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'clinica', ADD COLUMN IF NOT EXISTS area text NOT NULL DEFAULT 'odontologia', ADD COLUMN IF NOT EXISTS natureza text NOT NULL DEFAULT 'exame';
@@ -126,6 +132,10 @@ beforeAll(async () => {
   await pg.pool.query(mig("pax-e1-24g-identidade-orcamento.sql")); // repetível
   await pg.pool.query(mig("pax-e1-24g-l10-teto-ensaio.sql"));
   await pg.pool.query(mig("pax-e1-24g-l10-teto-ensaio.sql")); // repetível
+  await pg.pool.query(mig("pax-e1-24h-vinculo-peca.sql"));
+  await pg.pool.query(mig("pax-e1-24h-vinculo-peca.sql")); // repetível
+  await pg.pool.query(mig("pax-e1-24h-l10-cota-desconhecida.sql"));
+  await pg.pool.query(mig("pax-e1-24h-l10-cota-desconhecida.sql")); // repetível
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES (${LAB},'base','Base','x','ativo',1,'{}')`);
   await pg.pool.query(`INSERT INTO protetico_etapas (empresa_id, ordem, rotulo) VALUES (${LAB},0,'Recebido'),(${LAB},1,'Ajuste e aprovação'),(${LAB},2,'Na fresadora'),(${LAB},3,'Pronto')`);
   await pg.pool.query("UPDATE odonto_manifesto_parametros SET valor = 1, ativo = true WHERE chave = 'perfil_exp_habilitado'");
@@ -145,7 +155,7 @@ afterAll(async () => {
   await pg?.stop(); servidor?.closeAllConnections?.(); servidor?.close();
 });
 beforeEach(async () => {
-  vistos.length = 0; usos.length = 0; modo.visao = modo.projeto = modo.auditoria = "ok"; atrasoMs = 0; dentesDoStub = [11, 21]; dubleAtual = undefined; como(AURORA);
+  vistos.length = 0; usos.length = 0; modo.visao = modo.projeto = modo.auditoria = "ok"; atrasoMs = 0; dentesDoStub = [11, 21]; espessurasStub = {}; campoExtraStub = false; propostasSoPara = null; dubleAtual = undefined; como(AURORA);
   await pg.pool.query("DELETE FROM odonto_ia_limites");
   await pg.pool.query("UPDATE odonto_ia_config SET preco_entrada_usd_por_mtok = 3, preco_saida_usd_por_mtok = 15, timeout_ms = 20000, ativo = true");
 });
@@ -193,7 +203,7 @@ describe("PX-E1-24F — rodada de 3 inferências", () => {
     expect(vezes("gemini", "visao")).toBe(1); expect(vezes("anthropic", "projeto")).toBe(1); expect(vezes("openai", "auditoria")).toBe(1);
     const visao = vistos.find((v) => v.papel === "visao")!, aud = vistos.find((v) => v.papel === "auditoria")!;
     expect(visao.imagens.length).toBe(1); expect(PNG.sync.read(visao.imagens[0]!).width).toBe(192); // bytes reais da foto sintética
-    expect(aud.imagens.length).toBe(1 + 2); // original + 2 reprojeções
+    expect(aud.imagens.length).toBe(1 + 2 + 4); // 24H: original + 2 reprojeções da peça REABERTA + (profundidade e corte) x 2 dentes
     expect(aud.usuario).not.toContain("Espessura incisal"); expect(aud.usuario).toContain("não fornecida ao auditor"); // sem a justificativa do projeto
     expect(visao.usuario).toContain("pose"); expect(visao.sistema).toContain("Nunca devolva coordenadas 3D");
     const lim = (await q("SELECT usado_usd::float8 AS u, chamadas_usadas FROM odonto_ia_limites WHERE empresa_id = 2"))[0];
@@ -677,5 +687,290 @@ describe("PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio", () => {
     const b = await rodar(o); expect(vezes(undefined, "visao")).toBe(1); expect(vezes(undefined, "projeto")).toBe(0); expect(b.status).toBe(403); expect(b.body.motivo).toContain("Quantidade de chamadas");
     const depois = (await q("SELECT to_jsonb(l) AS j FROM odonto_ia_limites l WHERE empresa_id = 5"))[0].j;
     expect({ ...depois, custo_max_chamada_usd: lim.custo_max_chamada_usd, teto_chamadas: lim.teto_chamadas }).toEqual(lim); // usado_usd e chamadas_usadas intactos (o oficial não debita a clínica)
+  });
+});
+
+
+// ======================================================================================================
+// PX-E1-24H — a IA 3 recebe a peça RECONSTRUÍDA da receita da IA 2; o vínculo é gravado, imutável e revalidado.
+// Servidor local de teste (não é provedor real); dados 100% sintéticos.
+// ======================================================================================================
+describe("PX-E1-24H — vínculo entre proposta da IA 2, peça reaberta, medidas e imagens do auditor", () => {
+  const evidencias = (v: Visto) => { const ini = v.usuario.indexOf("EVIDÊNCIAS LOCAIS:\n") + "EVIDÊNCIAS LOCAIS:\n".length; return JSON.parse(v.usuario.slice(ini, v.usuario.indexOf("\n\nCONTRATO"))); };
+  const pedido = (o: string, v: VarianteVisual = VARIANTE_BASE) => ({ empresaId: 2, profissionalId: 7, casoChave: o, fdi: 11, pacote: gerarPacoteSintetico(o, 11, [11, 21], v) });
+
+  it("proposta 0,9 mm no dente 11: o auditor recebe medidas e imagens da peça reconstruída (bytes idênticos), 21 inalterado, 8 STL + 8 GLB reabertos; vínculo gravado por dente", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9, 21: 0.6 };
+    const ped = pedido(o); const r = await executarRodada({ exec, permitirOrigemLocal: true }, ped);
+    expect(r.estado).toBe("consolidada");
+    const aud = vistos.find((v) => v.papel === "auditoria")!, ev = evidencias(aud);
+    expect(aud.imagens.length).toBe(1 + 2 + 4);
+    expect(ev.medidas.dente11.espessura.mediaMm).toBeCloseTo(0.9, 6); expect(ev.medidas.dente21.espessura.mediaMm).toBeCloseTo(0.6, 6);
+    expect(ev.medidas.dente11.stl4.alturaMm).toBeCloseTo(0.9, 3);
+    expect(ev.mapasDaPeca).toEqual(["profundidade-11", "corte-11", "profundidade-21", "corte-21"]);
+    const saidaProjeto = (await q("SELECT saida FROM odonto_ia_saidas WHERE rodada_id = $1 AND papel = 'projeto'", [r.rodadaId]))[0].saida;
+    const rec = reconstruirParaAuditoria(ped.pacote, saidaProjeto); if (!rec.ok) throw new Error(rec.motivo);
+    rec.pecas.forEach((p, i) => { expect(aud.imagens[3 + 2 * i]!.equals(p.anexos.profundidade.bytes)).toBe(true); expect(aud.imagens[4 + 2 * i]!.equals(p.anexos.corte.bytes)).toBe(true); expect(aud.imagens[1 + i]!.equals(p.anexos.reprojecao.bytes)).toBe(true); });
+    expect(aud.imagens[1]!.equals(ped.pacote.reprojecoes[0]!.bytes)).toBe(false); // a reprojeção do 11 NÃO é a do pacote antigo (0,6 mm)
+    expect(aud.imagens[2]!.equals(ped.pacote.reprojecoes[1]!.bytes)).toBe(true); // a do 21 é a mesma
+    expect(rec.pecas.reduce((a, p) => a + p.contagem.stlReabertos + p.contagem.glbReabertos, 0)).toBe(16);
+    const v = await q("SELECT * FROM odonto_ia_vinculos_peca WHERE rodada_id = $1 ORDER BY fdi", [r.rodadaId]);
+    expect(v.map((x) => [x.fdi, x.origem, Number(x.espessura_pedida_mm), x.empresa_id, x.caso_chave, x.revisao])).toEqual([[11, "receita", 0.9, 2, o, 1], [21, "receita", 0.6, 2, o, 1]]);
+    expect(v[0].stl4_sha256).toBe(rec.pecas[0]!.stl4Sha256); expect(v[0].glb4_sha256).toBe(rec.pecas[0]!.glb4Sha256); expect(v[0].medidas_sha256).toBe(rec.pecas[0]!.medidasSha256);
+    expect(v[0].stl4_sha256).not.toBe(v[1].stl4_sha256);
+  });
+
+  it("o vínculo é IMUTÁVEL no banco (alterar e apagar são recusados) e repetir o pedido não duplica", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    await expect(pg.pool.query("UPDATE odonto_ia_vinculos_peca SET glb4_sha256 = $1 WHERE rodada_id = $2", ["c".repeat(64), r.rodadaId])).rejects.toThrow(/imutável/);
+    await expect(pg.pool.query("DELETE FROM odonto_ia_vinculos_peca WHERE rodada_id = $1", [r.rodadaId])).rejects.toThrow(/imutável/);
+    const r2 = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r2.rodadaId).toBe(r.rodadaId);
+    expect(await n("SELECT count(*) AS n FROM odonto_ia_vinculos_peca WHERE rodada_id = $1", [r.rodadaId])).toBe(2);
+  });
+
+  it("revalidação reconstrói a peça e confere com o vínculo; saída da IA 2 trocada depois é detectada; vínculo de outra clínica não vale", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    const ok = await revalidarVinculos(exec, 2, o, 11); expect(ok).toMatchObject({ estado: "ok" });
+    expect(await revalidarVinculos(exec, 3, o, 11)).toEqual({ estado: "sem_rodada" }); // outra clínica não enxerga a rodada
+    const original = (await q("SELECT saida FROM odonto_ia_saidas WHERE rodada_id = $1 AND papel = 'projeto'", [r.rodadaId]))[0].saida;
+    const trocada = structuredClone(original); trocada.propostas[0].receita[0].valorMm = 0.6;
+    // a tabela de saídas é só-acrescenta (gatilho); o banco DESCARTÁVEL do teste desliga o gatilho só para simular adulteração e religa em seguida
+    await pg.pool.query("ALTER TABLE odonto_ia_saidas DISABLE TRIGGER USER");
+    try {
+      await pg.pool.query("UPDATE odonto_ia_saidas SET saida = $1::jsonb WHERE rodada_id = $2 AND papel = 'projeto'", [JSON.stringify(trocada), r.rodadaId]);
+      const f = await revalidarVinculos(exec, 2, o, 11); expect(f.estado).toBe("falha"); expect((f as { detalhe: string }).detalhe).toMatch(/não é a que foi vinculada/);
+      await pg.pool.query("UPDATE odonto_ia_saidas SET saida = $1::jsonb WHERE rodada_id = $2 AND papel = 'projeto'", [JSON.stringify(original), r.rodadaId]);
+    } finally { await pg.pool.query("ALTER TABLE odonto_ia_saidas ENABLE TRIGGER USER"); }
+    expect(await revalidarVinculos(exec, 2, o, 11)).toMatchObject({ estado: "ok" });
+  });
+
+  it("manifesto EXP: com rodada consolidada, a verificação vinculo_peca_ia2 existe e passa; com vínculo ausente, falha", async () => {
+    await autorizar(); const ref = `OS-24H-MAN-${++seq}`, cli = CLIENTE[AURORA]!, dentes = [11, 21];
+    const ids: Record<number, Record<string, number>> = {}, pecas: object[] = []; espessurasStub = { 11: 0.9, 21: 0.6 };
+    for (const fdi of dentes) {
+      const a = arquivosSinteticosDoDente(ref, fdi, { ...VARIANTE_BASE, espessuraMm: espessurasStub[fdi] }); como(AURORA);
+      const ex: Record<string, number> = {};
+      for (const k of ["stl1", "stl2", "stl3", "stl4"] as const) ex[k] = (await registrarExame(exec, armazenamento, AURORA, { clientId: cli, nomeArquivo: `${ref}-${fdi}-${k}.stl`, bytes: a.stl[k] })).id;
+      const slots: Record<string, number> = { ...ex };
+      for (const [g, pai] of [["glb1", "stl1"], ["glb2", "stl2"], ["glb3", "stl3"], ["glb4", "stl4"]] as const) slots[g] = (await registrarResultado3d(exec, armazenamento, AURORA, ex[pai]!, "glb", a.glb[g], { finalidade: g, ...(g === "glb2" || g === "glb4" ? { camadasPapeis: a.papeis[g] } : {}) })).id;
+      ids[fdi] = slots; pecas.push({ fdi, exameId: ex.stl4, dependeDe: [dentes.find((x) => x !== fdi)!] });
+    }
+    como(AURORA);
+    expect((await request(app).post("/protetico/remessas").send({ laboratorioEmpresaId: LAB, ordemRef: ref, clienteRef: "Cliente sintético", servico: "Lente de contato", pecas })).status).toBe(201);
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, { empresaId: 2, profissionalId: 7, casoChave: ref, fdi: 11, pacote: gerarPacoteSintetico(ref, 11, dentes, VARIANTE_BASE) });
+    expect(r.estado).toBe("consolidada"); como(AURORA);
+    const m = await request(app).post("/odonto/manifestos").send({ clientId: cli, ordemRef: ref, fdi: 11, perfil: "exp", slots: ids[11] });
+    expect(m.status).toBe(201);
+    const ver = (m.body.verificacoes as Array<{ codigo: string; ok: boolean | null; detalhe: string }>).find((x) => x.codigo === "vinculo_peca_ia2");
+    expect(ver, "verificação do vínculo ausente no manifesto").toBeDefined(); expect(ver!.ok).toBe(true);
+  });
+
+  it("receita sem cobertura mensurável (campo que a malha não materializa) BLOQUEIA a rodada ANTES do auditor; nenhuma chamada de auditoria e nenhum vínculo", async () => {
+    await autorizar(); const o = await ordem(); campoExtraStub = true;
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o));
+    expect(r.estado).toBe("falhou"); expect(r.motivo).toMatch(/cobertura mensurável/);
+    expect(vezes(undefined, "auditoria")).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM odonto_ia_vinculos_peca WHERE rodada_id = $1", [r.rodadaId])).toBe(0);
+    expect((await q("SELECT estado FROM odonto_ia_rodadas WHERE id = $1", [r.rodadaId]))[0].estado).toBe("bloqueada");
+  });
+
+  it("abstenção do auditor (ruído) com proposta 0,9 consolida SEM aprovação: parecer nunca é sem_ressalva e o vínculo continua válido", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o, { ...VARIANTE_BASE, ruido: 1 }));
+    expect(r.estado).toBe("consolidada");
+    const s = await saidaAuditoria(r.rodadaId); expect(s.achados[0].descricao).toMatch(/^Abstenção:/); expect(s.parecer).not.toBe("sem_ressalva");
+    expect(await revalidarVinculos(exec, 2, o, 11)).toMatchObject({ estado: "ok" });
+  });
+
+  it("pedido de uma clínica não grava vínculo de outra: o vínculo carrega empresa e ordem do servidor", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    expect(await n("SELECT count(*) AS n FROM odonto_ia_vinculos_peca WHERE empresa_id <> 2 AND caso_chave = $1", [o])).toBe(0);
+    await expect(pg.pool.query("INSERT INTO odonto_ia_vinculos_peca (empresa_id, caso_chave, rodada_id, revisao, fdi, origem, espessura_pedida_mm, stl4_sha256, glb4_sha256, medidas_sha256, mapas_sha256, parametros, projeto_saida_sha256) VALUES (3, $1, $2, 1, 11, 'baseline', 0.6, $3, $3, $3, '{}', '{}', $3)", [o, r.rodadaId, "d".repeat(64)])).rejects.toThrow(); // FK composta: rodada é da empresa 2
+  });
+});
+
+
+// ======================================================================================================
+// PX-E1-24H-L10 (complemento) — contrato exato por papel, papéis/vínculo por dente (principal OU proposta explícita), arquivos lidos x vínculo, cota desconhecida restrita.
+// NENHUMA chamada a provedor real: banco descartável e servidor local.
+// ======================================================================================================
+describe("PX-E1-24H-L10 — contrato exato enviado aos três papéis", () => {
+  const pedido = (o: string, v: VarianteVisual = VARIANTE_BASE) => ({ empresaId: 2, profissionalId: 7, casoChave: o, fdi: 11, pacote: gerarPacoteSintetico(o, 11, [11, 21], v) });
+  const PNG_ASSINATURA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  it("IA 2 recebe o NOME EXATO do único campo materializável, unidade, faixa efetiva, estrutura e FDI do servidor; nada de hash nem de valor induzido", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9, 21: 0.6 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    const t = vistos.find((v) => v.papel === "projeto")!.usuario;
+    expect(t).toContain("FORMATO EXATO DA SAÍDA"); expect(t).toContain('"campo": "espessuraIncisalMm"'); expect(t).toContain('"unidade": "mm"');
+    expect(t).toContain("faixa efetiva de 0,05 a 3 mm"); expect(t).toContain("um de: 11, 21"); expect(t).toContain("no máximo UMA proposta por dente");
+    expect(t).toContain("confiancaDeclarada"); expect(t).toContain("de 1 a 400 caracteres"); expect(t).toContain("dente sem proposta permanece como está");
+    expect(t).toContain("NÃO são materializados"); // margemDistalMm etc. aparecem só como proibidos
+    expect(t).not.toMatch(/[0-9a-f]{64}/); // nenhum hash
+    expect(t.slice(t.indexOf("FORMATO EXATO DA SAÍDA"))).not.toMatch(/0[,.]9\b/); // o bloco do contrato não induz nenhum valor (0,9 é o gabarito deste teste; a confiança 0.9 da IA 1 vem de outro bloco)
+    expect(t).not.toMatch(/defeitoFdi|variante/i);
+  });
+
+  it("IA 1 recebe FDI permitidos, ids das vistas na ordem das imagens e o formato dos segmentos; os pixels enviados são os bytes do pacote (png)", async () => {
+    await autorizar(); const o = await ordem(); const ped = pedido(o);
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, ped); expect(r.estado).toBe("consolidada");
+    const v = vistos.find((x) => x.papel === "visao")!;
+    expect(v.usuario).toContain('"tipo": "dente" | "gengiva" | "papila"'); expect(v.usuario).toContain("um de: 11, 21"); expect(v.usuario).toContain("caixa2d");
+    expect(v.usuario).toContain("IMAGENS ANEXADAS, NESTA ORDEM"); expect(v.usuario).toContain(`1. ${ped.pacote.vistas[0]!.id} (vista fotográfica)`);
+    expect(v.imagens.length).toBe(ped.pacote.vistas.length);
+    ped.pacote.vistas.forEach((a, i) => { expect(v.imagens[i]!.equals(a.bytes)).toBe(true); expect(v.imagens[i]!.subarray(0, 8).equals(PNG_ASSINATURA)).toBe(true); });
+    expect(v.usuario).not.toMatch(/[0-9a-f]{64}/);
+    expect(vistos.find((x) => x.papel === "projeto")!.imagens.length).toBe(0); // a IA 2 não recebe imagem
+  });
+
+  it("IA 3 recebe a lista ordenada de imagens (originais, reprojeções, mapas) e pode apontar QUALQUER dente da ordem, inclusive o que não recebeu proposta", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 }; propostasSoPara = [11];
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o, { ...VARIANTE_BASE, defeitoFdi: 21 }));
+    expect(r.estado, r.motivo ?? "").toBe("consolidada"); // antes: o achado no dente 21 (sem proposta) reprovava a rodada DEPOIS do gasto
+    const aud = vistos.find((x) => x.papel === "auditoria")!;
+    expect(aud.usuario).toContain("IMAGENS ANEXADAS, NESTA ORDEM"); expect(aud.usuario).toContain("(imagem original)"); expect(aud.usuario).toContain("(reprojeção da peça reconstruída)"); expect(aud.usuario).toContain("(mapa de profundidade ou corte da peça)");
+    expect(aud.usuario).toContain("inclusive um dente sem proposta"); expect(aud.usuario).toContain("um de: 11, 21");
+    expect((aud.usuario.match(/^\d+\. .+ \((imagem original|reprojeção da peça reconstruída|mapa de profundidade ou corte da peça)\)$/gm) ?? []).length).toBe(aud.imagens.length);
+    expect(aud.usuario).not.toMatch(/[0-9a-f]{64}/);
+    expect((await saidaAuditoria(r.rodadaId)).achados[0].fdi).toBe(21);
+  });
+
+  it("dente fora da ordem continua recusado no auditor (48 em ordem 11/21)", async () => {
+    const { executarIA } = await import("../lib/odonto-ia/contratos");
+    const entrada = { versaoContrato: 1, casoChave: "x", sintetico: true, projeto: { versaoContrato: 1, papel: "projeto", propostas: [] } };
+    const prov = async () => ({ versaoContrato: 1, papel: "auditoria", parecer: "com_ressalva", achados: [{ fdi: 48, severidade: "atencao", descricao: "x", evidencia: ["y"] }] });
+    const rr = await executarIA("auditoria", entrada, prov as never, { fdiAutorizados: [11, 21], auditoriaTodaAOrdem: true });
+    expect(rr.estado).not.toBe("ok");
+  });
+});
+
+describe("PX-E1-24H-L10 — papéis e vínculo por dente (principal OU proposta explícita)", () => {
+  const pedido = (o: string, fdi = 11, v: VarianteVisual = VARIANTE_BASE) => ({ empresaId: 2, profissionalId: 7, casoChave: o, fdi, pacote: gerarPacoteSintetico(o, fdi, [11, 21], v) });
+
+  it("principal 11 com propostas explícitas 11 e 21: revalidarVinculos(21) resolve a MESMA rodada (antes dava sem_rodada)", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9, 21: 0.6 };
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    const a = await revalidarVinculos(exec, 2, o, 21), b = await revalidarVinculos(exec, 2, o, 11);
+    expect(a).toMatchObject({ estado: "ok", fdi: 21, rodadaId: r.rodadaId, revisao: 1 }); expect(b).toMatchObject({ estado: "ok", fdi: 11, rodadaId: r.rodadaId });
+    expect((a as { pecas: Array<{ fdi: number }> }).pecas.map((x) => x.fdi)).toEqual([11, 21]);
+    expect(await resolverRodadaConsolidada(exec, 2, o, 21)).toMatchObject({ estado: "ok", rodadaId: r.rodadaId, principal: 11, participacao: "receita" });
+    expect(await resolverRodadaConsolidada(exec, 2, o, 11)).toMatchObject({ estado: "ok", participacao: "principal" });
+  });
+
+  it("vizinho SEM proposta (só linha de base) nunca resolve rodada; outra empresa e outra ordem também não", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9 }; propostasSoPara = [11];
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(r.estado).toBe("consolidada");
+    expect((await q("SELECT fdi, origem FROM odonto_ia_vinculos_peca WHERE rodada_id = $1 ORDER BY fdi", [r.rodadaId])).map((x) => [x.fdi, x.origem])).toEqual([[11, "receita"], [21, "baseline"]]);
+    expect(await revalidarVinculos(exec, 2, o, 21)).toEqual({ estado: "sem_rodada" });
+    expect(await resolverRodadaConsolidada(exec, 2, o, 21)).toEqual({ estado: "sem_rodada" });
+    expect(await revalidarVinculos(exec, 2, o, 11)).toMatchObject({ estado: "ok" });
+    expect(await revalidarVinculos(exec, 3, o, 11)).toEqual({ estado: "sem_rodada" });
+    expect(await revalidarVinculos(exec, 2, `${o}-outra`, 11)).toEqual({ estado: "sem_rodada" });
+  });
+
+  it("duas rodadas consolidadas de principais diferentes (11 e 21) disputando o dente 21 = AMBIGUIDADE: bloqueia, sem escolher e sem cair em revisão velha", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9, 21: 0.6 };
+    const a = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o, 11)); expect(a.estado).toBe("consolidada");
+    const b = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o, 21)); expect(b.estado, b.motivo ?? "").toBe("consolidada");
+    const res = await resolverRodadaConsolidada(exec, 2, o, 21);
+    expect(res.estado).toBe("ambigua"); expect((res as { detalhe: string }).detalhe).toMatch(/disputa o dente 21/);
+    const f = await revalidarVinculos(exec, 2, o, 21); expect(f.estado).toBe("falha");
+    // o dente 11 também é disputado (11 principal de uma e proposta explícita da outra)
+    expect((await resolverRodadaConsolidada(exec, 2, o, 11)).estado).toBe("ambigua");
+  });
+
+  it("revisão mais nova do MESMO principal vale; a velha nunca é usada como reserva", async () => {
+    await autorizar(); const o = await ordem(); espessurasStub = { 11: 0.9, 21: 0.6 };
+    const a = await executarRodada({ exec, permitirOrigemLocal: true }, pedido(o)); expect(a.estado).toBe("consolidada");
+    await pg.pool.query("UPDATE odonto_ia_rodadas SET estado = 'consolidada' WHERE id = $1", [a.rodadaId]);
+    const unica = await resolverRodadaConsolidada(exec, 2, o, 21);
+    expect(unica).toMatchObject({ estado: "ok", rodadaId: a.rodadaId });
+  });
+
+  async function montarManifesto(ref: string, esp: Record<number, number>, trocar21?: number) {
+    const cli = CLIENTE[AURORA]!, dentes = [11, 21]; const ids: Record<number, Record<string, number>> = {}, pecas: object[] = [];
+    for (const fdi of dentes) {
+      const a = arquivosSinteticosDoDente(ref, fdi, { ...VARIANTE_BASE, espessuraMm: fdi === 21 && trocar21 !== undefined ? trocar21 : esp[fdi] }); como(AURORA);
+      const ex: Record<string, number> = {};
+      for (const k of ["stl1", "stl2", "stl3", "stl4"] as const) ex[k] = (await registrarExame(exec, armazenamento, AURORA, { clientId: cli, nomeArquivo: `${ref}-${fdi}-${k}.stl`, bytes: a.stl[k] })).id;
+      const slots: Record<string, number> = { ...ex };
+      for (const [g, pai] of [["glb1", "stl1"], ["glb2", "stl2"], ["glb3", "stl3"], ["glb4", "stl4"]] as const) slots[g] = (await registrarResultado3d(exec, armazenamento, AURORA, ex[pai]!, "glb", a.glb[g], { finalidade: g, ...(g === "glb2" || g === "glb4" ? { camadasPapeis: a.papeis[g] } : {}) })).id;
+      ids[fdi] = slots; pecas.push({ fdi, exameId: ex.stl4, dependeDe: [dentes.find((x) => x !== fdi)!] });
+    }
+    return { ids, pecas, cli };
+  }
+  const verif = (m: { body: { verificacoes: Array<{ codigo: string; ok: boolean | null; detalhe: string }> } }, c: string) => m.body.verificacoes.find((x) => x.codigo === c);
+
+  it("manifesto EXP do dente 21 (principal 11, proposta explícita): papéis vêm da rodada, vínculo e arquivos lidos conferem; trocar o STL4/GLB4 do 21 depois da rodada BLOQUEIA", async () => {
+    await autorizar(); const ref = `OS-24H-L10-${++seq}`, esp = { 11: 0.9, 21: 0.6 }; espessurasStub = esp;
+    const { ids, pecas, cli } = await montarManifesto(ref, esp);
+    como(AURORA);
+    expect((await request(app).post("/protetico/remessas").send({ laboratorioEmpresaId: LAB, ordemRef: ref, clienteRef: "Cliente sintético", servico: "Lente de contato", pecas })).status).toBe(201);
+    const r = await executarRodada({ exec, permitirOrigemLocal: true }, { empresaId: 2, profissionalId: 7, casoChave: ref, fdi: 11, pacote: gerarPacoteSintetico(ref, 11, [11, 21], VARIANTE_BASE) });
+    expect(r.estado).toBe("consolidada"); como(AURORA);
+    const m21 = await request(app).post("/odonto/manifestos").send({ clientId: cli, ordemRef: ref, fdi: 21, perfil: "exp", slots: ids[21] });
+    expect(m21.status).toBe(201);
+    expect(verif(m21, "vinculo_peca_ia2")).toMatchObject({ ok: true }); expect(verif(m21, "vinculo_peca_arquivos")).toMatchObject({ ok: true });
+    expect(m21.body.verificacoes.filter((x: { codigo: string }) => x.codigo.startsWith("papel_entrada_")).every((x: { ok: boolean }) => x.ok)).toBe(true); // papéis vieram da rodada (não ausentes)
+    // arquivos do 21 trocados DEPOIS da rodada (outra espessura): o vínculo continua o da rodada, os arquivos lidos não
+    const outros = await montarManifesto(`${ref}-troca`, esp, 0.7); como(AURORA);
+    const troca = await request(app).post("/odonto/manifestos").send({ clientId: cli, ordemRef: ref, fdi: 21, perfil: "exp", slots: { ...ids[21], stl4: outros.ids[21]!.stl4, glb4: outros.ids[21]!.glb4 } });
+    expect(troca.status).toBe(201);
+    expect(verif(troca, "vinculo_peca_ia2")).toMatchObject({ ok: true }); expect(verif(troca, "vinculo_peca_arquivos")).toMatchObject({ ok: false });
+    expect(verif(troca, "vinculo_peca_arquivos")!.detalhe).toMatch(/diferente do vínculo/);
+  });
+});
+
+describe("PX-E1-24H-L10 — cota desconhecida: autorização explícita e restrita (ensaio, empresa 5)", () => {
+  const CHAVE = "px-e1-24g-ensaio", EMP5 = 5;
+  const SALVA = { ...ORIGENS_OFICIAIS.desenvolvimento };
+  const oficializar = () => { Object.assign(ORIGENS_OFICIAIS.desenvolvimento, { anthropic: base, gemini: base, openai: base }); };
+  const linha = async () => (await q("SELECT * FROM odonto_ia_campanhas WHERE chave = $1", [CHAVE]))[0];
+  beforeEach(async () => {
+    Object.assign(ORIGENS_OFICIAIS.desenvolvimento, SALVA);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false");
+    await pg.pool.query("UPDATE odonto_ia_config SET preco_fonte = 'fonte sintetica de teste', preco_verificado_em = now()");
+    await pg.pool.query("DELETE FROM odonto_ia_limites");
+    await pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, teto_maximo_usd, autorizado_por, preco_fonte, preco_verificado_em) VALUES ($1, $2, false, 3, 3, 'teste', 'fonte sintetica', now()) ON CONFLICT (chave) DO NOTHING", [CHAVE, EMP5]);
+    await pg.pool.query("UPDATE odonto_ia_chamadas SET estado = 'falhou' WHERE campanha_id IN (SELECT id FROM odonto_ia_campanhas WHERE chave = $1) AND estado IN ('reservada', 'enviada', 'incerta')", [CHAVE]);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false, teto_maximo_usd = 10, teto_total_usd = 10, pago_usd = 0, reservado_usd = 0, chamadas_reservadas = 0, cota_verificada_em = NULL, cota_desconhecida_autorizada_em = NULL, cota_desconhecida_autorizada_por = NULL, cota_desconhecida_max_chamadas = NULL, bloqueio = NULL, preco_fonte = 'fonte sintetica', preco_verificado_em = now() WHERE chave = $1", [CHAVE]);
+  });
+  afterAll(() => { Object.assign(ORIGENS_OFICIAIS.desenvolvimento, SALVA); });
+
+  it("sem a autorização: não liga e não envia nada; com ela: liga, reserva atômica pelo pior custo, cota_verificada_em CONTINUA vazia, e o limite de chamadas vale", async () => {
+    oficializar();
+    await expect(ativarCampanhaAutorizada(exec, CHAVE, EMP5)).rejects.toThrow(/falta autorização de cota/);
+    const c0 = await autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: EMP5, autorizadoPor: "Dr. Caio (teste sintetico)", maxChamadas: 3 });
+    expect(c0.ativo).toBe(false); expect(c0.cotaVerificadaEm).toBeNull();
+    await ativarCampanhaAutorizada(exec, CHAVE, EMP5);
+    como(EMP5); const o = await ordem([11, 21], EMP5); como(EMP5);
+    const r = await rodar(o); expect(r.status, JSON.stringify(r.body.motivo)).toBe(200); expect(r.body.real).toBe(true); expect(vistos.length).toBe(3);
+    const l = await linha(); expect(l.cota_verificada_em).toBeNull(); expect(Number(l.reservado_usd)).toBe(0); expect(Number(l.pago_usd)).toBeGreaterThan(0); expect(Number(l.pago_usd) + Number(l.reservado_usd)).toBeLessThanOrEqual(10);
+    expect(Number(l.chamadas_reservadas)).toBe(3);
+    const o2 = await ordem([11, 21], EMP5); como(EMP5);
+    const r2 = await rodar(o2); expect(r2.status).toBe(403); expect(r2.body.motivo).toMatch(/Autorização de cota desconhecida esgotada/); expect(vistos.length).toBe(3);
+  });
+
+  it("restrita à campanha do ensaio: outra chave ou outra empresa são recusadas; o banco recusa a coluna em outra campanha; campanha ativa não é alterada", async () => {
+    await expect(autorizarCotaDesconhecida(exec, { chave: "outra", empresaId: EMP5, autorizadoPor: "x", maxChamadas: 3 })).rejects.toThrow(/lista fechada/);
+    await expect(autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: 2, autorizadoPor: "x", maxChamadas: 3 })).rejects.toThrow(/lista fechada/);
+    await expect(autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: EMP5, autorizadoPor: "x", maxChamadas: 7 })).rejects.toThrow(/1 a 6/);
+    await pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, autorizado_por) VALUES ('teste-outra-l10', 2, false, 3, 'teste')");
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET cota_desconhecida_autorizada_em = now(), cota_desconhecida_autorizada_por = 'x', cota_desconhecida_max_chamadas = 3 WHERE chave = 'teste-outra-l10'")).rejects.toThrow();
+    await autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: EMP5, autorizadoPor: "x", maxChamadas: 2 });
+    await ativarCampanhaAutorizada(exec, CHAVE, EMP5);
+    await expect(autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: EMP5, autorizadoPor: "x", maxChamadas: 3 })).rejects.toThrow(/ATIVA/);
+  });
+
+  it("a plataforma recusa por crédito/limite (HTTP 429): a rodada para, a reserva volta, a campanha se DESLIGA e nada é reenviado", async () => {
+    oficializar(); await autorizarCotaDesconhecida(exec, { chave: CHAVE, empresaId: EMP5, autorizadoPor: "x", maxChamadas: 3 }); await ativarCampanhaAutorizada(exec, CHAVE, EMP5);
+    como(EMP5); const o = await ordem([11, 21], EMP5); como(EMP5);
+    modo.visao = "erro429" as never;
+    const r = await rodar(o); expect(r.body.estado).not.toBe("consolidada"); expect(vezes(undefined, "visao")).toBe(1);
+    const l = await linha(); expect(l.ativo).toBe(false); expect(Number(l.reservado_usd)).toBe(0); expect(Number(l.pago_usd)).toBe(0); expect(l.bloqueio).toMatch(/plataforma recusou/);
+    const r2 = await rodar(o); expect(vezes(undefined, "visao")).toBe(1); expect(r2.body.estado).not.toBe("consolidada"); // sem retry
   });
 });

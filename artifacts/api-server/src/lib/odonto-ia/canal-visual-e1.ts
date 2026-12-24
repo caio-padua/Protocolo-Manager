@@ -37,6 +37,8 @@ export const VARIANTE_BASE: Readonly<VarianteVisual> = { defeitoFdi: 11, ruido: 
 export interface PacoteVisual {
   casoChave: string; fdi: number; dentes: number[]; variante: VarianteVisual;
   vistas: Anexo[]; reprojecoes: Anexo[];
+  /** PX-E1-24H: mapas de profundidade e de corte da peça REABERTA depois da receita da IA 2 (só no pacote do auditor). */
+  mapas?: Anexo[];
   medidas: Record<string, unknown>;
   pose: { matriz: number[]; lastro: { confirmada: boolean; rmsMm: number | null; maximoMm: number | null } };
   parametros: { versao: string; valores: Record<string, number> };
@@ -52,7 +54,7 @@ function mulberry32(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0
 const semente = (s: string) => parseInt(createHash("sha256").update(s).digest("hex").slice(0, 8), 16);
 
 // ---------- geometria sintética ----------
-function caixaTris(o: V3, d: V3, n = 1): Tri[] {
+export function caixaTris(o: V3, d: V3, n = 1): Tri[] {
   const t: Tri[] = [], [ox, oy, oz] = o, [dx, dy, dz] = d;
   const P = (u: number, v: number, w: number): V3 => [ox + u * dx, oy + v * dy, oz + w * dz];
   const face = (f: (a: number, b: number) => V3, inv: boolean) => {
@@ -73,7 +75,7 @@ function stlBinarioTris(tris: Tri[], cab: string): Buffer {
 }
 const flat = (t: Tri[]): Float64Array => Float64Array.from(t.flat(2));
 const DX: Record<number, number> = { 11: 0, 21: 12, 46: 30, 48: 40 };
-const dxDe = (fdi: number) => DX[fdi] ?? ((fdi % 100) * 3);
+export const dxDe = (fdi: number) => DX[fdi] ?? ((fdi % 100) * 3);
 
 /** SÓ PARA TESTE (reproduz o defeito do 24F): duas malhas apontando para o MESMO buffer de posições. NÃO é partição: cada face aparece nas duas camadas. */
 export function glbCamadasDuplicadas(tris: Tri[], nomes: string[]): Buffer {
@@ -135,7 +137,7 @@ function fotoSintetica(casoChave: string, dentes: number[], v: VarianteVisual): 
   }
   return PNG.sync.write(png);
 }
-function reprojecao(tris: Float64Array, matriz: number[]): Buffer {
+export function reprojecao(tris: Float64Array, matriz: number[]): Buffer {
   const L = 128, A = 96, png = new PNG({ width: L, height: A });
   png.data.fill(0); for (let i = 3; i < png.data.length; i += 4) png.data[i] = 255;
   // vista FRONTAL (como a foto): horizontal = x' e vertical = z' da pose; a espessura da peça (z) aparece na silhueta
@@ -155,7 +157,7 @@ function reprojecao(tris: Float64Array, matriz: number[]): Buffer {
   }
   return PNG.sync.write(png);
 }
-const anexo = (id: string, bytes: Buffer): Anexo => ({ id, mime: "image/png", bytes, sha256: sha(bytes), formato: "png" });
+export const anexo = (id: string, bytes: Buffer): Anexo => ({ id, mime: "image/png", bytes, sha256: sha(bytes), formato: "png" });
 
 /** Lê de volta o PNG e devolve o que um observador independente veria: dente com a mancha e ruído estimado. Só o dublê de teste e os testes usam. */
 export function lerFotoSintetica(bytes: Buffer): { defeitoFdi: number | null; ruidoEstimado: number } {
@@ -169,6 +171,62 @@ export function lerFotoSintetica(bytes: Buffer): { defeitoFdi: number | null; ru
 }
 
 // ---------- pacote completo ----------
+/** PX-E1-24H: gera, REABRE e mede os 8 arquivos sintéticos de UM dente (extraído do laço de gerarPacoteSintetico sem mudar nenhuma regra). O gerador é injetável só para os testes provarem recusa de arquivo servido diferente do pedido. */
+export interface MedicaoDente { arquivosSha256: Record<string, string>; metricas: MetricaDente; medidas: Record<string, unknown>; particaoFaces: number; tris: Record<string, Float64Array>; papeisGlb4: PapeisCamada[] }
+export function medirDenteSintetico(casoChave: string, d: number, variante: VarianteVisual, matriz: number[], contagem: ContagemArquivos, gerador: (c: string, f: number, v: VarianteVisual) => ArquivosDente = arquivosSinteticosDoDente): MedicaoDente {
+  const arquivosSha256: Record<string, string> = {};
+  let particaoFaces = 0;
+  const a = gerador(casoChave, d, variante);
+  const tris: Record<string, Float64Array> = {};
+  for (const [k, b] of Object.entries(a.stl)) {
+    contagem.stlGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
+    const ins = inspecionarStl(b); // REABERTO: lido de volta pelo leitor do servidor
+    if (ins.formato === "invalido" || ins.temCor) throw new Error(`peça sintética ${k} do dente ${d} não reabre: ${ins.motivo}`);
+    const t = triangulosDoStl(b); if (!t) throw new Error(`triângulos de ${k} ilegíveis`);
+    contagem.stlReabertos++; tris[k] = t;
+  }
+  for (const [k, b] of Object.entries(a.glb)) {
+    contagem.glbGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
+    const g = lerGlb(b, { incluirTriangulos: true, exigirSuperficies: true });
+    if (!g.valido || !g.malhas) throw new Error(`GLB ${k} do dente ${d} não reabre: ${g.motivo}`);
+    contagem.glbReabertos++;
+    // camadas por PAPEL declarado (nunca por nome de malha): glb2 = dente + gengiva (partição exata do STL2), glb4 = peça + contexto (mede-se só a peça)
+    const papeisGlb = k === "glb2" ? a.papeis.glb2 : k === "glb4" ? a.papeis.glb4 : null;
+    if (papeisGlb && (g.temTransformacao || g.malhas.length !== papeisGlb.length)) throw new Error(`GLB ${k} do dente ${d}: camadas inesperadas`);
+    const usadas = k === "glb4" ? g.malhas.filter((m) => m.malha === papeisGlb!.find((x) => x.papel === "peca")!.malha) : g.malhas;
+    if (k === "glb4" && usadas.length !== 1) throw new Error(`GLB glb4 do dente ${d}: camada da peça ausente`);
+    if (k === "glb2") {
+      const camadasP = papeisGlb!.map((x) => ({ id: `malha-${x.malha}`, papel: x.papel as "dente" | "gengiva", xyz: g.malhas!.find((m) => m.malha === x.malha)!.triangulos }));
+      const pr = conferirParticao(tris.stl2!, camadasP, 1000);
+      if (!pr.ok) throw new Error(`GLB2 do dente ${d} não é partição fiel do STL2: ${pr.motivo}`);
+      particaoFaces = pr.faces;
+    }
+    const parts = usadas.map((m) => m.triangulos); const all = new Float64Array(parts.reduce((x, p) => x + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } tris[k] = all;
+  }
+  const sf = compararSuperficies(tris.glb4!, tris.stl4!, { amostrasMax: 400_000 });
+  const casca = cascaUnica(tris.stl4!, 100_000);
+  if (!casca.ok) throw new Error(`STL4 do dente ${d} recusado pelo filtro de casca única: ${casca.motivo}`);
+  let zmin = Infinity, zmax = -Infinity; for (let i = 2; i < tris.stl4!.length; i += 3) { zmin = Math.min(zmin, tris.stl4![i]!); zmax = Math.max(zmax, tris.stl4![i]!); }
+  const ref = tris.stl3!, peca = tris.stl4!, tol = TOLERANCIA_COBERTURA_MM;
+  const dv = distanciaPontosAoAlvo(ref, peca), dvt = typeof dv === "string" ? null : dv;
+  const pr = distanciaPontosAoAlvo(Float64Array.from(caixaTris([25 + dxDe(d), 15, 3], [8, 6, variante.espessuraMm ?? 0.6], 1).flatMap((t) => t[0]!)), peca); // pontos reservados = cantos do projeto
+  const m = compararSuperficies(peca, ref, { amostrasMax: 400_000 });
+  const metricas: MetricaDente = {
+    mediaMm: m.medido ? m.mediaMm : Number.NaN, p95Mm: m.medido ? m.p95Mm : Number.NaN,
+    coberturaPct: dvt ? (100 * dvt.filter((x) => x <= tol).length) / dvt.length : 0,
+    pontosReservados: typeof pr === "string" ? 0 : pr.length, pontosReservadosPerdidos: typeof pr === "string" ? 0 : pr.filter((x) => x > tol).length,
+  };
+  const ig4 = analisarIntegridade(peca), ig1 = analisarIntegridade(tris.stl1!);
+  const medidas = {
+    stl4: { triangulos: peca.length / 9, fechada: ig4.fechada, arestasAbertas: ig4.arestasAbertas, cascaUnica: true, volumeMm3: casca.volumeMm3, alturaMm: zmax - zmin },
+    glb2Particao: { facesDoStl2: particaoFaces, exata: true }, stl1: { triangulos: tris.stl1!.length / 9, arestasAbertasCatalogadas: ig1.arestasAbertas },
+    glb4PecaVsStl4: sf.medido ? { maximoMm: sf.maximoMm, p95Mm: sf.p95Mm, mediaMm: sf.mediaMm, interiorMedido: sf.interiorMedido } : { medido: false, motivo: sf.motivo },
+    metricas,
+  };
+  return { arquivosSha256, metricas, medidas, particaoFaces, tris, papeisGlb4: a.papeis.glb4 };
+}
+const TOLERANCIA_COBERTURA_MM = 0.5;
+
 export function gerarPacoteSintetico(casoChave: string, fdi: number, dentes: number[], variante: VarianteVisual = VARIANTE_BASE, opcoesTeste: { matriz?: number[] } = {}): PacoteVisual {
   const contagem: ContagemArquivos = { stlGerados: 0, stlReabertos: 0, glbGerados: 0, glbReabertos: 0 };
   const arquivosSha256: Record<string, string> = {}, metricasPorDente: Record<number, MetricaDente> = {}, medidas: Record<string, unknown> = {};
@@ -179,54 +237,9 @@ export function gerarPacoteSintetico(casoChave: string, fdi: number, dentes: num
   const parametros = { versao: variante.parametrosVersao ?? "param-local-v1", valores: { espessuraMinMm: 0.3, toleranciaCoberturaMm: 0.5, espessuraProjetoMm: variante.espessuraMm ?? 0.6 } };
   let lastro = { confirmada: false, rmsMm: null as number | null, maximoMm: null as number | null };
   for (const d of dentes) {
-    const a = arquivosSinteticosDoDente(casoChave, d, variante);
-    const tris: Record<string, Float64Array> = {};
-    for (const [k, b] of Object.entries(a.stl)) {
-      contagem.stlGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
-      const ins = inspecionarStl(b); // REABERTO: lido de volta pelo leitor do servidor
-      if (ins.formato === "invalido" || ins.temCor) throw new Error(`peça sintética ${k} do dente ${d} não reabre: ${ins.motivo}`);
-      const t = triangulosDoStl(b); if (!t) throw new Error(`triângulos de ${k} ilegíveis`);
-      contagem.stlReabertos++; tris[k] = t;
-    }
-    for (const [k, b] of Object.entries(a.glb)) {
-      contagem.glbGerados++; arquivosSha256[`${d}:${k}`] = sha(b);
-      const g = lerGlb(b, { incluirTriangulos: true, exigirSuperficies: true });
-      if (!g.valido || !g.malhas) throw new Error(`GLB ${k} do dente ${d} não reabre: ${g.motivo}`);
-      contagem.glbReabertos++;
-      // camadas por PAPEL declarado (nunca por nome de malha): glb2 = dente + gengiva (partição exata do STL2), glb4 = peça + contexto (mede-se só a peça)
-      const papeisGlb = k === "glb2" ? a.papeis.glb2 : k === "glb4" ? a.papeis.glb4 : null;
-      if (papeisGlb && (g.temTransformacao || g.malhas.length !== papeisGlb.length)) throw new Error(`GLB ${k} do dente ${d}: camadas inesperadas`);
-      const usadas = k === "glb4" ? g.malhas.filter((m) => m.malha === papeisGlb!.find((x) => x.papel === "peca")!.malha) : g.malhas;
-      if (k === "glb4" && usadas.length !== 1) throw new Error(`GLB glb4 do dente ${d}: camada da peça ausente`);
-      if (k === "glb2") {
-        const camadasP = papeisGlb!.map((x) => ({ id: `malha-${x.malha}`, papel: x.papel as "dente" | "gengiva", xyz: g.malhas!.find((m) => m.malha === x.malha)!.triangulos }));
-        const pr = conferirParticao(tris.stl2!, camadasP, 1000);
-        if (!pr.ok) throw new Error(`GLB2 do dente ${d} não é partição fiel do STL2: ${pr.motivo}`);
-        particao[d] = pr.faces;
-      }
-      const parts = usadas.map((m) => m.triangulos); const all = new Float64Array(parts.reduce((x, p) => x + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } tris[k] = all;
-    }
-    const sf = compararSuperficies(tris.glb4!, tris.stl4!, { amostrasMax: 400_000 });
-    const casca = cascaUnica(tris.stl4!, 100_000);
-    if (!casca.ok) throw new Error(`STL4 do dente ${d} recusado pelo filtro de casca única: ${casca.motivo}`);
-    let zmin = Infinity, zmax = -Infinity; for (let i = 2; i < tris.stl4!.length; i += 3) { zmin = Math.min(zmin, tris.stl4![i]!); zmax = Math.max(zmax, tris.stl4![i]!); }
-    const ref = tris.stl3!, peca = tris.stl4!, tol = parametros.valores.toleranciaCoberturaMm!;
-    const dv = distanciaPontosAoAlvo(ref, peca), dvt = typeof dv === "string" ? null : dv;
-    const pr = distanciaPontosAoAlvo(Float64Array.from(caixaTris([25 + dxDe(d), 15, 3], [8, 6, variante.espessuraMm ?? 0.6], 1).flatMap((t) => t[0]!)), peca); // pontos reservados = cantos do projeto
-    const m = compararSuperficies(peca, ref, { amostrasMax: 400_000 });
-    metricasPorDente[d] = {
-      mediaMm: m.medido ? m.mediaMm : Number.NaN, p95Mm: m.medido ? m.p95Mm : Number.NaN,
-      coberturaPct: dvt ? (100 * dvt.filter((x) => x <= tol).length) / dvt.length : 0,
-      pontosReservados: typeof pr === "string" ? 0 : pr.length, pontosReservadosPerdidos: typeof pr === "string" ? 0 : pr.filter((x) => x > tol).length,
-    };
-    const ig4 = analisarIntegridade(peca), ig1 = analisarIntegridade(tris.stl1!);
-    medidas[`dente${d}`] = {
-      stl4: { triangulos: peca.length / 9, fechada: ig4.fechada, arestasAbertas: ig4.arestasAbertas, cascaUnica: true, volumeMm3: casca.volumeMm3, alturaMm: zmax - zmin },
-      glb2Particao: { facesDoStl2: particao[d], exata: true }, stl1: { triangulos: tris.stl1!.length / 9, arestasAbertasCatalogadas: ig1.arestasAbertas },
-      glb4PecaVsStl4: sf.medido ? { maximoMm: sf.maximoMm, p95Mm: sf.p95Mm, mediaMm: sf.mediaMm, interiorMedido: sf.interiorMedido } : { medido: false, motivo: sf.motivo },
-      metricas: metricasPorDente[d],
-    };
-    reproj.push(anexo(`reprojecao-${d}`, reprojecao(tris.glb4!, matriz)));
+    const m = medirDenteSintetico(casoChave, d, variante, matriz, contagem);
+    Object.assign(arquivosSha256, m.arquivosSha256); metricasPorDente[d] = m.metricas; medidas[`dente${d}`] = m.medidas; particao[d] = m.particaoFaces;
+    reproj.push(anexo(`reprojecao-${d}`, reprojecao(m.tris.glb4!, matriz)));
     if (d === fdi) lastro = conferirLastroDe(matriz, d, variante);
   }
   const vistas = [anexo("vista-1", fotoSintetica(casoChave, dentes, variante))];

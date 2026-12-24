@@ -77,7 +77,7 @@ export function CasoEDentalWorks3D({ panorama: p, casoSel, irPara, somenteLeitur
               );
             })}
           </ol>
-          <button type="button" data-testid="avancar-etapa" disabled={acao.ocupado || somenteLeitura || caso.etapaOrdem >= ultima || caso.aceite === "pendente"} title={caso.aceite === "pendente" ? "Registre o aceite da peça para avançar." : undefined} onClick={() => void acao.rodar(() => avancarCaso(caso.id))}
+          <button type="button" data-testid="avancar-etapa" disabled={acao.ocupado || somenteLeitura || caso.etapaOrdem >= ultima || caso.aceite === "pendente"} title={caso.aceite === "pendente" ? "Registre o aceite da peça para avançar." : undefined} onClick={() => void acao.rodar(() => avancarCaso(caso.id, caso.etapaOrdem))}
             className="btn-3d flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-black uppercase">
             Avançar para {caso.etapaOrdem >= ultima ? "—" : rotuloDaEtapa(p, caso.etapaOrdem + 1)} <ArrowRight className="h-4 w-4" />
           </button>

@@ -201,6 +201,9 @@ beforeAll(async () => {
   await pg.pool.query(mig("pax-odonto-e1-r3.sql"));
   await pg.pool.query(mig("pax-odonto-e1-r3.sql")); // repetível
   await pg.pool.query(mig("pax-e1-24f-rodadas.sql")); await pg.pool.query(mig("pax-e1-24g-identidade-orcamento.sql")); // 24G: camadas com papel no GLB
+  await pg.pool.query(mig("pax-e1-24h-vinculo-peca.sql")); // 24H: vínculo da peça reconstruída (o manifesto EXP o revalida)
+  // PM-MED-01: a visibilidade do cofre consulta o vínculo PaxCare; o banco descartável precisa da tabela (vazia)
+  await pg.pool.query("CREATE TABLE IF NOT EXISTS paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')");
   for (const lab of [LAB, LAB2]) {
     await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES (${lab},'base','Base','x','ativo',1,'{}')`);
     await pg.pool.query(`INSERT INTO protetico_etapas (empresa_id, ordem, rotulo) VALUES (${lab},0,'Recebido'),(${lab},1,'Ajuste e aprovação'),(${lab},2,'Na fresadora'),(${lab},3,'Pronto')`);
@@ -755,16 +758,50 @@ describe("R3 item 1 — aceite e avanço pelas rotas reais: revalidação do arq
     expect(duas.filter((d) => d.status === 201).length).toBe(grav); // cada 201 corresponde a exatamente um registro
     for (const d of duas.filter((x) => x.status !== 201)) { expect(d.status).toBe(409); expect(d.body.codigo).toBe("decisao_simultanea"); }
   });
-  it("avanço repetido ou simultâneo nunca pula etapa: com tudo aceito, dois avanços ao mesmo tempo andam UMA etapa", async () => {
-    const c = await cenario("avanco-conc", { dentes: [11, 21] });
+  // L10 (corrigido no 24H, sem repetição nem espera): a invariante antiga ("depois = antes + 1 sempre") estava ERRADA. Sem informar a etapa que a tela mostrava, a 2ª requisição pode ler o caso JÁ avançado
+  // e avançar de novo, legitimamente (antes 1 -> depois 3). A garantia verdadeira é: nunca pular etapa, nunca avançar duas vezes sobre a MESMA leitura, e quem informa a etapa esperada não anda sobre tela velha.
+  const cenarioAvanco = async (nome: string) => {
+    const c = await cenario(nome, { dentes: [11, 21] });
     como(LAB); expect((await request(app).post(`/protetico/casos/${c.casoId}/avancar`)).status).toBe(200);
     for (const fdi of [11, 21]) expect((await request(app).post(`/protetico/casos/${c.casoId}/aceite`).send({ decisao: "aceita", caso: casoAnderson(), fdi, versao: 1 })).status).toBe(201);
     const etapa = async () => Number((await pg.pool.query("SELECT etapa_ordem AS etapa FROM protetico_casos WHERE id = $1", [c.casoId])).rows[0].etapa);
+    return { c, etapa, historico: async () => Number((await pg.pool.query("SELECT count(*)::int AS n FROM protetico_caso_historico WHERE caso_id = $1", [c.casoId])).rows[0].n) };
+  };
+  it("avanço simultâneo SOBRE A MESMA LEITURA (barreira no banco: os dois leem antes de qualquer gravação): exatamente um anda, o outro recebe 409, uma etapa e um histórico", async () => {
+    const { c, etapa, historico } = await cenarioAvanco("avanco-conc-leitura");
+    const antes = await etapa(), h0 = await historico();
+    criarBarreira(/WITH mudou AS/i, 2);
+    let rs: Array<{ status: number; body: any }>;
+    try { rs = await Promise.all([request(app).post(`/protetico/casos/${c.casoId}/avancar`), request(app).post(`/protetico/casos/${c.casoId}/avancar`)]); } finally { barreira = null; }
+    expect(rs.map((r) => r.status).sort(), JSON.stringify(rs.map((r) => r.body))).toEqual([200, 409]);
+    expect(await etapa()).toBe(antes + 1); expect(await historico()).toBe(h0 + 1);
+  });
+  it("dois avanços com a MESMA etapa esperada: um anda, o outro recebe 409 (etapa_mudou); resultado = antes + 1; etapa esperada velha é recusada", async () => {
+    const { c, etapa, historico } = await cenarioAvanco("avanco-conc-esperada");
+    const antes = await etapa(), h0 = await historico();
+    const rs = await Promise.all([request(app).post(`/protetico/casos/${c.casoId}/avancar`).send({ etapaEsperada: antes }), request(app).post(`/protetico/casos/${c.casoId}/avancar`).send({ etapaEsperada: antes })]);
+    expect(rs.map((r) => r.status).sort(), JSON.stringify(rs.map((r) => r.body))).toEqual([200, 409]);
+    expect(await etapa()).toBe(antes + 1); expect(await historico()).toBe(h0 + 1);
+    const velha = await request(app).post(`/protetico/casos/${c.casoId}/avancar`).send({ etapaEsperada: antes });
+    expect(velha.status).toBe(409); expect(velha.body.codigo).toBe("etapa_mudou"); expect(await etapa()).toBe(antes + 1);
+    expect((await request(app).post(`/protetico/casos/${c.casoId}/avancar`).send({ etapaEsperada: "x" })).status).toBe(400);
+  });
+  it("REPRODUÇÃO da causa do FAIL antigo, determinística: dois avanços SEM etapa esperada, um depois do outro, andam duas etapas (a invariante 'antes + 1' nunca valeu para esse caso); com etapa esperada, o segundo é recusado", async () => {
+    const { c, etapa } = await cenarioAvanco("avanco-seq");
     const antes = await etapa();
-    const [a, b] = await Promise.all([request(app).post(`/protetico/casos/${c.casoId}/avancar`), request(app).post(`/protetico/casos/${c.casoId}/avancar`)]);
-    const depois = await etapa();
-    expect(depois).toBe(antes + 1); // nunca duas etapas por dois cliques simultâneos
-    expect([a.status, b.status].filter((s) => s === 200).length).toBe(1);
+    const a = await request(app).post(`/protetico/casos/${c.casoId}/avancar`); const b = await request(app).post(`/protetico/casos/${c.casoId}/avancar`);
+    expect([a.status, b.status]).toEqual([200, 200]); expect(await etapa()).toBe(antes + 2); // medido: antes 1, depois 3 (o mesmo par "1 -> 3" do FAIL antigo)
+  });
+  it("sem etapa esperada, dois avanços simultâneos NUNCA pulam etapa: a etapa final é exatamente antes + o número de respostas 200 (cada 200 = uma etapa e um histórico)", async () => {
+    const { c, etapa, historico } = await cenarioAvanco("avanco-conc-livre");
+    const antes = await etapa(), h0 = await historico();
+    const rs = await Promise.all([request(app).post(`/protetico/casos/${c.casoId}/avancar`), request(app).post(`/protetico/casos/${c.casoId}/avancar`)]);
+    const ok = rs.filter((r) => r.status === 200).length;
+    expect(ok).toBeGreaterThanOrEqual(1);
+    for (const r of rs.filter((x) => x.status !== 200)) expect(r.status).toBe(409);
+    expect(await etapa()).toBeGreaterThan(antes); expect(await historico()).toBe(h0 + ok);
+    const hist = (await pg.pool.query("SELECT etapa_de_id, etapa_para_id FROM protetico_caso_historico WHERE caso_id = $1 ORDER BY id", [c.casoId])).rows;
+    for (let i = 1; i < hist.length; i++) expect(hist[i].etapa_de_id).toBe(hist[i - 1].etapa_para_id); // cadeia contínua: nenhuma etapa saltada
   });
 });
 

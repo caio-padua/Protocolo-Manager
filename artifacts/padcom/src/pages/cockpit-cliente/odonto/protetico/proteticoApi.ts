@@ -83,7 +83,8 @@ async function enviar(metodo: string, caminho: string, corpo?: unknown): Promise
   if (!r.ok) throw await erro(r);
   return r.json();
 }
-export const avancarCaso = (id: number) => enviar("POST", `/casos/${id}/avancar`);
+/** `etapaEsperada` = etapa que a tela mostrava no clique: se outra tela já avançou o caso, o servidor responde 409 (etapa_mudou) em vez de pular uma etapa. */
+export const avancarCaso = (id: number, etapaEsperada?: number) => enviar("POST", `/casos/${id}/avancar`, etapaEsperada === undefined ? undefined : { etapaEsperada });
 export const registrarCasoProtetico = (c: { clienteRef: string; dente: string; servico: string; material?: string; cor?: string; clinicaOrigemNome?: string; prazo?: string; valorCentavos?: number; quantidade?: number }) => enviar("POST", "/casos", c);
 /** Com `fdi`, `versao` e `sha256` o aceite (ou recusa) vale para UM dente, naquela versão e naquele arquivo; o servidor confere os três contra a peça ativa. */
 export interface IdentidadeDaPeca { fdi?: number; versao?: number; sha256?: string }

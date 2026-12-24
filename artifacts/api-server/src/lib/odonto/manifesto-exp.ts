@@ -115,6 +115,18 @@ export function avaliarExp(s: Estado): Verificacao[] {
     ver(`papel_cadeia_${papel}`, ok, ok ? `IA de ${papel} recebeu exatamente a saída ${b.saidaSha256.slice(0, 12)} da IA de ${de}.` : `IA de ${papel} NÃO foi alimentada pela saída gravada da IA de ${de} (recebeu ${String(a.origemSha256).slice(0, 12)}, a saída gravada é ${b.saidaSha256.slice(0, 12)}).`);
   };
   cadeia("projeto", "visao"); cadeia("auditoria", "projeto");
+  // PX-E1-24H: a peça que a IA 3 viu é a RECONSTRUÍDA da receita da IA 2; reconstruída de novo agora, precisa dar os mesmos arquivos, medidas e mapas
+  if (s.vinculoPeca && s.vinculoPeca.estado !== "sem_rodada") {
+    ver("vinculo_peca_ia2", s.vinculoPeca.estado === "ok", s.vinculoPeca.detalhe);
+    // L10: os STL4 e GLB4 EFETIVAMENTE LIDOS do armazenamento para este dente precisam ser byte a byte os do vínculo revalidado (arquivo trocado depois da rodada = bloqueio)
+    const vp = s.vinculoPeca, meu = vp.estado === "ok" ? vp.pecas?.find((x) => x.fdi === s.fdi) : undefined, l4 = s.lidos.stl4, g4 = s.lidos.glb4;
+    if (vp.estado === "ok") {
+      const lidoStl = l4 && l4.erro === null ? l4.sha256 : null, lidoGlb = g4 && g4.erro === null ? g4.sha256 : null;
+      const ok = !!meu && lidoStl === meu.stl4Sha256 && lidoGlb === meu.glb4Sha256;
+      ver("vinculo_peca_arquivos", ok, !meu ? `O vínculo revalidado não traz o dente ${s.fdi}.` : ok ? `STL4 ${lidoStl!.slice(0, 12)} e GLB4 ${lidoGlb!.slice(0, 12)} lidos agora são exatamente os do vínculo da rodada ${vp.rodadaId} (revisão ${vp.revisao}).`
+        : `Arquivo da peça diferente do vínculo da rodada ${vp.rodadaId}: STL4 lido ${String(lidoStl).slice(0, 12)} x vinculado ${meu.stl4Sha256.slice(0, 12)}; GLB4 lido ${String(lidoGlb).slice(0, 12)} x vinculado ${meu.glb4Sha256.slice(0, 12)}.`);
+    }
+  }
   return v;
 }
 
@@ -130,6 +142,7 @@ export function conteudoSeladoExp(s: Estado) {
     perfil: "exp", contratoVersao: 2,
     glbs: Object.fromEntries(SLOTS_GLB.map((k) => [k, { finalidade: s.lidos[k]!.finalidade ?? null, origemSha256: s.lidos[k]!.origemSha256 ?? null, paiSha256: s.lidos[PAI_DO_GLB[k]]!.sha256 }])),
     papeisVinculo: Object.fromEntries(PAPEIS_IA.map((p) => { const x = s.papeis[p]; return [p, x.estado === "presente" ? { entradaSha256: x.entradaSha256, contratoVersao: x.contratoVersao, modelo: x.modelo, origemSha256: x.origemSha256 } : null]; })),
+    ...(s.vinculoPeca && s.vinculoPeca.estado === "ok" ? { vinculoPecaSha256: s.vinculoPeca.resumoSha256 } : {}),
     pecaLab: s.peca.estado === "na_ordem" ? { casoId: s.peca.casoId, laboratorioEmpresaId: s.peca.laboratorioEmpresaId, vinculoAtivo: s.peca.vinculoAtivo } : null,
   };
 }

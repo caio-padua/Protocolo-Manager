@@ -80,3 +80,29 @@ export async function ajustarTetoAutorizado(exec: Executor, a: AjusteTeto): Prom
   if (antes.pagoUsd + antes.reservadoUsd > a.novoTetoUsd + 1e-9) throw new ErroOdonto(409, `Teto ${a.novoTetoUsd} abaixo do gasto já feito e reservado (${(antes.pagoUsd + antes.reservadoUsd).toFixed(4)} USD): recusado.`);
   throw new ErroOdonto(409, "Livro-caixa inconsistente com as chamadas (reserva menor que a das chamadas vivas) ou campanha alterada durante o ajuste: nada foi alterado.");
 }
+
+/** L10: a campanha da lista fechada pode ser autorizada a tentar com a cota de créditos Replit DESCONHECIDA (o titular decidiu não consultar a tela Usage antes; a plataforma decide a disponibilidade).
+ *  Não preenche cota_verificada_em, não mexe em teto, preço, pago ou reservado. Limita o número de chamadas. Campanha ativa não é alterada. Só servidor (script), nunca rota. */
+export async function autorizarCotaDesconhecida(exec: Executor, a: { chave: string; empresaId: number; autorizadoPor: string; maxChamadas: number }): Promise<CampanhaResumo> {
+  const perm = AUTORIZACOES_ELEVADAS[a.chave];
+  if (!perm || perm.empresaId !== a.empresaId) throw new ErroOdonto(403, "Esta campanha não está na lista fechada de autorizações do ensaio.");
+  if (!Number.isInteger(a.maxChamadas) || a.maxChamadas < 1 || a.maxChamadas > 6) throw new ErroOdonto(400, "Número de chamadas autorizado deve ser de 1 a 6.");
+  if (!a.autorizadoPor.trim()) throw new ErroOdonto(400, "Informe quem autorizou.");
+  const r = await exec(sql`UPDATE odonto_ia_campanhas SET cota_desconhecida_autorizada_em = COALESCE(cota_desconhecida_autorizada_em, now()), cota_desconhecida_autorizada_por = ${a.autorizadoPor.slice(0, 400)}, cota_desconhecida_max_chamadas = ${a.maxChamadas}
+    WHERE chave = ${a.chave} AND empresa_id = ${a.empresaId} AND NOT ativo RETURNING ${COLS}`);
+  if (!r.rows[0]) throw new ErroOdonto(409, "Campanha não encontrada ou ATIVA: nada foi alterado.");
+  return resumo(r.rows[0]);
+}
+/** Liga a campanha da lista fechada. Exige: preço verificado em fonte oficial; cota verificada OU autorização explícita de cota desconhecida; soma pago + reservado dentro do teto; nenhuma chamada incerta viva. */
+export async function ativarCampanhaAutorizada(exec: Executor, chave: string, empresaId: number): Promise<CampanhaResumo> {
+  const perm = AUTORIZACOES_ELEVADAS[chave];
+  if (!perm || perm.empresaId !== empresaId) throw new ErroOdonto(403, "Esta campanha não está na lista fechada de autorizações do ensaio.");
+  const r = await exec(sql`UPDATE odonto_ia_campanhas c SET ativo = true, bloqueio = NULL, encerrada_em = NULL, motivo_encerramento = NULL
+    WHERE c.chave = ${chave} AND c.empresa_id = ${empresaId} AND NOT c.ativo AND c.preco_verificado_em IS NOT NULL AND c.preco_fonte IS NOT NULL
+      AND (c.cota_verificada_em IS NOT NULL OR c.cota_desconhecida_autorizada_em IS NOT NULL) AND c.pago_usd + c.reservado_usd <= c.teto_total_usd
+      AND NOT EXISTS (SELECT 1 FROM odonto_ia_chamadas x WHERE x.campanha_id = c.id AND x.estado IN ('reservada', 'enviada', 'incerta'))
+      AND NOT EXISTS (SELECT 1 FROM odonto_ia_campanhas o WHERE o.ativo AND o.id <> c.id)
+    RETURNING ${COLS}`);
+  if (!r.rows[0]) throw new ErroOdonto(409, "Campanha não pôde ser ligada: falta preço verificado, falta autorização de cota, há chamada incerta ou outra campanha ativa.");
+  return resumo(r.rows[0]);
+}

@@ -50,6 +50,7 @@ const n = async (consulta: string, p: unknown[] = []) => Number((await pg.pool.q
 
 beforeAll(async () => {
   pg = await isolatedPostgres();
+  await pg.pool.query("CREATE TABLE IF NOT EXISTS paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')"); // PM-MED-01: a visibilidade do cofre consulta o vínculo PaxCare
   await pg.pool.query("CREATE TABLE empresas (id serial PRIMARY KEY, nome text)");
   await pg.pool.query("INSERT INTO empresas (nome) VALUES ('Instituto Anderson (laboratório sintético)'),('Clínica Aurora (sintética)'),('Clínica Beta (sintética)'),('Laboratório Outro (sintético)')");
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");

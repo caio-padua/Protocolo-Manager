@@ -173,10 +173,12 @@ async function aceitePendente(exec: Executor, empresaId: number, casoId: number,
   return Boolean(r.rows[0]?.pendente);
 }
 
-export async function avancarEtapa(exec: Executor, empresaId: number, casoId: number) {
+/** `etapaEsperada` (opcional, aditivo): a tela informa a etapa que ela MOSTRAVA. Se o caso já está em outra, o avanço é recusado (409) em vez de andar mais uma etapa sobre uma tela velha. Sem ela, o comportamento é o de sempre. */
+export async function avancarEtapa(exec: Executor, empresaId: number, casoId: number, etapaEsperada?: number) {
   const c = await exec(sql`SELECT etapa_ordem FROM protetico_casos WHERE id = ${casoId} AND empresa_id = ${empresaId}`);
   if (!c.rows[0]) throw new ErroProtetico(404, "Caso não encontrado.");
   const atual = Number(c.rows[0].etapa_ordem);
+  if (etapaEsperada !== undefined && etapaEsperada !== atual) throw new ErroProtetico(409, "O caso mudou de etapa em outra tela. Atualize.", { codigo: "etapa_mudou" });
   const prox = await exec(sql`SELECT min(ordem)::int AS o FROM protetico_etapas WHERE empresa_id = ${empresaId} AND ativa AND ordem > ${atual}`);
   const proxima = prox.rows[0]?.o;
   if (proxima === null || proxima === undefined) throw new ErroProtetico(409, "O caso já está na última etapa.");

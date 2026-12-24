@@ -42,6 +42,7 @@ function zipMinimo(entradas: Record<string, string>): Buffer {
 
 beforeAll(async () => {
   pg = await isolatedPostgres();
+  await pg.pool.query("CREATE TABLE IF NOT EXISTS paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')"); // PM-MED-01: a visibilidade do cofre consulta o vínculo PaxCare
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
   await pg.pool.query("INSERT INTO clients (empresa_id, name) VALUES (1,'Sintetico A'),(2,'Sintetico B'),(1,'Sintetico Sem Exame')");
   await pg.pool.query(readFileSync(new URL("../../../../scripts/migrations/odonto-atlas-projetos.sql", import.meta.url), "utf8"));

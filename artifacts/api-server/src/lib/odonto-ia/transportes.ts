@@ -44,7 +44,8 @@ function ambiente(servico: ServicoIA, permitirLocal = false): { chave: string; b
   if (o.tipo !== "oficial" && !(permitirLocal && o.loopback)) throw new ErroTransporte(`destino de ${servico} não é uma origem oficial autorizada para este ambiente (${o.destino}): nada foi enviado`, true);
   return { chave, base: base.replace(/\/+$/, "") };
 }
-const classificar = (http: number, corpo: string): ErroTransporte => new ErroTransporte(`${http}: ${trecho(corpo)}`, http >= 400 && http < 500 && http !== 408 && http !== 409 && http !== 429 ? true : http === 429 ? true : false, http);
+/** Rejeição explícita (4xx, inclusive 429) = o serviço disse que NÃO processou: definitivo. 408, 409 e qualquer 5xx (503 inclusive) = INCERTO: pode ter processado e cobrado. */
+const classificar = (http: number, corpo: string): ErroTransporte => new ErroTransporte(`${http}: ${trecho(corpo)}`, http >= 400 && http < 500 && http !== 408 && http !== 409, http);
 
 async function anthropic(p: PedidoTransporte, permitirLocal = false): Promise<RespostaTransporte> {
   const { chave, base } = ambiente("anthropic", permitirLocal);
@@ -66,7 +67,9 @@ async function anthropic(p: PedidoTransporte, permitirLocal = false): Promise<Re
 async function gemini(p: PedidoTransporte, permitirLocal = false): Promise<RespostaTransporte> {
   const { chave, base } = ambiente("gemini", permitirLocal);
   const { GoogleGenAI } = await import("@google/genai");
-  const ai = new GoogleGenAI({ apiKey: chave, httpOptions: { apiVersion: "", baseUrl: base, retryOptions: { attempts: 1 } } }); // UMA tentativa: sem retry automático
+  // UM único envio, SEM retryOptions: no @google/genai 1.52.0 qualquer retryOptions (mesmo attempts: 1) troca o fetch nativo por um laço que jogava o status HTTP fora
+  // (429 virava Error genérico e 400 virava AbortError), o que prendia a reserva. Sem a opção, o SDK faz um fetch só e devolve ApiError com `status`. Prova: tests/odonto-transporte-falhas.test.ts
+  const ai = new GoogleGenAI({ apiKey: chave, httpOptions: { apiVersion: "", baseUrl: base } });
   const { headers } = requireAiTenant(p.empresaId, "other");
   try {
     const r: any = await ai.models.generateContent({
@@ -76,7 +79,8 @@ async function gemini(p: PedidoTransporte, permitirLocal = false): Promise<Respo
     });
     return { texto: String(r.text ?? ""), modeloResolvido: String(r.modelVersion ?? p.modelo), reciboId: r.responseId ?? null, tokensEntrada: r.usageMetadata?.promptTokenCount ?? null, tokensSaida: r.usageMetadata?.candidatesTokenCount ?? null };
   } catch (e: any) {
-    const http = typeof e?.status === "number" ? e.status : typeof e?.code === "number" ? e.code : null;
+    // só o status que o SDK devolveu (ApiError.status). Nunca se adivinha status por texto de mensagem: sem número = resultado INCERTO
+    const http = typeof e?.status === "number" ? e.status : null;
     if (http) throw classificar(http, String(e.message ?? ""));
     throw new ErroTransporte(`falha de rede ou tempo esgotado (${trecho(String(e?.message ?? e))})`, false);
   }

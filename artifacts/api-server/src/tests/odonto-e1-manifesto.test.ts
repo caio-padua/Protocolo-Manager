@@ -160,6 +160,7 @@ const caminho = async (tabela: "odonto_exames" | "odonto_resultados_3d", id: num
 
 beforeAll(async () => {
   pg = await isolatedPostgres();
+  await pg.pool.query("CREATE TABLE IF NOT EXISTS paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')"); // PM-MED-01: a visibilidade do cofre consulta o vínculo PaxCare
   await pg.pool.query("CREATE TABLE empresas (id serial PRIMARY KEY, nome text)");
   await pg.pool.query("INSERT INTO empresas (nome) VALUES ('Laboratório Anderson (sintético)'),('Clínica Aurora (sintética)'),('Clínica Beta (sintética)')");
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
