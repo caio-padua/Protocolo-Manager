@@ -116,3 +116,4 @@ Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem
 - Não repetir pedido de "autorizo": ele já deu e se irritou ao ser perguntado de novo.
 **Why:** ele pediu o trabalho no scan real e rejeitou ficha sintética/avatar.
 **How to apply:** usar `registrarExame` (categoria scan/photo, grupoImportacao real-1924-...); 5 STL (ids 5-9) e 4 fotos (ids 10-13) já gravados. Claude 3D Build não existe como integração; não rotular Claude comum assim.
+- Arcada real 1924: o separador automático junta os 6 dentes anteriores num bloco (largura 42,5 mm) e recusa a inferior; os centrais 11/21 foram marcados à mão na vista labial (cortes x=-8,2/0,3/8,5 mm). Lateralidade vem da orientação do STL (frente=-y), supõe arquivo não espelhado, sem prova por foto. Vista labial renderizada é a melhor forma de conferir.
