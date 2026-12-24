@@ -1,0 +1,417 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ❯ src/tests/paxcare-chat.test.ts (8 tests | 8 skipped) 17ms
+ ❯ src/tests/paxcare-consumo-postgres.test.ts (21 tests | 16 failed) 7298ms
+     × serializa dez lançamentos concorrentes sem exceder a franquia 62ms
+     × dez repetições concorrentes geram uma única linha 24ms
+     × quantidades diferentes com a mesma chave geram conflito mesmo concorrentes 37ms
+     × mistura entradas válidas e inválidas sem registrar as inválidas 15ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":-5} 8ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":0.5} 4ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":200} 4ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":-1} 5ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":-1} 5ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":0.5} 6ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":-1} 6ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":0.5} 4ms
+     × recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":2147483648} 5ms
+     × recusa total monetário fora da faixa antes do INSERT 6ms
+     × preserva snapshot, isenção e idempotência sem marcar cobrança paga 11ms
+     × consumos dos clientes sintéticos das empresas cinco e catorze não se misturam 7ms
+ ❯ src/tests/paxcare-banco-isolado.test.ts (18 tests | 1 failed) 7279ms
+     × franquia: respeita limite, idempotente, concorrente, desconto sobre excedente e sem preco recusa 58ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/paxcare-chat.test.ts [ src/tests/paxcare-chat.test.ts ]
+Error: spawnSync /nix/store/bgwr5i8jf8jpg75rr53rz3fqv5k8yrwp-postgresql-16.10/bin/initdb ENOENT
+ ❯ Module.bancoAtendimentoIsolado src/tests/helpers/pg-atendimento-isolado.ts:11:3
+      9|   const bin=process.env.PG_BIN_DIR??"/nix/store/bgwr5i8jf8jpg75rr53rz3…
+     10|   const dir=mkdtempSync(join(tmpdir(),"atendimento-isolado-"));
+     11|   execFileSync(join(bin,"initdb"),["-D",join(dir,"db"),"-A","trust","-…
+       |   ^
+     12|   const proc=spawn(join(bin,"postgres"),["-D",join(dir,"db"),"-c","lis…
+     13|   // O arquivo de socket aparece ANTES de o servidor aceitar consultas…
+ ❯ src/tests/paxcare-chat.test.ts:33:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/19]⎯
+
+ FAIL  src/tests/paxcare-chat.test.ts [ src/tests/paxcare-chat.test.ts ]
+TypeError: Cannot read properties of undefined (reading 'fechar')
+ ❯ src/tests/paxcare-chat.test.ts:44:32
+     42|     INSERT INTO paxcare_vinculos VALUES(1,1,'ativo'),(2,2,'ativo')`);
+     43| }, 120_000);
+     44| afterAll(async () => { await b.fechar(); });
+       |                                ^
+     45|
+     46| describe("conversa interna PaxCare", () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/19]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/paxcare-banco-isolado.test.ts > planos PaxCare > franquia: respeita limite, idempotente, concorrente, desconto sobre excedente e sem preco recusa
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 1,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-banco-isolado.test.ts:195:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-banco-isolado.test.ts:195:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > serializa dez lançamentos concorrentes sem exceder a franquia
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 1,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:34:13
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:34:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > dez repetições concorrentes geram uma única linha
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 2,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:40:13
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:40:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > quantidades diferentes com a mesma chave geram conflito mesmo concorrentes
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 3,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:47:14
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:47:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > mistura entradas válidas e inválidas sem registrar as inválidas
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 4,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:55:13
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:55:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":-5}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 5,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":0.5}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 6,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":200}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 7,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":-1}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 8,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":-1}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 9,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":0.5}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 10,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":-1}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 11,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":0.5}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 12,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":2147483648}
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 13,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:66:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa total monetário fora da faixa antes do INSERT
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 15,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:71:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:71:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > preserva snapshot, isenção e idempotência sem marcar cobrança paga
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 16,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:77:12
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:77:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/19]⎯
+
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > consumos dos clientes sintéticos das empresas cinco e catorze não se misturam
+Error: Failed query: SELECT COALESCE(SUM(qtd),0)::text AS n FROM paxcare_consumo WHERE assinatura_id=$1 AND periodo_ref=$2 AND estornado_em IS NULL
+params: 19,2026-12
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/pg-core/session.ts:73:10
+ ❯ src/lib/paxcare-planos.ts:190:20
+
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/src/node-postgres/session.ts:259:18
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:95:5
+
+Caused by: error: column "estornado_em" does not exist
+ ❯ ../../node_modules/.pnpm/pg@8.20.0/node_modules/pg/lib/client.js:631:17
+ ❯ ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:113:20
+ ❯ NodePgPreparedQuery.queryWithCache ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/pg-core/session.js:39:16
+ ❯ src/lib/paxcare-planos.ts:190:20
+ ❯ NodePgSession.transaction ../../node_modules/.pnpm/drizzle-orm@0.45.1_@types+pg@8.18.0_pg@8.20.0/node_modules/drizzle-orm/node-postgres/session.js:186:22
+ ❯ src/tests/paxcare-consumo-postgres.test.ts:95:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 113, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '107', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/19]⎯
+
+
+ Test Files  3 failed | 8 passed (11)
+      Tests  17 failed | 108 passed | 8 skipped (133)
+   Start at  15:49:25
+   Duration  14.28s (transform 7.35s, setup 0ms, import 36.02s, tests 43.77s, environment 1ms)
+

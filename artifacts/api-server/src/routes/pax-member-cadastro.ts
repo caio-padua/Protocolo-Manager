@@ -56,6 +56,8 @@ router.post(`${BASE}/autorizacoes`, exigePaciente, envolve(async (req, res) => {
   res.status(201).json(await PM.conceder(cid(req), {
     empresaId: Number(b["empresaId"]), finalidade: String(b["finalidade"] ?? ""), campos: Array.isArray(b["campos"]) ? (b["campos"] as unknown[]).map(String) : [],
     recusados: Array.isArray(b["recusados"]) ? (b["recusados"] as unknown[]).map(String) : [],
+    versoesDados: b["versoesDados"] && typeof b["versoesDados"] === "object" && !Array.isArray(b["versoesDados"])
+      ? Object.fromEntries(Object.entries(b["versoesDados"] as Record<string, unknown>).filter(([, v]) => typeof v === "number")) as Record<string, number> : {},
     validadeDias: Number(b["validadeDias"]), versaoVinculo: Number(b["versaoVinculo"]), chaveIdem: String(b["chaveIdem"] ?? ""),
   }));
 }));
@@ -74,8 +76,9 @@ router.get("/collaborator/pax-member/med/clientes/:clientId/medidas", requireCol
 }));
 
 // ------------------------------------------------------------ homologação (nunca em produção)
+// Falha FECHADO: sem PM_HOMOLOGACAO_ATIVA=1 explícito, em ambiente development/test, tudo aqui responde 404.
 function soDev(_req: Request, res: Response, next: NextFunction): void {
-  if (process.env["NODE_ENV"] === "production") { res.status(404).json({ error: "Não encontrado." }); return; }
+  if (!HM.homologacaoAutorizada()) { res.status(404).json({ error: "Não encontrado." }); return; }
   next();
 }
 router.get("/pax-member/homologacao/perfis", soDev, envolve(async (_req, res) => { res.json(await HM.perfis()); }));

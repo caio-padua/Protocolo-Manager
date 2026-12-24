@@ -1,4 +1,4 @@
-# PM-MED-01 — RESULTADO (somente desenvolvimento; nada publicado, nada enviado a produção)
+# PM-MED-01 + PM-MED-01B — RESULTADO (somente desenvolvimento; nada publicado, nada enviado a produção)
 
 **Conclusão:** itens 1 a 6 do pedido implementados e testados em desenvolvimento, com dados sintéticos. A regressão do cofre foi reproduzida (FALHOU antes) e corrigida (PASSA depois). Itens do pedido 7 aparecem só como proposta.
 
@@ -63,3 +63,43 @@ Novos: `lib/pax-member/cadastro-progressivo.ts`, `lib/pax-member/homologacao-pm.
 O titular tem uma identidade só; completa o cadastro aos poucos; autoriza cada clínica campo por campo com prazo; revogar o vínculo derruba tudo na hora e reativar nunca devolve acesso sem novo aceite.
 
 RESUMO EM 1 LINHA: o piloto funciona em desenvolvimento, a regressão do cofre foi provada e corrigida, e nada foi publicado.
+
+---
+
+# PM-MED-01B — revisão complementar (somente desenvolvimento; nada publicado)
+
+**Conclusão: os 6 itens foram corrigidos e testados.** Detalhe do ambiente e limitações: `AMBIENTE-E-LIMITACOES.md`.
+
+## B1. Itens e prova
+| Item | Correção | Teste (PASS) |
+|---|---|---|
+| 1 Recusa explícita | Na mesma transação do recibo, recusa encerra a autorização ativa (titular+empresa+finalidade+ação+campo) com histórico `recusa_explicita`. Omissão não toca. Negar todos permitido. Outras clínicas intactas. Lista de recusas mostra só o que segue sem autorização ativa. | `pm-med-01b-autorizacao` (2 testes) |
+| 2 Versão do dado visto | `versoesDados` obrigatório por campo aprovado, enviado pela tela a partir do valor mostrado; ausente ou diferente = 409 sem gravar; nunca MAX automático; travas por campo em ordem alfabética, mesma chave da gravação. Tela em conflito recarrega, descarta decisões e exige nova confirmação. | `pm-med-01b-autorizacao` (2 testes, incluindo corrida medida x concessão) + e2e conflito |
+| 3 Chave de repetição | Trava por chave, impressão digital normalizada (empresa, titular, finalidade, ação, prazo, versões do vínculo e dos dados, campos e recusas). Mesma chave com pedido diferente = 409; repetição idêntica (até com campos em outra ordem) = mesmo recibo sem reaplicar; 6 chamadas simultâneas = 1 recibo. | `pm-med-01b-autorizacao` |
+| 4 Data | Validação por ida e volta de calendário: 2025-02-30, 2025-02-29, 2025-04-31, 2025-13-01 = 400; 2024-02-29 aceita. | `pm-med-01b-autorizacao` |
+| 5 Homologação | Falha fechada (ver ambiente). Sem empresa 15: valores explícitos; GET perfis = 200 em banco vazio. Contato principal nunca é marcado verificado só por existir (API e tela dizem "verificação ainda não foi feita"). | `pm-med-01b-homologacao` (4 testes) |
+| 6 Tela | Leitura do profissional é descartada ao trocar clínica/perfil e após qualquer alteração; resposta atrasada é ignorada; valor+unidade+data visíveis; prazo editável (padrão e máximo vêm do catálogo no banco, coluna aditiva `validade_padrao_dias`); decisão por campo em três estados, nada decidido por padrão; resultado curto por campo; sem rótulos "sintético/fictício" na tela; sem apontar para cartão inexistente na homologação. | e2e 8 de 8 |
+
+## B2. Logs reais
+| Arquivo | Conteúdo |
+|---|---|
+| `log-testes-pm-med-01B.txt` | 108 PASS; 17 FAIL, todos já existentes (ver B3) |
+| `log-e2e-visual-1B.txt` | Tela real, desktop e celular: 8 de 8 PASS |
+| `evidencias/*-6-conflito-versao.png` | Conflito de versão |
+
+## B3. Não executado / pendente
+| Item | Situação |
+|---|---|
+| Testes novos rodando contra o código ANTIGO | Não executado: os testes 1B foram escritos junto da correção; não provei a falha prévia de cada item (só a do cofre, na etapa 01). |
+| 17 falhas (16 consumo + 1 franquia) e `paxcare-chat` | Pendência externa documentada; não alterada (finanças fora de escopo). |
+| Verificação de contato real, axe | Não executados. |
+
+## B4. Arquivos (B)
+Alterados: `lib/pax-member/cadastro-progressivo.ts`, `lib/pax-member/homologacao-pm.ts`, `routes/pax-member-cadastro.ts`, `PaxMemberCadastroProgressivo.tsx`, `pages/pax-member-homologacao.tsx`, `pm-med-01-autorizacao.test.ts`, `e2e/pm-med-01-homologacao.spec.ts`.
+Novos: `pm-med-01b-autorizacao.test.ts`, `pm-med-01b-homologacao.test.ts`, `AMBIENTE-E-LIMITACOES.md`.
+Banco (aditivo): `pm_recibos.pedido_hash`, `pm_finalidades.validade_padrao_dias`. Variável de desenvolvimento: `PM_HOMOLOGACAO_ATIVA=1`.
+Os nomes das clínicas de teste no banco de desenvolvimento foram trocados (de "(SINTÉTICA PM-MED-01)" para "Clínica Horizonte", "Clínica Aurora", "Clínica Origem PM-MED"), só nas linhas do registro `pm_homologacao`.
+
+## B5. Rota e reversão
+- Rota: `/pax-member-homologacao` na prévia do padcom (desenvolvimento).
+- Reversão: mesmas instruções da seção 6; acrescentar remover a variável `PM_HOMOLOGACAO_ATIVA`. Colunas novas são inertes. Nada apagado.

@@ -47,6 +47,8 @@ async function criar(): Promise<void> {
     finalidade TEXT NOT NULL, campos JSONB NOT NULL, versao_vinculo INTEGER NOT NULL, expira_em TIMESTAMPTZ NOT NULL, hash TEXT NOT NULL, chave_idem TEXT NOT NULL,
     criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (client_id, chave_idem))`);
   await q(sql`ALTER TABLE pm_recibos ADD COLUMN IF NOT EXISTS campos_recusados JSONB NOT NULL DEFAULT '[]'::jsonb`);
+  await q(sql`ALTER TABLE pm_recibos ADD COLUMN IF NOT EXISTS pedido_hash TEXT`);
+  await q(sql`ALTER TABLE pm_finalidades ADD COLUMN IF NOT EXISTS validade_padrao_dias INTEGER NOT NULL DEFAULT 30`);
   await q(sql`CREATE TABLE IF NOT EXISTS pm_autorizacoes (
     id SERIAL PRIMARY KEY, recibo_id INTEGER NOT NULL REFERENCES pm_recibos(id), client_id INTEGER NOT NULL REFERENCES clients(id), empresa_id INTEGER NOT NULL REFERENCES empresas(id),
     finalidade TEXT NOT NULL REFERENCES pm_finalidades(chave), acao TEXT NOT NULL DEFAULT 'ler', campo TEXT NOT NULL REFERENCES pm_campos(chave),
@@ -90,12 +92,12 @@ export async function catalogos() {
   const opcoes = await ler<{ grupo: string; valor: string; rotulo: string }>(db, sql`SELECT grupo, valor, rotulo FROM pm_opcoes WHERE ativo ORDER BY grupo, ordem`);
   const campos = await ler<{ chave: string; rotulo: string; unidade_base: string; min_base: string; max_base: string; casas: number }>(db, sql`SELECT * FROM pm_campos WHERE ativo ORDER BY chave`);
   const unidades = await ler<{ campo: string; unidade: string; fator: string }>(db, sql`SELECT campo, unidade, fator::text FROM pm_unidades ORDER BY campo, unidade`);
-  const finalidades = await ler<{ chave: string; rotulo: string; descricao: string; campos: string[]; validade_max_dias: number }>(db, sql`SELECT chave, rotulo, descricao, campos, validade_max_dias FROM pm_finalidades WHERE ativo ORDER BY chave`);
+  const finalidades = await ler<{ chave: string; rotulo: string; descricao: string; campos: string[]; validade_max_dias: number; validade_padrao_dias: number }>(db, sql`SELECT chave, rotulo, descricao, campos, validade_max_dias, validade_padrao_dias FROM pm_finalidades WHERE ativo ORDER BY chave`);
   const por = (g: string) => opcoes.filter((o) => o.grupo === g).map((o) => ({ valor: o.valor, rotulo: o.rotulo }));
   return {
     idioma: por("idioma"), canal: por("canal"), horario: por("horario"), modalidade: por("modalidade"), interesse: por("interesse"),
     campos: campos.map((c) => ({ chave: c.chave, rotulo: c.rotulo, unidadeBase: c.unidade_base, min: Number(c.min_base), max: Number(c.max_base), casas: c.casas, unidades: unidades.filter((u) => u.campo === c.chave).map((u) => u.unidade) })),
-    finalidades: finalidades.map((f) => ({ chave: f.chave, rotulo: f.rotulo, descricao: f.descricao, campos: f.campos, validadeMaxDias: f.validade_max_dias })),
+    finalidades: finalidades.map((f) => ({ chave: f.chave, rotulo: f.rotulo, descricao: f.descricao, campos: f.campos, validadeMaxDias: f.validade_max_dias, validadePadraoDias: Math.min(f.validade_padrao_dias, f.validade_max_dias) })),
   };
 }
 
@@ -185,7 +187,7 @@ export async function registrarMedida(clientId: number, b: { campo?: unknown; va
   const base = Math.round(valor * Number(u.fator) * 10 ** c.casas) / 10 ** c.casas;
   if (base < Number(c.min_base) || base > Number(c.max_base)) throw new ErroPM(422, "faixa", `Valor fora da faixa plausível (${c.min_base} a ${c.max_base} ${c.unidade_base}).`);
   const data = String(b.data ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(Date.parse(data))) throw new ErroPM(400, "data", "Data inválida.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(Date.parse(data)) || new Date(data).toISOString().slice(0, 10) !== data) throw new ErroPM(400, "data", "Data inválida.");
   const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
   if (data > hoje) throw new ErroPM(422, "data", "A data da medida não pode ser futura.");
   return await db.transaction(async (tx) => {
@@ -252,37 +254,61 @@ export async function revogarVinculoAtomico(clientId: number, vinculoId: number)
 }
 
 // ------------------------------------------------------------------ autorizações por campo
-export interface PedidoAutorizacao { empresaId: number; finalidade: string; campos: string[]; recusados?: string[]; validadeDias: number; versaoVinculo: number; chaveIdem: string }
+export interface PedidoAutorizacao { empresaId: number; finalidade: string; campos: string[]; recusados?: string[]; versoesDados?: Record<string, number>; validadeDias: number; versaoVinculo: number; chaveIdem: string }
+/** Impressão digital normalizada do pedido (a ordem dos campos não importa). */
+export function impressaoDoPedido(clientId: number, p: PedidoAutorizacao): string {
+  const campos = [...new Set(p.campos)].sort(); const recusados = [...new Set(p.recusados ?? [])].sort();
+  return hashCpfLeve(JSON.stringify([clientId, p.empresaId, p.finalidade, "ler", p.validadeDias, p.versaoVinculo, campos.map((c) => [c, p.versoesDados?.[c] ?? null]), recusados]));
+}
 export async function conceder(clientId: number, p: PedidoAutorizacao) {
   await garantirCadastroProgressivo();
   if (!Number.isSafeInteger(p.empresaId) || p.empresaId <= 0) throw new ErroPM(400, "empresa", "Empresa inválida.");
-  if (!Array.isArray(p.campos) || p.campos.length === 0) throw new ErroPM(400, "campos", "Escolha ao menos um campo.");
+  if (!Array.isArray(p.campos) || !Array.isArray(p.recusados ?? [])) throw new ErroPM(400, "campos", "Campos inválidos.");
+  const campos = [...new Set(p.campos)].sort(); const recusados = [...new Set(p.recusados ?? [])].sort();
+  if (campos.length + recusados.length === 0) throw new ErroPM(400, "campos", "Escolha ao menos uma decisão: autorizar ou recusar um campo.");
+  if (campos.some((c) => recusados.includes(c))) throw new ErroPM(422, "campo_recusado", "Um campo não pode ser autorizado e recusado ao mesmo tempo.");
   if (!p.chaveIdem || p.chaveIdem.length < 8 || p.chaveIdem.length > 80) throw new ErroPM(400, "idempotencia", "Chave de repetição inválida.");
   if (!Number.isSafeInteger(p.validadeDias) || p.validadeDias < 1) throw new ErroPM(400, "prazo", "Prazo inválido.");
-  const campos = [...new Set(p.campos)];
+  const pedidoHash = impressaoDoPedido(clientId, p);
   return await db.transaction(async (tx) => {
+    // 1) serializa repetições da mesma chave; 2) a chave só vale para o MESMO pedido.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pm_idem:${clientId}:${p.chaveIdem}`}))`);
+    const antigo = (await ler<{ codigo: string; campos: unknown; campos_recusados: unknown; expira_em: string; pedido_hash: string | null }>(tx, sql`SELECT codigo, campos, campos_recusados, expira_em, pedido_hash FROM pm_recibos WHERE client_id=${clientId} AND chave_idem=${p.chaveIdem}`))[0];
+    if (antigo) {
+      if (antigo.pedido_hash !== pedidoHash) throw new ErroPM(409, "idempotencia_conflito", "Esta chave já foi usada para um pedido diferente. Reabra a tela e confirme de novo.");
+      return { recibo: antigo.codigo, campos: antigo.campos, recusados: antigo.campos_recusados, expiraEm: antigo.expira_em, repetido: true };
+    }
     const v = (await ler<{ id: number; status: string; versao: number }>(tx, sql`SELECT id, status, versao FROM paxcare_vinculos WHERE client_id=${clientId} AND empresa_id=${p.empresaId} FOR UPDATE`))[0];
     if (!v || v.status !== "ativo") throw new ErroPM(409, "vinculo_inativo", "Não há vínculo ativo com esta clínica.");
     if (v.versao !== p.versaoVinculo) throw new ErroPM(409, "versao_vinculo", "O vínculo mudou. Recarregue a tela e confirme de novo.");
-    const antigo = (await ler<{ codigo: string; campos: unknown; expira_em: string }>(tx, sql`SELECT codigo, campos, expira_em FROM pm_recibos WHERE client_id=${clientId} AND chave_idem=${p.chaveIdem}`))[0];
-    if (antigo) return { recibo: antigo.codigo, campos: antigo.campos, expiraEm: antigo.expira_em, repetido: true };
     const f = (await ler<{ campos: string[]; validade_max_dias: number }>(tx, sql`SELECT campos, validade_max_dias FROM pm_finalidades WHERE chave=${p.finalidade} AND ativo`))[0];
     if (!f) throw new ErroPM(400, "finalidade", "Finalidade inválida.");
     if (campos.some((c) => !f.campos.includes(c))) throw new ErroPM(422, "campo_fora_da_finalidade", "Há campo que esta finalidade não permite.");
+    if (recusados.some((c) => !f.campos.includes(c))) throw new ErroPM(422, "campo_recusado", "Campo recusado inválido.");
     if (p.validadeDias > f.validade_max_dias) throw new ErroPM(422, "prazo", `O prazo máximo é ${f.validade_max_dias} dias.`);
-    const recusados = [...new Set(p.recusados ?? [])];
-    if (recusados.some((c) => !f.campos.includes(c) || campos.includes(c))) throw new ErroPM(422, "campo_recusado", "Campo recusado inválido.");
+    // Versão do dado EXATAMENTE a que o titular viu; travas na ordem fixa (alfabética), a mesma chave usada ao gravar medida.
     const itens: Array<{ campo: string; versaoDado: number }> = [];
     for (const campo of campos) {
-      const m = (await ler<{ versao: number }>(tx, sql`SELECT MAX(versao) AS versao FROM pm_medidas WHERE client_id=${clientId} AND campo=${campo}`))[0];
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pm_medida:${clientId}:${campo}`}))`);
+      const m = (await ler<{ versao: number | null }>(tx, sql`SELECT MAX(versao) AS versao FROM pm_medidas WHERE client_id=${clientId} AND campo=${campo}`))[0];
       if (!m?.versao) throw new ErroPM(422, "sem_dado", `Registre ${campo} antes de autorizar.`);
+      const visto = p.versoesDados?.[campo];
+      if (!Number.isSafeInteger(visto)) throw new ErroPM(409, "versao_dado", `Falta a versão de ${campo} que você viu. Reabra a tela e confirme de novo.`);
+      if (visto !== Number(m.versao)) throw new ErroPM(409, "versao_dado", `O valor de ${campo} mudou depois que você o viu. Revise o valor atual e confirme de novo.`);
       itens.push({ campo, versaoDado: Number(m.versao) });
     }
     const expira = new Date(Date.now() + p.validadeDias * 86400_000).toISOString();
     const codigo = `PMREC-${randomUUID()}`;
-    const hash = hashCpfLeve(JSON.stringify({ clientId, empresaId: p.empresaId, finalidade: p.finalidade, itens, versaoVinculo: v.versao, expira }));
-    const rec = (await ler<{ id: number }>(tx, sql`INSERT INTO pm_recibos (codigo, client_id, empresa_id, finalidade, campos, campos_recusados, versao_vinculo, expira_em, hash, chave_idem)
-      VALUES (${codigo}, ${clientId}, ${p.empresaId}, ${p.finalidade}, ${JSON.stringify(itens)}::jsonb, ${JSON.stringify(recusados)}::jsonb, ${v.versao}, ${expira}, ${hash}, ${p.chaveIdem}) RETURNING id`))[0]!;
+    const hash = hashCpfLeve(JSON.stringify({ clientId, empresaId: p.empresaId, finalidade: p.finalidade, itens, recusados, versaoVinculo: v.versao, expira }));
+    const rec = (await ler<{ id: number }>(tx, sql`INSERT INTO pm_recibos (codigo, client_id, empresa_id, finalidade, campos, campos_recusados, versao_vinculo, expira_em, hash, chave_idem, pedido_hash)
+      VALUES (${codigo}, ${clientId}, ${p.empresaId}, ${p.finalidade}, ${JSON.stringify(itens)}::jsonb, ${JSON.stringify(recusados)}::jsonb, ${v.versao}, ${expira}, ${hash}, ${p.chaveIdem}, ${pedidoHash}) RETURNING id`))[0]!;
+    // Recusa EXPLÍCITA encerra a autorização ativa do mesmo titular/empresa/finalidade/ação/campo, na mesma transação do recibo. Omissão não toca em nada.
+    const encerradas: string[] = [];
+    for (const campo of recusados) {
+      const enc = await ler<{ id: number }>(tx, sql`UPDATE pm_autorizacoes SET ativo=FALSE, revogado_em=NOW() WHERE client_id=${clientId} AND empresa_id=${p.empresaId} AND finalidade=${p.finalidade} AND acao='ler' AND campo=${campo} AND ativo RETURNING id`);
+      for (const e of enc) await tx.execute(sql`INSERT INTO pm_autorizacoes_hist (autorizacao_id, client_id, empresa_id, evento, detalhe) VALUES (${e.id}, ${clientId}, ${p.empresaId}, 'revogada', ${JSON.stringify({ motivo: "recusa_explicita", recibo: codigo, campo })}::jsonb)`);
+      if (enc.length) encerradas.push(campo);
+    }
     for (const it of itens) {
       const subst = await ler<{ id: number }>(tx, sql`UPDATE pm_autorizacoes SET ativo=FALSE, revogado_em=NOW() WHERE client_id=${clientId} AND empresa_id=${p.empresaId} AND finalidade=${p.finalidade} AND acao='ler' AND campo=${it.campo} AND ativo RETURNING id`);
       for (const s of subst) await tx.execute(sql`INSERT INTO pm_autorizacoes_hist (autorizacao_id, client_id, empresa_id, evento, detalhe) VALUES (${s.id}, ${clientId}, ${p.empresaId}, 'substituida', '{}'::jsonb)`);
@@ -290,7 +316,7 @@ export async function conceder(clientId: number, p: PedidoAutorizacao) {
         VALUES (${rec.id}, ${clientId}, ${p.empresaId}, ${p.finalidade}, ${it.campo}, ${it.versaoDado}, ${v.versao}, ${expira}) RETURNING id`))[0]!;
       await tx.execute(sql`INSERT INTO pm_autorizacoes_hist (autorizacao_id, client_id, empresa_id, evento, detalhe) VALUES (${a.id}, ${clientId}, ${p.empresaId}, 'concedida', ${JSON.stringify({ recibo: codigo, versaoDado: it.versaoDado, versaoVinculo: v.versao })}::jsonb)`);
     }
-    return { recibo: codigo, campos: itens, recusados, expiraEm: expira, repetido: false };
+    return { recibo: codigo, campos: itens, recusados, encerradas, expiraEm: expira, repetido: false };
   });
 }
 
@@ -368,7 +394,7 @@ export async function revisao(clientId: number) {
       { id: "preferencias", obrigatoria: false, completa: !!(pref.idioma && pref.canal && pref.horario && pref.modalidade), faltando: (["idioma", "canal", "horario", "modalidade"] as const).filter((k) => !pref[k]) },
       { id: "medidas", obrigatoria: false, completa: camposMedida.every((k) => medidas[k]?.length), faltando: camposMedida.filter((k) => !medidas[k]?.length) },
     ],
-    cadastro: { nome: c.name, cpfMascarado: cpfD.length === 11 ? `***.${cpfD.slice(3, 6)}.${cpfD.slice(6, 9)}-**` : null, nascimento: c.birth_date, email: c.email ?? "", telefone: c.phone ?? "", pais: c.pais ?? "", endereco: c.address ?? "", complemento: c.complemento ?? "" },
+    cadastro: { contatoPrincipalVerificado: false, nome: c.name, cpfMascarado: cpfD.length === 11 ? `***.${cpfD.slice(3, 6)}.${cpfD.slice(6, 9)}-**` : null, nascimento: c.birth_date, email: c.email ?? "", telefone: c.phone ?? "", pais: c.pais ?? "", endereco: c.address ?? "", complemento: c.complemento ?? "" },
     contatos, preferencias: pref, medidas, rascunhos, catalogos: cat,
     vinculos: await vinculosDoTitular(clientId), autorizacoes: await listarAutorizacoes(clientId), recusas: await listarRecusas(clientId),
   };
@@ -376,6 +402,7 @@ export async function revisao(clientId: number) {
 
 /** Campos que o titular recusou no último recibo de cada empresa/finalidade (para a tela mostrar "recusado"). */
 export async function listarRecusas(clientId: number) {
+  const ativos = await ler<{ empresa_id: number; finalidade: string; campo: string }>(db, sql`SELECT empresa_id, finalidade, campo FROM pm_autorizacoes WHERE client_id=${clientId} AND ativo AND expira_em > NOW()`);
   return (await ler<any>(db, sql`SELECT DISTINCT ON (empresa_id, finalidade) empresa_id, finalidade, campos_recusados, codigo, criado_em FROM pm_recibos WHERE client_id=${clientId} ORDER BY empresa_id, finalidade, id DESC`))
-    .map((r: any) => ({ empresaId: r.empresa_id, finalidade: r.finalidade, campos: r.campos_recusados as string[], recibo: r.codigo }));
+    .map((r: any) => ({ empresaId: r.empresa_id, finalidade: r.finalidade, campos: (r.campos_recusados as string[]).filter((c) => !ativos.some((a) => a.empresa_id === r.empresa_id && a.finalidade === r.finalidade && a.campo === c)), recibo: r.codigo }));
 }

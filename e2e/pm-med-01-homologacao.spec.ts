@@ -40,6 +40,37 @@ for (const vp of [{ n: "desktop", w: 1280, h: 900 }, { n: "mobile", w: 390, h: 8
       await expect(page.getByTestId("pm-leitura")).toContainText("403");
       await page.screenshot({ path: `${OUT}/${vp.n}-4-rafael-clinica2-negada.png`, fullPage: true });
     });
+
+    test(`1B: leitura some ao trocar de clínica; decisão por campo sem assumir recusa; conflito de versão exige nova confirmação; sem rótulo de teste (${vp.n})`, async ({ page, browser }) => {
+      await entrar(page, "rafael");
+      await expect(page.locator("body")).not.toContainText(/sint[ée]tic|fict[ií]ci/i);
+      await page.getByRole("button", { name: "Ler como esta clínica" }).click();
+      await expect(page.getByTestId("pm-leitura")).toBeVisible();
+      await page.getByLabel("Clínica do profissional").selectOption("aurora");
+      await expect(page.getByTestId("pm-leitura")).toHaveCount(0);                       // leitura descartada na troca
+      await page.getByTestId("pm-aba-autorizacao").click();
+      const emp = (await page.locator("[data-testid^=pm-vinculo-]").first().getAttribute("data-testid"))!.split("-")[2];
+      await expect(page.getByTestId(`pm-dec-${emp}-altura`)).toHaveValue("");           // nada decidido por padrão
+      await expect(page.getByTestId("pm-continua-liberado")).toContainText(/Altura/); await expect(page.getByTestId("pm-continua-liberado")).toContainText(/Peso/);
+      await page.getByTestId(`pm-dec-${emp}-altura`).selectOption("recusar");           // só altura; peso fica sem decisão
+      await page.getByRole("button", { name: "Confirmar decisões" }).click();
+      await expect(page.getByTestId("pm-status")).toContainText("Altura: recusado e encerrado");
+      await expect(page.getByTestId("pm-status")).toContainText("Campos sem decisão não mudaram");
+      await expect(page.getByTestId("pm-continua-liberado")).toContainText("Peso");
+      await expect(page.getByTestId("pm-continua-liberado")).not.toContainText("Altura");
+      await expect(page.getByTestId("pm-leitura")).toHaveCount(0);                       // alteração descarta leitura
+      // conflito: outra aba mede peso novo depois que esta tela mostrou a versão antiga
+      await page.getByTestId(`pm-dec-${emp}-peso`).selectOption("autorizar");
+      const tk = await page.evaluate(async () => (await (await fetch("/api/pax-member/homologacao/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ perfil: "rafael" }) })).json()).token);
+      const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+      const m = await page.request.post("/api/area-paciente/pax-member/cadastro-progressivo/medidas", { headers: { Authorization: `Bearer ${tk}` }, data: { campo: "peso", valor: 80, unidade: "kg", data: hoje } });
+      expect(m.status()).toBe(201);
+      await page.getByRole("button", { name: "Confirmar decisões" }).click();
+      await expect(page.getByTestId("pm-status")).toContainText("mudou");
+      await expect(page.getByTestId(`pm-dec-${emp}-peso`)).toHaveValue("");              // decisões descartadas: nova confirmação
+      await expect(page.getByTestId("pm-sec-autorizacao")).toContainText("80 kg");
+      await page.screenshot({ path: `${OUT}/${vp.n}-6-conflito-versao.png`, fullPage: true });
+    });
     test(`elisa: zero campos após revogar e reativar; revogar de verdade (${vp.n})`, async ({ page }) => {
       await entrar(page, "elisa");
       await page.getByRole("button", { name: "Ler como esta clínica" }).click();

@@ -10,7 +10,8 @@ import * as PM from "./cadastro-progressivo";
 type Linhas<T> = { rows: T[] };
 const ler = async <T>(q: SQL): Promise<T[]> => ((await db.execute(q)) as Linhas<T>).rows;
 
-const EMPRESAS = { origem: "Clínica Origem (SINTÉTICA PM-MED-01)", horizonte: "Clínica Horizonte (SINTÉTICA PM-MED-01)", aurora: "Clínica Aurora (SINTÉTICA PM-MED-01)" } as const;
+const EMPRESAS = { origem: "Clínica Origem PM-MED", horizonte: "Clínica Horizonte", aurora: "Clínica Aurora" } as const;
+const NOMES_ANTIGOS: Record<string, string> = { origem: "Clínica Origem (SINTÉTICA PM-MED-01)", horizonte: "Clínica Horizonte (SINTÉTICA PM-MED-01)", aurora: "Clínica Aurora (SINTÉTICA PM-MED-01)" };
 const PERFIS = [
   { chave: "marina", nome: "Marina Alves Duarte", base: "900200301", nasc: "1988-03-14", email: "marina.sintetica@exemplo.invalid", phone: "11900000101", pais: "Brasil", address: "Rua Sintética 100, São Paulo, SP" },
   { chave: "rafael", nome: "Rafael Lima", base: "900200302", nasc: "1991-07-02", email: "rafael.sintetico@exemplo.invalid", phone: null, pais: "Brasil", address: null },
@@ -21,7 +22,12 @@ function cpfSintetico(base9: string): string {
   const dv = (s: string) => { let t = 0; for (let i = 0; i < s.length; i++) t += Number(s[i]) * (s.length + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
   const d1 = dv(base9); return base9 + d1 + dv(base9 + d1);
 }
-const bloqueado = () => { if (process.env["NODE_ENV"] === "production") throw new PM.ErroPM(404, "producao", "Indisponível em produção."); };
+/** Autorização explícita e fechada por padrão: ambiente development/test E variável PM_HOMOLOGACAO_ATIVA=1. Se PM_HOMOLOGACAO_CHAVE existir, a rota também exige o cabeçalho. */
+export function homologacaoAutorizada(): boolean {
+  const env = process.env["NODE_ENV"];
+  return (env === "development" || env === "test") && process.env["PM_HOMOLOGACAO_ATIVA"] === "1";
+}
+const bloqueado = () => { if (!homologacaoAutorizada()) throw new PM.ErroPM(404, "homologacao", "Não encontrado."); };
 
 async function garantirRegistro() {
   await PM.garantirCadastroProgressivo();
@@ -30,11 +36,13 @@ async function garantirRegistro() {
 async function registro(chave: string) { return (await ler<{ ref_id: number; nome: string; estado_semeado: boolean }>(sql`SELECT ref_id, nome, estado_semeado FROM pm_homologacao WHERE chave=${chave}`))[0]; }
 
 async function empresa(chave: keyof typeof EMPRESAS): Promise<number> {
-  const k = `empresa:${chave}`; const r = await registro(k); if (r) return r.ref_id;
+  const k = `empresa:${chave}`; const r = await registro(k);
   const nome = EMPRESAS[chave];
+  if (r) { await db.execute(sql`UPDATE empresas SET nome=${nome} WHERE id=${r.ref_id} AND nome=${NOMES_ANTIGOS[chave]!}`); await db.execute(sql`UPDATE pm_homologacao SET nome=${nome} WHERE chave=${k}`); return r.ref_id; }
+  // Sem copiar nem consultar nenhuma empresa existente: valores explícitos, independentes de qualquer cadastro.
   const existente = (await ler<{ id: number }>(sql`SELECT id FROM empresas WHERE nome=${nome}`))[0];
   const id = existente?.id ?? (await ler<{ id: number }>(sql`INSERT INTO empresas (nome, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, pode_sublicenciar, is_platform_owner)
-    SELECT ${nome}, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, FALSE, FALSE FROM empresas WHERE id = 15 RETURNING id`))[0]!.id;
+    VALUES (${nome}, 'clinic', 'ATIVO', TRUE, 'independente', 'independente', FALSE, FALSE) RETURNING id`))[0]!.id;
   await db.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'empresa', ${id}, ${nome}) ON CONFLICT DO NOTHING`);
   return id;
 }
@@ -68,14 +76,14 @@ async function semear(): Promise<void> {
     if (p.chave === "rafael") {
       await med("altura", "175", "cm"); await med("peso", "82", "kg"); await med("cintura", "96", "cm");
       const v = await PM.vincularOuReativar(id, hor, nenhum);
-      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso"], recusados: ["cintura"], validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-rafael-${id}` });
+      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso"], recusados: ["cintura"], versoesDados: { altura: 1, peso: 1 }, validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-rafael-${id}` });
     }
     if (p.chave === "elisa") {
       await med("altura", "162", "cm"); await med("peso", "68", "kg"); await med("cintura", "80", "cm");
       const v = await PM.vincularOuReativar(id, hor, nenhum);
-      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso", "cintura"], validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-elisa-hor-${id}` });
+      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso", "cintura"], versoesDados: { altura: 1, peso: 1, cintura: 1 }, validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-elisa-hor-${id}` });
       const va = await PM.vincularOuReativar(id, aur, nenhum);
-      await PM.conceder(id, { empresaId: aur, finalidade: "med_acompanhamento_corporal", campos: ["altura"], validadeDias: 90, versaoVinculo: va.versao, chaveIdem: `homolog-elisa-aur-${id}` });
+      await PM.conceder(id, { empresaId: aur, finalidade: "med_acompanhamento_corporal", campos: ["altura"], versoesDados: { altura: 1 }, validadeDias: 90, versaoVinculo: va.versao, chaveIdem: `homolog-elisa-aur-${id}` });
       await PM.revogarVinculoAtomico(id, v.id);                 // revogar de verdade
       await PM.vincularOuReativar(id, hor, nenhum);             // reativar sem novo aceite: deve ficar ZERO
     }

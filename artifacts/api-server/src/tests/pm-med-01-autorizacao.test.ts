@@ -41,7 +41,8 @@ const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const medida = (id: number, campo: string, valor: any, unidade: string, data = hoje) => request(app).post(`${B}/medidas`).set(H(id)).send({ campo, valor, unidade, data });
 const ler = (cli: number, emp = 2, prof = 1) => request(app).get(`/api/collaborator/pax-member/med/clientes/${cli}/medidas`).set("x-emp", String(emp)).set("x-prof", String(prof));
 let n = 0;
-const conceder = (id: number, o: any = {}) => request(app).post(`${B}/autorizacoes`).set(H(id)).send({ empresaId: 2, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso"], validadeDias: 30, chaveIdem: `chave-${++n}-${id}-abcdef`, ...o });
+const versoes = async (id: number) => Object.fromEntries(Object.entries((await request(app).get(B).set(H(id))).body.medidas as Record<string, any[]>).map(([k, v]) => [k, v[0].versao]));
+const conceder = async (id: number, o: any = {}) => request(app).post(`${B}/autorizacoes`).set(H(id)).send({ empresaId: 2, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso"], validadeDias: 30, chaveIdem: `chave-${++n}-${id}-abcdef`, versoesDados: await versoes(id), ...o });
 
 describe("determinístico: sem token, sem dado", () => {
   it("rotas do titular exigem sessão (401)", async () => { expect((await request(app).get(B)).status).toBe(401); });
