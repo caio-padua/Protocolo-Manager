@@ -1,0 +1,33 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ❯ src/tests/odonto-r3-perfil-exp.test.ts (47 tests | 1 failed) 6495ms
+     × avanço repetido ou simultâneo nunca pula etapa: com tudo aceito, dois avanços ao mesmo tempo andam UMA etapa 82ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/odonto-r3-perfil-exp.test.ts > R3 item 1 — aceite e avanço pelas rotas reais: revalidação do arquivo, idempotência e concorrência > avanço repetido ou simultâneo nunca pula etapa: com tudo aceito, dois avanços ao mesmo tempo andam UMA etapa
+AssertionError: expected 3 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 3
+
+ ❯ src/tests/odonto-r3-perfil-exp.test.ts:766:20
+    764|     const [a, b] = await Promise.all([request(app).post(`/protetico/ca…
+    765|     const depois = await etapa();
+    766|     expect(depois).toBe(antes + 1); // nunca duas etapas por dois cliq…
+       |                    ^
+    767|     expect([a.status, b.status].filter((s) => s === 200).length).toBe(…
+    768|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 29 passed (30)
+      Tests  1 failed | 627 passed (628)
+   Start at  04:10:27
+   Duration  36.04s (transform 2.34s, setup 0ms, import 18.31s, tests 49.96s, environment 2ms)
+

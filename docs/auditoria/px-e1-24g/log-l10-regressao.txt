@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+
+ Test Files  30 passed (30)
+      Tests  628 passed (628)
+   Start at  04:11:27
+   Duration  35.88s (transform 1.85s, setup 0ms, import 17.92s, tests 50.04s, environment 2ms)
+

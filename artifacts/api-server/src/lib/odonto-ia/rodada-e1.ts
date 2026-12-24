@@ -134,16 +134,16 @@ async function abrirRodada(exec: Executor, p: PedidoRodada, identidadeSha: strin
   throw new ErroOdonto(409, "Outra rodada deste dente foi aberta ao mesmo tempo. Tente de novo.");
 }
 /** Devolve a reserva NÃO USADA. Campanha: sai de `reservado` (nada vira `pago`). Limite da clínica: como no 24F. Dublê: nada a devolver. */
-async function devolverReserva(exec: Executor, empresaId: number, reservado: number, duble: boolean, campanhaId: number | null = null): Promise<void> {
+async function devolverReserva(exec: Executor, empresaId: number, reservado: number, duble: boolean, campanhaId: number | null = null, nadaSaiu = false): Promise<void> {
   if (duble || !(reservado > 0)) return;
-  if (campanhaId !== null) { await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = GREATEST(0, reservado_usd - ${reservado}) WHERE id = ${campanhaId} AND empresa_id = ${empresaId}`); return; }
+  if (campanhaId !== null) { await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = GREATEST(0, reservado_usd - ${reservado}), chamadas_reservadas = GREATEST(0, chamadas_reservadas - ${nadaSaiu ? 1 : 0}) WHERE id = ${campanhaId} AND empresa_id = ${empresaId}`); return; }
   await exec(sql`UPDATE odonto_ia_limites SET usado_usd = GREATEST(0, usado_usd - ${reservado}), chamadas_usadas = GREATEST(0, chamadas_usadas - 1) WHERE empresa_id = ${empresaId}`);
 }
 /** Varredura de pendências: reserva abandonada antes do envio vira "falhou" (nada saiu); envio sem resposta registrada vira "incerta" (pode ter saído; a reserva PERMANECE). */
 async function varrer(exec: Executor, empresaId: number, rodadaId: number): Promise<void> {
   const a = await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'falhou', motivo = 'reserva abandonada antes do envio: nada foi enviado'
     WHERE rodada_id = ${rodadaId} AND empresa_id = ${empresaId} AND estado = 'reservada' AND reservada_em < now() - interval '120 seconds' RETURNING custo_reservado_usd::float8 AS r, duble, campanha_id`);
-  for (const x of a.rows) await devolverReserva(exec, empresaId, Number(x.r), Boolean(x.duble), x.campanha_id === null ? null : Number(x.campanha_id));
+  for (const x of a.rows) await devolverReserva(exec, empresaId, Number(x.r), Boolean(x.duble), x.campanha_id === null ? null : Number(x.campanha_id), true);
   await exec(sql`UPDATE odonto_ia_chamadas c SET estado = 'incerta', motivo = 'enviada sem resposta registrada: conferir com o serviço antes de qualquer novo envio'
     WHERE c.rodada_id = ${rodadaId} AND c.empresa_id = ${empresaId} AND c.estado = 'enviada'
       AND c.enviada_em < now() - ((SELECT COALESCE(max(cf.timeout_ms), 90000) FROM odonto_ia_config cf WHERE cf.papel = c.papel) / 1000.0 + 30) * interval '1 second'`);
@@ -239,8 +239,11 @@ async function executarPapel(deps: DepsRodada, p: PedidoRodada, rodada: any, pap
     const pc = piorCustoUsd({ servico: cfg.servico, bytesTexto, imagens: anexos.length, maxTokensSaida: cfg.maxTokens, precoEntradaUsdMtok: cfg.precoIn, precoSaidaUsdMtok: cfg.precoOut });
     if (!pc.ok) return registrarBloqueio(`Pior custo não estimável: ${pc.motivo}. Nada foi enviado.`);
     const r = await exec(sql`WITH l AS (
-        UPDATE odonto_ia_campanhas SET reservado_usd = reservado_usd + ${pc.usd}
+        UPDATE odonto_ia_campanhas SET reservado_usd = reservado_usd + ${pc.usd}, chamadas_reservadas = chamadas_reservadas + 1
         WHERE id = ${Number(camp.id)} AND empresa_id = ${p.empresaId} AND ativo AND cota_verificada_em IS NOT NULL AND pago_usd + reservado_usd + ${pc.usd} <= teto_total_usd
+          -- L10: limites mais restritos da clínica (se existirem e ativos) também valem para a chamada oficial: custo máximo por chamada e quantidade de chamadas da campanha (contador na própria linha da campanha, seguro em corrida). Leitura apenas: a tabela de limites não é alterada.
+          AND NOT EXISTS (SELECT 1 FROM odonto_ia_limites li WHERE li.empresa_id = ${p.empresaId} AND li.ativo
+            AND (${pc.usd} > li.custo_max_chamada_usd OR odonto_ia_campanhas.chamadas_reservadas + 1 > li.teto_chamadas))
           AND NOT EXISTS (SELECT 1 FROM odonto_ia_chamadas v WHERE v.rodada_id = ${rodadaId} AND v.papel = ${papel} AND v.estado IN ('reservada', 'enviada', 'incerta', 'concluida', 'reconciliada'))
         RETURNING id),
       ins AS (
@@ -250,9 +253,12 @@ async function executarPapel(deps: DepsRodada, p: PedidoRodada, rodada: any, pap
       SELECT (SELECT count(*) FROM l)::int AS consumiu, (SELECT id FROM ins) AS id`);
     const x = r.rows[0];
     if (!x.id) {
-      if (Number(x.consumiu) > 0) { await devolverReserva(exec, p.empresaId, pc.usd, false, Number(camp.id)); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` }; }
+      if (Number(x.consumiu) > 0) { await devolverReserva(exec, p.empresaId, pc.usd, false, Number(camp.id), true); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` }; }
       const viva2 = (await exec(sql`SELECT 1 FROM odonto_ia_chamadas WHERE rodada_id = ${rodadaId} AND papel = ${papel} AND estado IN ('reservada', 'enviada', 'incerta', 'concluida', 'reconciliada')`)).rows[0];
       if (viva2) return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} foi reservada por outra aba.` };
+      const lim2 = (await exec(sql`SELECT custo_max_chamada_usd::float8 AS cm, teto_chamadas AS tc, (SELECT chamadas_reservadas FROM odonto_ia_campanhas WHERE id = ${Number(camp.id)}) AS feitas FROM odonto_ia_limites WHERE empresa_id = ${p.empresaId} AND ativo`)).rows[0];
+      if (lim2 && pc.usd > Number(lim2.cm)) return registrarBloqueio(`Pior custo desta chamada (${pc.usd.toFixed(4)} USD) passa do custo máximo por chamada da clínica (${Number(lim2.cm).toFixed(4)} USD). Nada foi enviado.`);
+      if (lim2 && Number(lim2.feitas) + 1 > Number(lim2.tc)) return registrarBloqueio(`Quantidade de chamadas da clínica atingida (${lim2.feitas} de ${lim2.tc}). Nada foi enviado.`);
       const c2 = (await exec(sql`SELECT pago_usd::float8 AS pago, reservado_usd::float8 AS res, teto_total_usd::float8 AS teto FROM odonto_ia_campanhas WHERE id = ${Number(camp.id)}`)).rows[0];
       return registrarBloqueio(`Teto cumulativo da campanha atingido: pago ${Number(c2.pago).toFixed(4)} + reservado ${Number(c2.res).toFixed(4)} + pior custo desta chamada ${pc.usd.toFixed(4)} passaria de ${Number(c2.teto).toFixed(2)} USD. Nada foi enviado.`);
     }
@@ -282,7 +288,7 @@ async function executarPapel(deps: DepsRodada, p: PedidoRodada, rodada: any, pap
 
   // 6) marcar ENVIADA (confirma a posse) e só então chamar a rede
   const env = await exec(sql`UPDATE odonto_ia_chamadas SET estado = 'enviada', enviada_em = now() WHERE id = ${chamadaId} AND empresa_id = ${p.empresaId} AND estado = 'reservada' RETURNING id`);
-  if (!env.rows[0]) { await devolverReserva(exec, p.empresaId, reservado, duble, campanhaId); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} mudou de estado antes do envio.` }; }
+  if (!env.rows[0]) { await devolverReserva(exec, p.empresaId, reservado, duble, campanhaId, true); return { estado: "parou", como: "em_andamento", motivo: `A chamada de ${papel} mudou de estado antes do envio.` }; }
   const transporte = duble ? deps.transporteDuble!(cfg.servico) : transporteReal(cfg.servico, origemTipo === "local_declarado");
   const ctx: Contexto = { resposta: null, erro: null, latenciaMs: null };
   const prov = montarProvedor({ papel, servico: cfg.servico, modelo: cfg.modelo, maxTokens: cfg.maxTokens, timeoutMs: cfg.timeoutMs, empresaId: p.empresaId, transporte, duble, extras, anexos, ctx, bytesMax: bytesTexto });

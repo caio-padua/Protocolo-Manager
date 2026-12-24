@@ -12,7 +12,7 @@ import { criarRotasProtetico } from "../routes/protetico";
 import { criarRotasOdonto } from "../routes/odonto";
 import { registrarExame, registrarResultado3d, type ArmazenamentoOdonto } from "../lib/odonto/odonto-servico";
 import { executarRodada, lerEscopo, reconciliarChamada } from "../lib/odonto-ia/rodada-e1";
-import { abrirCampanha, encerrarCampanha, lerCampanha } from "../lib/odonto-ia/campanha-e1";
+import { abrirCampanha, ajustarTetoAutorizado, encerrarCampanha, lerCampanha } from "../lib/odonto-ia/campanha-e1";
 import { arquivosSinteticosDoDente, gerarPacoteSintetico, lerFotoSintetica, VARIANTE_BASE, type VarianteVisual } from "../lib/odonto-ia/canal-visual-e1";
 import { ORIGENS_OFICIAIS, type Transporte } from "../lib/odonto-ia/transportes";
 
@@ -124,6 +124,8 @@ beforeAll(async () => {
   await pg.pool.query(mig("pax-e1-24f-rodadas.sql")); // repetível
   await pg.pool.query(mig("pax-e1-24g-identidade-orcamento.sql"));
   await pg.pool.query(mig("pax-e1-24g-identidade-orcamento.sql")); // repetível
+  await pg.pool.query(mig("pax-e1-24g-l10-teto-ensaio.sql"));
+  await pg.pool.query(mig("pax-e1-24g-l10-teto-ensaio.sql")); // repetível
   await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES (${LAB},'base','Base','x','ativo',1,'{}')`);
   await pg.pool.query(`INSERT INTO protetico_etapas (empresa_id, ordem, rotulo) VALUES (${LAB},0,'Recebido'),(${LAB},1,'Ajuste e aprovação'),(${LAB},2,'Na fresadora'),(${LAB},3,'Pronto')`);
   await pg.pool.query("UPDATE odonto_manifesto_parametros SET valor = 1, ativo = true WHERE chave = 'perfil_exp_habilitado'");
@@ -453,6 +455,7 @@ describe("PX-E1-24G — identidade da rodada, origem oficial e campanha", () => 
   it("local_declarado nunca vira real e NÃO é reaproveitado como oficial: mesmos arquivos, outro modo = outra rodada e novas chamadas", async () => {
     await autorizar(); const o = await ordem();
     const a = await rodar(o); expect(a.body.real).toBe(false); expect(a.body.modo).toBe("local_declarado"); const antes = vistos.length;
+    await pg.pool.query("UPDATE odonto_ia_limites SET custo_max_chamada_usd = 5 WHERE empresa_id = 2"); // L10: limite por chamada MAIS RESTRITO também vale para chamada oficial; aqui a clínica o libera para o pior custo do ensaio
     oficializarStub(); const ch = await campanha();
     const b = await rodar(o);
     expect(b.body.rodadaId).not.toBe(a.body.rodadaId); expect(b.body.modo).toBe("real"); expect(b.body.real).toBe(true);
@@ -532,5 +535,147 @@ describe("PX-E1-24G — identidade da rodada, origem oficial e campanha", () => 
 
   it("dados de teste: a rota nunca liga a permissão local (ausente = origem local é bloqueada) e o registro de preço oficial verificado está gravado nas colunas novas", async () => {
     const x = await q("SELECT to_jsonb(c) ? 'preco_fonte' AS a, to_jsonb(c) ? 'preco_verificado_em' AS b FROM odonto_ia_config c LIMIT 1"); expect(x[0]).toEqual({ a: true, b: true });
+  });
+});
+
+// ======================================================================================================
+// PX-E1-24G-L10 — teto de US$ 10 SÓ para o ensaio px-e1-24g-ensaio (empresa 5). NENHUMA chamada a provedor real: banco descartável e servidor local.
+// ======================================================================================================
+describe("PX-E1-24G-L10 — teto de US$ 10 restrito ao ensaio", () => {
+  const CHAVE = "px-e1-24g-ensaio", EMP5 = 5;
+  const SALVA = { ...ORIGENS_OFICIAIS.desenvolvimento };
+  const oficializar = () => { Object.assign(ORIGENS_OFICIAIS.desenvolvimento, { anthropic: base, gemini: base, openai: base }); };
+  const linha = async (chave: string) => (await q("SELECT to_jsonb(c) AS j FROM odonto_ia_campanhas c WHERE chave = $1", [chave]))[0]?.j;
+  const todasExceto = async (chave: string) => (await q("SELECT to_jsonb(c) AS j FROM odonto_ia_campanhas c WHERE chave <> $1 ORDER BY id", [chave])).map((x) => x.j);
+  const semear = async (o: { ativo?: boolean; teto?: number; pago?: number; res?: number; cota?: boolean } = {}) => {
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false");
+    await pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, pago_usd, reservado_usd, autorizado_por, preco_verificado_em, cota_verificada_em) VALUES ($1, $2, $3, $4, $5, $6, 'Dr. Caio (autorizacao expressa: ate US$ 3 no total)', now(), $7) ON CONFLICT (chave) DO UPDATE SET ativo = $3, teto_total_usd = $4, teto_maximo_usd = 3, pago_usd = $5, reservado_usd = $6, cota_verificada_em = $7, chamadas_reservadas = 0, autorizado_por = 'Dr. Caio (autorizacao expressa: ate US$ 3 no total)'",
+      [CHAVE, EMP5, o.ativo ?? false, o.teto ?? 3, o.pago ?? 0, o.res ?? 0, o.cota ? new Date() : null]);
+  };
+  const ajustar = (extra: Partial<Parameters<typeof ajustarTetoAutorizado>[1]> = {}) => ajustarTetoAutorizado(exec, { chave: CHAVE, empresaId: EMP5, novoTetoUsd: 10, autorizadoPor: "Dr. Caio (teste sintetico: Autorizo US$ 10)", ...extra });
+  beforeAll(async () => {
+    await pg.pool.query("INSERT INTO empresas (id, nome) VALUES (5, 'Clínica Quinta (sintética)') ON CONFLICT DO NOTHING");
+    await pg.pool.query("INSERT INTO clients (id, empresa_id, name) VALUES (3, 5, 'Cliente Quinta sintético') ON CONFLICT DO NOTHING");
+    CLIENTE[EMP5] = 3; como(1, true);
+    expect((await request(app).post("/protetico/vinculos").send({ laboratorioEmpresaId: LAB, clinicaEmpresaId: EMP5 })).status).toBe(201);
+  });
+  beforeEach(async () => {
+    Object.assign(ORIGENS_OFICIAIS.desenvolvimento, SALVA);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false");
+    await pg.pool.query("UPDATE odonto_ia_config SET preco_fonte = 'fonte sintetica de teste', preco_verificado_em = now()");
+    await pg.pool.query("DELETE FROM odonto_ia_limites");
+  });
+  afterAll(() => { Object.assign(ORIGENS_OFICIAIS.desenvolvimento, SALVA); });
+
+  it("antes: o teto fixo de 3 vale (banco recusa 3,01); depois do ajuste: 10 só para o ensaio, com gasto passado e reserva incerta PRESERVADOS e a trilha gravada", async () => {
+    await semear({ pago: 0.25, res: 0.4 });
+    await pg.pool.query("INSERT INTO odonto_ia_rodadas (empresa_id, caso_chave, fdi, revisao, envelope_sha256, entradas_sha256, metricas, criado_por, modo, identidade) VALUES (5, 'OS-L10-INC', 11, 1, $1, '{}', '{}', 7, 'real', '{}')", ["d".repeat(64)]);
+    await pg.pool.query("INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, entrada_sha256, custo_reservado_usd, origem_tipo, campanha_id) SELECT r.id, 5, 'visao', 1, 'incerta', 'gemini', 'gemini-4-neon', $1, 0.4, 'oficial', c.id FROM odonto_ia_rodadas r, odonto_ia_campanhas c WHERE r.caso_chave = 'OS-L10-INC' AND c.chave = $2", ["e".repeat(64), CHAVE]);
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET teto_total_usd = 3.01 WHERE chave = $1", [CHAVE])).rejects.toThrow();
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET teto_total_usd = 10 WHERE chave = $1", [CHAVE])).rejects.toThrow(); // sem o ajuste do servidor o teto continua preso a 3
+    const antes = await linha(CHAVE), outras = await todasExceto(CHAVE);
+    const r = await ajustar();
+    expect(r.mudou).toBe(true); expect(r.antes.tetoUsd).toBe(3); expect(r.depois.tetoUsd).toBe(10); expect(r.depois.tetoMaximoUsd).toBe(10);
+    const depois = await linha(CHAVE);
+    expect(depois.ativo).toBe(false); expect(depois.cota_verificada_em).toBeNull(); expect(Number(depois.pago_usd)).toBe(0.25); expect(Number(depois.reservado_usd)).toBe(0.4); // nada zerado, nada duplicado, nada ligado
+    const { teto_total_usd: _a, teto_maximo_usd: _b, autorizado_por: _c, autorizado_em: _d, ...restoAntes } = antes; const { teto_total_usd: _e, teto_maximo_usd: _f, autorizado_por: _g, autorizado_em: _h, ...restoDepois } = depois;
+    expect(restoDepois).toEqual(restoAntes); // só teto, teto máximo e autorização mudaram
+    expect(await todasExceto(CHAVE)).toEqual(outras); // nenhuma outra campanha tocada
+    const t = await q("SELECT * FROM odonto_ia_campanha_autorizacoes WHERE chave = $1", [CHAVE]);
+    expect(t.length).toBe(1); expect(Number(t[0].teto_anterior_usd)).toBe(3); expect(Number(t[0].teto_novo_usd)).toBe(10); expect(Number(t[0].pago_usd)).toBe(0.25); expect(Number(t[0].reservado_usd)).toBe(0.4); expect(t[0].autorizado_por_anterior).toContain("ate US$ 3");
+    await expect(pg.pool.query("UPDATE odonto_ia_campanha_autorizacoes SET teto_novo_usd = 1")).rejects.toThrow(); await expect(pg.pool.query("DELETE FROM odonto_ia_campanha_autorizacoes")).rejects.toThrow();
+    // repetir não duplica nem zera
+    const de_novo = await ajustar(); expect(de_novo.mudou).toBe(false); expect((await q("SELECT count(*)::int AS n FROM odonto_ia_campanha_autorizacoes WHERE chave = $1", [CHAVE]))[0].n).toBe(1);
+    expect(Number((await linha(CHAVE)).pago_usd)).toBe(0.25);
+  });
+
+  it("outros ensaios continuam em 3: outra chave, outra empresa, acima de 10 e teto abaixo do gasto são recusados; nenhum outro registro muda", async () => {
+    await semear({ pago: 0.25, res: 0.4 }); await pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, autorizado_por) VALUES ('outro-ensaio', 5, false, 3, 'teste') ON CONFLICT DO NOTHING");
+    const ref = await todasExceto(CHAVE), meu = await linha(CHAVE);
+    await expect(ajustar({ chave: "outro-ensaio" })).rejects.toMatchObject({ status: 403 });
+    await expect(ajustar({ empresaId: 2 })).rejects.toMatchObject({ status: 403 });
+    await expect(ajustar({ novoTetoUsd: 10.01 })).rejects.toMatchObject({ status: 400 });
+    await expect(ajustar({ novoTetoUsd: 0.64 })).rejects.toMatchObject({ status: 409 }); // abaixo de pago 0,25 + reservado 0,40
+    await expect(ajustar({ novoTetoUsd: 9.999 })).rejects.toMatchObject({ status: 400 }); // centavos inteiros
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET teto_maximo_usd = 4, teto_total_usd = 4 WHERE chave = 'outro-ensaio'")).rejects.toThrow();
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET teto_maximo_usd = 10.01 WHERE chave = $1", [CHAVE])).rejects.toThrow();
+    await expect(pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, teto_maximo_usd, autorizado_por) VALUES ($1, 2, false, 5, 5, 'x')", [CHAVE + "-b"])).rejects.toThrow(); // chave diferente
+    await expect(pg.pool.query("INSERT INTO odonto_ia_campanhas (chave, empresa_id, ativo, teto_total_usd, teto_maximo_usd, autorizado_por) VALUES ('px-e1-24g-ensaio', 2, false, 5, 5, 'x') ON CONFLICT DO NOTHING")).rejects.toThrow(); // mesma chave, outra empresa: o CHECK recusa antes do conflito
+    expect(await todasExceto(CHAVE)).toEqual(ref); expect(await linha(CHAVE)).toEqual(meu);
+    await expect(abrirCampanha(exec, { chave: "tenta-10", empresaId: 5, autorizadoPor: "t", tetoUsd: 10, precoFonte: "x", precoVerificadoEm: new Date(), cotaFonte: "y", cotaVerificadaEm: new Date() })).rejects.toMatchObject({ status: 400 }); // o teto geral de 3 não libera outros ensaios
+    await expect(abrirCampanha(exec, { chave: CHAVE, empresaId: 5, autorizadoPor: "t", tetoUsd: 10, precoFonte: "x", precoVerificadoEm: new Date(), cotaFonte: "y", cotaVerificadaEm: new Date() })).rejects.toMatchObject({ status: 400 }); // nem pelo caminho de abrir
+  });
+
+  it("campanha ATIVA e livro-caixa inconsistente (reserva menor que a das chamadas vivas) recusam o ajuste sem alterar nada", async () => {
+    await semear({ ativo: true, cota: true }); const a = await linha(CHAVE);
+    await expect(ajustar()).rejects.toMatchObject({ status: 409 }); expect(await linha(CHAVE)).toEqual(a);
+    await semear({ res: 0.1 });
+    await pg.pool.query("INSERT INTO odonto_ia_rodadas (empresa_id, caso_chave, fdi, revisao, envelope_sha256, entradas_sha256, metricas, criado_por, modo, identidade) VALUES (5, 'OS-L10-INC2', 11, 1, $1, '{}', '{}', 7, 'real', '{}') ON CONFLICT DO NOTHING", ["f".repeat(64)]);
+    await pg.pool.query("INSERT INTO odonto_ia_chamadas (rodada_id, empresa_id, papel, tentativa, estado, servico, modelo_pedido, entrada_sha256, custo_reservado_usd, origem_tipo, campanha_id) SELECT r.id, 5, 'visao', 1, 'incerta', 'gemini', 'gemini-4-neon', $1, 0.4, 'oficial', c.id FROM odonto_ia_rodadas r, odonto_ia_campanhas c WHERE r.caso_chave = 'OS-L10-INC2' AND c.chave = $2", ["a".repeat(64), CHAVE]);
+    const b = await linha(CHAVE); await expect(ajustar()).rejects.toMatchObject({ status: 409 }); expect(await linha(CHAVE)).toEqual(b);
+    await pg.pool.query("DELETE FROM odonto_ia_chamadas WHERE rodada_id IN (SELECT id FROM odonto_ia_rodadas WHERE caso_chave LIKE 'OS-L10-INC%')");
+  });
+
+  it("corrida: dois ajustes ao mesmo tempo gravam UMA mudança e UMA linha na trilha; o gasto não muda", async () => {
+    await semear({ pago: 0.25 });
+    await pg.pool.query("DELETE FROM odonto_ia_chamadas WHERE rodada_id IN (SELECT id FROM odonto_ia_rodadas WHERE caso_chave LIKE 'OS-L10-INC%')");
+    const antes = (await q("SELECT count(*)::int AS n FROM odonto_ia_campanha_autorizacoes"))[0].n;
+    const rs = await Promise.all([ajustar(), ajustar(), ajustar()]);
+    expect(rs.filter((x) => x.mudou).length).toBe(1);
+    expect((await q("SELECT count(*)::int AS n FROM odonto_ia_campanha_autorizacoes"))[0].n).toBe(antes + 1);
+    const l = await linha(CHAVE); expect(Number(l.teto_total_usd)).toBe(10); expect(Number(l.pago_usd)).toBe(0.25); expect(l.ativo).toBe(false);
+  });
+
+  it("excesso de UM CENTAVO no teto de 10: o banco recusa pago + reservado = 10,01 e aceita exatamente 10,00", async () => {
+    await semear({ pago: 0.25 }); await ajustar();
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = 10, reservado_usd = 0.01 WHERE chave = $1", [CHAVE])).rejects.toThrow();
+    await expect(pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = 10.01 WHERE chave = $1", [CHAVE])).rejects.toThrow();
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = 9.99, reservado_usd = 0.01 WHERE chave = $1", [CHAVE]);
+    const l = await linha(CHAVE); expect(Number(l.pago_usd) + Number(l.reservado_usd)).toBe(10);
+  });
+
+  it("DESLIGADA e sem cota: a clínica 5 não envia nada, mesmo com teto 10; ligada sem cota também bloqueia; a clínica 2 não usa a campanha da 5", async () => {
+    oficializar(); await semear({ pago: 0 }); await ajustar();
+    como(EMP5); const o = await ordem([11, 21], EMP5); como(EMP5);
+    const a = await rodar(o); expect(a.status).toBe(403); expect(a.body.motivo).toContain("Sem campanha"); expect(vistos.length).toBe(0);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = true WHERE chave = $1", [CHAVE]); // só no banco descartável do teste
+    const b = await rodar(o); expect(b.body.motivo).toContain("Cota de créditos NÃO verificada"); expect(vistos.length).toBe(0);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false WHERE chave = $1", [CHAVE]);
+    como(AURORA); await autorizar(); const o2 = await ordem([11, 21], AURORA); como(AURORA);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = true, cota_verificada_em = now() WHERE chave = $1", [CHAVE]);
+    const c = await rodar(o2); expect(c.status).toBe(403); expect(c.body.motivo).toContain("Sem campanha"); expect(vistos.length).toBe(0); // campanha é da empresa 5
+    expect(Number((await linha(CHAVE)).pago_usd)).toBe(0); expect(Number((await linha(CHAVE)).reservado_usd)).toBe(0);
+  });
+
+  it("reserva sob teto 10, em corrida e com UM CENTAVO a mais: não passa; com margem mínima, passa; pago + reservado nunca excede 10", async () => {
+    oficializar(); await semear({ cota: true, ativo: true }); await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = false WHERE chave = $1", [CHAVE]); await ajustar(); await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = true WHERE chave = $1", [CHAVE]);
+    como(EMP5); const [o1, o2, o3] = [await ordem([11, 21], EMP5), await ordem([11, 21], EMP5), await ordem([11, 21], EMP5)];
+    expect(o1.length).toBe(o2.length); expect(o2.length).toBe(o3.length); como(EMP5);
+    const r1 = await rodar(o1); expect(r1.body.estado).toBe("consolidada");
+    const pc = Number((await q("SELECT custo_reservado_usd::float8 AS v FROM odonto_ia_chamadas WHERE rodada_id = $1 AND papel = 'visao'", [r1.body.rodadaId]))[0].v); expect(pc).toBeGreaterThan(0.05);
+    const antes = vistos.length;
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = $2, reservado_usd = 0 WHERE chave = $1", [CHAVE, 10 - pc + 0.01]); // falta um centavo para caber
+    const a = await rodar(o2); expect(a.status).toBe(403); expect(a.body.motivo).toContain("Teto cumulativo"); expect(vistos.length).toBe(antes);
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = $2, reservado_usd = 0 WHERE chave = $1", [CHAVE, 10 - pc - 0.00001]); // cabe uma chamada
+    await rodar(o3); expect(vezes(undefined, "visao")).toBe(2); // cabia exatamente UMA visão (a de maior pior custo); as chamadas seguintes só saem se o pior custo delas couber depois de liquidada a anterior
+    const l = await linha(CHAVE); expect(Number(l.pago_usd) + Number(l.reservado_usd)).toBeLessThanOrEqual(10 + 1e-9);
+    // corrida: duas rodadas ao mesmo tempo com espaço para UMA chamada: no máximo uma sai
+    await pg.pool.query("UPDATE odonto_ia_campanhas SET pago_usd = $2, reservado_usd = 0 WHERE chave = $1", [CHAVE, 10 - pc - 0.00001]);
+    const [p1, p2] = [await ordem([11, 21], EMP5), await ordem([11, 21], EMP5)]; como(EMP5); const v0 = vezes(undefined, "visao"); atrasoMs = 150;
+    await Promise.all([rodar(p1), rodar(p2)]);
+    expect(vezes(undefined, "visao") - v0).toBe(1); // as duas pedem a mesma visão ao mesmo tempo; só cabe uma
+    const l2 = await linha(CHAVE); expect(Number(l2.pago_usd) + Number(l2.reservado_usd)).toBeLessThanOrEqual(10 + 1e-9);
+  });
+
+  it("limites mais restritos da clínica valem para a chamada oficial: custo máximo por chamada e quantidade; a linha de limites não é alterada", async () => {
+    oficializar(); await semear({ ativo: false }); await ajustar(); await pg.pool.query("UPDATE odonto_ia_campanhas SET ativo = true, cota_verificada_em = now() WHERE chave = $1", [CHAVE]);
+    await pg.pool.query("INSERT INTO odonto_ia_limites (empresa_id, ativo, teto_custo_usd, custo_max_chamada_usd, teto_chamadas, autorizado_por) VALUES (5, true, 50, 0.01, 30, 'teste-sintetico')");
+    const lim = (await q("SELECT to_jsonb(l) AS j FROM odonto_ia_limites l WHERE empresa_id = 5"))[0].j;
+    como(EMP5); const o = await ordem([11, 21], EMP5); como(EMP5);
+    const a = await rodar(o); expect(a.status).toBe(403); expect(a.body.motivo).toContain("custo máximo por chamada"); expect(vistos.length).toBe(0);
+    await pg.pool.query("UPDATE odonto_ia_limites SET custo_max_chamada_usd = 5, teto_chamadas = 1 WHERE empresa_id = 5");
+    const b = await rodar(o); expect(vezes(undefined, "visao")).toBe(1); expect(vezes(undefined, "projeto")).toBe(0); expect(b.status).toBe(403); expect(b.body.motivo).toContain("Quantidade de chamadas");
+    const depois = (await q("SELECT to_jsonb(l) AS j FROM odonto_ia_limites l WHERE empresa_id = 5"))[0].j;
+    expect({ ...depois, custo_max_chamada_usd: lim.custo_max_chamada_usd, teto_chamadas: lim.teto_chamadas }).toEqual(lim); // usado_usd e chamadas_usadas intactos (o oficial não debita a clínica)
   });
 });

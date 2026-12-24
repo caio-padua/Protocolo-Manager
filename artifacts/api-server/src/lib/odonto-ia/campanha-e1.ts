@@ -3,10 +3,13 @@
 import { sql } from "drizzle-orm";
 import { ErroOdonto, type Executor } from "../odonto/odonto-servico";
 
+/** Teto PADRÃO de qualquer campanha (24G). NÃO libera outros ensaios: a única exceção é a lista fechada abaixo, repetida como CHECK no banco. */
 export const TETO_TOTAL_USD = 3;
-export interface CampanhaResumo { id: number; chave: string; empresaId: number; ativo: boolean; tetoUsd: number; pagoUsd: number; reservadoUsd: number; saldoLivreUsd: number; bloqueio: string | null; precoVerificadoEm: string | null; cotaVerificadaEm: string | null; encerradaEm: string | null }
-const resumo = (x: any): CampanhaResumo => ({ id: Number(x.id), chave: String(x.chave), empresaId: Number(x.empresa_id), ativo: Boolean(x.ativo), tetoUsd: Number(x.teto), pagoUsd: Number(x.pago), reservadoUsd: Number(x.res), saldoLivreUsd: Math.max(0, Number(x.teto) - Number(x.pago) - Number(x.res)), bloqueio: x.bloqueio ?? null, precoVerificadoEm: x.preco_verificado_em ? String(x.preco_verificado_em) : null, cotaVerificadaEm: x.cota_verificada_em ? String(x.cota_verificada_em) : null, encerradaEm: x.encerrada_em ? String(x.encerrada_em) : null });
-const COLS = sql`id, chave, empresa_id, ativo, teto_total_usd::float8 AS teto, pago_usd::float8 AS pago, reservado_usd::float8 AS res, bloqueio, preco_verificado_em, cota_verificada_em, encerrada_em`;
+/** L10: elevação RESTRITA ao servidor. Só esta chave, nesta empresa, pode passar de US$ 3 (até o teto abaixo). Não vem de corpo de requisição nem de rota. */
+export const AUTORIZACOES_ELEVADAS: Readonly<Record<string, { empresaId: number; tetoMaximoUsd: number }>> = { "px-e1-24g-ensaio": { empresaId: 5, tetoMaximoUsd: 10 } };
+export interface CampanhaResumo { tetoMaximoUsd: number; id: number; chave: string; empresaId: number; ativo: boolean; tetoUsd: number; pagoUsd: number; reservadoUsd: number; saldoLivreUsd: number; bloqueio: string | null; precoVerificadoEm: string | null; cotaVerificadaEm: string | null; encerradaEm: string | null }
+const resumo = (x: any): CampanhaResumo => ({ tetoMaximoUsd: Number(x.teto_max), id: Number(x.id), chave: String(x.chave), empresaId: Number(x.empresa_id), ativo: Boolean(x.ativo), tetoUsd: Number(x.teto), pagoUsd: Number(x.pago), reservadoUsd: Number(x.res), saldoLivreUsd: Math.max(0, Number(x.teto) - Number(x.pago) - Number(x.res)), bloqueio: x.bloqueio ?? null, precoVerificadoEm: x.preco_verificado_em ? String(x.preco_verificado_em) : null, cotaVerificadaEm: x.cota_verificada_em ? String(x.cota_verificada_em) : null, encerradaEm: x.encerrada_em ? String(x.encerrada_em) : null });
+const COLS = sql`id, chave, empresa_id, ativo, teto_total_usd::float8 AS teto, teto_maximo_usd::float8 AS teto_max, pago_usd::float8 AS pago, reservado_usd::float8 AS res, bloqueio, preco_verificado_em, cota_verificada_em, encerrada_em`;
 
 export interface AbrirCampanha { chave: string; empresaId: number; autorizadoPor: string; tetoUsd: number; precoFonte: string | null; precoVerificadoEm: Date | null; cotaFonte: string | null; cotaVerificadaEm: Date | null }
 /** Gasto já feito ou reservado em TODAS as campanhas: o teto de US$ 3 vale para a soma, não para cada campanha. */
@@ -38,4 +41,42 @@ export async function encerrarCampanha(exec: Executor, chave: string, motivo: st
 export async function lerCampanha(exec: Executor, chave: string): Promise<CampanhaResumo | null> {
   const r = await exec(sql`SELECT ${COLS} FROM odonto_ia_campanhas WHERE chave = ${chave}`);
   return r.rows[0] ? resumo(r.rows[0]) : null;
+}
+
+export interface AjusteTeto { chave: string; empresaId: number; novoTetoUsd: number; autorizadoPor: string }
+export interface ResultadoAjusteTeto { mudou: boolean; antes: CampanhaResumo; depois: CampanhaResumo; autorizacaoId: number | null }
+/**
+ * L10: eleva (ou reduz) o teto cumulativo de UMA campanha da lista fechada, numa ÚNICA instrução SQL (atômica).
+ * Nunca ativa a campanha, nunca altera pago/reservado/cota/preço/bloqueio. O gasto passado e as reservas (inclusive incertas) continuam contando: só o teto muda.
+ * Recusa: chave fora da lista, empresa diferente, campanha ativa, teto acima do permitido, teto abaixo de pago + reservado, reserva registrada nas chamadas maior que a reservada no livro-caixa.
+ */
+export async function ajustarTetoAutorizado(exec: Executor, a: AjusteTeto): Promise<ResultadoAjusteTeto> {
+  const perm = AUTORIZACOES_ELEVADAS[a.chave];
+  if (!perm) throw new ErroOdonto(403, `A campanha ${a.chave} não está na lista de autorizações elevadas: o teto continua em ${TETO_TOTAL_USD} USD.`);
+  if (a.empresaId !== perm.empresaId) throw new ErroOdonto(403, "Empresa diferente da autorizada para este ensaio.");
+  if (!Number.isFinite(a.novoTetoUsd) || !(a.novoTetoUsd > 0) || a.novoTetoUsd > perm.tetoMaximoUsd) throw new ErroOdonto(400, `Teto deve estar entre 0 e ${perm.tetoMaximoUsd} USD.`);
+  if (Math.abs(a.novoTetoUsd * 100 - Math.round(a.novoTetoUsd * 100)) > 1e-6) throw new ErroOdonto(400, "Teto em centavos inteiros.");
+  if (!a.autorizadoPor.trim()) throw new ErroOdonto(400, "Informe quem autorizou.");
+  const antes = await lerCampanha(exec, a.chave);
+  if (!antes || antes.empresaId !== perm.empresaId) throw new ErroOdonto(404, "Campanha não encontrada para esta empresa.");
+  const r = await exec(sql`WITH alvo AS (
+      SELECT * FROM odonto_ia_campanhas WHERE chave = ${a.chave} AND empresa_id = ${perm.empresaId} AND NOT ativo FOR UPDATE),
+    vivo AS (
+      SELECT COALESCE(sum(x.custo_reservado_usd), 0) AS v FROM odonto_ia_chamadas x JOIN alvo ON x.campanha_id = alvo.id WHERE x.estado IN ('reservada', 'enviada', 'incerta')),
+    upd AS (
+      UPDATE odonto_ia_campanhas c SET teto_maximo_usd = ${a.novoTetoUsd}, teto_total_usd = ${a.novoTetoUsd}, autorizado_por = ${a.autorizadoPor.slice(0, 300)}, autorizado_em = now()
+      FROM alvo, vivo
+      WHERE c.id = alvo.id AND alvo.teto_total_usd <> ${a.novoTetoUsd} AND alvo.pago_usd + alvo.reservado_usd <= ${a.novoTetoUsd} AND alvo.reservado_usd >= vivo.v
+      RETURNING c.id),
+    hist AS (
+      INSERT INTO odonto_ia_campanha_autorizacoes (campanha_id, chave, empresa_id, teto_anterior_usd, teto_novo_usd, pago_usd, reservado_usd, autorizado_por_anterior, autorizado_por, ativo_no_momento)
+      SELECT alvo.id, alvo.chave, alvo.empresa_id, alvo.teto_total_usd, ${a.novoTetoUsd}, alvo.pago_usd, alvo.reservado_usd, alvo.autorizado_por, ${a.autorizadoPor.slice(0, 300)}, alvo.ativo FROM alvo JOIN upd ON upd.id = alvo.id
+      RETURNING id)
+    SELECT (SELECT count(*) FROM upd)::int AS mudou, (SELECT id FROM hist) AS aut`);
+  const depois = (await lerCampanha(exec, a.chave))!;
+  if (Number(r.rows[0]!.mudou) === 1) return { mudou: true, antes, depois, autorizacaoId: Number(r.rows[0]!.aut) };
+  if (Math.abs(depois.tetoUsd - a.novoTetoUsd) < 1e-9 && !depois.ativo) return { mudou: false, antes, depois, autorizacaoId: null }; // já estava no teto pedido (repetição ou corrida): nada duplicado
+  if (depois.ativo) throw new ErroOdonto(409, "Campanha ATIVA: ajuste recusado. Desligue antes (nada foi alterado).");
+  if (antes.pagoUsd + antes.reservadoUsd > a.novoTetoUsd + 1e-9) throw new ErroOdonto(409, `Teto ${a.novoTetoUsd} abaixo do gasto já feito e reservado (${(antes.pagoUsd + antes.reservadoUsd).toFixed(4)} USD): recusado.`);
+  throw new ErroOdonto(409, "Livro-caixa inconsistente com as chamadas (reserva menor que a das chamadas vivas) ou campanha alterada durante o ajuste: nada foi alterado.");
 }
