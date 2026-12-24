@@ -2804,3 +2804,17 @@ mtime_ms = 1797991581631
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/8a474796-44b1-44de-81c9-459099d88dfe/330cfab6-1ee4-437d-a869-710c4b675148"
 storage_version_token = "1797991583648118"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "BDYbN7H4CkQQGSXkJUPUn"
+uri = "file://generated-artifacts/px-odonto-08-r3/PAX-ODONTO-E1-R3-pacote-explicado.zip"
+type = "unspecified"
+title = "PAX Odonto E1 e R3 — pacote explicado"
+description = "Guia detalhado, código, migrações, testes, especificações, mastermind, cartas e logs de auditoria (83 arquivos)."
+logical_id = "4211e90e-1c27-423d-94e5-39659c968bad"
+content_hash = "sha256:dd19f91f87a628e2e633664d746ee9a2502b018040c0f87a2d67f330dbda62eb"
+size = 277925
+mtime_ms = 1798077819196
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4211e90e-1c27-423d-94e5-39659c968bad/83b4ce74-6ddc-46ce-861b-04e38ce36890"
+storage_version_token = "1798077823380656"
+content_type = "application/octet-stream"
