@@ -1,3 +1,4 @@
+import PaxMemberHomologacaoPage from "@/pages/pax-member-homologacao";
 import { lazy, Suspense } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -226,6 +227,7 @@ function Router() {
       <Route path="/documento-clinico-receita/:token">
         <CollaboratorGate><ReceitaProtegida /></CollaboratorGate>
       </Route>
+      {import.meta.env.DEV && <Route path="/pax-member-homologacao" component={PaxMemberHomologacaoPage} />}
       <Route path="/foto" component={Foto} />
       <Route path="/cadastro" component={Cadastro} />
       <Route path="/agendar/status/:id" component={AgendarStatus} />

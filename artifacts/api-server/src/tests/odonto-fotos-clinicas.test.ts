@@ -31,6 +31,8 @@ const contar = async (): Promise<number> => Number((await pg.pool.query("SELECT 
 beforeAll(async () => {
   pg = await isolatedPostgres();
   await pg.pool.query("CREATE TABLE clients (id serial PRIMARY KEY, empresa_id integer NOT NULL, name text NOT NULL)");
+  // PM-MED-01: a visibilidade por categoria agora exige vínculo PaxCare ativo (tabela criada no boot real por ensurePaxcareTables).
+  await pg.pool.query("CREATE TABLE paxcare_vinculos (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, status text NOT NULL DEFAULT 'ativo')");
   await pg.pool.query("INSERT INTO clients (empresa_id, name) VALUES (1,'Sintetico A'),(2,'Sintetico B'),(1,'Sintetico C')");
   const migracao = readFileSync(new URL("../../../../scripts/migrations/20261214_odonto_motor.sql", import.meta.url), "utf8");
   await pg.pool.query(migracao);

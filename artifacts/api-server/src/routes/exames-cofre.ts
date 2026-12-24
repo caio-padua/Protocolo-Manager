@@ -13,7 +13,7 @@ import { ErroOdonto, exigirCliente, registrarExame, type Executor } from "../lib
 import { conferirIdentidade, type Fonte, type Rigor } from "../lib/exames-cofre/conferencia-identidade";
 import { PERFIS, criarSelo, gravarConfig, lerSelo, regraEfetiva, type Perfil } from "../lib/exames-cofre/rigor";
 import { AREAS, NATUREZAS, ROTULO_NATUREZA } from "../lib/exames-cofre/catalogo";
-import { pedidasDe, clinicasDoCliente, definirLiberacao, liberarNoEnvio, matrizDoCliente, validarPedido } from "../lib/exames-cofre/liberacao";
+import { pedidasDe, clinicasDoCliente, definirLiberacao, ErroLiberacao, liberarNoEnvio, matrizDoCliente, validarPedido } from "../lib/exames-cofre/liberacao";
 import { visivelParaEmpresa } from "../lib/exames-cofre/visibilidade";
 import { assinarTermo, assinaturaVigente, listarTermos, lerPdfTermo, mesmoNome, termoDoCliente } from "../lib/exames-cofre/termo-servico";
 
@@ -213,7 +213,8 @@ router.put("/client-portal/cofre/liberacao", express.json({ limit: "5kb" }), asy
   const ped = validarPedido(b.area, b.natureza);
   if (!ped || typeof b.liberado !== "boolean" || !Number.isSafeInteger(b.empresaId)) { res.status(400).json({ error: "Dados inválidos." }); return; }
   if (!(await clinicasDoCliente(c.id)).some((x) => x.empresaId === b.empresaId)) { res.status(403).json({ error: "Esta clínica não está vinculada ao seu cadastro." }); return; }
-  await definirLiberacao({ clientId: c.id, empresaId: b.empresaId as number, area: ped.area, natureza: ped.natureza, liberado: b.liberado, por: "cliente" });
+  try { await definirLiberacao({ clientId: c.id, empresaId: b.empresaId as number, area: ped.area, natureza: ped.natureza, liberado: b.liberado, por: "cliente" }); }
+  catch (e) { if (e instanceof ErroLiberacao) { res.status(409).json({ error: e.message }); return; } throw e; }
   res.json({ ok: true, liberados: await matrizDoCliente(c.id) });
 });
 

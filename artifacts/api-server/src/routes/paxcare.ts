@@ -1,3 +1,4 @@
+import { vincularOuReativar, revogarVinculoAtomico } from "../lib/pax-member/cadastro-progressivo";
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
@@ -146,13 +147,8 @@ router.post("/area-paciente/paxcare/vinculos", exigePaciente, async (req, res): 
   try {
     const emp = (await db.execute(sql`SELECT id FROM empresas WHERE id=${p.data.empresaId} AND ativa=true AND status='ATIVO' AND tipo='clinic'`)).rows[0];
     if (!emp) { res.status(404).json({ error: "Clínica não encontrada." }); return; }
-    // Upsert atomico: dois cliques simultaneos geram um unico vinculo (indice unico cliente+clinica).
-    const row = (await db.execute(sql`
-      INSERT INTO paxcare_vinculos (client_id, empresa_id, comp_historico, comp_exames, comp_documentos)
-      VALUES (${id}, ${p.data.empresaId}, ${c.historico}, ${c.exames}, ${c.documentos})
-      ON CONFLICT (client_id, empresa_id) DO UPDATE SET status='ativo', revogado_em=NULL, atualizado_em=NOW(),
-        comp_historico=EXCLUDED.comp_historico, comp_exames=EXCLUDED.comp_exames, comp_documentos=EXCLUDED.comp_documentos
-      RETURNING id`)).rows[0] as { id: number };
+    // PM-MED-01: linha do vínculo travada FOR UPDATE; reativar sobe a versão e NÃO restaura liberação nem autorização antiga.
+    const row = await vincularOuReativar(id, p.data.empresaId, c);
     await hist(row.id, "vinculou", JSON.stringify(c));
     res.status(201).json({ id: row.id });
   } catch (err) { req.log.error({ err: String(err) }, "paxcare vincular"); res.status(500).json({ error: "Não foi possível vincular." }); }
@@ -179,11 +175,9 @@ router.patch("/area-paciente/paxcare/vinculos/:id", exigePaciente, async (req, r
 router.delete("/area-paciente/paxcare/vinculos/:id", exigePaciente, async (req, res): Promise<void> => {
   const vid = idParam(req.params.id);
   if (!vid) { res.status(400).json({ error: "Vínculo inválido." }); return; }
-  const r = await db.execute(sql`
-    UPDATE paxcare_vinculos SET status='revogado', comp_historico=FALSE, comp_exames=FALSE, comp_documentos=FALSE, revogado_em=NOW(), atualizado_em=NOW()
-     WHERE id=${vid} AND client_id=${cid(req)} AND status='ativo' RETURNING id`);
-  if (!r.rows[0]) { res.status(404).json({ error: "Vínculo ativo não encontrado." }); return; }
-  await hist(vid, "revogou");
+  // PM-MED-01: revogação atômica (vínculo + autorizações por campo + liberações do cofre por categoria + versão).
+  const r = await revogarVinculoAtomico(cid(req), vid);
+  if (!r) { res.status(404).json({ error: "Vínculo ativo não encontrado." }); return; }
   res.json({ ok: true });
 });
 

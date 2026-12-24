@@ -1,0 +1,123 @@
+/**
+ * PM-MED-01 — homologação em DEV com 3 perfis SINTÉTICOS e 3 clínicas SINTÉTICAS (nunca em produção).
+ * Os estados nascem pelos MESMOS caminhos reais (registrarMedida, conceder, revogarVinculoAtomico, vincularOuReativar).
+ * A autenticação do titular continua sendo o token real do PAXCARE; aqui só se emite token para os 3 clientes do registro.
+ */
+import { sql, type SQL } from "drizzle-orm";
+import { db } from "@workspace/db";
+import * as PM from "./cadastro-progressivo";
+
+type Linhas<T> = { rows: T[] };
+const ler = async <T>(q: SQL): Promise<T[]> => ((await db.execute(q)) as Linhas<T>).rows;
+
+const EMPRESAS = { origem: "Clínica Origem (SINTÉTICA PM-MED-01)", horizonte: "Clínica Horizonte (SINTÉTICA PM-MED-01)", aurora: "Clínica Aurora (SINTÉTICA PM-MED-01)" } as const;
+const PERFIS = [
+  { chave: "marina", nome: "Marina Alves Duarte", base: "900200301", nasc: "1988-03-14", email: "marina.sintetica@exemplo.invalid", phone: "11900000101", pais: "Brasil", address: "Rua Sintética 100, São Paulo, SP" },
+  { chave: "rafael", nome: "Rafael Lima", base: "900200302", nasc: "1991-07-02", email: "rafael.sintetico@exemplo.invalid", phone: null, pais: "Brasil", address: null },
+  { chave: "elisa", nome: "Elisa Costa", base: "900200303", nasc: "1979-11-23", email: "elisa.sintetica@exemplo.invalid", phone: "11900000103", pais: "Brasil", address: "Avenida Sintética 300, Campinas, SP" },
+] as const;
+
+function cpfSintetico(base9: string): string {
+  const dv = (s: string) => { let t = 0; for (let i = 0; i < s.length; i++) t += Number(s[i]) * (s.length + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
+  const d1 = dv(base9); return base9 + d1 + dv(base9 + d1);
+}
+const bloqueado = () => { if (process.env["NODE_ENV"] === "production") throw new PM.ErroPM(404, "producao", "Indisponível em produção."); };
+
+async function garantirRegistro() {
+  await PM.garantirCadastroProgressivo();
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS pm_homologacao (chave TEXT PRIMARY KEY, tipo TEXT NOT NULL, ref_id INTEGER NOT NULL, nome TEXT NOT NULL, estado_semeado BOOLEAN NOT NULL DEFAULT FALSE)`);
+}
+async function registro(chave: string) { return (await ler<{ ref_id: number; nome: string; estado_semeado: boolean }>(sql`SELECT ref_id, nome, estado_semeado FROM pm_homologacao WHERE chave=${chave}`))[0]; }
+
+async function empresa(chave: keyof typeof EMPRESAS): Promise<number> {
+  const k = `empresa:${chave}`; const r = await registro(k); if (r) return r.ref_id;
+  const nome = EMPRESAS[chave];
+  const existente = (await ler<{ id: number }>(sql`SELECT id FROM empresas WHERE nome=${nome}`))[0];
+  const id = existente?.id ?? (await ler<{ id: number }>(sql`INSERT INTO empresas (nome, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, pode_sublicenciar, is_platform_owner)
+    SELECT ${nome}, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, FALSE, FALSE FROM empresas WHERE id = 15 RETURNING id`))[0]!.id;
+  await db.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'empresa', ${id}, ${nome}) ON CONFLICT DO NOTHING`);
+  return id;
+}
+async function profissional(chave: "horizonte" | "aurora", empresaId: number): Promise<number> {
+  const k = `profissional:${chave}`; const r = await registro(k); if (r) return r.ref_id;
+  const nome = `Dr(a). ${chave === "horizonte" ? "Horizonte" : "Aurora"} Sintético(a) PM-MED-01`;
+  const id = (await ler<{ id: number }>(sql`INSERT INTO professionals (name, professional_type, active, empresa_id, role) VALUES (${nome}, 'medico', TRUE, ${empresaId}, 'executor') RETURNING id`))[0]!.id;
+  await db.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'profissional', ${id}, ${nome}) ON CONFLICT DO NOTHING`);
+  return id;
+}
+
+async function semear(): Promise<void> {
+  bloqueado(); await garantirRegistro();
+  const origem = await empresa("origem"); const hor = await empresa("horizonte"); const aur = await empresa("aurora");
+  await profissional("horizonte", hor); await profissional("aurora", aur);
+  const unico = (campo: string, v: string, d: string, un: string) => ({ campo, valor: v, unidade: un, data: d });
+  for (const p of PERFIS) {
+    const k = `cliente:${p.chave}`; let r = await registro(k);
+    if (!r) {
+      const cpf = cpfSintetico(p.base);
+      const id = (await ler<{ id: number }>(sql`INSERT INTO clients (name, cpf, birth_date, email, phone, pais, address, empresa_id, status)
+        VALUES (${p.nome}, ${cpf}, ${p.nasc}, ${p.email}, ${p.phone}, ${p.pais}, ${p.address}, ${origem}, 'active') RETURNING id`))[0]!.id;
+      await db.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'cliente', ${id}, ${p.nome})`);
+      r = await registro(k);
+    }
+    if (r!.estado_semeado) continue;
+    const id = r!.ref_id; const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const nenhum = { historico: false, exames: false, documentos: false };
+    const med = async (c: string, v: string, un: string) => PM.registrarMedida(id, unico(c, v, hoje, un));
+    if (p.chave === "marina") { await med("altura", "1,68", "m"); await PM.vincularOuReativar(id, hor, nenhum); }
+    if (p.chave === "rafael") {
+      await med("altura", "175", "cm"); await med("peso", "82", "kg"); await med("cintura", "96", "cm");
+      const v = await PM.vincularOuReativar(id, hor, nenhum);
+      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso"], recusados: ["cintura"], validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-rafael-${id}` });
+    }
+    if (p.chave === "elisa") {
+      await med("altura", "162", "cm"); await med("peso", "68", "kg"); await med("cintura", "80", "cm");
+      const v = await PM.vincularOuReativar(id, hor, nenhum);
+      await PM.conceder(id, { empresaId: hor, finalidade: "med_acompanhamento_corporal", campos: ["altura", "peso", "cintura"], validadeDias: 90, versaoVinculo: v.versao, chaveIdem: `homolog-elisa-hor-${id}` });
+      const va = await PM.vincularOuReativar(id, aur, nenhum);
+      await PM.conceder(id, { empresaId: aur, finalidade: "med_acompanhamento_corporal", campos: ["altura"], validadeDias: 90, versaoVinculo: va.versao, chaveIdem: `homolog-elisa-aur-${id}` });
+      await PM.revogarVinculoAtomico(id, v.id);                 // revogar de verdade
+      await PM.vincularOuReativar(id, hor, nenhum);             // reativar sem novo aceite: deve ficar ZERO
+    }
+    await db.execute(sql`UPDATE pm_homologacao SET estado_semeado=TRUE WHERE chave=${k}`);
+  }
+}
+
+export async function perfis() {
+  await semear();
+  const out = [];
+  for (const p of PERFIS) {
+    const r = (await registro(`cliente:${p.chave}`))!;
+    out.push({ chave: p.chave, nome: r.nome, clientId: r.ref_id, descricao: p.chave === "marina" ? "Revisão e dados que faltam" : p.chave === "rafael" ? "Só e-mail; altura e peso aceitos, cintura recusada" : "Revogou e reativou: zero campos" });
+  }
+  return { perfis: out.map(({ clientId: _c, ...o }) => o), clinicas: [{ chave: "horizonte", nome: EMPRESAS.horizonte }, { chave: "aurora", nome: EMPRESAS.aurora }] };
+}
+export async function perfilPorChave(chave: string): Promise<{ chave: string; clientId: number; nome: string } | null> {
+  await semear();
+  const p = PERFIS.find((x) => x.chave === chave); if (!p) return null;
+  const r = (await registro(`cliente:${p.chave}`))!; return { chave: p.chave, clientId: r.ref_id, nome: r.nome };
+}
+export async function sessaoProfissional(clinica: string): Promise<{ nome: string; sessao: PM.SessaoClinica } | null> {
+  await semear();
+  if (clinica !== "horizonte" && clinica !== "aurora") return null;
+  const e = (await registro(`empresa:${clinica}`))!; const p = (await registro(`profissional:${clinica}`))!;
+  return { nome: e.nome, sessao: { empresaId: e.ref_id, profissionalId: p.ref_id, empresasDoProfissional: new Set([e.ref_id]) } };
+}
+
+/** Recomeça SOMENTE os 3 clientes do registro sintético (nunca outro cadastro). */
+export async function reiniciar() {
+  bloqueado(); await semear();
+  const ids = (await ler<{ ref_id: number }>(sql`SELECT ref_id FROM pm_homologacao WHERE tipo='cliente'`)).map((x) => x.ref_id);
+  if (ids.length !== 3) throw new PM.ErroPM(409, "registro", "Registro sintético inconsistente.");
+  const lista = sql.raw(ids.join(","));
+  await db.transaction(async (tx) => {
+    for (const t of ["pm_autorizacoes_hist", "pm_leituras"]) await tx.execute(sql`DELETE FROM ${sql.raw(t)} WHERE client_id IN (${lista})`);
+    await tx.execute(sql`DELETE FROM pm_autorizacoes WHERE client_id IN (${lista})`);
+    await tx.execute(sql`DELETE FROM pm_recibos WHERE client_id IN (${lista})`);
+    for (const t of ["pm_medidas", "pm_contatos", "pm_preferencias_atendimento", "pm_rascunhos"]) await tx.execute(sql`DELETE FROM ${sql.raw(t)} WHERE client_id IN (${lista})`);
+    await tx.execute(sql`DELETE FROM paxcare_vinculos WHERE client_id IN (${lista})`);
+    await tx.execute(sql`UPDATE pm_homologacao SET estado_semeado=FALSE WHERE tipo='cliente'`);
+  });
+  await semear();
+  return { ok: true, clientes: 3 };
+}

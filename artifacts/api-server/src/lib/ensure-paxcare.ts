@@ -37,6 +37,8 @@ export async function ensurePaxcareTables(): Promise<void> {
       CONSTRAINT paxcare_vinculos_status_ck CHECK (status IN ('ativo','revogado'))
     )`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS ux_paxcare_vinculo ON paxcare_vinculos (client_id, empresa_id)`);
+  // PM-MED-01 (aditivo): versão do vínculo. Sobe a cada revogação e a cada reativação; autorizações por campo ficam presas à versão em que nasceram.
+  await db.execute(sql`ALTER TABLE paxcare_vinculos ADD COLUMN IF NOT EXISTS versao INTEGER NOT NULL DEFAULT 1`);
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS paxcare_vinculos_hist (
       id        SERIAL PRIMARY KEY,

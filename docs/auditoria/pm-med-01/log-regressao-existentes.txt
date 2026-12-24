@@ -1,0 +1,21 @@
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/tests/paxcare-banco-isolado.test.ts > planos PaxCare > franquia: respeita limite, idempotente, concorrente, desconto sobre excedente e sem preco recusa
+ FAIL  src/tests/paxcare-chat.test.ts [ src/tests/paxcare-chat.test.ts ]
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > consumos dos clientes sintéticos das empresas cinco e catorze não se misturam
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > dez repetições concorrentes geram uma única linha
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > mistura entradas válidas e inválidas sem registrar as inválidas
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > preserva snapshot, isenção e idempotência sem marcar cobrança paga
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > quantidades diferentes com a mesma chave geram conflito mesmo concorrentes
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":-1}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"desconto_excedente_pct":200}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":0.5}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":-5}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":0.5}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":-1}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":0.5}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":-1}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":2147483648}
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa total monetário fora da faixa antes do INSERT
+ FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > serializa dez lançamentos concorrentes sem exceder a franquia
+ Test Files  3 failed | 6 passed (9)
+      Tests  17 failed | 97 passed | 8 skipped (122)
