@@ -21,7 +21,7 @@ beforeAll(async () => {
   await pool.query(`CREATE TABLE professionals (id serial primary key, name text not null, role text not null default 'executor', active boolean not null default true, professional_type text default 'medico', locked_until timestamptz, empresa_id int)`);
   await (await import("../lib/ensure-paxcare")).ensurePaxcareTables();
   app = express(); app.use(express.json());
-  app.use((req: any, _r, n) => { req.log = { error() {}, warn() {}, info() {} }; n(); });
+  app.use((req: any, _r, n) => { req.log = { error(...a: any[]) { console.log("ERR", JSON.stringify(a)); }, warn() {}, info() {} }; n(); });
   app.use("/api", (await import("../routes/pax-member-cadastro")).default);
 }, 90_000);
 afterAll(async () => { process.env.NODE_ENV = ENV0; try { await pool?.end(); } catch { /* */ } pg.parar(); });
@@ -62,5 +62,31 @@ describe("autorizada (development/test + variável) em banco sintético vazio", 
     const h = await request(app).get(`${H}/profissional/leitura?perfil=elisa&clinica=horizonte`); expect(h.status).toBe(200); expect(h.body.itens).toEqual([]);
     const a = await request(app).get(`${H}/profissional/leitura?perfil=elisa&clinica=aurora`); expect(a.body.itens.map((i: any) => i.campo)).toEqual(["altura"]);
     const rf = await request(app).get(`${H}/profissional/leitura?perfil=rafael&clinica=horizonte`); expect(rf.body.itens.map((i: any) => i.campo)).toEqual(["altura", "peso"]);
+  });
+});
+
+describe("01C: nome não é identidade", () => {
+  it("clínica homônima prévia fica intocada; perfis registra empresas PRÓPRIAS (ids distintos); reabrir e concorrência não duplicam", async () => {
+    process.env.NODE_ENV = "test"; process.env.PM_HOMOLOGACAO_ATIVA = "1";
+    await pool.query(`DELETE FROM pm_homologacao`); await pool.query(`DELETE FROM pm_leituras`);
+    await pool.query(`DELETE FROM pm_autorizacoes_hist`); await pool.query(`DELETE FROM pm_autorizacoes`); await pool.query(`DELETE FROM pm_recibos`); await pool.query(`DELETE FROM pm_medidas`);
+    await pool.query(`DELETE FROM paxcare_vinculos`); await pool.query(`DELETE FROM clients`); await pool.query(`DELETE FROM professionals`); await pool.query(`DELETE FROM empresas`);
+    await pool.query(`ALTER SEQUENCE empresas_id_seq RESTART WITH 25`);
+    for (const n of ["Clínica Horizonte", "Clínica Aurora", "Clínica Origem PM-MED"]) await pool.query(`INSERT INTO empresas (nome, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, pode_sublicenciar, is_platform_owner) VALUES ($1,'clinic','ATIVO',TRUE,'independente','independente',FALSE,FALSE)`, [n]);
+    const antes = (await pool.query(`SELECT * FROM empresas ORDER BY id`)).rows;
+    expect(antes.map((e: any) => e.id)).toEqual([25, 26, 27]);
+    const [a, b] = await Promise.all([request(app).get(`${H}/perfis`), request(app).get(`${H}/perfis`)]);
+    expect(a.status).toBe(200); expect(b.status).toBe(200);
+    const reg = (await pool.query(`SELECT chave, ref_id FROM pm_homologacao WHERE tipo='empresa' ORDER BY chave`)).rows;
+    expect(reg.length).toBe(3);
+    for (const r of reg) expect([25, 26, 27]).not.toContain(r.ref_id);                       // nenhuma referência aponta para a homônima
+    expect(new Set(reg.map((r: any) => r.ref_id)).size).toBe(3);
+    expect(Number((await pool.query(`SELECT count(*)::int n FROM empresas`)).rows[0].n)).toBe(6);   // 3 homônimas + exatamente 3 próprias (concorrência não duplicou)
+    const depois = (await pool.query(`SELECT * FROM empresas WHERE id IN (25,26,27) ORDER BY id`)).rows;
+    expect(depois).toEqual(antes);                                                            // homônimas intocadas
+    expect((await request(app).get(`${H}/perfis`)).status).toBe(200);                         // reabrir
+    expect(Number((await pool.query(`SELECT count(*)::int n FROM empresas`)).rows[0].n)).toBe(6);
+    expect((await pool.query(`SELECT ref_id FROM pm_homologacao WHERE tipo='empresa' ORDER BY chave`)).rows).toEqual(reg.map((r: any) => ({ ref_id: r.ref_id })));
+    expect((await pool.query(`SELECT count(*)::int n FROM clients WHERE empresa_id IN (25,26,27)`)).rows[0].n).toBe(0);
   });
 });

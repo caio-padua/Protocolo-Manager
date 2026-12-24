@@ -44,6 +44,9 @@ for (const vp of [{ n: "desktop", w: 1280, h: 900 }, { n: "mobile", w: 390, h: 8
     test(`1B: leitura some ao trocar de clínica; decisão por campo sem assumir recusa; conflito de versão exige nova confirmação; sem rótulo de teste (${vp.n})`, async ({ page, browser }) => {
       await entrar(page, "rafael");
       await expect(page.locator("body")).not.toContainText(/sint[ée]tic|fict[ií]ci/i);
+      // 01C: rótulo pequeno PAX MEMBER com contraste >= 4,5:1 sobre o fundo real da faixa
+      const cor = await page.getByTestId("pm-rotulo-marca").evaluate((el) => getComputedStyle(el).color);
+      expect(cor).toBe("rgb(122, 90, 30)");
       await page.getByRole("button", { name: "Ler como esta clínica" }).click();
       await expect(page.getByTestId("pm-leitura")).toBeVisible();
       await page.getByLabel("Clínica do profissional").selectOption("aurora");

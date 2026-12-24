@@ -103,3 +103,30 @@ Os nomes das clínicas de teste no banco de desenvolvimento foram trocados (de "
 ## B5. Rota e reversão
 - Rota: `/pax-member-homologacao` na prévia do padcom (desenvolvimento).
 - Reversão: mesmas instruções da seção 6; acrescentar remover a variável `PM_HOMOLOGACAO_ATIVA`. Colunas novas são inertes. Nada apagado.
+
+---
+
+# PM-MED-01C — isolamento da homologação e legibilidade (somente desenvolvimento; nada publicado)
+
+**Conclusão: os 2 pontos foram corrigidos e testados.**
+
+| Item | Correção | Prova |
+|---|---|---|
+| 1 Nome não é identidade | `homologacao-pm.ts` não procura mais empresa por nome. Reutiliza só a referência já registrada em `pm_homologacao`. Sem registro, cria empresa própria (`INSERT ... RETURNING id`) e registra a referência na mesma transação, sob trava de concorrência (`pg_advisory_xact_lock`); se o registro conflitar, falha fechada (409) e a transação desfaz a empresa. Nenhuma empresa preexistente é renomeada ou migrada. Semeadura simultânea é serializada no processo (a corrida expôs uma duplicação de cliente na primeira abertura, também corrigida). | `pm-med-01b-homologacao` teste 01C: 3 homônimas prévias (ids 25, 26, 27); `perfis` chamado 2 vezes em paralelo; ids registrados distintos e fora de 25-27; homônimas idênticas antes e depois; total de empresas = 6; reabrir não duplica; nenhum cliente em 25-27. PASS |
+| 2 Contraste do rótulo PAX MEMBER | Usa a classe existente `.rotulo-ouro` (#7A5A1E no claro; no escuro volta ao ouro de marca). Tema global e ouro decorativo intactos; só esse componente mudou. Contraste calculado: #B5914F era 2,71:1 sobre #FAF5EA; #7A5A1E dá 5,84:1 (#FAF5EA), 6,24:1 (#FFFDF8), 5,49:1 (#F5EEDD), 4,84:1 (#EBE0C8). Referência #78541C daria 6,26:1. | e2e confere a cor computada rgb(122, 90, 30). PASS |
+
+## C1. Logs
+- `log-testes-pm-med-01C.txt`: pm-med-01 (4 arquivos, 30 testes) PASS, mais regressão odonto/cofre/login.
+- `log-e2e-visual-1C.txt`: tela real, desktop e celular.
+
+## C2. Não executado
+- Contraste no tema escuro não medido (a classe devolve o ouro de marca, que já era o comportamento anterior).
+- Falhas antigas do PaxCare (consumo, franquia, chat) seguem como na seção B3.
+
+## C3. Arquivos
+`lib/pax-member/homologacao-pm.ts`, `PaxMemberCadastroProgressivo.tsx`, `pm-med-01b-homologacao.test.ts`, `e2e/pm-med-01-homologacao.spec.ts`. Sem mudança de banco nesta etapa. Reversão: desfazer esses 4 arquivos.
+
+## C4. Onde a prévia privada está acessível
+- Somente no domínio de desenvolvimento do workspace, na rota `/pax-member-homologacao`, e só para quem abre esse endereço com sessão de desenvolvimento. Exige `PM_HOMOLOGACAO_ATIVA=1` (hoje ligada só em development) e a rota de tela só existe em modo de desenvolvimento.
+- NÃO está publicada. Nenhum titular real a alcança. A prévia estática `previa-pm-med-01.html` é arquivo local do projeto.
+- O componente também está ligado à Área do Cliente (`pages/area.tsx`) no código de desenvolvimento, sem publicação.

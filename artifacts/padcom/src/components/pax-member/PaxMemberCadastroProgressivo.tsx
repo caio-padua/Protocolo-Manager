@@ -56,7 +56,7 @@ export function CadastroProgressivoView({ r, secao, setSecao, msg, erro, ocupado
 
   return (
     <section className="panel-3d rounded-xl overflow-hidden" data-testid="pm-cadastro-progressivo" aria-label="Cadastro progressivo PAX Member">
-      <div className="login-card-topbar px-4 py-3"><p className="text-accent text-[9px] font-black uppercase tracking-widest">PAX MEMBER</p>
+      <div className="login-card-topbar px-4 py-3"><p className="rotulo-ouro text-[9px] font-black uppercase tracking-widest" data-testid="pm-rotulo-marca">PAX MEMBER</p>
         <h2 className="text-primary font-black text-xl" style={{ fontFamily: "'EB Garamond', serif" }}>Seu cadastro, uma etapa por vez</h2></div>
       <div className="p-4 space-y-3">
         <div role="status" aria-live="polite" className="text-sm min-h-[20px]" data-testid="pm-status"><span className="text-red-700">{erro}</span><span className="text-emerald-800">{msg}</span></div>

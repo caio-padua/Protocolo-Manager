@@ -39,12 +39,18 @@ async function empresa(chave: keyof typeof EMPRESAS): Promise<number> {
   const k = `empresa:${chave}`; const r = await registro(k);
   const nome = EMPRESAS[chave];
   if (r) { await db.execute(sql`UPDATE empresas SET nome=${nome} WHERE id=${r.ref_id} AND nome=${NOMES_ANTIGOS[chave]!}`); await db.execute(sql`UPDATE pm_homologacao SET nome=${nome} WHERE chave=${k}`); return r.ref_id; }
-  // Sem copiar nem consultar nenhuma empresa existente: valores explícitos, independentes de qualquer cadastro.
-  const existente = (await ler<{ id: number }>(sql`SELECT id FROM empresas WHERE nome=${nome}`))[0];
-  const id = existente?.id ?? (await ler<{ id: number }>(sql`INSERT INTO empresas (nome, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, pode_sublicenciar, is_platform_owner)
-    VALUES (${nome}, 'clinic', 'ATIVO', TRUE, 'independente', 'independente', FALSE, FALSE) RETURNING id`))[0]!.id;
-  await db.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'empresa', ${id}, ${nome}) ON CONFLICT DO NOTHING`);
-  return id;
+  // Nome NÃO é identidade: nunca se procura empresa por nome. Só vale o registro sintético comprovado (pm_homologacao).
+  // Sem registro: cria empresa PRÓPRIA e registra a referência na MESMA transação, sob trava de concorrência.
+  return await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pm_homologacao:${k}`}))`);
+    const ja = ((await tx.execute(sql`SELECT ref_id FROM pm_homologacao WHERE chave=${k}`)) as Linhas<{ ref_id: number }>).rows[0];
+    if (ja) return ja.ref_id;
+    const id = ((await tx.execute(sql`INSERT INTO empresas (nome, tipo, status, ativa, tipo_licenciamento, tipo_relacionamento, pode_sublicenciar, is_platform_owner)
+      VALUES (${nome}, 'clinic', 'ATIVO', TRUE, 'independente', 'independente', FALSE, FALSE) RETURNING id`)) as Linhas<{ id: number }>).rows[0]!.id;
+    const ins = ((await tx.execute(sql`INSERT INTO pm_homologacao (chave, tipo, ref_id, nome) VALUES (${k}, 'empresa', ${id}, ${nome}) ON CONFLICT DO NOTHING RETURNING ref_id`)) as Linhas<{ ref_id: number }>).rows[0];
+    if (!ins) throw new PM.ErroPM(409, "registro", "Conflito ao registrar a empresa de homologação; nada foi criado.");   // falha fechada; o rollback desfaz a empresa
+    return id;
+  });
 }
 async function profissional(chave: "horizonte" | "aurora", empresaId: number): Promise<number> {
   const k = `profissional:${chave}`; const r = await registro(k); if (r) return r.ref_id;
@@ -54,7 +60,10 @@ async function profissional(chave: "horizonte" | "aurora", empresaId: number): P
   return id;
 }
 
-async function semear(): Promise<void> {
+// Semeadura serializada no processo (chamadas simultâneas esperam a primeira); entre processos, a empresa usa trava no banco.
+let fila: Promise<void> = Promise.resolve();
+function semear(): Promise<void> { const p = fila.then(semearAgora); fila = p.catch(() => undefined); return p; }
+async function semearAgora(): Promise<void> {
   bloqueado(); await garantirRegistro();
   const origem = await empresa("origem"); const hor = await empresa("horizonte"); const aur = await empresa("aurora");
   await profissional("horizonte", hor); await profissional("aurora", aur);
