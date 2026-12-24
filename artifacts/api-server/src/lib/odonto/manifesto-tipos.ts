@@ -60,6 +60,12 @@ export interface SlotLido {
   camadas?: string[]; camadasReais?: number; caixaGlbMm?: { min: V3; max: V3 } | null; temTransformacao?: boolean; estadoGlb?: EstadoGlb; margem?: MedidaMargem;
   /** Só GLB: finalidade e hash do STL de origem gravados pelo servidor no envio (nulos no GLB do E1). */
   finalidade?: string | null; origemSha256?: string | null;
+  /** PX-E1-24G: papéis das camadas declarados no envio autenticado (nulos = não declarados). */
+  camadasPapeis?: Array<{ malha: number; papel: string }> | null;
+  /** PX-E1-24G: triângulos de cada camada real (milímetros), por índice de malha. Só perfil EXP; nunca vão para o banco. */
+  malhasTri?: Array<{ malha: number; tri: Float64Array }>;
+  /** PX-E1-24G: camada(s) que entram na medição de superfície; no glb4 com papéis declarados, SÓ a peça (a caixa de contexto fica de fora). */
+  camadaMedida?: "todas" | "peca";
   /** Só perfil EXP: triângulos reais (em milímetros) para comparar superfícies. Nunca vão para o banco. */
   tri?: Float64Array;
   superficie?: DesvioMedido | { medido: false; motivo: string };

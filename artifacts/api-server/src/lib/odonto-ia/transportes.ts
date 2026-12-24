@@ -16,16 +16,38 @@ export class ErroTransporte extends Error {
 }
 const trecho = (t: string) => t.replace(/[A-Za-z0-9_\-]{24,}/g, "[oculto]").slice(0, 200);
 
-function ambiente(servico: ServicoIA): { chave: string; base: string } {
-  const S = servico.toUpperCase();
+// PX-E1-24G: ORIGEM OFICIAL por serviço e ambiente. Só destinos desta lista contam como inferência real. O endereço vem do ambiente, mas é CONFERIDO contra a lista (comparação exata):
+// um servidor local, um stub ou qualquer outro destino nunca é promovido a "real". Em produção nenhuma origem está aprovada para este ensaio (lista vazia = bloqueado).
+export type AmbienteIA = "desenvolvimento" | "producao";
+export const ambienteIA = (env: NodeJS.ProcessEnv = process.env): AmbienteIA => (env.REPLIT_DEPLOYMENT === "1" ? "producao" : "desenvolvimento");
+export const ORIGENS_OFICIAIS: Readonly<Record<AmbienteIA, Partial<Record<ServicoIA, string>>>> = {
+  desenvolvimento: {
+    anthropic: "http://localhost:1106/modelfarm/anthropic", gemini: "http://localhost:1106/modelfarm/gemini",
+    openai: "http://localhost:1106/modelfarm/openai", openrouter: "http://localhost:1106/modelfarm/openrouter",
+  },
+  producao: {},
+};
+export interface OrigemIA { tipo: "oficial" | "nao_oficial" | "ausente"; ambiente: AmbienteIA; destino: string | null; loopback: boolean }
+const sanear = (u: string): string => { try { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname.replace(/\/+$/, "")}`; } catch { return "[endereço inválido]"; } };
+export function classificarOrigem(servico: ServicoIA, env: NodeJS.ProcessEnv = process.env): OrigemIA {
+  const S = servico.toUpperCase(), base = env[`AI_INTEGRATIONS_${S}_BASE_URL`], amb = ambienteIA(env);
+  if (!env[`AI_INTEGRATIONS_${S}_API_KEY`] || !base) return { tipo: "ausente", ambiente: amb, destino: null, loopback: false };
+  const destino = sanear(base);
+  let loopback = false; try { const h = new URL(base).hostname; loopback = h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1"; } catch { /* endereço inválido */ }
+  return { tipo: ORIGENS_OFICIAIS[amb][servico] === destino ? "oficial" : "nao_oficial", ambiente: amb, destino, loopback };
+}
+/** `permitirLocal` só existe para ensaio offline contra servidor LOCAL declarado; a rota nunca o liga. */
+function ambiente(servico: ServicoIA, permitirLocal = false): { chave: string; base: string } {
+  const S = servico.toUpperCase(), o = classificarOrigem(servico);
   const chave = process.env[`AI_INTEGRATIONS_${S}_API_KEY`], base = process.env[`AI_INTEGRATIONS_${S}_BASE_URL`];
-  if (!chave || !base) throw new ErroTransporte(`integração ${servico} não configurada neste ambiente`, true);
+  if (!chave || !base || o.tipo === "ausente") throw new ErroTransporte(`integração ${servico} não configurada neste ambiente`, true);
+  if (o.tipo !== "oficial" && !(permitirLocal && o.loopback)) throw new ErroTransporte(`destino de ${servico} não é uma origem oficial autorizada para este ambiente (${o.destino}): nada foi enviado`, true);
   return { chave, base: base.replace(/\/+$/, "") };
 }
 const classificar = (http: number, corpo: string): ErroTransporte => new ErroTransporte(`${http}: ${trecho(corpo)}`, http >= 400 && http < 500 && http !== 408 && http !== 409 && http !== 429 ? true : http === 429 ? true : false, http);
 
-async function anthropic(p: PedidoTransporte): Promise<RespostaTransporte> {
-  const { chave, base } = ambiente("anthropic");
+async function anthropic(p: PedidoTransporte, permitirLocal = false): Promise<RespostaTransporte> {
+  const { chave, base } = ambiente("anthropic", permitirLocal);
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const c = new Anthropic({ apiKey: chave, baseURL: base, maxRetries: 0 });
   const { headers } = requireAiTenant(p.empresaId, "other");
@@ -41,10 +63,10 @@ async function anthropic(p: PedidoTransporte): Promise<RespostaTransporte> {
   }
 }
 
-async function gemini(p: PedidoTransporte): Promise<RespostaTransporte> {
-  const { chave, base } = ambiente("gemini");
+async function gemini(p: PedidoTransporte, permitirLocal = false): Promise<RespostaTransporte> {
+  const { chave, base } = ambiente("gemini", permitirLocal);
   const { GoogleGenAI } = await import("@google/genai");
-  const ai = new GoogleGenAI({ apiKey: chave, httpOptions: { apiVersion: "", baseUrl: base } });
+  const ai = new GoogleGenAI({ apiKey: chave, httpOptions: { apiVersion: "", baseUrl: base, retryOptions: { attempts: 1 } } }); // UMA tentativa: sem retry automático
   const { headers } = requireAiTenant(p.empresaId, "other");
   try {
     const r: any = await ai.models.generateContent({
@@ -60,9 +82,9 @@ async function gemini(p: PedidoTransporte): Promise<RespostaTransporte> {
   }
 }
 
-function compativelComOpenAI(servico: "openai" | "openrouter"): Transporte {
+function compativelComOpenAI(servico: "openai" | "openrouter", permitirLocal = false): Transporte {
   return async (p) => {
-    const { chave, base } = ambiente(servico);
+    const { chave, base } = ambiente(servico, permitirLocal);
     const { headers } = requireAiTenant(p.empresaId, "other");
     let r: Response;
     try {
@@ -82,7 +104,7 @@ function compativelComOpenAI(servico: "openai" | "openrouter"): Transporte {
   };
 }
 
-export const transporteReal = (servico: ServicoIA): Transporte => (servico === "anthropic" ? anthropic : servico === "gemini" ? gemini : compativelComOpenAI(servico));
+export const transporteReal = (servico: ServicoIA, permitirLocal = false): Transporte => (servico === "anthropic" ? (p) => anthropic(p, permitirLocal) : servico === "gemini" ? (p) => gemini(p, permitirLocal) : compativelComOpenAI(servico, permitirLocal));
 /** As integrações estão presentes no ambiente? (não prova cota nem saldo). */
 export function integracaoPresente(servico: ServicoIA): boolean {
   const S = servico.toUpperCase();

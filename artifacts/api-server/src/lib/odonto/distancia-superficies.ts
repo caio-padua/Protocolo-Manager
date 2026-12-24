@@ -16,8 +16,24 @@ export interface OpcoesSuperficie {
   tempoMaxMs: number;
   /** PX-E1-24F: teto estimado de memória (bytes) para índice + amostras. Estimativa acima do teto: "não medido". */
   memoriaMaxBytes: number;
+  /** PX-E1-24G: cache exato por sentido (só amostras de borda, 1 MiB). Resultado idêntico com e sem cache; desligável para o teste de igualdade integral. */
+  cacheDistancia: boolean;
+  /** PX-E1-24G: se verdadeiro, a cota de amostras é ELEVADA ao mínimo necessário para medir também o INTERIOR (nível 3), desde que caiba na memória e no teto de triângulos; senão "não medido" com o motivo. */
+  planejarInterior: boolean;
 }
-export const OPCOES_SUPERFICIE_PADRAO: Readonly<OpcoesSuperficie> = { amostrasMax: 400_000, triangulosMax: 300_000, celulasMapa: 8, tempoMaxMs: 120_000, memoriaMaxBytes: 768 * 1024 * 1024 };
+export const OPCOES_SUPERFICIE_PADRAO: Readonly<OpcoesSuperficie> = { amostrasMax: 400_000, triangulosMax: 300_000, celulasMapa: 8, tempoMaxMs: 120_000, memoriaMaxBytes: 768 * 1024 * 1024, cacheDistancia: true, planejarInterior: false };
+
+/** PX-E1-24G: plano de cotas para medir o INTERIOR (nível de subdivisão 3: 15 amostras por triângulo e sentido). Puro: só calcula; quem mede decide. */
+export interface PlanoCotas { viavel: boolean; amostrasMax: number; amostrasNecessarias: number; memoriaEstimadaBytes: number; memoriaMaxBytes: number; motivo: string | null }
+const AMOSTRAS_POR_TRIANGULO_INTERIOR = 15; // (k+2)(k+3)/2 com k = 3, mesma conta de nivel()
+const memoriaDe = (amostrasMax: number, nA: number, nB: number) => 2 * amostrasMax * 8 + (nA + nB) * 9 * 8;
+export function planejarCotasInterior(nTriA: number, nTriB: number, base: Pick<OpcoesSuperficie, "amostrasMax" | "triangulosMax" | "memoriaMaxBytes">): PlanoCotas {
+  const necessarias = Math.max(nTriA, nTriB) * AMOSTRAS_POR_TRIANGULO_INTERIOR;
+  const amostrasMax = Math.max(base.amostrasMax, necessarias), memoria = memoriaDe(amostrasMax, nTriA, nTriB);
+  if (Math.max(nTriA, nTriB) > base.triangulosMax) return { viavel: false, amostrasMax, amostrasNecessarias: necessarias, memoriaEstimadaBytes: memoria, memoriaMaxBytes: base.memoriaMaxBytes, motivo: `superfície com mais de ${base.triangulosMax} triângulos: o teto de triângulos precisa ser parametrizado antes (não medido)` };
+  if (memoria > base.memoriaMaxBytes) return { viavel: false, amostrasMax, amostrasNecessarias: necessarias, memoriaEstimadaBytes: memoria, memoriaMaxBytes: base.memoriaMaxBytes, motivo: `interior exige ${necessarias} amostras por sentido e cerca de ${Math.ceil(memoria / 1048576)} MB; o teto de memória é ${Math.floor(base.memoriaMaxBytes / 1048576)} MB (não medido)` };
+  return { viavel: true, amostrasMax, amostrasNecessarias: necessarias, memoriaEstimadaBytes: memoria, memoriaMaxBytes: base.memoriaMaxBytes, motivo: null };
+}
 export interface CelulaDesvio { centroMm: V3; maximoMm: number; amostras: number }
 export interface DesvioMedido {
   medido: true;
@@ -153,6 +169,11 @@ function amostrar(tri: ArrayLike<number>, k: number, visita: (x: number, y: numb
 export function compararSuperficies(a: ArrayLike<number>, b: ArrayLike<number>, opcoes: Partial<OpcoesSuperficie> = {}): ResultadoSuperficie {
   const op = { ...OPCOES_SUPERFICIE_PADRAO, ...opcoes };
   const nA = a.length / 9, nB = b.length / 9;
+  if (op.planejarInterior && Number.isInteger(nA) && Number.isInteger(nB) && nA > 0 && nB > 0) {
+    const plano = planejarCotasInterior(nA, nB, op);
+    if (!plano.viavel) return { medido: false, motivo: plano.motivo! };
+    op.amostrasMax = plano.amostrasMax;
+  }
   if (!Number.isInteger(nA) || !Number.isInteger(nB) || nA === 0 || nB === 0) return { medido: false, motivo: "superfície vazia ou com triângulos incompletos" };
   if (nA > op.triangulosMax || nB > op.triangulosMax) return { medido: false, motivo: `superfície com mais de ${op.triangulosMax} triângulos: acima do limite para comparar` };
   if (!Number.isInteger(op.celulasMapa) || op.celulasMapa < 1 || op.celulasMapa > 32) return { medido: false, motivo: "resolução do mapa de desvios fora de 1 a 32" };
@@ -174,8 +195,26 @@ export function compararSuperficies(a: ArrayLike<number>, b: ArrayLike<number>, 
     const k = nivel(origem.length / 9, op.amostrasMax), vistos = new Uint32Array(alvo.tri.length / 9);
     let carimbo = 0, maximo = 0, soma = 0, maxBorda = 0, maxInterior = -1, q = 0;
     const dist = new Float64Array((origem.length / 9) * ((k + 1) * (k + 2) / 2));
+    // PX-E1-24G: cache só nesta direção e nesta comparação (bancada do Dr. Caio). 32 bytes por entrada, limite de 1 MiB, só amostras de BORDA.
+    // Colisão substitui a entrada. A chave compara x, y e z EXATOS (sem arredondar); a distância continua gravada por amostra, então estatística e mapa não mudam.
+    const slots = op.cacheDistancia && origem.length >= 9 * 4096 && op.memoriaMaxBytes - memoriaEstimada >= 1048600 ? 32768 : 0;
+    const memo = new Float64Array(4 * slots);
+    memo.fill(NaN);
+    const ponto = new Float64Array(3), bits = new Uint32Array(ponto.buffer);
     const n = amostrar(origem, k, (x, y, z, borda) => {
-      const d = distanciaMinima(alvo, x, y, z, vistos, ++carimbo);
+      let d: number;
+      if (!slots || !borda) d = distanciaMinima(alvo, x, y, z, vistos, ++carimbo);
+      else {
+        ponto[0] = x; ponto[1] = y; ponto[2] = z;
+        let h = 0;
+        for (let i = 0; i < 6; i++) h = Math.imul(h ^ bits[i]!, 0x9e3779b1);
+        const s = ((h ^ (h >>> 16)) & (slots - 1)) * 4;
+        if (memo[s] === x && memo[s + 1] === y && memo[s + 2] === z) d = memo[s + 3]!;
+        else {
+          d = distanciaMinima(alvo, x, y, z, vistos, ++carimbo);
+          memo[s] = x; memo[s + 1] = y; memo[s + 2] = z; memo[s + 3] = d;
+        }
+      }
       dist[q++] = d; soma += d; if (d > maximo) maximo = d;
       if (borda) { if (d > maxBorda) maxBorda = d; } else if (d > maxInterior) maxInterior = d;
       const c = ([x, y, z] as const).map((v, e) => Math.min(G - 1, Math.max(0, Math.floor(((v - lo[e]!) / ext[e]!) * G))));

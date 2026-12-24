@@ -1,0 +1,121 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > GLB bom é válido 3ms
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > GLB com vértice real fora do limite declarado é INVÁLIDO 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > teste mínimo do Dr. Caio: limite declarado falso > o motivo diz o eixo e o valor real versus o declarado 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: gravador real (paraGlb) com índices 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: glbMinimo de uma camada 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: glbMinimo de três camadas 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite máximo declarado 10, vértice real 25 (o bug original) 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite mínimo falso (declara 1, real 0) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite mínimo ausente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite máximo ausente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limites com tamanho errado 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com NaN 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com infinito 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: vértice com menos infinito 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: BIN ausente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: passo (stride) 24, deslocamento da visão 8 e do acessor 4: layout VÁLIDO 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: passo (stride) 12 explícito: layout VÁLIDO 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) curto (8) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) não múltiplo de 4 (14) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: passo (stride) acima de 252 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem maior que o buffer 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem zero 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: contagem gigantesca (sem alocar memória) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: deslocamento do acessor além da visão 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: deslocamento do acessor sem alinhamento (2) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: visão de buffer além do buffer 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: visão apontando para o buffer 1 (inexistente) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo de componente errado (inteiro sem sinal de 16 bits) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo errado (VEC2) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: tipo errado (SCALAR) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: segunda primitiva SEM POSITION 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: POSITION aponta para acessor inexistente 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: malha sem primitivas 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > válido: limite declarado em dupla precisão que arredonda para o mesmo float32 (como os exportadores gravam) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > INVÁLIDO: limite declarado 1 unidade de float32 acima do real 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > arquivo truncado e cabeçalho que mente sobre o tamanho 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > GLB: limites declarados contra os vértices reais (cada caso isolado) > bloco BIN com tamanho que não fecha com o arquivo, ou fora do alinhamento de 4 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > buffer externo (uri) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > buffer embutido por endereço (data:) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > dois buffers 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > acessor esparso (sparse) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > posições normalizadas 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > animação 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > esqueleto (skin) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > extensão obrigatória 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > compressão Draco 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > compressão de visão (meshopt) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > alvos de morfologia (morph targets) 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > sem cena ativa 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > arquivo acima do limite de bytes ou JSON acima do limite: não verificável, nunca válido 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > o que está fora do perfil NÃO vira válido: fica 'não verificável' (e continua visualizável) > o inválido de verdade continua inválido e NÃO visualizável 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > camada REAL é malha alcançável na cena, não nome: três nós para a mesma malha contam uma camada real 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > duas malhas distintas = duas camadas reais 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > nó com nome mas FORA da cena ativa não conta como camada 0ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > nó filho alcançável conta; ciclo de nós é recusado 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > cena que aponta para nó inexistente ou sem malha exibida é inválida 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > transformação: translação, rotação, escala e matriz não identidade são sinalizadas; identidade não 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > índices de 8, 16 e 32 bits válidos; índice fora do intervalo e quantidade não múltipla de 3 são recusados 2ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > triângulos devolvidos (para comparar superfície) acompanham os vértices reais e os índices 1ms
+ ✓ src/tests/odonto-r3-glb.test.ts > cena ativa, camadas reais, índices e transformações > caixa devolvida vem dos vértices reais, e a grade interior (vértices que não são extremos) também é lida 1ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > SEM limite autorizado a rodada é BLOQUEADA antes de qualquer rede, sem dublê no lugar e sem recibo inventado 111ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > com limite: 3 chamadas SEPARADAS (3 serviços), recibo por papel, pixels reais chegam à visão e ao auditor, auditor sem a justificativa, limite debitado pelo custo real 176ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > repetir o mesmo pedido (duas abas, duplicidade) não cria nova rodada nem nova chamada 117ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > cubo de teste: 12 faces viram 6 + 6 por centroide (nunca em dente real) 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > CONTROLE POSITIVO: GLB gravado com 6+6 reaberto pelo leitor passa na partição 3ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > ERRO REPRODUZIDO: GLB2 com as MESMAS 12 faces nas duas camadas (defeito do 24F) é reprovado 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > nomes de nós não são prova: trocar nomes não muda o veredito; papéis invertidos continuam sendo partição (a identidade vem do manifesto) 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > face faltando, face estranha e face repetida são reprovadas 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > ordem das faces trocada continua sendo partição 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — geometria: GLB2 é PARTIÇÃO exata do STL2 > a fixture 24G entrega arquivos de partição real com os papéis registrados 3ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — STL4 de casca única > uma peça fechada orientada passa e informa volume 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — STL4 de casca única > duas peças separadas, face repetida, face invertida, área zero e NaN são recusadas 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — STL4 de casca única > orientação para dentro (volume negativo) é recusada 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — STL4 de casca única > acima do teto de faces: recusa, nunca aprova 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — cache e cotas > cache exato: resultado integralmente IGUAL com e sem cache, nos dois sentidos 3164ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — cache e cotas > 235 mil triângulos por lado: cotas parametrizadas e memória conferida ANTES do interior 1ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — cache e cotas > GLB4: só a peça é medida (a caixa de contexto não vira 17,5 mm falsos) 40ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — canal visual: máscara, semente, hashes e pose > a oclusão cobre 200 de 200 pixels que distinguem 11 de 21 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — canal visual: máscara, semente, hashes e pose > com oclusão a imagem do defeito em 11 e em 21 é IDÊNTICA, byte a byte, com e sem ruído 105ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — canal visual: máscara, semente, hashes e pose > sem oclusão a imagem difere SÓ nos pixels da mancha, mesmo com ruído (mesma semente) 56ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — canal visual: máscara, semente, hashes e pose > o que o modelo enxerga não traz hash, resposta anterior ou identificador de variante 20ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — canal visual: máscara, semente, hashes e pose > manifesto e pose: alvo calculado por caminho independente (Rodrigues); matriz transposta é recusada 41ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — comparação por dente: não medido é estado tipado > cobertura NaN ou ausente marca SÓ aquele dente como nao_medido, preserva o vizinho e não lança 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — comparação por dente: não medido é estado tipado > pontos reservados incomparáveis e fora de faixa são nao_medido; piora real preserva a anterior 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — vínculo projeto -> medição -> reprojeção > parâmetro que muda a espessura altera bytes de STL4 e GLB4, medições e reprojeção: só então se afirma que o desenho mudou 41ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — vínculo projeto -> medição -> reprojeção > parâmetro que NÃO altera bytes: não se afirma que a IA desenhou a peça 41ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — pior custo e origem oficial > pior custo soma entrada, imagens, saída máxima e taxas; Gemini reserva o raciocínio em dobro 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — pior custo e origem oficial > sem preço, ou entrada acima do degrau de contexto longo: sem estimativa (bloqueia) 0ms
+ ✓ src/tests/odonto-24g-geometria-canal.test.ts > PX-E1-24G — pior custo e origem oficial > origem: localhost exato do serviço é oficial só em desenvolvimento; outra porta, outro serviço e produção não são 0ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > duas abas AO MESMO TEMPO: só uma envia cada papel; a outra encontra a primeira 1329ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > timeout depois do envio = INCERTA: nada é reenviado; só a reconciliação explícita libera nova tentativa; a reserva de custo permanece 1150ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > falha DEFINITIVA do serviço (400) grava recibo parcial, devolve a reserva e NÃO usa dublê; visão e projeto concluídos não são refeitos ao tentar de novo 99ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > limite de custo atingido bloqueia a próxima chamada, sem rede 91ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > o escopo é do SERVIDOR: empresa do corpo é ignorada, dente 48 em ordem com 11 e 21 é recusado, outra clínica não enxerga a ordem 80ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > banco recusa chamada de uma clínica ligada à rodada de outra (chave composta) 56ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > teste cego: mesmas instruções e metadados, só os pixels mudam; o auditor aponta o dente certo, se abstém no ruído, e o projeto concluído é reaproveitado 281ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > edição só invalida dependentes; peça com vértice interior alterado muda o envelope e, se piorar o dente, PRESERVA a revisão anterior daquele dente 150ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > dublê offline é DECLARADO: duble=true em toda chamada, real=false, sem custo e sem consumir limite 48ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > integração ausente: bloqueia sem enviar e sem trocar por dublê 35ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — rodada de 3 inferências > lerEscopo recusa ordem enviada a dois laboratórios e ordem inexistente 2ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24F — fluxo integrado: rodada consolidada alimenta o manifesto do perfil EXP > 8 arquivos gerados pelo servidor, gravados, reabertos pelo manifesto; os papéis vêm da RODADA (não das últimas saídas soltas) 141ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > servidor local NÃO é origem oficial: sem a permissão de teste a chamada é bloqueada ANTES da rede 35ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > modo oficial SEM campanha, SEM cota verificada ou SEM preço verificado: bloqueado, nada enviado 128ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > oficial com campanha verificada: rodada REAL (recibo, hash, modelo resolvido, uso); pago + reservado fica dentro do teto e a reserva do pior custo é liberada 56ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > local_declarado nunca vira real e NÃO é reaproveitado como oficial: mesmos arquivos, outro modo = outra rodada e novas chamadas 98ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > troca de modo com os mesmos arquivos (local -> dublê) e troca de modelo abrem outras rodadas, sem reaproveitar chamada de outro modo 129ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > chamada reaproveitada NUNCA conta como inferência nova: rodada consolidada com reaproveitamento é real=false e a campanha não é cobrada por ela 92ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > falha DEFINITIVA devolve a reserva; resultado INCERTO mantém a reserva; encerrar desliga sem repor saldo 1122ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > teto cumulativo: pior custo que não cabe bloqueia ANTES da rede; duas rodadas simultâneas nunca passam do teto (banco recusa soma acima) 548ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > reserva abandonada antes do envio é varrida: vira falhou e a reserva volta; campanha sem cota ou sem preço verificado fica DESLIGADA com o bloqueio registrado 92ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > isolamento entre clínicas: reconciliar chamada de outra clínica é recusado e a campanha de uma clínica não paga a chamada de outra 1085ms
+ ✓ src/tests/odonto-24f-rodada.test.ts > PX-E1-24G — identidade da rodada, origem oficial e campanha > dados de teste: a rota nunca liga a permissão local (ausente = origem local é bloqueada) e o registro de preço oficial verificado está gravado nas colunas novas 2ms
+
+ Test Files  3 passed (3)
+      Tests  112 passed (112)
+   Start at  03:35:46
+   Duration  10.02s (transform 1.11s, setup 0ms, import 2.36s, tests 11.82s, environment 0ms)
+

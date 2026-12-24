@@ -58,11 +58,11 @@ async function lerSlot(exec: Executor, arm: ArmazenamentoOdonto, empresaId: numb
   const base: SlotLido = { chave, id, exameId: null, nome: null, sha256Registrado: null, sha256: null, bytes: null, erro: null, tipo, valido: false, motivo: null };
   const r = tipo === "stl"
     ? await exec(sql`SELECT x.id AS exame_id, x.nome_arquivo AS nome, x.storage_path, x.sha256 FROM odonto_exames x WHERE x.id = ${id} AND x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND ${visivelParaEmpresa("x", empresaId)} LIMIT 1`)
-    : await exec(sql`SELECT r.exame_id, r.tipo || ' #' || r.id AS nome, r.storage_path, r.sha256, r.finalidade, r.origem_sha256 FROM odonto_resultados_3d r JOIN odonto_exames x ON x.id = r.exame_id
+    : await exec(sql`SELECT r.exame_id, r.tipo || ' #' || r.id AS nome, r.storage_path, r.sha256, r.finalidade, r.origem_sha256, to_jsonb(r) -> 'camadas_papeis' AS camadas_papeis FROM odonto_resultados_3d r JOIN odonto_exames x ON x.id = r.exame_id
         WHERE r.id = ${id} AND r.empresa_id = ${empresaId} AND r.tipo = 'glb' AND x.empresa_id = ${empresaId} AND x.client_id = ${clientId} LIMIT 1`);
   const l = r.rows[0];
   if (!l) return { ...base, erro: "nao_encontrado", motivo: "não encontrado nesta clínica para este cliente" };
-  const lido: SlotLido = { ...base, exameId: Number(l.exame_id), nome: String(l.nome), sha256Registrado: String(l.sha256), ...(tipo === "glb" ? { finalidade: (l.finalidade ?? null) as string | null, origemSha256: (l.origem_sha256 ?? null) as string | null } : {}) };
+  const lido: SlotLido = { ...base, exameId: Number(l.exame_id), nome: String(l.nome), sha256Registrado: String(l.sha256), ...(tipo === "glb" ? { finalidade: (l.finalidade ?? null) as string | null, origemSha256: (l.origem_sha256 ?? null) as string | null, camadasPapeis: (l.camadas_papeis ?? null) as Array<{ malha: number; papel: string }> | null } : {}) };
   let bytes: Buffer;
   try { bytes = await arm.ler(String(l.storage_path)); } catch { return { ...lido, erro: "indisponivel", motivo: "arquivo indisponível no armazenamento" }; }
   const comHash = { ...lido, sha256: sha256Hex(bytes), bytes: bytes.length };
@@ -80,9 +80,16 @@ async function lerSlot(exec: Executor, arm: ArmazenamentoOdonto, empresaId: numb
   }
   const g = lerGlb(bytes, { limites: limitesGlb(p), incluirTriangulos: exp, exigirSuperficies: exp }), f = p.glb_unidade_para_mm;
   const caixaGlbMm = g.caixa ? { min: g.caixa.min.map((x) => x * f) as V3, max: g.caixa.max.map((x) => x * f) as V3 } : null;
-  let tri: Float64Array | undefined;
-  if (exp && g.malhas) { const t = new Float64Array(g.malhas.reduce((a, m) => a + m.triangulos.length, 0)); let o = 0; for (const m of g.malhas) { for (let i = 0; i < m.triangulos.length; i++) t[o++] = m.triangulos[i]! * f; } tri = t; }
-  return { ...comHash, valido: g.valido, motivo: g.motivo, camadas: g.camadas, camadasReais: g.camadasReais.length, estadoGlb: g.estado, caixaGlbMm, temTransformacao: g.temTransformacao, ...(tri ? { tri } : {}) };
+  let tri: Float64Array | undefined, malhasTri: Array<{ malha: number; tri: Float64Array }> | undefined, camadaMedida: "todas" | "peca" = "todas";
+  if (exp && g.malhas) {
+    malhasTri = g.malhas.map((m) => ({ malha: m.malha, tri: Float64Array.from(m.triangulos, (x) => x * f) }));
+    // PX-E1-24G: no GLB4 com papéis declarados pelo envio autenticado, a medição usa SÓ a camada da peça (a caixa de contexto não entra: 17,5 mm falsos no dente 11)
+    const papeis = (lido as SlotLido).camadasPapeis, pecaMalha = chave === "glb4" && Array.isArray(papeis) ? papeis.find((x) => x.papel === "peca")?.malha : undefined;
+    const usadas = pecaMalha !== undefined ? malhasTri.filter((m) => m.malha === pecaMalha) : malhasTri;
+    if (pecaMalha !== undefined && usadas.length === 1) camadaMedida = "peca";
+    const t = new Float64Array(usadas.reduce((a, m) => a + m.tri.length, 0)); let o = 0; for (const m of usadas) { t.set(m.tri, o); o += m.tri.length; } tri = t;
+  }
+  return { ...comHash, valido: g.valido, motivo: g.motivo, camadas: g.camadas, camadasReais: g.camadasReais.length, estadoGlb: g.estado, caixaGlbMm, temTransformacao: g.temTransformacao, camadaMedida, ...(tri ? { tri } : {}), ...(malhasTri ? { malhasTri } : {}) };
 }
 
 async function lerPapeis(exec: Executor, empresaId: number, ordemRef: string, fdi: number): Promise<Record<PapelIA, PapelLido>> {

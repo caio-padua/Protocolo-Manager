@@ -3,6 +3,8 @@
 import { PAPEIS_IA, VERSAO_CONTRATO_IA, type PapelIA } from "../odonto-ia/contratos";
 import { compararSuperficies, type DesvioMedido } from "./distancia-superficies";
 import { conferirIntegridade } from "./integridade-malha";
+import { conferirParticao, type CamadaParticao } from "./particao-glb2";
+import { cascaUnica } from "./peca-unica";
 import { escalaPlausivelMm } from "./pose-rigida";
 import { PAI_DO_GLB, ROTULO_GLB2_EXP, ROTULO_SLOT, SLOTS_GLB, SLOTS_TODOS, fmt, perfis, type Estado, type SlotChave, type SlotLido, type V3, type Verificacao } from "./manifesto-tipos";
 
@@ -37,7 +39,7 @@ export function conferirCaixaGlb(s: Estado, k: (typeof SLOTS_GLB)[number]): ResC
 
 /** Compara as superfícies de cada GLB com o STL de origem. Só mede se a caixa já confere (evita varrer objetos que estão em outro lugar ou em outra unidade). */
 export function prepararSuperficiesExp(s: Estado): void {
-  const p = s.params, opcoes = { amostrasMax: p.superficie_amostras_max, triangulosMax: p.superficie_triangulos_max, celulasMapa: p.superficie_celulas_mapa };
+  const p = s.params, opcoes = { amostrasMax: p.superficie_amostras_max, triangulosMax: p.superficie_triangulos_max, celulasMapa: p.superficie_celulas_mapa, planejarInterior: true };
   for (const k of SLOTS_GLB) {
     const g = s.lidos[k]!, pai = s.lidos[PAI_DO_GLB[k]]!;
     if (!g.valido || !pai.valido || !g.tri || !pai.tri) continue;
@@ -66,6 +68,13 @@ export function avaliarExp(s: Estado): Verificacao[] {
     ver(`proveniencia_${k}`, ok, detalhe);
   }
   if (s.lidos.glb2!.valido) ver("glb2_camadas", (s.lidos.glb2!.camadasReais ?? 0) >= (p.glb2_camadas_minimas), `${s.lidos.glb2!.camadasReais ?? 0} camada(s) REAL(is) (malhas exibidas na cena ativa, não nomes de nós); mínimo ${p.glb2_camadas_minimas}.`);
+  // PX-E1-24G: GLB2 = PARTIÇÃO exata do STL2 (cada face uma vez, em dente OU gengiva). Dois rótulos sobre o mesmo buffer não provam separação.
+  if (s.lidos.glb2!.valido) { const r = particaoGlb2(s); ver("glb2_particao", r.ok, r.detalhe); }
+  // PX-E1-24G: GLB4 com mais de uma camada precisa dos papéis declarados (peça x contexto); a medição usa só a peça.
+  if (s.lidos.glb4!.valido) {
+    const g4 = s.lidos.glb4!, multi = (g4.camadasReais ?? 0) > 1, declarado = g4.camadaMedida === "peca";
+    ver("glb4_camada_peca", !multi || declarado, !multi ? "GLB4 com uma única camada: a peça é a própria camada." : declarado ? "GLB4: papéis declarados no envio autenticado; a superfície é medida SÓ na camada da peça, sem a caixa de contexto." : "GLB4 com mais de uma camada e SEM papéis declarados: não dá para separar a peça do contexto. Reenvie declarando os papéis.");
+  }
   for (const k of SLOTS_GLB) {
     const c = conferirCaixaGlb(s, k);
     if (k !== "glb1") ver(`glb_caixa_${k}`, c.ok, c.detalhe); // glb1 já tem a verificação glb1_vs_stl1 do E1
@@ -84,6 +93,10 @@ export function avaliarExp(s: Estado): Verificacao[] {
   // PX-E1-24F: integridade das malhas de STL (STL1 aceita bordas abertas catalogadas; STL4 exige fechamento) e escala plausível em milímetros (conferida uma vez)
   const i1 = conferirIntegridade(s.lidos.stl1?.tri, "arcada_aberta_catalogada"), i4 = conferirIntegridade(s.lidos.stl4?.tri, "peca_fechada");
   ver("malha_stl1_catalogada", i1.ok, i1.detalhe); ver("malha_stl4_fechada", i4.ok, i4.detalhe);
+  // PX-E1-24G: STL4 = UMA peça, UMA casca orientada (soma ao fechamento acima; nada do existente foi removido)
+  const l4 = s.lidos.stl4;
+  if (l4?.valido && l4.tri) { const c = cascaUnica(l4.tri, p.superficie_triangulos_max as number); ver("malha_stl4_casca_unica", c.ok, c.ok ? `Peça (STL4): uma casca orientada, volume ${fmt(c.volumeMm3)} mm3, ${c.faces} faces.` : `Peça (STL4) recusada pelo filtro de casca única: ${c.motivo} (componente extra, face repetida ou invertida, área zero, NaN ou orientação para dentro).`); }
+  else ver("malha_stl4_casca_unica", false, "Não medido: triângulos do STL4 ilegíveis.");
   for (const k of ["stl3", "stl4"] as const) { const l = s.lidos[k]; if (l?.valido && l.dimensoesMm) { const m = Math.max(...l.dimensoesMm); ver(`escala_plausivel_${k}`, escalaPlausivelMm(m), `Maior eixo de ${k.toUpperCase()}: ${fmt(m)} mm (plausível de 2 a 200 mm; fora disso a unidade declarada é suspeita).`); } }
   // laboratório ativo na peça de fabricação
   if (s.peca.estado === "na_ordem") ver("laboratorio_ativo", s.peca.vinculoAtivo, s.peca.vinculoAtivo ? `Laboratório ${s.peca.laboratorioEmpresaId} com vínculo ativo com esta clínica.` : `O vínculo entre esta clínica e o laboratório ${s.peca.laboratorioEmpresaId} está desativado: a saída fica bloqueada.`);
@@ -119,4 +132,20 @@ export function conteudoSeladoExp(s: Estado) {
     papeisVinculo: Object.fromEntries(PAPEIS_IA.map((p) => { const x = s.papeis[p]; return [p, x.estado === "presente" ? { entradaSha256: x.entradaSha256, contratoVersao: x.contratoVersao, modelo: x.modelo, origemSha256: x.origemSha256 } : null]; })),
     pecaLab: s.peca.estado === "na_ordem" ? { casoId: s.peca.casoId, laboratorioEmpresaId: s.peca.laboratorioEmpresaId, vinculoAtivo: s.peca.vinculoAtivo } : null,
   };
+}
+
+/** PX-E1-24G: partição exata GLB2 x STL2 com papéis do envio autenticado. Exige mesmo referencial e mesma precisão (unidade do GLB = milímetro). */
+function particaoGlb2(s: Estado): { ok: boolean; detalhe: string } {
+  const g = s.lidos.glb2!, pai = s.lidos.stl2!;
+  if (!pai?.valido || !pai.tri) return { ok: false, detalhe: "Não medido: STL2 precisa estar presente e legível." };
+  if (s.params.glb_unidade_para_mm !== 1) return { ok: false, detalhe: "Partição exata exige o mesmo referencial e a mesma precisão do STL2: GLB2 em outra unidade não é comparado face a face (não medido)." };
+  if (!Array.isArray(g.camadasPapeis) || !g.malhasTri) return { ok: false, detalhe: "Papéis das camadas NÃO declarados no envio autenticado do GLB2: nomes de nós não são prova. Reenvie declarando dente e gengiva." };
+  const partes: CamadaParticao[] = [];
+  for (const x of g.camadasPapeis) {
+    const m = g.malhasTri.find((y) => y.malha === x.malha);
+    if (!m || (x.papel !== "dente" && x.papel !== "gengiva")) return { ok: false, detalhe: `Papel declarado inválido ou camada ${x.malha} ausente no arquivo.` };
+    partes.push({ id: `malha-${x.malha}`, papel: x.papel, xyz: m.tri });
+  }
+  const r = conferirParticao(pai.tri, partes, s.params.superficie_triangulos_max as number);
+  return r.ok ? { ok: true, detalhe: `GLB2: ${r.faces} faces do STL2, cada uma exatamente uma vez entre dente e gengiva, sem sobreposição nem lacuna.` } : { ok: false, detalhe: `GLB2 NÃO é partição fiel do STL2: ${r.motivo}.` };
 }

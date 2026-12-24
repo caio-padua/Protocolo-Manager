@@ -8,6 +8,9 @@ import { casoAnderson, construirDente, parearPorVizinhanca, superficieSintetica 
 import { isolatedPostgres } from "./helpers/isolated-postgres";
 import { aplicarEloE1 } from "./helpers/protetico-e1";
 import { montarManifesto as montarManifestoE1Antigo } from "./helpers/manifesto-e1-antigo";
+import { duasCamadas } from "../lib/odonto-ia/duas-camadas";
+import { particaoPorCentroide } from "../lib/odonto-ia/canal-visual-e1";
+import { lerGlb } from "../lib/odonto/glb-leitura";
 import { caixa, caixaGrade, cunha, glbBruto, glbMinimo, jsonGlb, mapearVertices, stlBinario, type Tri, type V3 } from "./helpers/stl-sintetico";
 import { paraGlb } from "../lib/odonto-4d/glb";
 import { criarRotasProtetico } from "../routes/protetico";
@@ -95,14 +98,18 @@ type Slot = "stl1" | "stl2" | "stl3" | "stl4" | "glb1" | "glb2" | "glb3" | "glb4
 const STLS = ["stl1", "stl2", "stl3", "stl4"] as const, GLBS = ["glb1", "glb2", "glb3", "glb4"] as const, OITO: Slot[] = [...STLS, ...GLBS];
 const PAI: Record<string, "stl1" | "stl2" | "stl3" | "stl4"> = { glb1: "stl1", glb2: "stl2", glb3: "stl3", glb4: "stl4" };
 
+/** PX-E1-24G: GLB2 de verdade = PARTIÇÃO das faces do STL2 em dente + gengiva (cubo de teste dividido por centroide; nunca em dente real). Antes do 24G o teste usava duas etiquetas sobre a MESMA malha. */
+const glb2Particionado = (estudo: Tri[]): Buffer => { const p = particaoPorCentroide(estudo as never, 6); return duasCamadas(p.dente as never, p.gengiva as never, ["dente", "gengiva"]); };
+/** Papéis declarados no envio autenticado (só quando o arquivo tem mesmo duas malhas reais). */
+const papeisDe = (g: "glb2" | "glb4", b: Buffer) => { const m = lerGlb(b, { incluirTriangulos: true, exigirSuperficies: true }).malhas?.length ?? 0; return m === 2 ? { camadasPapeis: g === "glb2" ? [{ malha: 0, papel: "dente" as const }, { malha: 1, papel: "gengiva" as const }] : [{ malha: 0, papel: "peca" as const }, { malha: 1, papel: "contexto" as const }] } : {}; };
 /** Cada GLB é gerado a partir da geometria do STL pai: GLB1 leve (12 triângulos x 108 do STL1), GLB2 em camadas, GLB3 com margens/implante a mais, GLB4 com gengiva a mais. */
 function arquivosDe(tag: string, fdi: number, dx: number, troca: Partial<Record<Slot, Buffer>> = {}): Record<Slot, Buffer> {
   const cab = (x: string) => `PAX sintetico ${tag} ${fdi} ${x}`;
   const stl3 = desloca(PROJETO, dx), stl4 = desloca(PECA, dx);
   return {
     stl1: stlBinario(caixaGrade([0, 0, 0], [60, 40, 15], 3), cab("stl1")), stl2: stlBinario(desloca(ESTUDO, dx), cab("stl2")), stl3: stlBinario(stl3, cab("stl3")), stl4: stlBinario(stl4, cab("stl4")),
-    glb1: paraGlb(ARCADA, "arcada"), glb2: glbMinimo(desloca(ESTUDO, dx), ["dente", "gengiva"]),
-    glb3: paraGlb([...stl3, ...caixa([34 + dx, 15, 3], [2, 2, 0.6])], "projeto-margens-implante"), glb4: paraGlb([...stl4, ...caixa([20 + dx, 10, 2.5], [30, 16, 1])], "apresentacao-antes-depois"),
+    glb1: paraGlb(ARCADA, "arcada"), glb2: glb2Particionado(desloca(ESTUDO, dx)),
+    glb3: paraGlb([...stl3, ...caixa([34 + dx, 15, 3], [2, 2, 0.6])], "projeto-margens-implante"), glb4: duasCamadas(stl4, caixa([20 + dx, 10, 2.5], [30, 16, 1]), ["peca", "contexto"]),
     ...troca,
   };
 }
@@ -115,7 +122,7 @@ async function gravarDente(tag: string, emp: number, clientId: number, fdi: numb
   const bytes = arquivosDe(tag, fdi, DX[fdi] ?? 0, o.troca);
   const exames = { stl1: await exame(emp, clientId, `${tag}-${fdi}-stl1.stl`, bytes.stl1), stl2: await exame(emp, clientId, `${tag}-${fdi}-stl2.stl`, bytes.stl2), stl3: await exame(emp, clientId, `${tag}-${fdi}-stl3.stl`, bytes.stl3), stl4: await exame(emp, clientId, `${tag}-${fdi}-stl4.stl`, bytes.stl4) };
   const ids = { ...exames } as Record<Slot, number>;
-  for (const g of GLBS) ids[g] = (await registrarResultado3d(exec, armazenamento, emp, exames[PAI[g]!], "glb", bytes[g], o.semFinalidade?.includes(g) ? {} : { finalidade: g })).id;
+  for (const g of GLBS) ids[g] = (await registrarResultado3d(exec, armazenamento, emp, exames[PAI[g]!], "glb", bytes[g], o.semFinalidade?.includes(g) ? {} : { finalidade: g, ...(g === "glb2" || g === "glb4" ? papeisDe(g, bytes[g]) : {}) })).id;
   return { fdi, ids, bytes, exames };
 }
 interface OpcoesCenario { emp?: number; dentes?: number[]; ordem?: string; lab?: number; remessa?: boolean; papeis?: PapelIA[]; porDente?: Record<number, OpcoesDente> }
@@ -193,6 +200,7 @@ beforeAll(async () => {
   await pg.pool.query(mig("pax-odonto-e1-manifesto.sql"));
   await pg.pool.query(mig("pax-odonto-e1-r3.sql"));
   await pg.pool.query(mig("pax-odonto-e1-r3.sql")); // repetível
+  await pg.pool.query(mig("pax-e1-24f-rodadas.sql")); await pg.pool.query(mig("pax-e1-24g-identidade-orcamento.sql")); // 24G: camadas com papel no GLB
   for (const lab of [LAB, LAB2]) {
     await pg.pool.query(`INSERT INTO protetico_modulos (empresa_id, chave, nome, descricao, estado, ordem, perfis) VALUES (${lab},'base','Base','x','ativo',1,'{}')`);
     await pg.pool.query(`INSERT INTO protetico_etapas (empresa_id, ordem, rotulo) VALUES (${lab},0,'Recebido'),(${lab},1,'Ajuste e aprovação'),(${lab},2,'Na fresadora'),(${lab},3,'Pronto')`);
@@ -466,12 +474,12 @@ describe("R3 item 1 — geometria dos GLB: a caixa igual não basta (superfície
   it("vértice interior deslocado 1,5 mm no GLB2 (caixa idêntica): a caixa passa e a SUPERFÍCIE reprova", async () => {
     const grade = caixaGrade([10, 10, 2], [20, 15, 8], 4);
     const mexido = mapearVertices(grade, (v) => (v[2] === 10 && v[0] > 10 && v[0] < 30 && v[1] > 10 && v[1] < 25 ? [v[0], v[1], v[2] - 1.5] as V3 : v));
-    const bom = glbMinimo(grade, ["dente", "gengiva"]), ruim = glbMinimo(mexido, ["dente", "gengiva"]);
+    const bom = glb2Particionado(grade), ruim = glb2Particionado(mexido);
     const cBom = await cenario("sup-bom", { porDente: { 11: { troca: { stl2: stlBinario(grade, "PAX sintetico grade-bom"), glb2: bom } } } });
     const cRuim = await cenario("sup-ruim", { porDente: { 11: { troca: { stl2: stlBinario(grade, "PAX sintetico grade-ruim"), glb2: ruim } } } });
     const a = await montarExp(cBom, 11), b = await montarExp(cRuim, 11);
     expect(a.status).toBe(201); expect(falhas(a.body)).toEqual([]);
-    expect(b.status).toBe(201); expect(falhas(b.body)).toEqual(["glb_superficie_glb2"]);
+    expect(b.status).toBe(201); expect([...falhas(b.body)].sort()).toEqual(["glb2_particao", "glb_superficie_glb2"]); // 24G: a regra mais estrita (partição exata) também reprova o vértice deslocado; a superfície continua reprovando
     expect(b.body.slots.glb2.superficie.maximoMm).toBeGreaterThan(1.4);
     const v = (b.body.verificacoes as any[]).find((x) => x.codigo === "glb_caixa_glb2"); expect(v.ok).toBe(true);
   });
@@ -491,7 +499,7 @@ describe("R3 item 1 — geometria dos GLB: a caixa igual não basta (superfície
     const c1 = await cenario("g1escala", { porDente: { 11: { troca: { glb1: paraGlb(mapearVertices(ARCADA, ([x, y, z]) => [x * 1000, y * 1000, z * 1000] as V3), "arcada-escala") } } } });
     const r1 = await montarExp(c1, 11); expect(r1.status).toBe(201); expect(falhas(r1.body)).toContain("glb1_vs_stl1");
     const c2 = await cenario("g2etiq", { porDente: { 11: { troca: { glb2: glbDuasEtiquetas(desloca(ESTUDO, 0)) } } } });
-    const r2 = await montarExp(c2, 11); expect(r2.status).toBe(201); expect(falhas(r2.body)).toEqual(["glb2_camadas"]);
+    const r2 = await montarExp(c2, 11); expect(r2.status).toBe(201); expect([...falhas(r2.body)].sort()).toEqual(["glb2_camadas", "glb2_particao"]); // 24G: duas etiquetas na mesma malha também não são partição
     expect(r2.body.slots.glb2.camadasReais).toBe(1); expect(r2.body.slots.glb2.camadas.length).toBe(2);
   });
   it("GLB com limites mínimo/máximo declarados FALSOS: o envio é recusado (422) antes de gravar e de medir consumo; com o parâmetro desligado entra, e o manifesto bloqueia", async () => {

@@ -10,7 +10,7 @@ import { planTooth } from "../lib/odonto/periodontal-measures";
 import type { ToothMeasure } from "../lib/odonto/periodontal-measures";
 import {
   arcadaDoCliente, ErroOdonto, lerArquivoExame, lerResultado3d, listarExames, listarResultados3d,
-  registrarExame, registrarResultado3d, resumoConsumo,
+  registrarExame, registrarResultado3d, resumoConsumo, type CamadaPapel, type PapelCamada,
   type ArmazenamentoOdonto, type Executor,
 } from "../lib/odonto/odonto-servico";
 import { chaveArcadaValida, gravarEstudo, listarEstudos } from "../lib/odonto/estudo-matrix";
@@ -29,8 +29,12 @@ import {
 
 // PAXMED Odonto. Sessao, empresa e autorizacao vem do Manager (tenantContext); nada de login proprio aqui.
 // Rotas de leitura/escrita exigem sessao autenticada com empresa; outra empresa recebe 404.
-export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor; /** Só testes/ensaio offline: toda chamada da rodada vira dublê DECLARADO (duble=true). Ausente = serviço real, com limite autorizado. */ transporteIADuble?: DepsRodada["transporteDuble"] }
+export interface DepsOdonto { exec: Executor; armazenamento: ArmazenamentoOdonto; /** Só testes injetam. Em produção fica ausente: sem provedor, a IA responde "não executado". */ provedorIA?: Provedor; /** Só testes/ensaio offline: toda chamada da rodada vira dublê DECLARADO (duble=true). Ausente = serviço real, com limite autorizado. */ transporteIADuble?: DepsRodada["transporteDuble"]; /** Só testes: aceita servidor LOCAL declarado (origem local_declarado, nunca "real"). Em produção nunca é definido. */ permitirOrigemLocalIA?: boolean }
 
+/** PX-E1-24G: "0:dente,1:gengiva" -> papéis por índice de malha. A conferência contra o arquivo é do servidor (registrarResultado3d). */
+function lerPapeisCamada(texto: string): CamadaPapel[] {
+  return texto.split(",").map((par) => { const [m, p] = par.split(":"); return { malha: Number(m), papel: String(p) as PapelCamada }; });
+}
 export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   const router: IRouter = Router();
   const exec: Executor = deps?.exec ?? ((q) => db.execute(q) as unknown as Promise<{ rows: any[] }>);
@@ -150,7 +154,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   });
   router.post("/odonto/exames/:id/resultados-3d", bruto, async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
-    try { res.status(201).json(await registrarResultado3d(exec, armazenamento(), emp, inteiro(req.params.id), String(req.query.tipo ?? ""), corpo(req), req.query.finalidade === undefined ? {} : { finalidade: String(req.query.finalidade) })); } catch (e) { falha(res, e); }
+    try { res.status(201).json(await registrarResultado3d(exec, armazenamento(), emp, inteiro(req.params.id), String(req.query.tipo ?? ""), corpo(req), req.query.finalidade === undefined ? {} : { finalidade: String(req.query.finalidade), ...(req.query.papeis === undefined ? {} : { camadasPapeis: lerPapeisCamada(String(req.query.papeis)) }) })); } catch (e) { falha(res, e); }
   });
   router.get("/odonto/resultados-3d/:id/arquivo", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
@@ -298,7 +302,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
     try {
       const dentes = await lerEscopo(exec, emp, casoChave, fdi);
       const pacote = gerarPacoteSintetico(casoChave, fdi, dentes, variante);
-      const r = await executarRodada({ exec, ...(deps?.transporteIADuble ? { transporteDuble: deps.transporteIADuble } : {}) }, { empresaId: emp, profissionalId: profissional(req), casoChave, fdi, pacote, testeCego: b.testeCego === true });
+      const r = await executarRodada({ exec, ...(deps?.transporteIADuble ? { transporteDuble: deps.transporteIADuble } : {}), ...(deps?.permitirOrigemLocalIA ? { permitirOrigemLocal: true } : {}) }, { empresaId: emp, profissionalId: profissional(req), casoChave, fdi, pacote, testeCego: b.testeCego === true });
       res.status(r.estado === "consolidada" ? 200 : r.estado === "bloqueada" ? 403 : 409).json(r);
     } catch (e) { falha(res, e); }
   });

@@ -138,7 +138,30 @@ export async function arcadaDoCliente(exec: Executor, empresaId: number, clientI
 }
 
 export const FINALIDADES_GLB = ["glb1", "glb2", "glb3", "glb4"] as const;
-export interface OpcoesResultado3d { finalidade?: string }
+/** PX-E1-24G: papel de cada camada REAL do GLB, declarado no envio autenticado e conferido pelo servidor contra o arquivo. glb2: dente + gengiva; glb4: uma peça + contexto. NOME de malha não vale como papel. */
+export type PapelCamada = "dente" | "gengiva" | "peca" | "contexto";
+export interface CamadaPapel { malha: number; papel: PapelCamada }
+export interface OpcoesResultado3d { finalidade?: string; camadasPapeis?: CamadaPapel[] }
+export function validarCamadasPapeis(finalidade: string | undefined, bytes: Buffer, papeis: CamadaPapel[]): string | null {
+  if (finalidade !== "glb2" && finalidade !== "glb4") return "papéis de camada só existem para glb2 (dente e gengiva) e glb4 (peça e contexto)";
+  if (!Array.isArray(papeis) || papeis.length === 0 || papeis.length > 16) return "lista de papéis vazia ou longa demais";
+  const g = lerGlb(bytes, { incluirTriangulos: false });
+  if (!g.valido) return `GLB não verificável para declarar camadas (${g.motivo})`;
+  const reais = new Set(g.camadasReais.map((c) => c.malha));
+  const vistos = new Set<number>();
+  for (const x of papeis) {
+    if (!x || !Number.isInteger(x.malha) || !reais.has(x.malha)) return `a malha ${String(x?.malha)} não é uma camada real deste arquivo`;
+    if (vistos.has(x.malha)) return `a malha ${x.malha} foi declarada duas vezes`;
+    vistos.add(x.malha);
+    const validos = finalidade === "glb2" ? ["dente", "gengiva"] : ["peca", "contexto"];
+    if (!validos.includes(x.papel)) return `papel "${String(x.papel)}" inválido para ${finalidade} (use ${validos.join(" ou ")})`;
+  }
+  if (vistos.size !== reais.size) return "toda camada real precisa de papel declarado (nenhuma fica sem papel)";
+  const conta = (p: string) => papeis.filter((x) => x.papel === p).length;
+  if (finalidade === "glb2" && (conta("dente") !== 1 || conta("gengiva") !== 1)) return "glb2 exige exatamente uma camada de dente e uma de gengiva";
+  if (finalidade === "glb4" && conta("peca") !== 1) return "glb4 exige exatamente uma camada de peça";
+  return null;
+}
 
 /** Parâmetros do manifesto que existem no banco; banco sem a tabela (ou sem a linha) devolve mapa vazio e o comportamento do E1 continua. */
 async function parametrosOpcionais(exec: Executor): Promise<Map<string, number>> {
@@ -165,6 +188,11 @@ export async function registrarResultado3d(exec: Executor, arm: ArmazenamentoOdo
     if (tipo !== "glb") throw new ErroOdonto(400, "Finalidade só existe para resultado do tipo glb.");
   }
   let origemSha: string | null = null;
+  if (opcoes.camadasPapeis !== undefined) {
+    if (tipo !== "glb") throw new ErroOdonto(400, "Papéis de camada só existem para resultado do tipo glb.");
+    const motivo = validarCamadasPapeis(finalidade, bytes, opcoes.camadasPapeis);
+    if (motivo) throw new ErroOdonto(400, `Papéis de camada recusados: ${motivo}.`);
+  }
   if (tipo === "glb") {
     const params = await parametrosOpcionais(exec);
     if (params.get("glb_recusar_invalido_no_envio") === 1) {
@@ -186,7 +214,10 @@ export async function registrarResultado3d(exec: Executor, arm: ArmazenamentoOdo
   }
   const caminho = `odonto/${empresaId}/${ex.client_id}/resultados/${exameId}-${randomUUID()}.${tipo === "glb" ? "glb" : "bin"}`;
   await arm.gravar(caminho, bytes, "application/octet-stream");
-  const r = finalidade !== undefined
+  const r = finalidade !== undefined && opcoes.camadasPapeis !== undefined
+    ? await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256, finalidade, origem_sha256, camadas_papeis)
+        VALUES (${empresaId}, ${exameId}, ${tipo}, ${caminho}, ${bytes.byteLength}, ${sha(bytes)}, ${finalidade}, ${origemSha}, ${JSON.stringify(opcoes.camadasPapeis)}::jsonb) RETURNING id`)
+    : finalidade !== undefined
     ? await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256, finalidade, origem_sha256)
         VALUES (${empresaId}, ${exameId}, ${tipo}, ${caminho}, ${bytes.byteLength}, ${sha(bytes)}, ${finalidade}, ${origemSha}) RETURNING id`)
     : await exec(sql`INSERT INTO odonto_resultados_3d (empresa_id, exame_id, tipo, storage_path, bytes, sha256)

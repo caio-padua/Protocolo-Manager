@@ -102,3 +102,9 @@ Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem
 - Transporte real se testa contra servidor HTTP local (env `AI_INTEGRATIONS_*_BASE_URL`) com `logAiUsage` mockado (senão grava no banco de dev).
 - `Executor` não tem transação: reserva de custo + chamada em UMA instrução (CTE); timeout pós-envio = incerta, nunca reenvia.
 - **Why:** ordem escrita do Dr. Caio (sem gasto não autorizado, sem recibo fabricado).
+
+## Lição 24G (24/12/2026)
+- Servidor local/stub nunca é inferência "real": origem oficial é lista fechada por serviço e ambiente; local só por dependência de teste e gravado como `local_declarado`.
+- Reserva do pior custo é atômica e vem antes da rede; teto de US$ 3 é cumulativo no banco; sem cota ou preço verificável a campanha fica `ativo=false` (créditos Replit não têm consulta de saldo).
+- Fixture de GLB2 deve ser partição real (6+6) com papéis declarados no envio; duas etiquetas sobre a mesma malha são reprovadas. Banco descartável de teste precisa aplicar a migração 24G.
+- `alterarUmByte` nos testes depende de existir a string "PAX" no GLB; gravadores novos precisam levá-la no `generator`.
