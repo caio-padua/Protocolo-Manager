@@ -84,7 +84,7 @@ describe("contatos e preferências", () => {
   });
   it("preferências: nada pré-marcado; opção fora do catálogo = 400; texto ampliado só booleano", async () => {
     const v = await request(app).get(B).set(H(1));
-    expect(v.body.preferencias).toEqual({ nomeUso: "", idioma: "", canal: "", horario: "", modalidade: "", textoAmpliado: false, interesses: [] });
+    expect(v.body.preferencias).toEqual({ versao: 0, nomeUso: "", idioma: "", aprender: "", canal: "", horario: "", modalidade: "", textoAmpliado: false, interesses: [] });
     expect((await request(app).put(`${B}/preferencias-atendimento`).set(H(1)).send({ idioma: "klingon" })).status).toBe(400);
     const ok = await request(app).put(`${B}/preferencias-atendimento`).set(H(1)).send({ idioma: "en", textoAmpliado: true, interesses: ["bem_estar"] });
     expect(ok.status).toBe(200); expect(ok.body.idioma).toBe("en");

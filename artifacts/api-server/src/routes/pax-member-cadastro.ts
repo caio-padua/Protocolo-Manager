@@ -11,6 +11,7 @@ import { requireCollaborator } from "./collaborator.js";
 import { requireMessageClinic } from "../middleware/messageClinic.js";
 import { empresaIdsDoProfissional } from "../lib/professional-empresas";
 import * as PM from "../lib/pax-member/cadastro-progressivo";
+import * as IO from "../lib/pax-member/interop";
 import * as HM from "../lib/pax-member/homologacao-pm";
 
 const router: IRouter = Router();
@@ -38,9 +39,14 @@ router.get(BASE, exigePaciente, envolve(async (req, res) => { res.json(await PM.
 router.get(`${BASE}/catalogos`, exigePaciente, envolve(async (_req, res) => { res.json(await PM.catalogos()); }));
 
 router.post(`${BASE}/contatos`, exigePaciente, envolve(async (req, res) => { res.status(201).json(await PM.adicionarContato(cid(req), corpo(req))); }));
+router.patch(`${BASE}/contatos/:id`, exigePaciente, envolve(async (req, res) => {
+  const id = idParam(req.params["id"]); if (!id) throw new PM.ErroPM(400, "contato", "Contato inválido.");
+  res.json(await PM.editarContato(cid(req), id, corpo(req)));
+}));
 router.delete(`${BASE}/contatos/:id`, exigePaciente, envolve(async (req, res) => {
   const id = idParam(req.params["id"]); if (!id) throw new PM.ErroPM(400, "contato", "Contato inválido.");
-  await PM.removerContato(cid(req), id); res.json({ ok: true });
+  const vv = req.query["versao"] === undefined ? undefined : Number(req.query["versao"]); if (vv !== undefined && !Number.isInteger(vv)) throw new PM.ErroPM(400, "versao", "Versão inválida.");
+  await PM.removerContato(cid(req), id, vv); res.json({ ok: true });
 }));
 
 router.put(`${BASE}/preferencias-atendimento`, exigePaciente, envolve(async (req, res) => { res.json(await PM.salvarPreferenciasAtendimento(cid(req), corpo(req))); }));
@@ -64,6 +70,14 @@ router.post(`${BASE}/autorizacoes`, exigePaciente, envolve(async (req, res) => {
 router.delete(`${BASE}/autorizacoes/:id`, exigePaciente, envolve(async (req, res) => {
   const id = idParam(req.params["id"]); if (!id) throw new PM.ErroPM(400, "autorizacao", "Autorização inválida.");
   res.json(await PM.revogarAutorizacao(cid(req), id));
+}));
+
+// ------------------------------------------------------------ interoperabilidade (contratos de dados mínimos; consumidor simulado)
+router.get(`${BASE}/interop`, exigePaciente, envolve(async (req, res) => { res.json({ destinos: await IO.listarInterop(cid(req)) }); }));
+router.put(`${BASE}/interop/:destino`, exigePaciente, envolve(async (req, res) => { res.json(await IO.definirEscolha(cid(req), String(req.params["destino"]), corpo(req)["ativo"], { versaoContrato: corpo(req)["versaoContrato"], finalidade: corpo(req)["finalidade"] })); }));
+router.get(`${BASE}/interop/:destino/simulacao`, exigePaciente, envolve(async (req, res) => {
+  const payload = await IO.montarPayload(cid(req), String(req.params["destino"]));
+  res.json({ simulado: true, enviado: false, payload, consumidor: IO.consumidorSimulado(String(req.params["destino"]) as IO.Destino, payload) });
 }));
 
 // ------------------------------------------------------------ PAX Med: leitura somente do que foi consentido

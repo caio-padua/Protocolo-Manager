@@ -105,6 +105,7 @@ const FinanceiroBancos = lazy(() => import("@/pages/financeiro/bancos"));
 const PaxTax = lazy(() => import("@/pages/financeiro/pax-tax"));
 const FinanceiroTransferencias = lazy(() => import("@/pages/financeiro/transferencias"));
 import { CollaboratorGate } from "@/components/CollaboratorGate";
+import { SomenteTitular } from "@/components/SomenteTitular";
 const ReceitaProtegida = lazy(() => import("@/pages/documento-clinico-protegido/ReceitaProtegida"));
 import { registerCollabTokenGetter } from "@/lib/collab-auth";
 const LoginPage = lazy(() => import("@/pages/login"));
@@ -351,7 +352,7 @@ function Router() {
             <Route path="/monetizacao/aportes"><CollaboratorGate><MonetizacaoAportesPage /></CollaboratorGate></Route>
             <Route path="/monetizacao/planejamento"><CollaboratorGate><MonetizacaoPlanejamentoPage /></CollaboratorGate></Route>
             <Route path="/pax-member/recepcao"><CollaboratorGate><PaxMemberRecepcaoPage /></CollaboratorGate></Route>
-            <Route path="/pax-organograma"><CollaboratorGate><PaxOrganogramaPage /></CollaboratorGate></Route>
+            <Route path="/pax-organograma"><CollaboratorGate><SomenteTitular><PaxOrganogramaPage /></SomenteTitular></CollaboratorGate></Route>
             <Route path="/pax-organograma-montador"><CollaboratorGate><PaxOrganogramaMontadorPage /></CollaboratorGate></Route>
             <Route path="/pax-member/corporate"><CollaboratorGate><PaxMemberCorporatePage /></CollaboratorGate></Route>
             <Route path="/ecossistema/:modulo"><CollaboratorGate><EcossistemaPaxPage /></CollaboratorGate></Route>

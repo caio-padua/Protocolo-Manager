@@ -120,7 +120,7 @@ function isGroup(e: NavEntry): e is NavGroup {
 const navigation: NavEntry[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "B2G: Governo (lembrete)", href: "/b2g", icon: Landmark },
-  { name: "PAX Organograma", href: "/pax-organograma", icon: Network },
+  { name: "Mapa PAX (PAX Organograma)", href: "/pax-organograma", icon: Network },
   { name: "PAX Organograma (montar)", href: "/pax-organograma-montador", icon: Network },
   {
     name: "Ecossistema PAX",
@@ -574,7 +574,8 @@ export function Layout({ children }: LayoutProps) {
   const telegramBadge = _badgeData?.naoLidas ?? 0;
 
   // Navegação filtrada pelos módulos que o servidor autorizou
-  const navFiltrada = filtrarNavegacao(navigation, modulosAtivos);
+  // Mapa PAX é do titular: some do menu para os demais perfis (a rota e a API também recusam).
+  const navFiltrada = filtrarNavegacao(navigation, modulosAtivos).filter((e) => isGroup(e) || ehCeo || !["/pax-organograma", "/pax-organograma-montador"].includes((e as NavLeaf).href));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [giros, setGiros] = useState(0);
   const [categoriaReferencia, setCategoriaReferenciaBruta] = useState<string | null>(null);

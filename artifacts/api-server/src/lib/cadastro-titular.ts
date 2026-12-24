@@ -43,8 +43,9 @@ export async function alterarCadastroTitular(clientId: number, corpo: Record<str
   if (novo.phone !== undefined && novo.phone !== "") { const n = novo.phone.replace(/\D/g, ""); if (n.length < 10 || n.length > 13) throw new ErroCadastro(400, "Telefone inválido. Use DDD + número."); }
   if (novo.email) {
     const outro = await todas(sql`SELECT 1 FROM clients c, clients me WHERE me.id=${clientId} AND c.id<>me.id AND c.deleted_at IS NULL AND lower(c.email)=lower(${novo.email})
-      AND regexp_replace(COALESCE(c.cpf,''),'\\D','','g') <> regexp_replace(COALESCE(me.cpf,''),'\\D','','g') LIMIT 1`);
-    if (outro.length) throw new ErroCadastro(409, "Este e-mail já pertence a outro cadastro.");
+      AND NOT (regexp_replace(COALESCE(c.cpf,''),'\\D','','g') <> '' AND regexp_replace(COALESCE(c.cpf,''),'\\D','','g') = regexp_replace(COALESCE(me.cpf,''),'\\D','','g')) LIMIT 1`);
+    // Prova POSITIVA: só abre exceção à duplicidade quando os dois têm o MESMO CPF preenchido. Campo vazio nunca prova identidade comum.
+    if (outro.length) throw new ErroCadastro(409, "Não foi possível usar este e-mail. Use outro ou procure o atendimento.");
   }
   await db.transaction(async (tx) => {
     const atual = ((await tx.execute(sql`SELECT * FROM clients WHERE id=${clientId} AND deleted_at IS NULL FOR UPDATE`)) as unknown as Linhas<Record<string, unknown>>).rows[0];

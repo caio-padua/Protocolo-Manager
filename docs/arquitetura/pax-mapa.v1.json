@@ -1,0 +1,250 @@
+{
+  "versao": "1.0.0",
+  "atualizadoEm": "2026-12-24",
+  "titulo": "Mapa PAX",
+  "legenda": [
+    {
+      "status": "existente",
+      "rotulo": "Existente",
+      "descricao": "Funciona no sistema de desenvolvimento e já foi usado."
+    },
+    {
+      "status": "em_teste",
+      "rotulo": "Em teste",
+      "descricao": "Construído e testado só em DEV privado; não está publicado."
+    },
+    {
+      "status": "planejado",
+      "rotulo": "Planejado",
+      "descricao": "Apenas desenhado e documentado. Nada ativo, nenhum dinheiro movimentado."
+    }
+  ],
+  "nos": [
+    {
+      "id": "padcom",
+      "pai": null,
+      "nome": "PADCOM",
+      "papel": "Holding. Governa o ecossistema e as marcas.",
+      "status": "existente",
+      "detalhes": [
+        "Define regras comuns e é dona das marcas PAX."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "member",
+      "pai": "padcom",
+      "nome": "PAX Member",
+      "papel": "Identidade única e consentimentos.",
+      "status": "em_teste",
+      "detalhes": [
+        "Uma pessoa, uma identidade. CPF não é chave pública.",
+        "Cadastro progressivo: pede só o que falta.",
+        "Cada compartilhamento é uma escolha por campo, com finalidade, destinatário, prazo e recibo, e pode ser revogado.",
+        "Revogar ou reativar nunca restaura exames ou medidas."
+      ],
+      "proximosPassos": [
+        "Fechar a revisão da Área do Cliente real em DEV.",
+        "Verificação real de contato (hoje inexistente, declarada como pendente)."
+      ]
+    },
+    {
+      "id": "care",
+      "pai": "member",
+      "nome": "PAX Care",
+      "papel": "Experiência do cliente, cofre, exames e assinaturas.",
+      "status": "em_teste",
+      "detalhes": [
+        "Cofre separado do Member: exames e documentos têm autorização própria.",
+        "Assinaturas valem por documento e o sistema não guarda chave privada.",
+        "Recebe do Member só dados mínimos pelo contrato care.v1."
+      ],
+      "proximosPassos": [
+        "Manter o cofre isolado de Finance e Invest."
+      ]
+    },
+    {
+      "id": "med",
+      "pai": "care",
+      "nome": "PAX Med",
+      "papel": "Sistema clínico. Piloto de medidas autorizadas por campo.",
+      "status": "em_teste",
+      "detalhes": [
+        "Lê peso, altura e cintura somente com autorização ativa e válida."
+      ],
+      "proximosPassos": [
+        "Ampliar o piloto depois da avaliação do Dr. Caio."
+      ]
+    },
+    {
+      "id": "odonto",
+      "pai": "care",
+      "nome": "PAX Odonto",
+      "papel": "Odontologia e fluxo protético.",
+      "status": "em_teste",
+      "detalhes": [
+        "Protótipo isolado em DEV."
+      ],
+      "proximosPassos": [
+        "Próxima prioridade depois desta rodada (ver rodapé)."
+      ]
+    },
+    {
+      "id": "home",
+      "pai": "care",
+      "nome": "PAX Home",
+      "papel": "Assistência domiciliar.",
+      "status": "planejado",
+      "detalhes": [
+        "Prontuário e fluxo assistencial separados."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "dentalworks",
+      "pai": "care",
+      "nome": "DentalWorks",
+      "papel": "Laboratório e produção protética.",
+      "status": "planejado",
+      "detalhes": [
+        "Recebe trabalhos do PAX Odonto."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "pharma",
+      "pai": "care",
+      "nome": "PAX Pharma",
+      "papel": "Farmácia.",
+      "status": "planejado",
+      "detalhes": [
+        "Receita exigida quando couber."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "impacto",
+      "pai": "care",
+      "nome": "PAX Impacto",
+      "papel": "Iniciativa social.",
+      "status": "planejado",
+      "detalhes": [
+        "Prevista; ainda sem CNPJ."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "talents",
+      "pai": "member",
+      "nome": "PAX Talents",
+      "papel": "Programa de talentos. Piloto planejado.",
+      "status": "planejado",
+      "detalhes": [
+        "Piloto: R$ 480,00. Guardar R$ 50,00 e deixar R$ 430,00 livres.",
+        "Não ativo."
+      ],
+      "proximosPassos": [
+        "Definir regras antes de qualquer ativação."
+      ]
+    },
+    {
+      "id": "finance",
+      "pai": "member",
+      "nome": "PAX Finance",
+      "papel": "Dinheiro do cliente. Separado do Care.",
+      "status": "planejado",
+      "detalhes": [
+        "Care > Dinheiro: Finance cuida de entradas e créditos de serviços, mantidos separados de dinheiro.",
+        "Pix e contas verificadas só ao receber.",
+        "Asaas split comercial calculado sobre o valor líquido.",
+        "Repasse, estorno e conciliação.",
+        "Reserva pessoal opcional e pausável: R$ 100,00 = R$ 90,00 livres + R$ 10,00 guardados.",
+        "Open Finance: futuro.",
+        "Contrato finance.v1 existe, mas o destino está bloqueado por padrão."
+      ],
+      "proximosPassos": [
+        "Nenhuma ativação nesta rodada."
+      ]
+    },
+    {
+      "id": "invest",
+      "pai": "member",
+      "nome": "PAX Invest",
+      "papel": "Educação e acesso a serviços regulados.",
+      "status": "planejado",
+      "detalhes": [
+        "Contrato invest.v1 existe, mas o destino está bloqueado por padrão.",
+        "Sem dado clínico para oferta."
+      ],
+      "proximosPassos": [
+        "Nenhuma ativação nesta rodada."
+      ]
+    },
+    {
+      "id": "academy",
+      "pai": "invest",
+      "nome": "Invest Academy",
+      "papel": "Educação em linguagem simples.",
+      "status": "planejado",
+      "detalhes": [
+        "CDI, CDB, Selic, prazos, custos e riscos explicados em texto, áudio e vídeo."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "connect",
+      "pai": "invest",
+      "nome": "Invest Connect",
+      "papel": "Parceiros regulados.",
+      "status": "planejado",
+      "detalhes": [
+        "Exige consentimento separado, específico e revogável."
+      ],
+      "proximosPassos": []
+    },
+    {
+      "id": "capital",
+      "pai": "invest",
+      "nome": "Invest Capital",
+      "papel": "Captação do grupo.",
+      "status": "planejado",
+      "detalhes": [
+        "Independente do dinheiro do cliente."
+      ],
+      "proximosPassos": []
+    }
+  ],
+  "regrasGlobais": [
+    "Sem CPF como chave pública entre sistemas.",
+    "Sem dados médicos, financeiros ou bancários dentro do Member.",
+    "Nenhum perfil é compartilhado automaticamente.",
+    "Toda escolha de compartilhar tem finalidade e pode ser revogada.",
+    "Sem dados clínicos para fazer oferta."
+  ],
+  "monetizacao": {
+    "titulo": "Como o ecossistema se sustenta (planejado)",
+    "itens": [
+      "Licenças",
+      "Formação",
+      "Serviços"
+    ],
+    "piloto": "Piloto Talents: R$ 480,00 recebidos; R$ 50,00 guardados; R$ 430,00 livres."
+  },
+  "proximaPrioridade": {
+    "titulo": "Próxima prioridade após esta rodada: voltar ao PAX Odonto",
+    "itens": [
+      "Leitura de gengiva e cervical",
+      "Papila 11/21",
+      "3 IAs",
+      "4 STL + 4 GLB",
+      "DentalWorks"
+    ]
+  },
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-24",
+      "nota": "Primeira versão da fonte canônica (PM-MED-02)."
+    }
+  ]
+}

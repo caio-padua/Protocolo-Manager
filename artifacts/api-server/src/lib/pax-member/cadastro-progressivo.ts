@@ -37,6 +37,9 @@ async function criar(): Promise<void> {
   await q(sql`CREATE TABLE IF NOT EXISTS pm_preferencias_atendimento (
     client_id INTEGER PRIMARY KEY REFERENCES clients(id), nome_uso TEXT, idioma TEXT, canal TEXT, horario TEXT, modalidade TEXT,
     texto_ampliado BOOLEAN NOT NULL DEFAULT FALSE, interesses TEXT[] NOT NULL DEFAULT '{}', atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await q(sql`ALTER TABLE pm_preferencias_atendimento ADD COLUMN IF NOT EXISTS forma_aprender TEXT`);
+  await q(sql`ALTER TABLE pm_preferencias_atendimento ADD COLUMN IF NOT EXISTS versao INTEGER NOT NULL DEFAULT 1`);
+  await q(sql`ALTER TABLE pm_contatos ADD COLUMN IF NOT EXISTS versao INTEGER NOT NULL DEFAULT 1`);
   await q(sql`CREATE TABLE IF NOT EXISTS pm_rascunhos (client_id INTEGER NOT NULL REFERENCES clients(id), secao TEXT NOT NULL, dados JSONB NOT NULL, atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (client_id, secao))`);
   await q(sql`CREATE TABLE IF NOT EXISTS pm_medidas (
     id SERIAL PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), campo TEXT NOT NULL REFERENCES pm_campos(chave), versao INTEGER NOT NULL,
@@ -64,6 +67,7 @@ async function criar(): Promise<void> {
   for (const [i, [v, r]] of ([["manha", "Manhã"], ["tarde", "Tarde"], ["noite", "Noite"]] as const).entries()) await op("horario", v, r, i);
   for (const [i, [v, r]] of ([["presencial", "Presencial"], ["online", "On-line"], ["domicilio", "Em casa"]] as const).entries()) await op("modalidade", v, r, i);
   for (const [i, [v, r]] of ([["acompanhamento_peso", "Acompanhamento de peso"], ["saude_integrativa", "Saúde integrativa"], ["odontologia_estetica", "Odontologia estética"], ["bem_estar", "Bem-estar e movimento"]] as const).entries()) await op("interesse", v, r, i);
+  for (const [i, [v, r]] of ([["texto", "Texto para ler"], ["audio", "Áudio"], ["video", "Vídeo"], ["exemplos", "Exemplos do dia a dia"], ["sem_preferencia", "Sem preferência"]] as const).entries()) await op("aprender", v, r, i);
   const campo = (c: string, r: string, u: string, mn: number, mx: number, casas: number) => q(sql`INSERT INTO pm_campos (chave, rotulo, unidade_base, min_base, max_base, casas) VALUES (${c}, ${r}, ${u}, ${mn}, ${mx}, ${casas}) ON CONFLICT DO NOTHING`);
   await campo("altura", "Altura", "cm", 50, 250, 1); await campo("peso", "Peso", "kg", 2, 500, 1); await campo("cintura", "Cintura", "cm", 20, 300, 1);
   const un = (c: string, u: string, f: number) => q(sql`INSERT INTO pm_unidades (campo, unidade, fator) VALUES (${c}, ${u}, ${f}) ON CONFLICT DO NOTHING`);
@@ -95,7 +99,7 @@ export async function catalogos() {
   const finalidades = await ler<{ chave: string; rotulo: string; descricao: string; campos: string[]; validade_max_dias: number; validade_padrao_dias: number }>(db, sql`SELECT chave, rotulo, descricao, campos, validade_max_dias, validade_padrao_dias FROM pm_finalidades WHERE ativo ORDER BY chave`);
   const por = (g: string) => opcoes.filter((o) => o.grupo === g).map((o) => ({ valor: o.valor, rotulo: o.rotulo }));
   return {
-    idioma: por("idioma"), canal: por("canal"), horario: por("horario"), modalidade: por("modalidade"), interesse: por("interesse"),
+    idioma: por("idioma"), aprender: por("aprender"), canal: por("canal"), horario: por("horario"), modalidade: por("modalidade"), interesse: por("interesse"),
     campos: campos.map((c) => ({ chave: c.chave, rotulo: c.rotulo, unidadeBase: c.unidade_base, min: Number(c.min_base), max: Number(c.max_base), casas: c.casas, unidades: unidades.filter((u) => u.campo === c.chave).map((u) => u.unidade) })),
     finalidades: finalidades.map((f) => ({ chave: f.chave, rotulo: f.rotulo, descricao: f.descricao, campos: f.campos, validadeMaxDias: f.validade_max_dias, validadePadraoDias: Math.min(f.validade_padrao_dias, f.validade_max_dias) })),
   };
@@ -104,8 +108,8 @@ export async function catalogos() {
 // ------------------------------------------------------------------ contatos
 export async function listarContatos(clientId: number) {
   await garantirCadastroProgressivo();
-  return (await ler<{ id: number; tipo: string; valor: string; mesmo_celular: boolean; verificado_em: string | null }>(db, sql`SELECT id, tipo, valor, mesmo_celular, verificado_em FROM pm_contatos WHERE client_id=${clientId} AND removido_em IS NULL ORDER BY id`))
-    .map((c) => ({ id: c.id, tipo: c.tipo, valor: c.valor, mesmoCelular: c.mesmo_celular, verificado: !!c.verificado_em }));
+  return (await ler<{ id: number; tipo: string; valor: string; mesmo_celular: boolean; verificado_em: string | null; versao: number }>(db, sql`SELECT id, tipo, valor, mesmo_celular, verificado_em, versao FROM pm_contatos WHERE client_id=${clientId} AND removido_em IS NULL ORDER BY id`))
+    .map((c) => ({ id: c.id, tipo: c.tipo, valor: c.valor, mesmoCelular: c.mesmo_celular, verificado: !!c.verificado_em, versao: c.versao }));
 }
 export async function adicionarContato(clientId: number, b: { tipo?: unknown; valor?: unknown; mesmoCelular?: unknown }) {
   await garantirCadastroProgressivo();
@@ -124,22 +128,49 @@ export async function adicionarContato(clientId: number, b: { tipo?: unknown; va
   if (!r[0]) throw new ErroPM(409, "duplicado", "Você já cadastrou este contato.");
   return { id: r[0].id };
 }
-export async function removerContato(clientId: number, id: number) {
+/** Edita o valor de um contato extra. Nunca vira credencial; a verificação (inexistente) volta a zero. */
+export async function editarContato(clientId: number, id: number, b: { valor?: unknown; mesmoCelular?: unknown }) {
   await garantirCadastroProgressivo();
-  const r = await ler(db, sql`UPDATE pm_contatos SET removido_em=NOW() WHERE id=${id} AND client_id=${clientId} AND removido_em IS NULL RETURNING id`);
-  if (!r[0]) throw new ErroPM(404, "contato", "Contato não encontrado.");
+  const atual = (await ler<{ tipo: string; versao: number }>(db, sql`SELECT tipo, versao FROM pm_contatos WHERE id=${id} AND client_id=${clientId} AND removido_em IS NULL`))[0];
+  if (!atual) throw new ErroPM(404, "contato", "Contato não encontrado.");
+  // Edição concorrente: quem edita informa a versão que viu; versão diferente = outra aba alterou antes (nunca sobrescreve em silêncio).
+  const visto = (b as { versao?: unknown }).versao;
+  if (!Number.isInteger(visto)) throw new ErroPM(428, "versao_obrigatoria", "Informe a versão do contato que você está editando.");
+  if (visto !== atual.versao) throw new ErroPM(409, "conflito_edicao", "Este contato foi alterado em outra aba. Recarregamos os dados; confira e edite de novo.");
+  const n = normalizarContato(atual.tipo, typeof b.valor === "string" ? b.valor : "");
+  const cli = (await ler<{ email: string | null }>(db, sql`SELECT email FROM clients WHERE id=${clientId}`))[0];
+  if (atual.tipo === "email" && cli?.email && cli.email.toLowerCase() === n.norm) throw new ErroPM(409, "duplicado", "Este já é o seu e-mail principal.");
+  try {
+    const r = await ler(db, sql`UPDATE pm_contatos SET valor=${n.valor}, valor_norm=${n.norm}, mesmo_celular=FALSE, verificado_em=NULL, verificado_via=NULL, versao=versao+1 WHERE id=${id} AND client_id=${clientId} AND removido_em IS NULL AND versao=${atual.versao} RETURNING id`);
+    if (!r[0]) throw new ErroPM(409, "conflito_edicao", "Este contato foi alterado em outra aba. Recarregamos os dados; confira e edite de novo.");
+  } catch (e) {
+    if (e instanceof ErroPM) throw e;
+    if (String((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string }).code) === "23505") throw new ErroPM(409, "duplicado", "Você já cadastrou este contato.");
+    throw e;
+  }
+  return { id };
+}
+export async function removerContato(clientId: number, id: number, versaoVista?: number) {
+  await garantirCadastroProgressivo();
+  const filtro = versaoVista === undefined ? sql`` : sql`AND versao=${versaoVista}`;
+  const r = await ler(db, sql`UPDATE pm_contatos SET removido_em=NOW() WHERE id=${id} AND client_id=${clientId} AND removido_em IS NULL ${filtro} RETURNING id`);
+  if (!r[0]) {
+    const existe = (await ler(db, sql`SELECT 1 FROM pm_contatos WHERE id=${id} AND client_id=${clientId} AND removido_em IS NULL`))[0];
+    if (existe) throw new ErroPM(409, "conflito_edicao", "Este contato foi alterado em outra aba. Recarregamos os dados; confira antes de remover.");
+    throw new ErroPM(404, "contato", "Contato não encontrado.");
+  }
 }
 
 // ------------------------------------------------------------------ preferências de atendimento (separadas de salvarPreferencias de ofertas)
 export async function lerPreferenciasAtendimento(clientId: number) {
   await garantirCadastroProgressivo();
   const p = (await ler<any>(db, sql`SELECT * FROM pm_preferencias_atendimento WHERE client_id=${clientId}`))[0];
-  return { nomeUso: p?.nome_uso ?? "", idioma: p?.idioma ?? "", canal: p?.canal ?? "", horario: p?.horario ?? "", modalidade: p?.modalidade ?? "", textoAmpliado: p?.texto_ampliado ?? false, interesses: (p?.interesses ?? []) as string[] };
+  return { versao: (p?.versao ?? 0) as number, nomeUso: p?.nome_uso ?? "", idioma: p?.idioma ?? "", aprender: p?.forma_aprender ?? "", canal: p?.canal ?? "", horario: p?.horario ?? "", modalidade: p?.modalidade ?? "", textoAmpliado: p?.texto_ampliado ?? false, interesses: (p?.interesses ?? []) as string[] };
 }
 export async function salvarPreferenciasAtendimento(clientId: number, b: Record<string, unknown>) {
   await garantirCadastroProgressivo();
   const cat = await catalogos();
-  const escolha = (grupo: "idioma" | "canal" | "horario" | "modalidade", v: unknown): string | null => {
+  const escolha = (grupo: "idioma" | "aprender" | "canal" | "horario" | "modalidade", v: unknown): string | null => {
     if (v === undefined || v === null || v === "") return null;
     if (typeof v !== "string" || !cat[grupo].some((o) => o.valor === v)) throw new ErroPM(400, "opcao", `Opção inválida em ${grupo}.`);
     return v;
@@ -148,14 +179,28 @@ export async function salvarPreferenciasAtendimento(clientId: number, b: Record<
   const interesses = Array.isArray(b.interesses) ? [...new Set(b.interesses.map(String))] : [];
   if (interesses.some((i) => !cat.interesse.some((o) => o.valor === i))) throw new ErroPM(400, "opcao", "Interesse inválido.");
   if (b.textoAmpliado !== undefined && typeof b.textoAmpliado !== "boolean") throw new ErroPM(400, "opcao", "Valor inválido em texto ampliado.");
-  await db.execute(sql`INSERT INTO pm_preferencias_atendimento (client_id, nome_uso, idioma, canal, horario, modalidade, texto_ampliado, interesses)
-    VALUES (${clientId}, ${nome || null}, ${escolha("idioma", b.idioma)}, ${escolha("canal", b.canal)}, ${escolha("horario", b.horario)}, ${escolha("modalidade", b.modalidade)}, ${b.textoAmpliado === true}, ${sql.raw(`ARRAY[${interesses.map((i) => `'${i.replace(/'/g, "''")}'`).join(",")}]::text[]`)})
-    ON CONFLICT (client_id) DO UPDATE SET nome_uso=EXCLUDED.nome_uso, idioma=EXCLUDED.idioma, canal=EXCLUDED.canal, horario=EXCLUDED.horario, modalidade=EXCLUDED.modalidade, texto_ampliado=EXCLUDED.texto_ampliado, interesses=EXCLUDED.interesses, atualizado_em=NOW()`);
+  const v = { nome: nome || null, idioma: escolha("idioma", b.idioma), aprender: escolha("aprender", b.aprender), canal: escolha("canal", b.canal), horario: escolha("horario", b.horario), modalidade: escolha("modalidade", b.modalidade), ampliado: b.textoAmpliado === true };
+  const arr = sql.raw(`ARRAY[${interesses.map((i) => `'${i.replace(/'/g, "''")}'`).join(",")}]::text[]`);
+  // Edição concorrente: quem salva informa a versão que viu. Versão diferente = outra aba salvou antes; nunca sobrescreve em silêncio.
+  const existe = (await ler<{ versao: number }>(db, sql`SELECT versao FROM pm_preferencias_atendimento WHERE client_id=${clientId}`))[0];
+  const visto = b["versao"];
+  const conflito = () => new ErroPM(409, "conflito_edicao", "Suas preferências foram alteradas em outra aba. Recarregamos os dados; confira e salve de novo.");
+  if (!existe) {
+    if (visto !== undefined && visto !== 0) throw conflito();
+    const ins = await ler(db, sql`INSERT INTO pm_preferencias_atendimento (client_id, nome_uso, idioma, forma_aprender, canal, horario, modalidade, texto_ampliado, interesses)
+      VALUES (${clientId}, ${v.nome}, ${v.idioma}, ${v.aprender}, ${v.canal}, ${v.horario}, ${v.modalidade}, ${v.ampliado}, ${arr}) ON CONFLICT (client_id) DO NOTHING RETURNING client_id`);
+    if (!ins[0]) throw conflito();
+  } else {
+    if (!Number.isInteger(visto)) throw new ErroPM(428, "versao_obrigatoria", "Informe a versão das preferências que você está editando.");
+    if (visto !== existe.versao) throw conflito();
+    const up = await ler(db, sql`UPDATE pm_preferencias_atendimento SET nome_uso=${v.nome}, idioma=${v.idioma}, forma_aprender=${v.aprender}, canal=${v.canal}, horario=${v.horario}, modalidade=${v.modalidade}, texto_ampliado=${v.ampliado}, interesses=${arr}, versao=versao+1, atualizado_em=NOW() WHERE client_id=${clientId} AND versao=${existe.versao} RETURNING client_id`);
+    if (!up[0]) throw conflito();
+  }
   return lerPreferenciasAtendimento(clientId);
 }
 
 // ------------------------------------------------------------------ rascunho privado
-const SECOES = ["identificacao", "contatos", "localizacao", "preferencias", "medidas"] as const;
+const SECOES = ["identificacao", "contatos", "localizacao", "preferencias", "medidas", "progresso"] as const;
 export async function lerRascunhos(clientId: number) {
   await garantirCadastroProgressivo();
   const r = await ler<{ secao: string; dados: unknown; atualizado_em: string }>(db, sql`SELECT secao, dados, atualizado_em FROM pm_rascunhos WHERE client_id=${clientId}`);
@@ -391,9 +436,10 @@ export async function revisao(clientId: number) {
       { id: "identificacao", obrigatoria: true, completa: falta(identificacao).length === 0, faltando: falta(identificacao) },
       { id: "contatos", obrigatoria: false, completa: contatos.length > 0, faltando: contatos.length ? [] : ["contato_adicional"] },
       { id: "localizacao", obrigatoria: false, completa: !!(c.pais && c.address), faltando: [!c.pais && "pais", !c.address && "endereco"].filter(Boolean) as string[] },
-      { id: "preferencias", obrigatoria: false, completa: !!(pref.idioma && pref.canal && pref.horario && pref.modalidade), faltando: (["idioma", "canal", "horario", "modalidade"] as const).filter((k) => !pref[k]) },
+      { id: "preferencias", obrigatoria: false, completa: !!(pref.idioma && pref.canal && pref.horario && pref.modalidade && pref.aprender), faltando: (["idioma", "aprender", "canal", "horario", "modalidade"] as const).filter((k) => !pref[k]) },
       { id: "medidas", obrigatoria: false, completa: camposMedida.every((k) => medidas[k]?.length), faltando: camposMedida.filter((k) => !medidas[k]?.length) },
     ],
+    obrigatoriasCompletas: falta(identificacao).length === 0,
     cadastro: { contatoPrincipalVerificado: false, nome: c.name, cpfMascarado: cpfD.length === 11 ? `***.${cpfD.slice(3, 6)}.${cpfD.slice(6, 9)}-**` : null, nascimento: c.birth_date, email: c.email ?? "", telefone: c.phone ?? "", pais: c.pais ?? "", endereco: c.address ?? "", complemento: c.complemento ?? "" },
     contatos, preferencias: pref, medidas, rascunhos, catalogos: cat,
     vinculos: await vinculosDoTitular(clientId), autorizacoes: await listarAutorizacoes(clientId), recusas: await listarRecusas(clientId),

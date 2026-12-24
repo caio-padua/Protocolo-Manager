@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import PaxMapaEstrategico from "@/components/pax-mapa/PaxMapaEstrategico";
 
 // PAX Organograma: tela única que explica como tudo está organizado (PADCOM, PAX MEMBER, PAXCARE, PAXMED, PAXONE, contrato e ZapSign).
 // Conteúdo explicativo e estático; números reais ficam em "PAX Member (Corporate)".
@@ -25,10 +25,12 @@ export default function PaxOrganogramaPage() {
   return (
     <div className="space-y-4 max-w-5xl" data-testid="pax-organograma">
       <header className="panel-3d rounded-xl overflow-hidden"><div className="login-card-topbar px-5 py-4">
-        <p className="text-accent text-[9px] font-black uppercase tracking-widest">ECOSSISTEMA PAX</p>
-        <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>PAX Organograma</h1>
+        <p className="rotulo-ouro text-[9px] font-black uppercase tracking-widest">ECOSSISTEMA PAX</p>
+        <h1 className="text-primary font-black text-2xl" style={{ fontFamily: "'EB Garamond', serif" }}>Mapa PAX · PAX Organograma</h1>
         <p className="text-muted-foreground text-xs mt-1">Como tudo está organizado: quem é quem, como a pessoa entra, o que é contrato e o que é convite. Ambiente de desenvolvimento.</p>
       </div></header>
+
+      <PaxMapaEstrategico />
 
       <section className="panel-3d rounded-xl p-4 space-y-2" aria-label="Organograma geral">
         <h2 className="font-black text-xs uppercase tracking-widest">1. Quem é quem</h2>

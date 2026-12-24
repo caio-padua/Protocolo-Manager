@@ -1,0 +1,12 @@
+     17 Caused by: error: column "estornado_em" does not exist
+      2  FAIL  src/tests/paxcare-chat.test.ts [ src/tests/paxcare-chat.test.ts ]
+      1       Tests  17 failed | 145 passed | 8 skipped (170)
+      1  Test Files  3 failed | 8 passed (11)
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > serializa dez lançamentos concorrentes sem exceder a franquia
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa total monetário fora da faixa antes do INSERT
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":2147483648}
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":-1}
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_excedente_centavos":0.5}
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":-1}
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"preco_centavos":0.5}
+      1  FAIL  src/tests/paxcare-consumo-postgres.test.ts > persistência segura do consumo > recusa snapshot inválido apesar de plano cadastrado válido: {"franquia_qtd":-5}

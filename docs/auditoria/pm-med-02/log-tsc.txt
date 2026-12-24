@@ -1,0 +1,2 @@
+tsc api-server exit=0
+tsc padcom exit=0

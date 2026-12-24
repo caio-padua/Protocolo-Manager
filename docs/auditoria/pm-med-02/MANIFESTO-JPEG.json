@@ -1,0 +1,115 @@
+[
+ {
+  "imagem": "desktop-3-cadastro-servicos.jpg",
+  "sha256_jpeg": "989f837248de742fa8bbf5eb714bc8ed50ad91dccb5b3ed1a7e4b5a246ceb231",
+  "bytes": 91234,
+  "largura": 1000,
+  "altura": 1184,
+  "partes_em_ordem": [
+   "jpeg-001-desktop-3-cadastro-servicos-parte1.b64.txt",
+   "jpeg-002-desktop-3-cadastro-servicos-parte2.b64.txt",
+   "jpeg-003-desktop-3-cadastro-servicos-parte3.b64.txt",
+   "jpeg-004-desktop-3-cadastro-servicos-parte4.b64.txt",
+   "jpeg-005-desktop-3-cadastro-servicos-parte5.b64.txt",
+   "jpeg-006-desktop-3-cadastro-servicos-parte6.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-3-cadastro-servicos.jpg",
+  "sha256_jpeg": "cbda704be76f5e43ff89648a8b604f8d223f8c2a432d3d11c446f711ddc0650b",
+  "bytes": 126452,
+  "largura": 390,
+  "altura": 2468,
+  "partes_em_ordem": [
+   "jpeg-007-mobile-3-cadastro-servicos-parte1.b64.txt",
+   "jpeg-008-mobile-3-cadastro-servicos-parte2.b64.txt",
+   "jpeg-009-mobile-3-cadastro-servicos-parte3.b64.txt",
+   "jpeg-010-mobile-3-cadastro-servicos-parte4.b64.txt",
+   "jpeg-011-mobile-3-cadastro-servicos-parte5.b64.txt",
+   "jpeg-012-mobile-3-cadastro-servicos-parte6.b64.txt",
+   "jpeg-013-mobile-3-cadastro-servicos-parte7.b64.txt",
+   "jpeg-014-mobile-3-cadastro-servicos-parte8.b64.txt"
+  ]
+ },
+ {
+  "imagem": "desktop-5-mapa-pax.jpg",
+  "sha256_jpeg": "2bda0b8bdfa77a5200ef24633872b267103b733e9ab5f6badf521bd6c2da7919",
+  "bytes": 88843,
+  "largura": 960,
+  "altura": 947,
+  "partes_em_ordem": [
+   "jpeg-015-desktop-5-mapa-pax-parte1.b64.txt",
+   "jpeg-016-desktop-5-mapa-pax-parte2.b64.txt",
+   "jpeg-017-desktop-5-mapa-pax-parte3.b64.txt",
+   "jpeg-018-desktop-5-mapa-pax-parte4.b64.txt",
+   "jpeg-019-desktop-5-mapa-pax-parte5.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-5-mapa-pax.jpg",
+  "sha256_jpeg": "89ea05d65b448530c9ad0eaaf5b77752c3246f3324dec8ae797d04f8add15f52",
+  "bytes": 99429,
+  "largura": 358,
+  "altura": 1786,
+  "partes_em_ordem": [
+   "jpeg-020-mobile-5-mapa-pax-parte1.b64.txt",
+   "jpeg-021-mobile-5-mapa-pax-parte2.b64.txt",
+   "jpeg-022-mobile-5-mapa-pax-parte3.b64.txt",
+   "jpeg-023-mobile-5-mapa-pax-parte4.b64.txt",
+   "jpeg-024-mobile-5-mapa-pax-parte5.b64.txt",
+   "jpeg-025-mobile-5-mapa-pax-parte6.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-7-mapa-topo-arvore-vertical.jpg",
+  "sha256_jpeg": "20b2cca4f96e2bd603c3cc9597fefcec2406e80e0447a439d693054994e4a7a6",
+  "bytes": 42072,
+  "largura": 390,
+  "altura": 844,
+  "partes_em_ordem": [
+   "jpeg-026-mobile-7-mapa-topo-arvore-vertical-parte1.b64.txt",
+   "jpeg-027-mobile-7-mapa-topo-arvore-vertical-parte2.b64.txt",
+   "jpeg-028-mobile-7-mapa-topo-arvore-vertical-parte3.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-8-mapa-detalhe-finance.jpg",
+  "sha256_jpeg": "20127c6f4f03051796f1b0feb8fb18037685f2635fb84b0bce01e71acc2699b5",
+  "bytes": 48710,
+  "largura": 390,
+  "altura": 844,
+  "partes_em_ordem": [
+   "jpeg-029-mobile-8-mapa-detalhe-finance-parte1.b64.txt",
+   "jpeg-030-mobile-8-mapa-detalhe-finance-parte2.b64.txt",
+   "jpeg-031-mobile-8-mapa-detalhe-finance-parte3.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-9-conflito-duas-abas.jpg",
+  "sha256_jpeg": "be9e393f8da230cbce919666400c406d5cd6842359fa673ecf9c667999f73a3e",
+  "bytes": 87960,
+  "largura": 390,
+  "altura": 2002,
+  "partes_em_ordem": [
+   "jpeg-032-mobile-9-conflito-duas-abas-parte1.b64.txt",
+   "jpeg-033-mobile-9-conflito-duas-abas-parte2.b64.txt",
+   "jpeg-034-mobile-9-conflito-duas-abas-parte3.b64.txt",
+   "jpeg-035-mobile-9-conflito-duas-abas-parte4.b64.txt",
+   "jpeg-036-mobile-9-conflito-duas-abas-parte5.b64.txt"
+  ]
+ },
+ {
+  "imagem": "mobile-10-editar-contato-longo.jpg",
+  "sha256_jpeg": "fa7e5835ea61969ddb291975632dc96de2a9c50ec4f9800f38093eecfb460d09",
+  "bytes": 82403,
+  "largura": 390,
+  "altura": 1802,
+  "partes_em_ordem": [
+   "jpeg-037-mobile-10-editar-contato-longo-parte1.b64.txt",
+   "jpeg-038-mobile-10-editar-contato-longo-parte2.b64.txt",
+   "jpeg-039-mobile-10-editar-contato-longo-parte3.b64.txt",
+   "jpeg-040-mobile-10-editar-contato-longo-parte4.b64.txt",
+   "jpeg-041-mobile-10-editar-contato-longo-parte5.b64.txt"
+  ]
+ }
+]
