@@ -24,7 +24,7 @@ try {
     const ant = Number(process.argv[3]), e = (await exec(sql`SELECT client_id, entradas FROM odonto_estudos_reais WHERE id = ${ant} AND empresa_id = 5`)).rows[0];
     if (!e) throw new Error("estudo anterior não encontrado");
     const ent = e.entradas as { fotos: Array<{ exameId: number }>; vistaStl: { exameId: number }; stl: { exameId: number } };
-    const pedido = { empresaId: 5, clientId: Number(e.client_id), fotosExameIds: ent.fotos.map((f) => f.exameId), vistaStlExameId: ent.vistaStl.exameId, stlExameId: ent.stl.exameId, refinarDeEstudoId: ant, ...(process.argv[4] ? { reaproveitarIa2DeEstudoId: Number(process.argv[4]) } : {}), criadoPor: "Dr. Caio (titular) via estudo-real-1924 refinar" };
+    const pedido = { empresaId: 5, clientId: Number(e.client_id), fotosExameIds: ent.fotos.map((f) => f.exameId), vistaStlExameId: ent.vistaStl.exameId, stlExameId: ent.stl.exameId, refinarDeEstudoId: ant, ...(process.env.IA1_DE ? { reaproveitarIa1DeEstudoId: Number(process.env.IA1_DE) } : {}), ...(process.argv[4] ? { reaproveitarIa2DeEstudoId: Number(process.argv[4]) } : {}), criadoPor: "Dr. Caio (titular) via estudo-real-1924 refinar" };
     if (modo === "conferir-refino") { console.log(JSON.stringify({ pedido, campanha: (await exec(sql`SELECT ativo, teto_total_usd, pago_usd, reservado_usd, chamadas_reservadas, cota_desconhecida_max_chamadas FROM odonto_ia_campanhas WHERE chave = 'px-real-1924-20261224'`)).rows[0] }, null, 1)); }
     else {
       const storage = new ObjectStorageService();

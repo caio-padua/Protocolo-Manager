@@ -7,3 +7,7 @@
 - Nome do dente passado a construirLente entra no cabeçalho do STL: estudo novo = bytes novos, lente nunca coincide por hash com a do estudo anterior.
 - STL3/GLB3 = "mapa de revisão do protético": superfície vestibular real (malha aberta) em terços + marcadores dos extremos da medição por raio; sem margem/contato inventados; derivada sem IA. Revisão nova de qualquer estudo gera as 8 posições; revisão antiga (estudo 2) NÃO é regravada.
 - Cota de 12 chamadas por campanha (restrição do banco) é o limite real de IA paga, não o teto em dólares; no refino, reaproveitar IA 1/IA 2 por hash economiza chamada.
+- Ordem do CEO de 25/12/2026: SEM limite de gasto na campanha px-real-1924 (teto 100000 e cota 1000 no banco; migração aditiva própria); livro-caixa continua registrando cada centavo. "Sempre 3 IAs + 4 STL + 4 GLB" = cada estudo novo roda IA1 (reaproveitada só com hash idêntico), IA2 e IA3 frescas e a revisão gera as 8 posições.
+- Cadeia de refino perde o recibo da tentativa 1 da IA 1 (a cópia guarda a tentativa 2): usar reaproveitarIa1DeEstudoId (script: variável IA1_DE) apontando o estudo que ainda o tem.
+- Processo pago longo: usar ShellExec run_in_background (setsid/& morrem com o comando). Saída de IA inválida agora grava saidaAmostra no recibo; modelo da IA 2 erra com "}" a mais: reparo sintático restrito (repararFechamentosSobrando), validação rígida continua.
+- jsonb do Postgres reordena chaves: comparar estruturas por forma canônica, nunca por JSON.stringify cru.

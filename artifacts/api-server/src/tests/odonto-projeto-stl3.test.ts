@@ -56,3 +56,30 @@ describe.skipIf(!tem)("revisão do estudo 4 (dados reais, leitura)", () => {
     expect(v.valeComoAuditoriaDestaRevisao).toBe(false); expect(String(v.novaAuditoria)).toMatch(/nao foram auditados por IA/i);
   });
 });
+
+let tem9 = false;
+try { tem9 = Number((await exec(sql`SELECT count(*)::int AS n FROM odonto_estudos_reais_revisoes WHERE estudo_id = 9 AND empresa_id = 5`)).rows[0].n) > 0; } catch { tem9 = false; }
+describe.skipIf(!tem9)("estudo 9: as 3 IAs viram os extremos localizados e o STL3 os mostra", () => {
+  it("determinístico: 8 posições presentes e os 12 marcadores do STL3 são idênticos aos extremos recebidos pela IA 3", async () => {
+    const r = (await exec(sql`SELECT v.slots, v.evidencias, v.ia3_vinculo, e.medidas, e.ia1, e.ia2, e.ia3, e.estado FROM odonto_estudos_reais_revisoes v JOIN odonto_estudos_reais e ON e.id = v.estudo_id WHERE v.estudo_id = 9`)).rows[0];
+    expect(r.estado).toBe("consolidado");
+    for (const k of ["stl1", "glb1", "stl2", "glb2", "stl3", "glb3"]) expect(r.slots[k].estado).toBe("presente");
+    for (const d of ["11", "21"]) { expect(r.slots.stl4[d].estado).toBe("presente"); expect(r.slots.glb4[d].reaberto).toBe(true); }
+    expect(r.evidencias.stl3.marcadores).toHaveLength(12);
+    for (const d of [11, 21]) { const e = r.medidas.medicaoRaioV2[String(d)].extremos, mk = r.evidencias.stl3.marcadores.filter((x: any) => x.fdi === d);
+      mk.filter((x: any) => x.tipo === "menor").forEach((x: any, i: number) => { expect(x.x).toBe(e.menores[i].x); expect(x.z).toBe(e.menores[i].z); });
+      mk.filter((x: any) => x.tipo === "maior").forEach((x: any, i: number) => { expect(x.x).toBe(e.maiores[i].x); expect(x.z).toBe(e.maiores[i].z); }); }
+    expect(r.ia3_vinculo.extremosAuditadosPelaIa3).toBe(true); expect(r.ia1).toBeTruthy(); expect(r.ia2).toBeTruthy(); expect(r.ia3).toBeTruthy();
+  });
+  it("semântico: a IA 3 localiza os extremos do 21 com coordenadas que existem de fato nos dados medidos (sem coordenada inventada)", async () => {
+    const r = (await exec(sql`SELECT ia3, medidas FROM odonto_estudos_reais WHERE id = 9`)).rows[0];
+    const texto = JSON.stringify(r.ia3.achados), e = r.medidas.medicaoRaioV2["21"].extremos;
+    const fmt = (n: number) => n.toFixed(2).replace(".", ",");
+    expect(texto).toContain(fmt(e.menores[0].x)); expect(texto).toContain(fmt(e.maiores[0].z));
+    expect(r.ia3.achados.some((a: any) => a.fdi === 21 && ["atencao", "bloqueio"].includes(a.severidade))).toBe(true);
+  });
+  it("determinístico: custo do estudo 9 é só IA 2 e IA 3 (IA 1 reaproveitada, custo zero) e a revisão custa zero", async () => {
+    const r = (await exec(sql`SELECT e.custo_usd::float8 AS c, v.custo_ia_usd::float8 AS rc, (SELECT count(*)::int FROM jsonb_array_elements(e.chamadas) x WHERE x->>'papel'='visao' AND (x->>'custoUsd')::float8 = 0) AS ia1zero FROM odonto_estudos_reais e JOIN odonto_estudos_reais_revisoes v ON v.estudo_id = e.id WHERE e.id = 9`)).rows[0];
+    expect(r.c).toBeGreaterThan(0); expect(r.rc).toBe(0); expect(r.ia1zero).toBe(1);
+  });
+});

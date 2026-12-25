@@ -140,6 +140,18 @@ export function validarSaida(papel: PapelReal, x: unknown): string[] {
   }
   return p;
 }
+/** Reparo SINTÁTICO e restrito: remove fechamento de chave/colchete que não casa com a abertura pendente (erro típico de modelo: um "}" a mais). Não muda nenhum valor, nome ou número; a saída reparada ainda passa pela validação rígida do contrato. Máximo de 3 remoções. */
+export function repararFechamentosSobrando(texto: string): { texto: string; removidos: number } {
+  const pilha: string[] = []; let out = "", dentro = false, esc = false, removidos = 0;
+  for (const ch of texto) {
+    if (dentro) { out += ch; if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') dentro = false; continue; }
+    if (ch === '"') { dentro = true; out += ch; continue; }
+    if (ch === "{" || ch === "[") { pilha.push(ch === "{" ? "}" : "]"); out += ch; continue; }
+    if (ch === "}" || ch === "]") { if (pilha.length && pilha[pilha.length - 1] === ch) { pilha.pop(); out += ch; } else if (removidos < 3) { removidos++; } else out += ch; continue; }
+    out += ch;
+  }
+  return { texto: out, removidos };
+}
 export function extrairJson(texto: string): unknown {
   let s = texto.trim(); const f = s.match(/```(?:json)?\s*([\s\S]*?)```/i); if (f) s = f[1]!.trim();
   const a = s.indexOf("{"), b = s.lastIndexOf("}"); if (a < 0 || b <= a) throw new Error("resposta sem objeto JSON");
@@ -176,6 +188,7 @@ async function devolver(exec: Executor, campanhaId: number, reservado: number): 
 
 // ---------------------------------------------------------------- chamada de uma IA ----------------------------------------------------------------
 export interface ReciboChamada {
+  /** Primeiros 2.000 caracteres da saída RECUSADA (só em recibo inválido): prova do que a IA devolveu e por que foi recusada. */ saidaAmostra?: string;
   papel: PapelReal | "classificacao"; tentativa: number; servico: string; modeloPedido: string; modeloResolvido: string | null; estado: "concluida" | "invalida" | "falhou" | "incerta" | "bloqueada";
   recibo: string | null; tokensEntrada: number | null; tokensSaida: number | null; finalizacao?: string | null; tokensRaciocinio?: number | null; /** Uso bruto repassado pelo transporte e avaliação do recibo (só chamadas novas; legado = não avaliado). Não altera o custo já liquidado. */ uso?: UsoBruto | null; reciboAvaliacao?: ReciboAvaliado | null; liquidacao?: Liquidacao | null; custoEstado?: CustoEstado; maxTokensPedido?: number; latenciaMs: number | null; custoUsd: number; reservadoUsd: number; duble: boolean; promptSha256: string; saidaSha256: string | null; motivo: string | null;
 }
@@ -233,16 +246,20 @@ export async function chamarPapel(deps: DepsEstudo, campanhaId: number | null, e
       throw new ParadaEstudo("falhou", `${papel}: o serviço devolveu resposta vazia (término: ${resp.finalizacao ?? "não informado"}; tokens de raciocínio: ${resp.tokensRaciocinio ?? "?"}). Nada foi reenviado e nada foi inventado.`, recibos);
     }
     let json: unknown, problemas: string[];
-    try { json = extrairJson(resp.texto); problemas = ext ? ext.validar(json) : validarSaida(papel, json); } catch (e) { json = null; problemas = [String((e as Error).message)]; }
-    if (problemas.length === 0) { await empurrar(rec); return json as Obj; }
-    await empurrar({ ...rec, estado: "invalida", motivo: problemas.slice(0, 6).join("; ").slice(0, 400) });
+    let reparados = 0;
+    try {
+      try { json = extrairJson(resp.texto); } catch (e0) { const rp = repararFechamentosSobrando(resp.texto); if (!rp.removidos) throw e0; json = extrairJson(rp.texto); reparados = rp.removidos; }
+      problemas = ext ? ext.validar(json) : validarSaida(papel, json);
+    } catch (e) { json = null; problemas = [String((e as Error).message)]; }
+    if (problemas.length === 0) { await empurrar(reparados ? { ...rec, motivo: `Saída com ${reparados} fechamento(s) de chave sobrando, removido(s) pelo servidor (reparo sintático; nenhum valor alterado); contrato validado depois do reparo.` } : rec); return json as Obj; }
+    await empurrar({ ...rec, estado: "invalida", motivo: problemas.slice(0, 6).join("; ").slice(0, 400), saidaAmostra: resp.texto.slice(0, 2000) });
     erros = problemas.slice(0, 8); textoAnterior = resp.texto;
   }
   throw new ParadaEstudo("falhou", `${papel}: a saída ficou fora do contrato mesmo após o pedido de correção (${erros.slice(0, 3).join("; ")}). Nenhum resultado foi inventado.`, recibos);
 }
 
 // ---------------------------------------------------------------- montagem das entradas ----------------------------------------------------------------
-export interface PedidoEstudo { /** Refino: reaproveita IA 1 (se o prompt e as entradas forem idênticos), mede a lente do estudo anterior por raio e entrega essa evidência à IA 2 e à IA 3. Entradas diferentes = recusa (nada é gasto). */ refinarDeEstudoId?: number; /** Retomada: reaproveita a IA 2 já paga de um estudo de refino que falhou DEPOIS dela (só se o prompt da tentativa 1 for idêntico). */ reaproveitarIa2DeEstudoId?: number; empresaId: number; clientId: number; fotosExameIds: number[]; vistaStlExameId: number; stlExameId: number; criadoPor: string; stlSuperiorBytes?: Buffer }
+export interface PedidoEstudo { /** Refino: reaproveita IA 1 (se o prompt e as entradas forem idênticos), mede a lente do estudo anterior por raio e entrega essa evidência à IA 2 e à IA 3. Entradas diferentes = recusa (nada é gasto). */ refinarDeEstudoId?: number; /** Retomada: reaproveita a IA 2 já paga de um estudo de refino que falhou DEPOIS dela (só se o prompt da tentativa 1 for idêntico). */ reaproveitarIa2DeEstudoId?: number; /** Reaproveita a IA 1 já paga de OUTRO estudo da mesma ficha, só com entradas (hash das fotos, vista e STL) e prompt da tentativa 1 idênticos. Útil quando a cadeia de refino perdeu o recibo da tentativa 1. */ reaproveitarIa1DeEstudoId?: number; empresaId: number; clientId: number; fotosExameIds: number[]; vistaStlExameId: number; stlExameId: number; criadoPor: string; stlSuperiorBytes?: Buffer }
 export interface ResultadoEstudo { estudoId: number; numero: number; estado: "consolidado" | "falhou" | "incerto"; motivo: string | null; custoUsd: number; /** reservado por recibo incompleto: não é custo pago */ reservadoNaoLiquidadoUsd?: number; parecer: string | null; arquivos: Record<string, number>; recibos: ReciboChamada[] }
 
 const NOTA_ALINHAMENTO = "NÃO alinhado: as fotos são oblíquas, com dedos no lábio e sem régua nem vista frontal; não existe pose rígida confirmada entre foto e modelo 3D. A comparação das fotos com o modelo é QUALITATIVA. A lateralidade 11/21 foi deduzida da orientação do arquivo STL (supõe arquivo não espelhado).";
@@ -251,12 +268,14 @@ const mimeDe = (b: Buffer) => (b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[
 export function usuarioVisao(): string { return `ENTRADA: imagens na ordem foto-1, foto-2, foto-3, foto-4, vista-stl (5 imagens). Nenhuma medida em milímetros é pedida a você.\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.visao}`; }
 const r3 = (n: number | null, c = 3) => (n === null ? null : Math.round(n * 10 ** c) / 10 ** c);
 /** Resumo para as IAs da medição por raio: valor pedido, valor ESPERADO no meio de cada terço (a espessura varia linearmente, então a mediana do terço não é o valor do ponto extremo), medido e cobertura. Amostral; nunca "mínimo contínuo". */
+const pt = (q: { x: number; y: number; z: number; mm: number; regiao: string }) => ({ regiao: q.regiao, mm: r3(q.mm), xMm: r3(q.x, 2), yMm: r3(q.y, 2), zMm: r3(q.z, 2) });
 export function resumoMedicaoParaIa(m: Array<{ fdi: number; medicao: MedicaoRealLenteV2 | null }>) {
   const meio = { cervical: 0.165, meio: 0.5, incisal: 0.835 } as const;
   return m.map(({ fdi, medicao }) => !medicao ? { fdi, medicao: null } : { fdi, correspondenciaValidada: medicao.correspondenciaValidada, motivoFalha: medicao.motivoFalhaCorrespondencia, receitaPedidaMm: medicao.receitaPedido,
+    extremosLocalizados: medicao.extremos ? { menores: medicao.extremos.menores.slice(0, 3).map(pt), maiores: medicao.extremos.maiores.slice(0, 3).map(pt) } : undefined,
     regioes: Object.fromEntries((["cervical", "meio", "incisal"] as const).map((r) => { const q = medicao.porRegiao[r]; return [r, { esperadoNoMeioDoTercoMm: r3(espessuraEm(meio[r], medicao.receitaPedido)), amostras: q.amostras, abstencoes: q.abstencoes, coberturaAmostralPct: r3(q.coberturaAmostral * 100, 1), coberturaAreaPct: r3(q.coberturaArea * 100, 1), minAmostralMm: r3(q.minMm), medianaMm: r3(q.medianaMm), p95Mm: r3(q.p95Mm), maxMm: r3(q.maxMm), motivosAbstencao: q.motivosAbstencao }]; })) });
 }
-const TEXTO_MEDICAO = "Medição por raio do servidor sobre a casca REABERTA do STL gravado: cada amostra parte do centro de um triângulo interno e vai até a PRIMEIRA face externa. É AMOSTRAL (não é espessura mínima contínua) e não é validação clínica. As regiões são terços da altura da coroa; como a espessura varia linearmente entre cervical, meio e incisal, a mediana de um terço fica perto do valor ESPERADO no meio do terço (campo esperadoNoMeioDoTercoMm), não do valor do ponto extremo da receita. Raios que batem na parede viram abstenção. Mínimo muito pequeno ou máximo muito grande indicam borda ou irregularidade da malha.";
+const TEXTO_MEDICAO = "Medição por raio do servidor sobre a casca REABERTA do STL gravado: cada amostra parte do centro de um triângulo interno e vai até a PRIMEIRA face externa. É AMOSTRAL (não é espessura mínima contínua) e não é validação clínica. As regiões são terços da altura da coroa; como a espessura varia linearmente entre cervical, meio e incisal, a mediana de um terço fica perto do valor ESPERADO no meio do terço (campo esperadoNoMeioDoTercoMm), não do valor do ponto extremo da receita. Raios que batem na parede viram abstenção. Mínimo muito pequeno ou máximo muito grande indicam borda ou irregularidade da malha. O campo extremosLocalizados traz, por dente, até 3 amostras menores e 3 maiores com a coordenada (x, y, z em mm, no sistema do STL) e o terço onde caíram: use-o para dizer ONDE está cada extremo, sem inventar causa.";
 function usuarioProjeto(med: MedidasDente[], ia1: Obj, extra?: string): string {
   const mp = medidasPersistidas(med);
   const resumo = { incisivosCentrais: ia1.incisivosCentrais, lateralidade: ia1.lateralidade, alinhamentoFotoModelo: ia1.alinhamentoFotoModelo, achadosRelevantes: ia1.achadosRelevantes };
@@ -360,10 +379,19 @@ export async function executarEstudoReal(deps: DepsEstudo, p: PedidoEstudo): Pro
   try {
     if (!deps.transporteDuble) campanhaId = await ligarCampanha(exec, p.empresaId);
     const gravar = () => atualizar(exec, estudoId, { chamadas: recibos, custo: somaCusto(recibos) });
-    const promptVisao = sha(INSTRUCOES.visao + usuarioVisao()), mesmoPromptBase = !!ant?.chamadas.some((r) => r.papel === "visao" && r.tentativa === 1 && r.promptSha256 === promptVisao), reciboIa1Ant = mesmoPromptBase ? ant?.chamadas.find((r) => r.papel === "visao" && r.estado === "concluida") : undefined; // a tentativa 2 leva o texto da recusa anexado: a identidade se prova pelo prompt da tentativa 1
+    const promptVisao = sha(INSTRUCOES.visao + usuarioVisao());
+    let fonteIa1: { ia1: Obj; chamadas: ReciboChamada[]; numero: number } | null = ant ? { ia1: ant.ia1, chamadas: ant.chamadas, numero: ant.numero } : null;
+    if (ant && p.reaproveitarIa1DeEstudoId !== undefined) {
+      const o = (await exec(sql`SELECT numero, ia1, chamadas, entradas FROM odonto_estudos_reais WHERE id = ${p.reaproveitarIa1DeEstudoId} AND empresa_id = ${p.empresaId} AND client_id = ${p.clientId} AND estado = 'consolidado'`)).rows[0];
+      const eo = o?.entradas as { fotos: Array<{ sha256: string }>; vistaStl: { sha256: string }; stl: { sha256: string } } | undefined;
+      const mesmas = !!eo && JSON.stringify(eo.fotos.map((f) => f.sha256)) === JSON.stringify(fotos.map((x) => x.sha256)) && eo.vistaStl.sha256 === vista.sha256 && eo.stl.sha256 === stl.sha256;
+      if (!o?.ia1 || !mesmas) throw new ParadaEstudo("falhou", "A IA 1 do estudo indicado não pode ser reaproveitada (estudo inexistente, não consolidado ou entradas diferentes). Nada foi gasto.", recibos);
+      fonteIa1 = { ia1: o.ia1 as Obj, chamadas: (o.chamadas ?? []) as ReciboChamada[], numero: Number(o.numero) };
+    }
+    const mesmoPromptBase = !!fonteIa1?.chamadas.some((r) => r.papel === "visao" && r.tentativa === 1 && r.promptSha256 === promptVisao), reciboIa1Ant = mesmoPromptBase ? fonteIa1?.chamadas.find((r) => r.papel === "visao" && r.estado === "concluida") : undefined; // a tentativa 2 leva o texto da recusa anexado: a identidade se prova pelo prompt da tentativa 1
     let ia1: Obj;
-    if (ant && reciboIa1Ant) { // mesmas entradas e mesmo prompt: reaproveita a resposta paga (custo zero neste estudo; o recibo original fica no estudo de origem)
-      ia1 = ant.ia1; recibos.push({ ...reciboIa1Ant, servico: reciboIa1Ant.servico, custoUsd: 0, reservadoUsd: 0, custoEstado: "liquidado", motivo: `IA 1 REAPROVEITADA do estudo ${ant.numero}: entradas e prompt idênticos (hashes conferidos); recibo original ${reciboIa1Ant.recibo ?? "?"}; nenhuma nova cobrança.` }); await gravar();
+    if (ant && fonteIa1 && reciboIa1Ant) { // mesmas entradas e mesmo prompt: reaproveita a resposta paga (custo zero neste estudo; o recibo original fica no estudo de origem)
+      ia1 = fonteIa1.ia1; recibos.push({ ...reciboIa1Ant, servico: reciboIa1Ant.servico, custoUsd: 0, reservadoUsd: 0, custoEstado: "liquidado", motivo: `IA 1 REAPROVEITADA do estudo ${fonteIa1.numero}: entradas e prompt idênticos (hashes conferidos); recibo original ${reciboIa1Ant.recibo ?? "?"}; nenhuma nova cobrança.` }); await gravar();
     } else ia1 = await chamarPapel(deps, campanhaId, p.empresaId, "visao", usuarioVisao(), [...imgsFotos, imgVista], recibos, gravar);
     await atualizar(exec, estudoId, { ia1, chamadas: recibos, custo: somaCusto(recibos) });
     const extraIa2 = ant ? `MEDIÇÃO REAL DA LENTE ANTERIOR (estudo ${ant.numero}; lente reaberta do arquivo gravado):\n${TEXTO_MEDICAO}\n${JSON.stringify(resumoMedicaoParaIa(ant.medicao.lentes.map((l) => ({ fdi: l.fdi, medicao: l.medicao }))))}\nVocê pode manter ou ajustar a receita; se mantiver, justifique com a medição. Mudança só com base nos números recebidos.` : undefined;
