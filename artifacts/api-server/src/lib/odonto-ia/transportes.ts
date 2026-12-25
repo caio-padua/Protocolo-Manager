@@ -7,7 +7,7 @@ export type ServicoIA = "anthropic" | "gemini" | "openai" | "openrouter";
 export const SERVICOS_IA: readonly ServicoIA[] = ["anthropic", "gemini", "openai", "openrouter"];
 export interface ImagemIA { mime: string; base64: string }
 export interface PedidoTransporte { empresaId: number; modelo: string; sistema: string; usuario: string; imagens: ImagemIA[]; maxTokens: number; sinal: AbortSignal }
-export interface RespostaTransporte { texto: string; modeloResolvido: string; reciboId: string | null; tokensEntrada: number | null; tokensSaida: number | null }
+export interface RespostaTransporte { texto: string; modeloResolvido: string; reciboId: string | null; tokensEntrada: number | null; tokensSaida: number | null; /** Opcionais (Gemini): motivo de término e tokens de raciocínio cobrados como saída. */ finalizacao?: string | null; tokensRaciocinio?: number | null }
 export type Transporte = (p: PedidoTransporte) => Promise<RespostaTransporte>;
 
 /** `definitivo` = o serviço respondeu que NÃO processou (credencial, cota, pedido inválido): nada foi cobrado, a reserva pode ser devolvida. Sem `definitivo` o resultado é INCERTO. */
@@ -77,7 +77,7 @@ async function gemini(p: PedidoTransporte, permitirLocal = false): Promise<Respo
       contents: [{ role: "user", parts: [...p.imagens.map((i) => ({ inlineData: { mimeType: i.mime, data: i.base64 } })), { text: p.usuario }] }],
       config: { systemInstruction: p.sistema, maxOutputTokens: p.maxTokens, abortSignal: p.sinal, httpOptions: { headers } },
     });
-    return { texto: String(r.text ?? ""), modeloResolvido: String(r.modelVersion ?? p.modelo), reciboId: r.responseId ?? null, tokensEntrada: r.usageMetadata?.promptTokenCount ?? null, tokensSaida: r.usageMetadata?.candidatesTokenCount ?? null };
+    return { texto: String(r.text ?? ""), modeloResolvido: String(r.modelVersion ?? p.modelo), reciboId: r.responseId ?? null, tokensEntrada: r.usageMetadata?.promptTokenCount ?? null, tokensSaida: r.usageMetadata?.candidatesTokenCount ?? null, finalizacao: r.candidates?.[0]?.finishReason ?? (r.promptFeedback?.blockReason ? `BLOQUEADO:${r.promptFeedback.blockReason}` : null), tokensRaciocinio: r.usageMetadata?.thoughtsTokenCount ?? null };
   } catch (e: any) {
     // só o status que o SDK devolveu (ApiError.status). Nunca se adivinha status por texto de mensagem: sem número = resultado INCERTO
     const http = typeof e?.status === "number" ? e.status : null;

@@ -11,6 +11,7 @@ import { PainelRecolhivel } from "@/components/ui/painel-recolhivel";
 import { LinhaUnicaPainel } from "./linha/LinhaUnicaPainel";
 import { AtlasCena } from "./atlas/AtlasCena";
 import { CaraCoroaDemo } from "./caracoroa/CaraCoroaDemo";
+import { EstudosReaisPainel } from "./estudos-reais/EstudosReaisPainel";
 
 const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
 
@@ -70,7 +71,8 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
           {sub?.id === "estudio-lentes" && (
             <div className="space-y-2" data-testid="estudio-lentes-atlas"><p className="text-xs font-bold">Estúdio de Lentes no atlas de referência (sem cliente, sem cobrança). Em exame real, a lente só liberta após revisão da segmentação e confirmação de elegibilidade; o exame nunca é trocado pelo atlas.</p><AtlasCena altura="min(52vh, 440px)" /></div>
           )}
-          {sub && sub.id !== "paineis" && sub.id !== "arquivos" && sub.id !== "estudio-lentes" && <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
+          {sub?.id === "estudos-ia" && <EstudosReaisPainel key={clienteId} clienteId={clienteId} />}
+          {sub && sub.id !== "paineis" && sub.id !== "arquivos" && sub.id !== "estudio-lentes" && sub.id !== "estudos-ia" && <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
         </div>
       </DialogContent>
     </Dialog>

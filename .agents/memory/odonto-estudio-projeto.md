@@ -117,3 +117,10 @@ Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem
 **Why:** ele pediu o trabalho no scan real e rejeitou ficha sintética/avatar.
 **How to apply:** usar `registrarExame` (categoria scan/photo, grupoImportacao real-1924-...); 5 STL (ids 5-9) e 4 fotos (ids 10-13) já gravados. Claude 3D Build não existe como integração; não rotular Claude comum assim.
 - Arcada real 1924: o separador automático junta os 6 dentes anteriores num bloco (largura 42,5 mm) e recusa a inferior; os centrais 11/21 foram marcados à mão na vista labial (cortes x=-8,2/0,3/8,5 mm). Lateralidade vem da orientação do STL (frente=-y), supõe arquivo não espelhado, sem prova por foto. Vista labial renderizada é a melhor forma de conferir.
+
+## Estudo real com 3 IAs (24/12/2026)
+- Gemini conta o raciocínio dentro do teto de saída: com 8192 devolveu resposta vazia e cobrou o pior caso; usar teto >= 24000 e cobrar entrada + (saída + raciocínio). Resposta vazia nunca é reenviada.
+- A lente só fecha (malha fechada) depois de limpar arestas com 3+ faces e vértices "gargalo" do scanner; conferir sempre reabrindo o STL gravado.
+- Estudos ficam em odonto_estudos_reais, por data, na ficha, com arquivos em odonto_exames e PDF no cofre PaxCare; estudo que falhou fica gravado (Regra de Ouro).
+- Clínica parceira (Esteves) enxerga via paxcare_vinculos + cliente_clinicas_vinculadas + cofre_liberacao odontologia/exame; sem cliente duplicado.
+**Why:** CEO exigiu resultado real gravado com data, sem dublê. **How to apply:** novo estudo = rodar src/scripts/estudo-real-1924.ts rodar (teto de campanha no livro-caixa).

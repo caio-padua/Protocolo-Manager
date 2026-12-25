@@ -5,6 +5,7 @@ import { ABAS, type AbaId } from "./CockpitTabs";
 import { ErroFerramenta } from "./ErroFerramenta";
 import { ODONTO_SUBS, grupoDoSub, type OdontoSubId } from "./odonto/odontoMapa";
 import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
+import { EstudosReaisPainel } from "./odonto/estudos-reais/EstudosReaisPainel";
 
 export type ModoCockpit = "abas" | "telas" | "ficha";
 
@@ -224,7 +225,9 @@ export default function CockpitViews({
               )}
               <div id={`cc-odonto-conteudo-${sub.id}`} className="cc-panel-body" hidden={!aberta}>
                 <div className="cockpit-content" data-odonto-painel={sub.id}>
-                  <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />
+                  {sub.id === "estudos-ia" && clienteVisivel
+                    ? <EstudosReaisPainel clienteId={conteudo.clientId} />
+                    : <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
                 </div>
               </div>
             </section>

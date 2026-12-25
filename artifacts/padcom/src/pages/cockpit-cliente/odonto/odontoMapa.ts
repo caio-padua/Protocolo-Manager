@@ -13,7 +13,7 @@ export const BUCOMAXILO_ROTULO = "Bucomaxilo — Face e Implantes";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
-  | "paineis" | "arquivos" | "estudio-lentes" | "marcacao-dentes"
+  | "paineis" | "arquivos" | "estudio-lentes" | "marcacao-dentes" | "estudos-ia"
   | "procedimentos-prioridades" | "simulacao-sorriso-gengiva" | "evolucao-dente" | "orcamento";
 
 export interface OdontoSub {
@@ -60,6 +60,9 @@ export const ODONTO_SUBS: readonly OdontoSub[] = [
     pendente: "Ainda não integrado: não há motor 3D, envio de arquivos nem laboratório ligado." },
   { id: "marcacao-dentes", grupo: "odontograma", rotulo: "Marcação dos Dentes",
     finalidade: "Marcação de achados e procedimentos por dente.", pendente: SEM_INTEGRACAO },
+  { id: "estudos-ia", grupo: "odontograma", rotulo: "Estudos com 3 IAs (por data)",
+    finalidade: "Estudos reais da arcada com três inteligências artificiais, gravados por data e comparáveis entre si.",
+    pendente: "Ainda não há estudo gravado para este cliente." },
 
   { id: "procedimentos-prioridades", grupo: "plano", rotulo: "Procedimentos e Prioridades",
     finalidade: "Lista de procedimentos propostos e sua ordem de prioridade.", pendente: SEM_INTEGRACAO },
