@@ -269,6 +269,13 @@ export function usuarioVisao(): string { return `ENTRADA: imagens na ordem foto-
 const r3 = (n: number | null, c = 3) => (n === null ? null : Math.round(n * 10 ** c) / 10 ** c);
 /** Resumo para as IAs da medição por raio: valor pedido, valor ESPERADO no meio de cada terço (a espessura varia linearmente, então a mediana do terço não é o valor do ponto extremo), medido e cobertura. Amostral; nunca "mínimo contínuo". */
 const pt = (q: { x: number; y: number; z: number; mm: number; regiao: string }) => ({ regiao: q.regiao, mm: r3(q.mm), xMm: r3(q.x, 2), yMm: r3(q.y, 2), zMm: r3(q.z, 2) });
+/** Refino: a IA 2 recebe o parecer e os achados de atenção/bloqueio da IA 3 do estudo anterior e é OBRIGADA a tratá-los (a IA 3 continua independente: nunca vê a justificativa da IA 2). */
+export function achadosAnt(ia3: Obj | null): string {
+  if (!ia3) return "";
+  const a = ((ia3.achados ?? []) as Array<{ fdi: number; severidade: string; descricao: string; evidencia: string[] }>).filter((x) => x.severidade === "atencao" || x.severidade === "bloqueio");
+  if (!a.length) return "";
+  return `\nPARECER DA IA 3 (auditoria independente) SOBRE A LENTE ANTERIOR: ${String(ia3.parecer ?? "?")}.\nACHADOS DE ATENÇÃO OU BLOQUEIO: ${JSON.stringify(a)}\nOBRIGAÇÃO: trate cada achado acima nas ressalvas e na justificativa. Diga, dente por dente, se a receita PODE corrigir o extremo apontado (a receita só define espessura linear por terço; ela não conserta irregularidade ou borda fina da malha original). Se alterar a receita, diga qual extremo a mudança deve reduzir e por quê; se não alterar, diga por que não resolve.`;
+}
 export function resumoMedicaoParaIa(m: Array<{ fdi: number; medicao: MedicaoRealLenteV2 | null }>) {
   const meio = { cervical: 0.165, meio: 0.5, incisal: 0.835 } as const;
   return m.map(({ fdi, medicao }) => !medicao ? { fdi, medicao: null } : { fdi, correspondenciaValidada: medicao.correspondenciaValidada, motivoFalha: medicao.motivoFalhaCorrespondencia, receitaPedidaMm: medicao.receitaPedido,
@@ -357,16 +364,16 @@ export async function executarEstudoReal(deps: DepsEstudo, p: PedidoEstudo): Pro
   if (fotos.length !== 4) throw new ErroOdonto(400, "O estudo real exige exatamente 4 fotos.");
   const mal = lerStlBinario(stl.bytes), regioes = separarDentes(mal), medidas = DENTES.map((d) => medirDente(regioes[d]));
   // Refino: o estudo anterior precisa ter as MESMAS entradas (hash de cada foto, da vista e do STL). Senão recusa antes de gastar qualquer centavo.
-  let ant: { id: number; numero: number; ia1: Obj; chamadas: ReciboChamada[]; medicao: MedicaoEstudo } | null = null;
+  let ant: { id: number; numero: number; ia1: Obj; ia3: Obj | null; chamadas: ReciboChamada[]; medicao: MedicaoEstudo } | null = null;
   if (p.refinarDeEstudoId !== undefined) {
-    const a = (await exec(sql`SELECT id, numero, estado, entradas, ia1, chamadas FROM odonto_estudos_reais WHERE id = ${p.refinarDeEstudoId} AND empresa_id = ${p.empresaId} AND client_id = ${p.clientId}`)).rows[0];
+    const a = (await exec(sql`SELECT id, numero, estado, entradas, ia1, ia3, chamadas FROM odonto_estudos_reais WHERE id = ${p.refinarDeEstudoId} AND empresa_id = ${p.empresaId} AND client_id = ${p.clientId}`)).rows[0];
     if (!a || a.estado !== "consolidado" || !a.ia1) throw new ErroOdonto(409, "O estudo a refinar não existe nesta ficha ou não está consolidado.");
     const e = a.entradas as { fotos: Array<{ sha256: string }>; vistaStl: { sha256: string }; stl: { sha256: string } };
     const igual = JSON.stringify(e.fotos.map((f) => f.sha256)) === JSON.stringify(fotos.map((x) => x.sha256)) && e.vistaStl.sha256 === vista.sha256 && e.stl.sha256 === stl.sha256;
     if (!igual) throw new ErroOdonto(409, "As entradas (fotos, vista ou STL) não são idênticas às do estudo a refinar: a IA 1 não pode ser reaproveitada. Nada foi gasto.");
     const medicao = await medirLentesSalvas(exec, deps.armazenamento, p.empresaId, a.id);
     if (!medicao.stlOriginal.confere || medicao.lentes.some((l) => !l.medicao?.correspondenciaValidada)) throw new ErroOdonto(409, "A lente do estudo anterior não reabriu com correspondência validada: nada foi gasto.");
-    ant = { id: Number(a.id), numero: Number(a.numero), ia1: a.ia1 as Obj, chamadas: (a.chamadas ?? []) as ReciboChamada[], medicao };
+    ant = { id: Number(a.id), numero: Number(a.numero), ia1: a.ia1 as Obj, ia3: (a.ia3 ?? null) as Obj | null, chamadas: (a.chamadas ?? []) as ReciboChamada[], medicao };
   }
   const dataRef = brtISODate(), agora = new Date();
   const ins = (await exec(sql`INSERT INTO odonto_estudos_reais (empresa_id, client_id, numero, data_ref, campanha_chave, entradas, criado_por)
@@ -394,7 +401,7 @@ export async function executarEstudoReal(deps: DepsEstudo, p: PedidoEstudo): Pro
       ia1 = fonteIa1.ia1; recibos.push({ ...reciboIa1Ant, servico: reciboIa1Ant.servico, custoUsd: 0, reservadoUsd: 0, custoEstado: "liquidado", motivo: `IA 1 REAPROVEITADA do estudo ${fonteIa1.numero}: entradas e prompt idênticos (hashes conferidos); recibo original ${reciboIa1Ant.recibo ?? "?"}; nenhuma nova cobrança.` }); await gravar();
     } else ia1 = await chamarPapel(deps, campanhaId, p.empresaId, "visao", usuarioVisao(), [...imgsFotos, imgVista], recibos, gravar);
     await atualizar(exec, estudoId, { ia1, chamadas: recibos, custo: somaCusto(recibos) });
-    const extraIa2 = ant ? `MEDIÇÃO REAL DA LENTE ANTERIOR (estudo ${ant.numero}; lente reaberta do arquivo gravado):\n${TEXTO_MEDICAO}\n${JSON.stringify(resumoMedicaoParaIa(ant.medicao.lentes.map((l) => ({ fdi: l.fdi, medicao: l.medicao }))))}\nVocê pode manter ou ajustar a receita; se mantiver, justifique com a medição. Mudança só com base nos números recebidos.` : undefined;
+    const extraIa2 = ant ? `MEDIÇÃO REAL DA LENTE ANTERIOR (estudo ${ant.numero}; lente reaberta do arquivo gravado):\n${TEXTO_MEDICAO}\n${JSON.stringify(resumoMedicaoParaIa(ant.medicao.lentes.map((l) => ({ fdi: l.fdi, medicao: l.medicao }))))}\nVocê pode manter ou ajustar a receita; se mantiver, justifique com a medição. Mudança só com base nos números recebidos.${achadosAnt(ant.ia3)}` : undefined;
     const promptIa2 = sha(INSTRUCOES.projeto + usuarioProjeto(medidas, ia1, extraIa2));
     let ia2: Obj, ia2Reaproveitada = false;
     if (ant && p.reaproveitarIa2DeEstudoId !== undefined) {
