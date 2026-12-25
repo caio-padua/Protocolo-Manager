@@ -1,2 +1,664 @@
-[{"id":2,"client_id":1924,"numero":2,"data_estudo":"2026-12-24","data_ref":"2026-12-24","estado":"consolidado","motivo":null,"parecer":"com_ressalva","custo_usd":0.421967,"medidas":{"arcada": {"entradaSha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8", "triangulosStl": 235075}, "dentes": [{"fdi": 11, "larguraMm": 8.81, "xCentroMm": -3.94, "zMargemMm": 12.74, "zIncisalMm": 0.61, "areaLabialMm2": 109.2, "triangulosDente": 8403, "triangulosLabiais": 3897, "razaoLarguraAltura": 0.726, "alturaCoroaVisivelMm": 12.13, "profundidadeLabialMm": 6.65}, {"fdi": 21, "larguraMm": 8.54, "xCentroMm": 4.41, "zMargemMm": 12.77, "zIncisalMm": 0.92, "areaLabialMm2": 101.5, "triangulosDente": 8379, "triangulosLabiais": 3818, "razaoLarguraAltura": 0.72, "alturaCoroaVisivelMm": 11.85, "profundidadeLabialMm": 6.63}], "lentes": {"11": {"detalhe": "31 triângulos do scanner descartados por aresta compartilhada por 3+ faces; 458 arestas de contorno fechadas por parede; STL reaberto: malha fechada; volume ÷ área = 0.473 mm (receita de 0.3 a 0.6 mm).", "fechada": true, "glbSha256": "06a2ccf5145c51793b04b43efcd950c19cec7fbcdb21fe89e90f1fae22ec03a6", "stlSha256": "29730d243050ed3282a730aa932c744f34b39293c6c0a9182b798a5f21dcf770", "volumeMm3": 55.81, "triangulos": 8648, "degenerados": 0, "areaExternaMm2": 127.2, "arestasAbertas": 0, "espessuraMaxMm": 0.6, "espessuraMinMm": 0.3, "coerenteComReceita": true, "arestasNaoVariedade": 0, "espessuraMediaProjetadaMm": 0.473}, "21": {"detalhe": "2 triângulos do scanner descartados por aresta compartilhada por 3+ faces; 270 arestas de contorno fechadas por parede; STL reaberto: malha fechada; volume ÷ área = 0.473 mm (receita de 0.3 a 0.6 mm).", "fechada": true, "glbSha256": "6069b5adb7dd47bc7f6bcb0aef2b519754d2a936260a98388b085f6441c5aa2a", "stlSha256": "64da68762ea1100a2192ba74c73a9475653108441974736cb430cc4c59d714c2", "volumeMm3": 51.41, "triangulos": 8172, "degenerados": 0, "areaExternaMm2": 115.7, "arestasAbertas": 0, "espessuraMaxMm": 0.6, "espessuraMinMm": 0.3, "coerenteComReceita": true, "arestasNaoVariedade": 0, "espessuraMediaProjetadaMm": 0.473}}, "receitas": {"11": {"espessuraMeioMm": 0.5, "espessuraIncisalMm": 0.6, "espessuraCervicalMm": 0.3}, "21": {"espessuraMeioMm": 0.5, "espessuraIncisalMm": 0.6, "espessuraCervicalMm": 0.3}}},"alinhamento":{"estado": "nao_alinhado", "motivo": "NÃO alinhado: as fotos são oblíquas, com dedos no lábio e sem régua nem vista frontal; não existe pose rígida confirmada entre foto e modelo 3D. A comparação das fotos com o modelo é QUALITATIVA. A lateralidade 11/21 foi deduzida da orientação do arquivo STL (supõe arquivo não espelhado)."},"ia1":{"fotos": [{"id": "foto-1", "angulo": "obliqua", "qualidade": "regular", "observacao": "Vista oblíqua inclinada da hemiarcada superior direita. Dentes 11 a 15 e parte de 21 mostram cor branco-brilhante uniforme, enquanto 16 tem cor amarelada. Há pequena área amarelada na cervical distal de 13.", "obstrucoes": ["Dedo afastando a comissura labial direita", "Lábio superior cobrindo a região cervical de 11 e 21", "Lábio inferior ocultando a arcada inferior", "Sombra na região posterior após o dente 16"], "dentesVisiveis": [11, 12, 13, 14, 15, 16, 21]}, {"id": "foto-2", "angulo": "obliqua", "qualidade": "regular", "observacao": "Imagem rotacionada em ângulo oblíquo do lado direito superior. Mostra de parte de 21 até 17, com contraste nítido entre o branco intenso de 11 a 15 e o tom amarelado de 16 e 17. Pequenos bordos inferiores desfocados sem identificação segura.", "obstrucoes": ["Dedos afastando a comissura labial direita", "Enquadramento rotacionado com recorte parcial do dente 21", "Lábio superior próximo à margem cervical anterior", "Foco suavizado nos dentes posteriores 16 e 17"], "dentesVisiveis": [11, 12, 13, 14, 15, 16, 17, 21]}, {"id": "foto-3", "angulo": "obliqua", "qualidade": "regular", "observacao": "Vista oblíqua anterolateral direita com lábio superior elevado, expondo gengiva rosada e margens cervicais de 11 a 15. Face vestibular de 11 totalmente exposta; 21 parcialmente encoberto pelo lábio. Sombra escurece 16.", "obstrucoes": ["Múltiplos dedos tracionando os lábios superior e inferior", "Lábio superior cobrindo a região cervical e distal de 21", "Sombra acentuada sobre o dente 16 e região posterior", "Arcada inferior oculta pelos lábios e sombra"], "dentesVisiveis": [11, 12, 13, 14, 15, 16, 21]}, {"id": "foto-4", "angulo": "obliqua", "qualidade": "regular", "observacao": "Vista oblíqua lateral direita focada de 12 a 16, com 11 recortado na borda direita e 17 na sombra posterior. Nota-se discreta translucidez acinzentada nos bordos incisais de 11 e 12 e forte contraste de cor entre 15 e 16.", "obstrucoes": ["Dedo afastando a comissura labial direita", "Recorte da borda direita cortando parte de 11 e omitindo 21", "Lábio superior cobrindo a região cervical de 11 e 12", "Sombra profunda sobre 17 e dentes inferiores ao fundo"], "dentesVisiveis": [11, 12, 13, 14, 15, 16, 17]}], "papel": "visao", "naoVisto": [18, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48], "lateralidade": {"conclusao": "nao_confirmada", "justificativa": "As fotos mostram apenas uma hemiarcada em ângulos oblíquos, sem vista frontal nem visualização dos dentes 22 a 28. A simetria dos incisivos centrais no STL e a ausência do lado contralateral impedem confirmar ou contradizer eventual espelhamento."}, "versaoContrato": 1, "achadosRelevantes": ["Contraste de cor bem definido entre os dentes 11 a 15 (e porção visível de 21), branco-brilhantes, e os dentes posteriores 16 e 17, de tonalidade amarelada.", "Superfície vestibular lisa, brilhante e uniforme em 11, 12, 13, 14 e 15 nas quatro imagens.", "Pequena área amarelada visível na região cervical entre 13 e 14 em foto-1, foto-2 e foto-4.", "Leve translucidez acinzentada nos bordos incisais de 11 e 12 perceptível em foto-4.", "Gengiva rosada e margens cervicais de 11 a 15 expostas com clareza apenas em foto-3; nas demais fotos o lábio superior cobre parcialmente a região cervical anterior.", "Na vista-stl, os dentes anteriores superiores 14 a 24 mostram contornos regulares compatíveis qualitativamente com o aspecto observado em 11 a 14 nas fotos."], "incisivosCentrais": {"11": {"descricao": "Visível nas quatro fotos, com face vestibular e margem cervical totalmente expostas em foto-3. Em foto-1 e foto-2 o terço cervical fica próximo ou parcialmente coberto pelo lábio superior, e em foto-4 o dente é recortado na borda direita. Apresenta coroa ampla, lisa, branco-brilhante, bordo incisal reto e leve translucidez acinzentada em foto-4.", "visivelParcial": false, "fotosOndeAparece": ["foto-1", "foto-2", "foto-3", "foto-4"]}, "21": {"descricao": "Visível apenas parcialmente em foto-1, foto-2 e foto-3, e ausente em foto-4. Sua porção distal e cervical fica encoberta pelo lábio superior ou cortada pelo enquadramento. A porção mesial e incisal visível mostra cor branco-brilhante, superfície lisa e alinhamento contínuo com o bordo incisal de 11.", "visivelParcial": true, "fotosOndeAparece": ["foto-1", "foto-2", "foto-3"]}}, "alinhamentoFotoModelo": {"possivel": "parcial", "justificativa": "Apenas comparação visual qualitativa do contorno vestibular e margens cervicais de 11 a 14 é possível, sobretudo em foto-3. O alinhamento rígido não é viável por falta de vista frontal, dedos nos lábios, ângulos oblíquos e ausência de referência de escala."}},"ia2":{"papel": "projeto", "propostas": [{"fdi": 11, "receita": {"espessuraMeioMm": 0.5, "espessuraIncisalMm": 0.6, "espessuraCervicalMm": 0.3}, "justificativa": "Lente fina e progressiva: 0,3 mm na cervical para limitar sobrecontorno gengival, 0,5 mm no meio e 0,6 mm na incisal. Largura de 8,81 mm e coroa visível de 12,13 mm (razão 0,726) não indicam, por si, necessidade de mais volume vestibular. Valores são ponto de partida, pois o STL não mostra esmalte nem cor do substrato.", "confiancaDeclarada": 35}, {"fdi": 21, "receita": {"espessuraMeioMm": 0.5, "espessuraIncisalMm": 0.6, "espessuraCervicalMm": 0.3}, "justificativa": "Mesma receita do 11 para buscar simetria: 0,3 mm cervical, 0,5 mm no meio e 0,6 mm incisal. O 21 mede 8,54 mm de largura e 11,85 mm de altura visível (razão 0,72), próximo do 11. A diferença de largura não é corrigida por esta espessura vestibular e deve ser avaliada pelo dentista. Confiança menor porque o 21 aparece só parcialmente nas fotos.", "confiancaDeclarada": 30}], "ressalvas": ["Fotos e modelo não estão alinhados (oblíquas, sem vista frontal nem escala); a comparação é apenas qualitativa.", "Lateralidade 11/21 não confirmada pelas fotos; depende de o STL não estar espelhado. Conferir em boca.", "STL não informa esmalte, dentina, cor do substrato nem oclusão; o preparo, se houver, deve ser definido clinicamente.", "O aspecto muito branco e liso nas fotos pede checar restaurações ou facetas já existentes antes de planejar.", "Margem gengival é aproximada; confirmar o término cervical e a saúde gengival antes de qualquer desenho.", "Proposta preliminar, sem liberar fabricação: validar com enceramento ou mock-up e aprovação do dentista."], "versaoContrato": 1},"ia3":{"papel": "auditoria", "achados": [{"fdi": 11, "descricao": "O modelo apresenta discreta diferença dimensional entre os incisivos centrais: o 11 é 0,27 mm mais largo e 0,28 mm mais alto que o 21. Isso não estabelece necessidade de correção.", "evidencia": ["11: largura 8,81 mm; altura visível 12,13 mm; razão largura/altura 0,726.", "21: largura 8,54 mm; altura visível 11,85 mm; razão largura/altura 0,720."], "severidade": "info"}, {"fdi": 21, "descricao": "O servidor informa malhas fechadas e coerência com a receita para ambas as lentes. Esses resultados documentam propriedades digitais, mas não demonstram adaptação ou adequação clínica.", "evidencia": ["11: malhaFechada=true; volume 55,81 mm³; espessura média por volume 0,473 mm; coerenteComReceita=true.", "21: malhaFechada=true; volume 51,41 mm³; espessura média por volume 0,473 mm; coerenteComReceita=true."], "severidade": "info"}, {"fdi": 11, "descricao": "Os cortes mostram acréscimo para vestibular e extensão além da borda incisal do dente em ambos os centrais. O efeito desse acréscimo no contorno e na função precisa ser verificado pelo dentista; as imagens não demonstram que seja excessivo.", "evidencia": ["Nos cortes-11 e -21, a linha vermelha fica à direita da azul e se prolonga abaixo de sua terminação incisal.", "A receita propõe, para ambos: 0,3 mm cervical, 0,5 mm no meio e 0,6 mm incisal."], "severidade": "atencao"}, {"fdi": 21, "descricao": "Abstenção: o mapa sugere aumento de espessura em direção incisal, mas não permite confirmar os valores locais da receita nem espessuras mínimas. Faltam medições regionais da malha e escala cromática completa.", "evidencia": ["Em ambas as lentes, o mapa passa de azul cervical para tons azul-esverdeados próximos à borda incisal.", "A legenda fornece azul=0,2 mm e vermelho=1,2 mm; não há valores locais anotados.", "O relatório fornece média de 0,473 mm, sem mínimos ou medidas por região."], "severidade": "info"}, {"fdi": 11, "descricao": "Abstenção: não é possível confirmar nas fotos as dimensões, a simetria ou a correspondência exata dos contornos do STL. Faltam fotografia frontal calibrada e registro foto-modelo; a identificação 11/21 depende de o arquivo não estar espelhado.", "evidencia": ["As fotos 1 a 4 são oblíquas, com afastamento dos lábios por dedos e sem referência métrica.", "O servidor informa ausência de pose rígida confirmada entre fotos e modelo e lateralidade deduzida da orientação do STL."], "severidade": "info"}, {"fdi": 21, "descricao": "Abstenção: não é possível concluir sobre adaptação marginal, contatos proximais ou interferências oclusais das lentes propostas. Faltam avaliação periférica da interface, análise dos contatos e registros oclusais estáticos e dinâmicos.", "evidencia": ["Os cortes fornecidos atravessam apenas o meio de cada dente; não mostram toda a periferia das lentes.", "As fotografias mostram a boca aberta e não documentam contatos em oclusão.", "A vista labial não expõe as interfaces internas nem os contatos palatinos."], "severidade": "info"}], "parecer": "com_ressalva", "versaoContrato": 1, "recomendacaoAoDentista": "Conferir a orientação do STL, obter registros frontais calibrados e medir espessuras regionais na malha. Avaliar clinicamente os acréscimos vestibulares e incisais, as margens e os contatos estáticos e dinâmicos, preferencialmente com prova do planejamento. Esta auditoria não faz diagnóstico nem autoriza fabricação; a decisão final cabe ao dentista."},"chamadas":[{"duble": false, "papel": "visao", "estado": "invalida", "motivo": "incisivosCentrais.11.descricao inválida; lateralidade inválida; achadosRelevantes inválido", "recibo": "ackta6mLC5GJz9MPhtLJwQw", "servico": "gemini", "custoUsd": 0.258162, "tentativa": 1, "latenciaMs": 180027, "finalizacao": "STOP", "saidaSha256": "229dfbf821469f4c6264d4913cd0a435c4a3ddbd5f20f114b12ef021c30ad77b", "tokensSaida": 1744, "modeloPedido": "gemini-4-neon", "promptSha256": "602f618bd56e4e9a5b77087143af274d679276d342c2334fc27decfb0805012c", "reservadoUsd": 0, "tokensEntrada": 6154, "modeloResolvido": "gemini-4-neon", "tokensRaciocinio": 14236}, {"duble": false, "papel": "visao", "estado": "concluida", "motivo": null, "recibo": "HMota_jxNvyRvfIPtqKIgA0", "servico": "gemini", "custoUsd": 0.108897, "tentativa": 2, "latenciaMs": 50702, "finalizacao": "STOP", "saidaSha256": "6089f14a575fcd2e1ab62caf94a0cc47cbe9e2e1802d1a0acd3fb48d85ddbcf5", "tokensSaida": 1572, "modeloPedido": "gemini-4-neon", "promptSha256": "b0bf22924af40592db8f850fbc8ba3535ab87a5ad65283593bb6543a095d4210", "reservadoUsd": 0, "tokensEntrada": 7199, "modeloResolvido": "gemini-4-neon", "tokensRaciocinio": 4248}, {"duble": false, "papel": "projeto", "estado": "concluida", "motivo": null, "recibo": "msg_011CiMbYmtRNKNtrRimCxC7A", "servico": "anthropic", "custoUsd": 0.017046, "tentativa": 1, "latenciaMs": 8460, "finalizacao": null, "saidaSha256": "3a455401fd78786604178804e67816fa909e67d276b7f3c476c05f0fc30a1f08", "tokensSaida": 1159, "modeloPedido": "claude-sonnet-5-6", "promptSha256": "f05defad6ecb92a2dcc0a14fa39aa5a8a806026b876ef954bced77a9851e48ee", "reservadoUsd": 0, "tokensEntrada": 2728, "modeloResolvido": "claude-sonnet-5-6", "tokensRaciocinio": null}, {"duble": false, "papel": "auditoria", "estado": "concluida", "motivo": null, "recibo": "chatcmpl-EyodVK6f1H6q5tzZSeXw1rMulWoHt", "servico": "openai", "custoUsd": 0.037862, "tentativa": 1, "latenciaMs": 23280, "finalizacao": null, "saidaSha256": "58e6b2939b8226593d80b1d0433d6988b2b4ab90896b87f1d71808f671853dd7", "tokensSaida": 1317, "modeloPedido": "gpt-6.1-sol", "promptSha256": "b402f03cdd4e505b6f8b709b6cbe89bfdeb95c036a7e8f2cd940ece08f3b0984", "reservadoUsd": 0, "tokensEntrada": 12346, "modeloResolvido": "gpt-6.1-sol", "tokensRaciocinio": null}],"arquivos":{"corte11": 18, "corte21": 19, "lente11Stl": 15, "lente21Stl": 16, "relatorioPdf": 20, "mapaEspessura": 17},"cofre_item_id":5,"criado_em_brt":"24/12/2026 22:39"}, 
- {"id":1,"client_id":1924,"numero":1,"data_estudo":"2026-12-24","data_ref":"2026-12-24","estado":"falhou","motivo":"visao: a saída ficou fora do contrato mesmo após o pedido de correção (resposta sem objeto JSON). Nenhum resultado foi inventado.","parecer":null,"custo_usd":0.6897,"medidas":{"arcada": {"entradaSha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8", "triangulosStl": 235075}, "dentes": [{"fdi": 11, "larguraMm": 8.81, "xCentroMm": -3.94, "zMargemMm": 12.74, "zIncisalMm": 0.61, "areaLabialMm2": 109.2, "triangulosDente": 8403, "triangulosLabiais": 3897, "razaoLarguraAltura": 0.726, "alturaCoroaVisivelMm": 12.13, "profundidadeLabialMm": 6.65}, {"fdi": 21, "larguraMm": 8.54, "xCentroMm": 4.41, "zMargemMm": 12.77, "zIncisalMm": 0.92, "areaLabialMm2": 101.5, "triangulosDente": 8379, "triangulosLabiais": 3818, "razaoLarguraAltura": 0.72, "alturaCoroaVisivelMm": 11.85, "profundidadeLabialMm": 6.63}]},"alinhamento":{"estado": "nao_alinhado", "motivo": "NÃO alinhado: as fotos são oblíquas, com dedos no lábio e sem régua nem vista frontal; não existe pose rígida confirmada entre foto e modelo 3D. A comparação das fotos com o modelo é QUALITATIVA. A lateralidade 11/21 foi deduzida da orientação do arquivo STL (supõe arquivo não espelhado)."},"ia1":null,"ia2":null,"ia3":null,"chamadas":[{"duble": false, "papel": "visao", "estado": "invalida", "motivo": "resposta sem objeto JSON", "recibo": "Psgta-v1BcKr67MP6qOfsA4", "servico": "gemini", "custoUsd": 0.3445, "tentativa": 1, "latenciaMs": 95876, "saidaSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "tokensSaida": null, "modeloPedido": "gemini-4-neon", "promptSha256": "602f618bd56e4e9a5b77087143af274d679276d342c2334fc27decfb0805012c", "reservadoUsd": 0, "tokensEntrada": 6154, "modeloResolvido": "gemini-4-neon"}, {"duble": false, "papel": "visao", "estado": "invalida", "motivo": "resposta sem objeto JSON", "recibo": "ncgta7OqF5GJz9MPhtLJwQw", "servico": "gemini", "custoUsd": 0.3452, "tentativa": 2, "latenciaMs": 69089, "saidaSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "tokensSaida": null, "modeloPedido": "gemini-4-neon", "promptSha256": "2cc02bda01d1972eb0ab16671294d04e7f8f882c35598618c4842343b7969d6d", "reservadoUsd": 0, "tokensEntrada": 6217, "modeloResolvido": "gemini-4-neon"}],"arquivos":{},"cofre_item_id":null,"criado_em_brt":"24/12/2026 22:34"}]
+[
+ {
+  "id": 2,
+  "client_id": 1924,
+  "numero": 2,
+  "data_estudo": "2026-12-24",
+  "data_ref": "2026-12-24",
+  "estado": "consolidado",
+  "motivo": null,
+  "parecer": "com_ressalva",
+  "custo_usd": 0.421967,
+  "medidas": {
+   "arcada": {
+    "entradaSha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8",
+    "triangulosStl": 235075
+   },
+   "dentes": [
+    {
+     "fdi": 11,
+     "larguraMm": 8.81,
+     "xCentroMm": -3.94,
+     "zMargemMm": 12.74,
+     "zIncisalMm": 0.61,
+     "areaLabialMm2": 109.2,
+     "triangulosDente": 8403,
+     "triangulosLabiais": 3897,
+     "razaoLarguraAltura": 0.726,
+     "alturaCoroaVisivelMm": 12.13,
+     "profundidadeLabialMm": 6.65
+    },
+    {
+     "fdi": 21,
+     "larguraMm": 8.54,
+     "xCentroMm": 4.41,
+     "zMargemMm": 12.77,
+     "zIncisalMm": 0.92,
+     "areaLabialMm2": 101.5,
+     "triangulosDente": 8379,
+     "triangulosLabiais": 3818,
+     "razaoLarguraAltura": 0.72,
+     "alturaCoroaVisivelMm": 11.85,
+     "profundidadeLabialMm": 6.63
+    }
+   ],
+   "lentes": {
+    "11": {
+     "detalhe": "31 triângulos do scanner descartados por aresta compartilhada por 3+ faces; 458 arestas de contorno fechadas por parede; STL reaberto: malha fechada; volume ÷ área = 0.473 mm (receita de 0.3 a 0.6 mm).",
+     "fechada": true,
+     "glbSha256": "06a2ccf5145c51793b04b43efcd950c19cec7fbcdb21fe89e90f1fae22ec03a6",
+     "stlSha256": "29730d243050ed3282a730aa932c744f34b39293c6c0a9182b798a5f21dcf770",
+     "volumeMm3": 55.81,
+     "triangulos": 8648,
+     "degenerados": 0,
+     "areaExternaMm2": 127.2,
+     "arestasAbertas": 0,
+     "espessuraMaxMm": 0.6,
+     "espessuraMinMm": 0.3,
+     "coerenteComReceita": true,
+     "arestasNaoVariedade": 0,
+     "espessuraMediaProjetadaMm": 0.473
+    },
+    "21": {
+     "detalhe": "2 triângulos do scanner descartados por aresta compartilhada por 3+ faces; 270 arestas de contorno fechadas por parede; STL reaberto: malha fechada; volume ÷ área = 0.473 mm (receita de 0.3 a 0.6 mm).",
+     "fechada": true,
+     "glbSha256": "6069b5adb7dd47bc7f6bcb0aef2b519754d2a936260a98388b085f6441c5aa2a",
+     "stlSha256": "64da68762ea1100a2192ba74c73a9475653108441974736cb430cc4c59d714c2",
+     "volumeMm3": 51.41,
+     "triangulos": 8172,
+     "degenerados": 0,
+     "areaExternaMm2": 115.7,
+     "arestasAbertas": 0,
+     "espessuraMaxMm": 0.6,
+     "espessuraMinMm": 0.3,
+     "coerenteComReceita": true,
+     "arestasNaoVariedade": 0,
+     "espessuraMediaProjetadaMm": 0.473
+    }
+   },
+   "receitas": {
+    "11": {
+     "espessuraMeioMm": 0.5,
+     "espessuraIncisalMm": 0.6,
+     "espessuraCervicalMm": 0.3
+    },
+    "21": {
+     "espessuraMeioMm": 0.5,
+     "espessuraIncisalMm": 0.6,
+     "espessuraCervicalMm": 0.3
+    }
+   }
+  },
+  "alinhamento": {
+   "estado": "nao_alinhado",
+   "motivo": "NÃO alinhado: as fotos são oblíquas, com dedos no lábio e sem régua nem vista frontal; não existe pose rígida confirmada entre foto e modelo 3D. A comparação das fotos com o modelo é QUALITATIVA. A lateralidade 11/21 foi deduzida da orientação do arquivo STL (supõe arquivo não espelhado)."
+  },
+  "ia1": {
+   "fotos": [
+    {
+     "id": "foto-1",
+     "angulo": "obliqua",
+     "qualidade": "regular",
+     "observacao": "Vista oblíqua inclinada da hemiarcada superior direita. Dentes 11 a 15 e parte de 21 mostram cor branco-brilhante uniforme, enquanto 16 tem cor amarelada. Há pequena área amarelada na cervical distal de 13.",
+     "obstrucoes": [
+      "Dedo afastando a comissura labial direita",
+      "Lábio superior cobrindo a região cervical de 11 e 21",
+      "Lábio inferior ocultando a arcada inferior",
+      "Sombra na região posterior após o dente 16"
+     ],
+     "dentesVisiveis": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      21
+     ]
+    },
+    {
+     "id": "foto-2",
+     "angulo": "obliqua",
+     "qualidade": "regular",
+     "observacao": "Imagem rotacionada em ângulo oblíquo do lado direito superior. Mostra de parte de 21 até 17, com contraste nítido entre o branco intenso de 11 a 15 e o tom amarelado de 16 e 17. Pequenos bordos inferiores desfocados sem identificação segura.",
+     "obstrucoes": [
+      "Dedos afastando a comissura labial direita",
+      "Enquadramento rotacionado com recorte parcial do dente 21",
+      "Lábio superior próximo à margem cervical anterior",
+      "Foco suavizado nos dentes posteriores 16 e 17"
+     ],
+     "dentesVisiveis": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      21
+     ]
+    },
+    {
+     "id": "foto-3",
+     "angulo": "obliqua",
+     "qualidade": "regular",
+     "observacao": "Vista oblíqua anterolateral direita com lábio superior elevado, expondo gengiva rosada e margens cervicais de 11 a 15. Face vestibular de 11 totalmente exposta; 21 parcialmente encoberto pelo lábio. Sombra escurece 16.",
+     "obstrucoes": [
+      "Múltiplos dedos tracionando os lábios superior e inferior",
+      "Lábio superior cobrindo a região cervical e distal de 21",
+      "Sombra acentuada sobre o dente 16 e região posterior",
+      "Arcada inferior oculta pelos lábios e sombra"
+     ],
+     "dentesVisiveis": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      21
+     ]
+    },
+    {
+     "id": "foto-4",
+     "angulo": "obliqua",
+     "qualidade": "regular",
+     "observacao": "Vista oblíqua lateral direita focada de 12 a 16, com 11 recortado na borda direita e 17 na sombra posterior. Nota-se discreta translucidez acinzentada nos bordos incisais de 11 e 12 e forte contraste de cor entre 15 e 16.",
+     "obstrucoes": [
+      "Dedo afastando a comissura labial direita",
+      "Recorte da borda direita cortando parte de 11 e omitindo 21",
+      "Lábio superior cobrindo a região cervical de 11 e 12",
+      "Sombra profunda sobre 17 e dentes inferiores ao fundo"
+     ],
+     "dentesVisiveis": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ]
+    }
+   ],
+   "papel": "visao",
+   "naoVisto": [
+    18,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48
+   ],
+   "lateralidade": {
+    "conclusao": "nao_confirmada",
+    "justificativa": "As fotos mostram apenas uma hemiarcada em ângulos oblíquos, sem vista frontal nem visualização dos dentes 22 a 28. A simetria dos incisivos centrais no STL e a ausência do lado contralateral impedem confirmar ou contradizer eventual espelhamento."
+   },
+   "versaoContrato": 1,
+   "achadosRelevantes": [
+    "Contraste de cor bem definido entre os dentes 11 a 15 (e porção visível de 21), branco-brilhantes, e os dentes posteriores 16 e 17, de tonalidade amarelada.",
+    "Superfície vestibular lisa, brilhante e uniforme em 11, 12, 13, 14 e 15 nas quatro imagens.",
+    "Pequena área amarelada visível na região cervical entre 13 e 14 em foto-1, foto-2 e foto-4.",
+    "Leve translucidez acinzentada nos bordos incisais de 11 e 12 perceptível em foto-4.",
+    "Gengiva rosada e margens cervicais de 11 a 15 expostas com clareza apenas em foto-3; nas demais fotos o lábio superior cobre parcialmente a região cervical anterior.",
+    "Na vista-stl, os dentes anteriores superiores 14 a 24 mostram contornos regulares compatíveis qualitativamente com o aspecto observado em 11 a 14 nas fotos."
+   ],
+   "incisivosCentrais": {
+    "11": {
+     "descricao": "Visível nas quatro fotos, com face vestibular e margem cervical totalmente expostas em foto-3. Em foto-1 e foto-2 o terço cervical fica próximo ou parcialmente coberto pelo lábio superior, e em foto-4 o dente é recortado na borda direita. Apresenta coroa ampla, lisa, branco-brilhante, bordo incisal reto e leve translucidez acinzentada em foto-4.",
+     "visivelParcial": false,
+     "fotosOndeAparece": [
+      "foto-1",
+      "foto-2",
+      "foto-3",
+      "foto-4"
+     ]
+    },
+    "21": {
+     "descricao": "Visível apenas parcialmente em foto-1, foto-2 e foto-3, e ausente em foto-4. Sua porção distal e cervical fica encoberta pelo lábio superior ou cortada pelo enquadramento. A porção mesial e incisal visível mostra cor branco-brilhante, superfície lisa e alinhamento contínuo com o bordo incisal de 11.",
+     "visivelParcial": true,
+     "fotosOndeAparece": [
+      "foto-1",
+      "foto-2",
+      "foto-3"
+     ]
+    }
+   },
+   "alinhamentoFotoModelo": {
+    "possivel": "parcial",
+    "justificativa": "Apenas comparação visual qualitativa do contorno vestibular e margens cervicais de 11 a 14 é possível, sobretudo em foto-3. O alinhamento rígido não é viável por falta de vista frontal, dedos nos lábios, ângulos oblíquos e ausência de referência de escala."
+   }
+  },
+  "ia2": {
+   "papel": "projeto",
+   "propostas": [
+    {
+     "fdi": 11,
+     "receita": {
+      "espessuraMeioMm": 0.5,
+      "espessuraIncisalMm": 0.6,
+      "espessuraCervicalMm": 0.3
+     },
+     "justificativa": "Lente fina e progressiva: 0,3 mm na cervical para limitar sobrecontorno gengival, 0,5 mm no meio e 0,6 mm na incisal. Largura de 8,81 mm e coroa visível de 12,13 mm (razão 0,726) não indicam, por si, necessidade de mais volume vestibular. Valores são ponto de partida, pois o STL não mostra esmalte nem cor do substrato.",
+     "confiancaDeclarada": 35
+    },
+    {
+     "fdi": 21,
+     "receita": {
+      "espessuraMeioMm": 0.5,
+      "espessuraIncisalMm": 0.6,
+      "espessuraCervicalMm": 0.3
+     },
+     "justificativa": "Mesma receita do 11 para buscar simetria: 0,3 mm cervical, 0,5 mm no meio e 0,6 mm incisal. O 21 mede 8,54 mm de largura e 11,85 mm de altura visível (razão 0,72), próximo do 11. A diferença de largura não é corrigida por esta espessura vestibular e deve ser avaliada pelo dentista. Confiança menor porque o 21 aparece só parcialmente nas fotos.",
+     "confiancaDeclarada": 30
+    }
+   ],
+   "ressalvas": [
+    "Fotos e modelo não estão alinhados (oblíquas, sem vista frontal nem escala); a comparação é apenas qualitativa.",
+    "Lateralidade 11/21 não confirmada pelas fotos; depende de o STL não estar espelhado. Conferir em boca.",
+    "STL não informa esmalte, dentina, cor do substrato nem oclusão; o preparo, se houver, deve ser definido clinicamente.",
+    "O aspecto muito branco e liso nas fotos pede checar restaurações ou facetas já existentes antes de planejar.",
+    "Margem gengival é aproximada; confirmar o término cervical e a saúde gengival antes de qualquer desenho.",
+    "Proposta preliminar, sem liberar fabricação: validar com enceramento ou mock-up e aprovação do dentista."
+   ],
+   "versaoContrato": 1
+  },
+  "ia3": {
+   "papel": "auditoria",
+   "achados": [
+    {
+     "fdi": 11,
+     "descricao": "O modelo apresenta discreta diferença dimensional entre os incisivos centrais: o 11 é 0,27 mm mais largo e 0,28 mm mais alto que o 21. Isso não estabelece necessidade de correção.",
+     "evidencia": [
+      "11: largura 8,81 mm; altura visível 12,13 mm; razão largura/altura 0,726.",
+      "21: largura 8,54 mm; altura visível 11,85 mm; razão largura/altura 0,720."
+     ],
+     "severidade": "info"
+    },
+    {
+     "fdi": 21,
+     "descricao": "O servidor informa malhas fechadas e coerência com a receita para ambas as lentes. Esses resultados documentam propriedades digitais, mas não demonstram adaptação ou adequação clínica.",
+     "evidencia": [
+      "11: malhaFechada=true; volume 55,81 mm³; espessura média por volume 0,473 mm; coerenteComReceita=true.",
+      "21: malhaFechada=true; volume 51,41 mm³; espessura média por volume 0,473 mm; coerenteComReceita=true."
+     ],
+     "severidade": "info"
+    },
+    {
+     "fdi": 11,
+     "descricao": "Os cortes mostram acréscimo para vestibular e extensão além da borda incisal do dente em ambos os centrais. O efeito desse acréscimo no contorno e na função precisa ser verificado pelo dentista; as imagens não demonstram que seja excessivo.",
+     "evidencia": [
+      "Nos cortes-11 e -21, a linha vermelha fica à direita da azul e se prolonga abaixo de sua terminação incisal.",
+      "A receita propõe, para ambos: 0,3 mm cervical, 0,5 mm no meio e 0,6 mm incisal."
+     ],
+     "severidade": "atencao"
+    },
+    {
+     "fdi": 21,
+     "descricao": "Abstenção: o mapa sugere aumento de espessura em direção incisal, mas não permite confirmar os valores locais da receita nem espessuras mínimas. Faltam medições regionais da malha e escala cromática completa.",
+     "evidencia": [
+      "Em ambas as lentes, o mapa passa de azul cervical para tons azul-esverdeados próximos à borda incisal.",
+      "A legenda fornece azul=0,2 mm e vermelho=1,2 mm; não há valores locais anotados.",
+      "O relatório fornece média de 0,473 mm, sem mínimos ou medidas por região."
+     ],
+     "severidade": "info"
+    },
+    {
+     "fdi": 11,
+     "descricao": "Abstenção: não é possível confirmar nas fotos as dimensões, a simetria ou a correspondência exata dos contornos do STL. Faltam fotografia frontal calibrada e registro foto-modelo; a identificação 11/21 depende de o arquivo não estar espelhado.",
+     "evidencia": [
+      "As fotos 1 a 4 são oblíquas, com afastamento dos lábios por dedos e sem referência métrica.",
+      "O servidor informa ausência de pose rígida confirmada entre fotos e modelo e lateralidade deduzida da orientação do STL."
+     ],
+     "severidade": "info"
+    },
+    {
+     "fdi": 21,
+     "descricao": "Abstenção: não é possível concluir sobre adaptação marginal, contatos proximais ou interferências oclusais das lentes propostas. Faltam avaliação periférica da interface, análise dos contatos e registros oclusais estáticos e dinâmicos.",
+     "evidencia": [
+      "Os cortes fornecidos atravessam apenas o meio de cada dente; não mostram toda a periferia das lentes.",
+      "As fotografias mostram a boca aberta e não documentam contatos em oclusão.",
+      "A vista labial não expõe as interfaces internas nem os contatos palatinos."
+     ],
+     "severidade": "info"
+    }
+   ],
+   "parecer": "com_ressalva",
+   "versaoContrato": 1,
+   "recomendacaoAoDentista": "Conferir a orientação do STL, obter registros frontais calibrados e medir espessuras regionais na malha. Avaliar clinicamente os acréscimos vestibulares e incisais, as margens e os contatos estáticos e dinâmicos, preferencialmente com prova do planejamento. Esta auditoria não faz diagnóstico nem autoriza fabricação; a decisão final cabe ao dentista."
+  },
+  "chamadas": [
+   {
+    "duble": false,
+    "papel": "visao",
+    "estado": "invalida",
+    "motivo": "incisivosCentrais.11.descricao inválida; lateralidade inválida; achadosRelevantes inválido",
+    "recibo": "ackta6mLC5GJz9MPhtLJwQw",
+    "servico": "gemini",
+    "custoUsd": 0.258162,
+    "tentativa": 1,
+    "latenciaMs": 180027,
+    "finalizacao": "STOP",
+    "saidaSha256": "229dfbf821469f4c6264d4913cd0a435c4a3ddbd5f20f114b12ef021c30ad77b",
+    "tokensSaida": 1744,
+    "modeloPedido": "gemini-4-neon",
+    "promptSha256": "602f618bd56e4e9a5b77087143af274d679276d342c2334fc27decfb0805012c",
+    "reservadoUsd": 0,
+    "tokensEntrada": 6154,
+    "modeloResolvido": "gemini-4-neon",
+    "tokensRaciocinio": 14236
+   },
+   {
+    "duble": false,
+    "papel": "visao",
+    "estado": "concluida",
+    "motivo": null,
+    "recibo": "HMota_jxNvyRvfIPtqKIgA0",
+    "servico": "gemini",
+    "custoUsd": 0.108897,
+    "tentativa": 2,
+    "latenciaMs": 50702,
+    "finalizacao": "STOP",
+    "saidaSha256": "6089f14a575fcd2e1ab62caf94a0cc47cbe9e2e1802d1a0acd3fb48d85ddbcf5",
+    "tokensSaida": 1572,
+    "modeloPedido": "gemini-4-neon",
+    "promptSha256": "b0bf22924af40592db8f850fbc8ba3535ab87a5ad65283593bb6543a095d4210",
+    "reservadoUsd": 0,
+    "tokensEntrada": 7199,
+    "modeloResolvido": "gemini-4-neon",
+    "tokensRaciocinio": 4248
+   },
+   {
+    "duble": false,
+    "papel": "projeto",
+    "estado": "concluida",
+    "motivo": null,
+    "recibo": "msg_011CiMbYmtRNKNtrRimCxC7A",
+    "servico": "anthropic",
+    "custoUsd": 0.017046,
+    "tentativa": 1,
+    "latenciaMs": 8460,
+    "finalizacao": null,
+    "saidaSha256": "3a455401fd78786604178804e67816fa909e67d276b7f3c476c05f0fc30a1f08",
+    "tokensSaida": 1159,
+    "modeloPedido": "claude-sonnet-5-6",
+    "promptSha256": "f05defad6ecb92a2dcc0a14fa39aa5a8a806026b876ef954bced77a9851e48ee",
+    "reservadoUsd": 0,
+    "tokensEntrada": 2728,
+    "modeloResolvido": "claude-sonnet-5-6",
+    "tokensRaciocinio": null
+   },
+   {
+    "duble": false,
+    "papel": "auditoria",
+    "estado": "concluida",
+    "motivo": null,
+    "recibo": "chatcmpl-EyodVK6f1H6q5tzZSeXw1rMulWoHt",
+    "servico": "openai",
+    "custoUsd": 0.037862,
+    "tentativa": 1,
+    "latenciaMs": 23280,
+    "finalizacao": null,
+    "saidaSha256": "58e6b2939b8226593d80b1d0433d6988b2b4ab90896b87f1d71808f671853dd7",
+    "tokensSaida": 1317,
+    "modeloPedido": "gpt-6.1-sol",
+    "promptSha256": "b402f03cdd4e505b6f8b709b6cbe89bfdeb95c036a7e8f2cd940ece08f3b0984",
+    "reservadoUsd": 0,
+    "tokensEntrada": 12346,
+    "modeloResolvido": "gpt-6.1-sol",
+    "tokensRaciocinio": null
+   }
+  ],
+  "arquivos": {
+   "corte11": 18,
+   "corte21": 19,
+   "lente11Stl": 15,
+   "lente21Stl": 16,
+   "relatorioPdf": 20,
+   "mapaEspessura": 17
+  },
+  "cofre_item_id": 5,
+  "criado_em_brt": "24/12/2026 22:39",
+  "revisoes": [
+   {
+    "revisao": 2,
+    "derivada_de_revisao": 1,
+    "criado_em_brt": "24/12/2026 23:04",
+    "data_ref": "2026-12-24",
+    "motivo": "Correcao da legenda e do raster do mapa (cor = espessura solicitada, nao medicao); GLBs persistidos e reabertos; oito posicoes conectadas. Sem nova inferencia paga.",
+    "evidencias": {
+     "mapaNovo": {
+      "sha256": "8253ca376fb78c74193cdb27a105da1d545208da64cc5fa084617d0f5de1bf4e",
+      "exameId": 21,
+      "legenda": "VISIBILIDADE ORTOGRAFICA (NAO E MEDICAO REAL DE ESPESSURA); cor por RECEITA solicitada (0,2-1,2 mm); amarelo = empate/abster; cinza = arcada",
+      "corRepresenta": "espessura SOLICITADA na receita (nao medicao)"
+     },
+     "lateralidade": "Lateralidade 11/21 NAO confirmada: os numeros sao nominais (deduzidos da orientacao do arquivo STL) e nada foi renumerado.",
+     "entradaStl1Sha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8",
+     "cortesReaproveitados": {
+      "corte11": 18,
+      "corte21": 19
+     },
+     "lentesReconstruidasIguaisAsGravadas": {
+      "11": {
+       "igual": true,
+       "sha256": "29730d243050ed3282a730aa932c744f34b39293c6c0a9182b798a5f21dcf770"
+      },
+      "21": {
+       "igual": true,
+       "sha256": "64da68762ea1100a2192ba74c73a9475653108441974736cb430cc4c59d714c2"
+      }
+     }
+    },
+    "slots": {
+     "glb1": {
+      "nota": "GLB da arcada gerado do STL1 e reaberto pelo leitor do servidor.",
+      "estado": "presente",
+      "sha256": "95efc9e361d1acbe0d0fa14c2a9cb38fa5b88a82d50a0e979ec543f6ac1b9452",
+      "exameId": 5,
+      "reaberto": true,
+      "triangulos": 235075,
+      "resultadoId": 1
+     },
+     "glb2": {
+      "nota": "GLB da segmentacao, reaberto pelo leitor do servidor.",
+      "estado": "presente",
+      "sha256": "5434f1a10dffd45b16a84cf5182268ff3a5619f746a369e333412436ff4c59c1",
+      "exameId": 22,
+      "reaberto": true,
+      "triangulos": 16782,
+      "resultadoId": 2
+     },
+     "glb3": {
+      "nota": "Sem STL3 nao ha GLB3 (projeto, margens e contatos): nada foi inventado.",
+      "estado": "ausente"
+     },
+     "glb4": {
+      "11": {
+       "nota": "GLB da lente nominal 11, reaberto pelo leitor do servidor.",
+       "estado": "presente",
+       "sha256": "06a2ccf5145c51793b04b43efcd950c19cec7fbcdb21fe89e90f1fae22ec03a6",
+       "exameId": 15,
+       "reaberto": true,
+       "triangulos": 8648,
+       "resultadoId": 3
+      },
+      "21": {
+       "nota": "GLB da lente nominal 21, reaberto pelo leitor do servidor.",
+       "estado": "presente",
+       "sha256": "6069b5adb7dd47bc7f6bcb0aef2b519754d2a936260a98388b085f6441c5aa2a",
+       "exameId": 16,
+       "reaberto": true,
+       "triangulos": 8172,
+       "resultadoId": 4
+      }
+     },
+     "stl1": {
+      "nota": "STL original da arcada superior (arquivo original da ficha, nao duplicado).",
+      "estado": "presente",
+      "sha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8",
+      "exameId": 5,
+      "triangulos": 235075
+     },
+     "stl2": {
+      "nota": "Superficies dos dentes marcados (11 e 21 nominais).",
+      "estado": "presente",
+      "sha256": "d77bde5a8ec0608a3af37d3b828dfd25517d6381c439471fab07f02802df782a",
+      "exameId": 22,
+      "triangulos": 16782
+     },
+     "stl3": {
+      "nota": "Nao existe projeto individual do dente distinto da lente: nada foi inventado.",
+      "estado": "ausente"
+     },
+     "stl4": {
+      "11": {
+       "nota": "Lente nominal 11 (STL gravado no estudo original, nao duplicado).",
+       "estado": "presente",
+       "sha256": "29730d243050ed3282a730aa932c744f34b39293c6c0a9182b798a5f21dcf770",
+       "exameId": 15
+      },
+      "21": {
+       "nota": "Lente nominal 21 (STL gravado no estudo original, nao duplicado).",
+       "estado": "presente",
+       "sha256": "64da68762ea1100a2192ba74c73a9475653108441974736cb430cc4c59d714c2",
+       "exameId": 16
+      }
+     }
+    },
+    "ia3_vinculo": {
+     "estado": "vinculada_a_evidencia_anterior",
+     "novaAuditoria": "nao executada (exige chamada paga; nao autorizada nesta etapa)",
+     "parecerAnterior": "com_ressalva",
+     "mapaAuditadoSha256": "9cc546fe6e0071b880d11f8d164210cfd0bb7100bb846e61122b9f0b2e0ca10f",
+     "mapaAuditadoExameId": 17,
+     "revisaoDaEvidenciaAuditada": 1,
+     "valeComoAuditoriaDestaRevisao": false
+    },
+    "arquivos": {
+     "adendoPdf": 23,
+     "glb1Resultado": 1,
+     "glb2Resultado": 2,
+     "stl2Segmentacao": 22,
+     "mapaVisibilidade": 21,
+     "glb4Lente11Resultado": 3,
+     "glb4Lente21Resultado": 4
+    },
+    "cofre_item_id": 6,
+    "custo_ia_usd": 0
+   }
+  ]
+ },
+ {
+  "id": 1,
+  "client_id": 1924,
+  "numero": 1,
+  "data_estudo": "2026-12-24",
+  "data_ref": "2026-12-24",
+  "estado": "falhou",
+  "motivo": "visao: a saída ficou fora do contrato mesmo após o pedido de correção (resposta sem objeto JSON). Nenhum resultado foi inventado.",
+  "parecer": null,
+  "custo_usd": 0.6897,
+  "medidas": {
+   "arcada": {
+    "entradaSha256": "f9489bf22c67ba2f57d9bb78e8695cac18088ed20a754160234612910fbb55b8",
+    "triangulosStl": 235075
+   },
+   "dentes": [
+    {
+     "fdi": 11,
+     "larguraMm": 8.81,
+     "xCentroMm": -3.94,
+     "zMargemMm": 12.74,
+     "zIncisalMm": 0.61,
+     "areaLabialMm2": 109.2,
+     "triangulosDente": 8403,
+     "triangulosLabiais": 3897,
+     "razaoLarguraAltura": 0.726,
+     "alturaCoroaVisivelMm": 12.13,
+     "profundidadeLabialMm": 6.65
+    },
+    {
+     "fdi": 21,
+     "larguraMm": 8.54,
+     "xCentroMm": 4.41,
+     "zMargemMm": 12.77,
+     "zIncisalMm": 0.92,
+     "areaLabialMm2": 101.5,
+     "triangulosDente": 8379,
+     "triangulosLabiais": 3818,
+     "razaoLarguraAltura": 0.72,
+     "alturaCoroaVisivelMm": 11.85,
+     "profundidadeLabialMm": 6.63
+    }
+   ]
+  },
+  "alinhamento": {
+   "estado": "nao_alinhado",
+   "motivo": "NÃO alinhado: as fotos são oblíquas, com dedos no lábio e sem régua nem vista frontal; não existe pose rígida confirmada entre foto e modelo 3D. A comparação das fotos com o modelo é QUALITATIVA. A lateralidade 11/21 foi deduzida da orientação do arquivo STL (supõe arquivo não espelhado)."
+  },
+  "ia1": null,
+  "ia2": null,
+  "ia3": null,
+  "chamadas": [
+   {
+    "duble": false,
+    "papel": "visao",
+    "estado": "invalida",
+    "motivo": "resposta sem objeto JSON",
+    "recibo": "Psgta-v1BcKr67MP6qOfsA4",
+    "servico": "gemini",
+    "custoUsd": 0.3445,
+    "tentativa": 1,
+    "latenciaMs": 95876,
+    "saidaSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tokensSaida": null,
+    "modeloPedido": "gemini-4-neon",
+    "promptSha256": "602f618bd56e4e9a5b77087143af274d679276d342c2334fc27decfb0805012c",
+    "reservadoUsd": 0,
+    "tokensEntrada": 6154,
+    "modeloResolvido": "gemini-4-neon"
+   },
+   {
+    "duble": false,
+    "papel": "visao",
+    "estado": "invalida",
+    "motivo": "resposta sem objeto JSON",
+    "recibo": "ncgta7OqF5GJz9MPhtLJwQw",
+    "servico": "gemini",
+    "custoUsd": 0.3452,
+    "tentativa": 2,
+    "latenciaMs": 69089,
+    "saidaSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tokensSaida": null,
+    "modeloPedido": "gemini-4-neon",
+    "promptSha256": "2cc02bda01d1972eb0ab16671294d04e7f8f882c35598618c4842343b7969d6d",
+    "reservadoUsd": 0,
+    "tokensEntrada": 6217,
+    "modeloResolvido": "gemini-4-neon"
+   }
+  ],
+  "arquivos": {},
+  "cofre_item_id": null,
+  "criado_em_brt": "24/12/2026 22:34",
+  "revisoes": []
+ }
+]

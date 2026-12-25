@@ -9,13 +9,22 @@ export interface Recibo {
   recibo: string | null; tokensEntrada: number | null; tokensSaida: number | null; latenciaMs: number | null; custoUsd: number; motivo: string | null;
 }
 export interface AchadoAuditoria { fdi: number; severidade: "info" | "atencao" | "bloqueio"; descricao: string; evidencia: string[] }
+export interface SlotRev { estado: "presente" | "ausente"; exameId?: number; resultadoId?: number; triangulos?: number; reaberto?: boolean; nota: string }
+export interface RevisaoEstudo {
+  revisao: number; derivada_de_revisao: number; criado_em_brt: string; data_ref: string; motivo: string; custo_ia_usd: number; arquivos: Record<string, number>; cofre_item_id: number | null;
+  slots: Record<string, SlotRev | Record<string, SlotRev>>;
+  ia3_vinculo: { revisaoDaEvidenciaAuditada?: number; parecerAnterior?: string | null; valeComoAuditoriaDestaRevisao?: boolean; novaAuditoria?: string };
+  evidencias: { mapaNovo?: { legenda?: string; corRepresenta?: string }; lateralidade?: string };
+}
+export interface AvaliacaoJustificativa { estado: "verificada" | "inconclusiva"; porDente: Array<{ fdi: number; resultado: { estado: "coerente" | "incoerente" | "nao_verificavel" | "contexto_invalido"; textoVerificado: string | null; textoNaoVerificado: string | null; problemas: Array<{ codigo: string; detalhe: string }> } }>; problemas: string[] }
 export interface EstudoReal {
+  revisoes?: RevisaoEstudo[]; justificativa_avaliacao?: AvaliacaoJustificativa | null;
   id: number; client_id: number; numero: number; data_estudo: string; data_ref: string; estado: "em_andamento" | "consolidado" | "falhou" | "incerto";
   motivo: string | null; parecer: string | null; custo_usd: number; criado_em_brt: string;
   medidas: { dentes?: Array<{ fdi: number; larguraMm: number; alturaCoroaVisivelMm: number; areaLabialMm2: number }>; lentes?: Record<string, { fechada: boolean; volumeMm3: number; espessuraMediaProjetadaMm: number }> } | null;
   alinhamento: { estado: string; motivo: string } | null;
   ia1: { lateralidade?: { conclusao: string; justificativa: string }; achadosRelevantes?: string[]; alinhamentoFotoModelo?: { possivel: string; justificativa: string } } | null;
-  ia2: { propostas?: Array<{ fdi: number; confiancaDeclarada: number; receita: Receita; justificativa: string }>; ressalvas?: string[] } | null;
+  ia2: { propostas?: Array<{ fdi: number; confiancaDeclarada: number; receita: Receita; justificativa: string | Record<string, unknown> }>; ressalvas?: string[] } | null;
   ia3: { parecer?: string; achados?: AchadoAuditoria[]; recomendacaoAoDentista?: string } | null;
   chamadas: Recibo[]; arquivos: Record<string, number>; cofre_item_id: number | null;
 }

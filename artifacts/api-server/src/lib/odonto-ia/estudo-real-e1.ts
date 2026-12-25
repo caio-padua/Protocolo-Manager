@@ -1,7 +1,7 @@
 // ESTUDO REAL COM AS 3 IAs (24/12/2026). Dados REAIS do cliente (fotos + STL), supervisionado pelo dentista. Gravado por DATA na ficha.
 //   IA 1 (visão)   lê as 4 fotos e a vista labial do STL; não mede, não desenha, não identifica pessoa.
 //   IA 2 (projeto) propõe as 3 espessuras (cervical, meio, incisal) da lente de cada incisivo central; o motor materializa a casca de verdade.
-//   IA 3 (auditoria) independente: recebe fotos, vista do STL, mapa de espessura e cortes da lente REABERTA do STL gravado; nunca vê a justificativa da IA 2; nunca libera fabricação.
+//   IA 3 (auditoria) independente: recebe fotos, vista do STL, mapa de visibilidade (cor = espessura SOLICITADA na receita, NÃO medida) e cortes da lente REABERTA do STL gravado; nunca vê a justificativa da IA 2; nunca libera fabricação.
 // Regras: reserva do pior custo no livro-caixa ANTES da rede; recibo por chamada; erro definitivo devolve a reserva; resultado incerto PARA (nunca reenvia no escuro);
 // saída fora do contrato recebe UM pedido de correção (nova chamada paga, dentro do teto); falha de serviço real NUNCA vira dublê (dublê só por injeção explícita de teste).
 // Alinhamento rígido foto-STL NÃO é feito aqui (fotos oblíquas, com dedos, sem régua): fica registrado como "não alinhado" e a comparação com as fotos é qualitativa.
@@ -13,6 +13,9 @@ import { ErroOdonto, registrarExame, lerArquivoExame, type ArmazenamentoOdonto, 
 import { lerStlBinario } from "../odonto/segmentacao-arcada";
 import { classificarOrigem, ErroTransporte, integracaoPresente, transporteReal, type ImagemIA, type ServicoIA, type Transporte } from "./transportes";
 import { piorCustoUsd } from "./orcamento-e1";
+import { avaliarPropostas, referenciasParaIA } from "./justificativa-projeto";
+import { medidasPersistidas } from "./justificativa-medidas";
+import { avaliarRecibo, type ReciboAvaliado, type UsoBruto } from "./recibo-uso";
 import { brtDateTime, brtDisplayDate, brtISODate } from "../brt";
 import {
   conferirLente, construirLente, corteVertical, LIMITES_RECEITA, mapaEspessuraFrontal, medirDente, separarDentes, validarReceita,
@@ -35,7 +38,7 @@ const FDI_VALIDOS = new Set([...[1, 2, 3, 4].flatMap((q) => [1, 2, 3, 4, 5, 6, 7
 export const INSTRUCOES: Readonly<Record<PapelReal, string>> = {
   visao: "Você é a IA 1 (visão) de um estudo odontológico REAL, feito por dentista, com fotos reais de um paciente adulto. Você recebe 4 fotos intraorais (foto-1 a foto-4) e a imagem 'vista-stl' (vista labial do modelo 3D escaneado da arcada SUPERIOR, com o dente 11 em azul e o 21 em laranja; a lateralidade 11/21 foi deduzida da orientação do arquivo e NÃO está confirmada). Descreva SOMENTE o que aparece nos pixels. Não meça em milímetros, não identifique pessoas, não faça diagnóstico, não proponha tratamento. Se algo não é visível, diga que não é visível. Responda SOMENTE com um objeto JSON válido, sem markdown.",
   projeto: "Você é a IA 2 (projeto) de um estudo odontológico REAL supervisionado por dentista. Com as medidas do modelo 3D (STL) da arcada superior, a descrição da IA 1 e a vista labial do modelo, proponha a espessura de uma lente de contato dental fina sobre a face vestibular dos incisivos centrais 11 e 21, em três pontos da altura da coroa (cervical, meio, incisal), em milímetros. Seja conservador (preparo mínimo, lente fina), justifique com os números recebidos e declare ressalvas honestas. Você não escreve malha 3D, não libera fabricação e não faz diagnóstico. Responda SOMENTE com um objeto JSON válido, sem markdown.",
-  auditoria: "Você é a IA 3 (auditoria), INDEPENDENTE de quem projetou. Compare as fotos reais, a vista labial do modelo 3D, o mapa de espessura da lente reconstruída e os cortes verticais com as medidas recebidas. Aponte achados com evidência textual concreta (o que você vê na imagem ou qual medida recebida). Se a imagem ou as medidas não bastam para concluir, ABSTENHA-SE naquele ponto e diga o que falta, em vez de supor. Você nunca libera fabricação, nunca faz diagnóstico, e a decisão final é do dentista. Responda SOMENTE com um objeto JSON válido, sem markdown.",
+  auditoria: "Você é a IA 3 (auditoria), INDEPENDENTE de quem projetou. Compare as fotos reais, a vista labial do modelo 3D, o mapa de visibilidade da lente reconstruída (a COR representa a espessura SOLICITADA na receita; não é medição de espessura) e os cortes verticais com as medidas recebidas. Aponte achados com evidência textual concreta (o que você vê na imagem ou qual medida recebida). Se a imagem ou as medidas não bastam para concluir, ABSTENHA-SE naquele ponto e diga o que falta, em vez de supor. Você nunca libera fabricação, nunca faz diagnóstico, e a decisão final é do dentista. Responda SOMENTE com um objeto JSON válido, sem markdown.",
 };
 
 export const FORMATO: Readonly<Record<PapelReal, string>> = {
@@ -50,10 +53,10 @@ export const FORMATO: Readonly<Record<PapelReal, string>> = {
 REGRAS: "dentesVisiveis" e "naoVisto" só com FDI reais (11 a 18, 21 a 28, 31 a 38, 41 a 48); nenhuma coordenada 3D, nenhum nome de pessoa; "contradiz" só se as fotos mostrarem que o 11 e o 21 do modelo estão trocados.`,
   projeto: `FORMATO EXATO DA SAÍDA (objeto JSON único; campo fora desta lista é recusado):
 {"versaoContrato": 1, "papel": "projeto",
- "propostas": [{"fdi": 11, "confiancaDeclarada": <inteiro 0 a 100>, "receita": {"espessuraCervicalMm": <número>, "espessuraMeioMm": <número>, "espessuraIncisalMm": <número>}, "justificativa": "<1 a 500 caracteres>"},
-               {"fdi": 21, "confiancaDeclarada": <inteiro 0 a 100>, "receita": {...mesmos três campos...}, "justificativa": "<1 a 500 caracteres>"}],
+ "propostas": [{"fdi": 11, "confiancaDeclarada": <inteiro 0 a 100>, "receita": {"espessuraCervicalMm": <número>, "espessuraMeioMm": <número>, "espessuraIncisalMm": <número>}, "justificativa": <objeto abaixo>},
+               {"fdi": 21, "confiancaDeclarada": <inteiro 0 a 100>, "receita": {...mesmos três campos...}, "justificativa": <objeto abaixo>}],
  "ressalvas": ["<texto até 200 caracteres>", ... até 6]}
-REGRAS: exatamente UMA proposta para o 11 e UMA para o 21; cada espessura em mm entre ${num(LIMITES_RECEITA.min)} e ${num(LIMITES_RECEITA.max)}; cervical = na margem gengival, meio = no meio da altura da coroa, incisal = na borda; a espessura varia linearmente entre os três pontos; toda medida em mm citada na justificativa precisa ser igual a um valor da receita do mesmo dente ou a uma medida recebida.`,
+REGRAS: exatamente UMA proposta para o 11 e UMA para o 21; cada espessura em mm entre ${num(LIMITES_RECEITA.min)} e ${num(LIMITES_RECEITA.max)}; cervical = na margem gengival, meio = no meio da altura da coroa, incisal = na borda; a espessura varia linearmente entre os três pontos; a justificativa é um OBJETO ESTRUTURADO: {"versao": 1, "criterios": [só entre "dentro_dos_limites", "espessura_uniforme", "aumenta_para_incisal", "diminui_para_incisal"], "citacoes": [{"ref": "<copie de REFERENCIAS>", "fdi": <dente>, "regiao": "cervical" | "meio" | "incisal" | null, "valorMm": <copie o valor>}], "comentario": "<opcional, até 500 caracteres; não vale como prova>"}. Cite as três regiões da receita do dente (ref "receita:<fdi>:<regiao>", com o valor que VOCÊ propôs) e ao menos uma medida do mesmo dente copiada de REFERENCIAS. O servidor confere cada número; texto livre não é prova.`,
   auditoria: `FORMATO EXATO DA SAÍDA (objeto JSON único; campo fora desta lista é recusado):
 {"versaoContrato": 1, "papel": "auditoria", "parecer": ${PARECERES.map((p) => `"${p}"`).join(" | ")},
  "achados": [{"fdi": 11 | 21, "severidade": ${SEVERIDADES.map((s) => `"${s}"`).join(" | ")}, "descricao": "<1 a 400 caracteres>", "evidencia": ["<texto de 1 a 200 caracteres>", ... de 1 a 4]}],
@@ -106,7 +109,8 @@ export function validarSaida(papel: PapelReal, x: unknown): string[] {
         if (!obj(i)) { p.push(`propostas[${n}] inválida`); return; }
         soChaves(i, ["fdi", "confiancaDeclarada", "receita", "justificativa"], `propostas[${n}]`, p);
         if (typeof i.confiancaDeclarada !== "number" || !Number.isInteger(i.confiancaDeclarada) || i.confiancaDeclarada < 0 || i.confiancaDeclarada > 100) p.push(`propostas[${n}].confiancaDeclarada inválida`);
-        if (!txt(i.justificativa, 500)) p.push(`propostas[${n}].justificativa inválida`);
+        // forma mínima: objeto estruturado (contrato novo) ou texto (registro antigo). O conteúdo é conferido depois por avaliarPropostas, para não descartar a resposta paga.
+        if (!obj(i.justificativa) && !txt(i.justificativa, 500)) p.push(`propostas[${n}].justificativa inválida`);
         if (obj(i.receita)) { soChaves(i.receita, ["espessuraCervicalMm", "espessuraMeioMm", "espessuraIncisalMm"], `propostas[${n}].receita`, p); const v = validarReceita(i.receita); if (!v.ok) p.push(`propostas[${n}].receita: ${v.motivo}`); } else p.push(`propostas[${n}].receita ausente`);
       });
     }
@@ -165,7 +169,7 @@ async function devolver(exec: Executor, campanhaId: number, reservado: number): 
 // ---------------------------------------------------------------- chamada de uma IA ----------------------------------------------------------------
 export interface ReciboChamada {
   papel: PapelReal; tentativa: number; servico: string; modeloPedido: string; modeloResolvido: string | null; estado: "concluida" | "invalida" | "falhou" | "incerta" | "bloqueada";
-  recibo: string | null; tokensEntrada: number | null; tokensSaida: number | null; finalizacao?: string | null; tokensRaciocinio?: number | null; latenciaMs: number | null; custoUsd: number; reservadoUsd: number; duble: boolean; promptSha256: string; saidaSha256: string | null; motivo: string | null;
+  recibo: string | null; tokensEntrada: number | null; tokensSaida: number | null; finalizacao?: string | null; tokensRaciocinio?: number | null; /** Uso bruto repassado pelo transporte e avaliação do recibo (só chamadas novas; legado = não avaliado). Não altera o custo já liquidado. */ uso?: UsoBruto | null; reciboAvaliacao?: ReciboAvaliado | null; latenciaMs: number | null; custoUsd: number; reservadoUsd: number; duble: boolean; promptSha256: string; saidaSha256: string | null; motivo: string | null;
 }
 export interface DepsEstudo { exec: Executor; armazenamento: ArmazenamentoOdonto; transporteDuble?: (s: ServicoIA) => Transporte; salvarCofre?: (clientId: number, nome: string, bytes: Buffer) => Promise<string> }
 interface Cfg { servico: ServicoIA; modelo: string; precoIn: number | null; precoOut: number | null; maxTokens: number; timeoutMs: number }
@@ -175,6 +179,11 @@ async function lerCfg(exec: Executor, papel: PapelReal): Promise<Cfg | null> {
 }
 export class ParadaEstudo extends Error { constructor(public readonly estado: "falhou" | "incerto", message: string, public readonly recibos: ReciboChamada[]) { super(message); } }
 
+function avaliarUso(cfg: Cfg, r: { reciboId: string | null; tokensEntrada: number | null; tokensSaida: number | null; tokensRaciocinio?: number | null; tokensTotal?: number | null; tokensFerramenta?: number | null; tokensCachePrecoProprio?: number | null }): { uso: UsoBruto; reciboAvaliacao: ReciboAvaliado } {
+  const uso: UsoBruto = { reciboId: r.reciboId, tokensEntrada: r.tokensEntrada, tokensSaida: r.tokensSaida, tokensRaciocinio: r.tokensRaciocinio ?? null, tokensTotal: r.tokensTotal ?? null, tokensFerramenta: r.tokensFerramenta, tokensCachePrecoProprio: r.tokensCachePrecoProprio };
+  if (cfg.servico !== "gemini" && cfg.servico !== "anthropic" && cfg.servico !== "openai") return { uso, reciboAvaliacao: { estado: "incompleto", faltas: [`serviço ${cfg.servico} sem regra de recibo`], custoUsd: null, custoMinimoUsd: 0 } };
+  return { uso, reciboAvaliacao: avaliarRecibo(cfg.servico, uso, { entradaUsdMtok: cfg.precoIn ?? NaN, saidaUsdMtok: cfg.precoOut ?? NaN }) };
+}
 async function chamarPapel(deps: DepsEstudo, campanhaId: number | null, empresaId: number, papel: PapelReal, usuario: string, imagens: Array<{ id: string; mime: string; bytes: Buffer }>, recibos: ReciboChamada[]): Promise<Obj> {
   const cfg = await lerCfg(deps.exec, papel);
   if (!cfg) throw new ParadaEstudo("falhou", `Nenhum serviço de IA configurado para o papel ${papel}. Nada foi enviado.`, recibos);
@@ -207,7 +216,7 @@ async function chamarPapel(deps: DepsEstudo, campanhaId: number | null, empresaI
     const saidaTotal = resp.tokensSaida === null && (resp.tokensRaciocinio ?? null) === null ? null : (resp.tokensSaida ?? 0) + (resp.tokensRaciocinio ?? 0);
     const custo = resp.tokensEntrada !== null && saidaTotal !== null && cfg.precoIn !== null && cfg.precoOut !== null ? (resp.tokensEntrada * cfg.precoIn + saidaTotal * cfg.precoOut) / 1e6 : pc.usd; // sem uso informado: cobra o pior caso (conservador)
     if (!duble && campanhaId !== null) await liquidar(deps.exec, campanhaId, pc.usd, custo);
-    const rec: ReciboChamada = { ...base, modeloResolvido: resp.modeloResolvido, recibo: resp.reciboId, tokensEntrada: resp.tokensEntrada, tokensSaida: resp.tokensSaida, finalizacao: resp.finalizacao ?? null, tokensRaciocinio: resp.tokensRaciocinio ?? null, latenciaMs: lat, custoUsd: duble ? 0 : custo, reservadoUsd: 0, saidaSha256: sha(resp.texto), estado: "concluida" };
+    const rec: ReciboChamada = { ...base, modeloResolvido: resp.modeloResolvido, recibo: resp.reciboId, tokensEntrada: resp.tokensEntrada, tokensSaida: resp.tokensSaida, finalizacao: resp.finalizacao ?? null, tokensRaciocinio: resp.tokensRaciocinio ?? null, ...avaliarUso(cfg, resp), latenciaMs: lat, custoUsd: duble ? 0 : custo, reservadoUsd: 0, saidaSha256: sha(resp.texto), estado: "concluida" };
     if (resp.texto.trim() === "") { // resposta vazia: reenviar daria o mesmo resultado e cobraria de novo
       recibos.push({ ...rec, estado: "invalida", motivo: `resposta vazia do serviço (término: ${resp.finalizacao ?? "não informado"}; raciocínio: ${resp.tokensRaciocinio ?? "?"} tokens)` });
       throw new ParadaEstudo("falhou", `${papel}: o serviço devolveu resposta vazia (término: ${resp.finalizacao ?? "não informado"}; tokens de raciocínio: ${resp.tokensRaciocinio ?? "?"}). Nada foi reenviado e nada foi inventado.`, recibos);
@@ -230,11 +239,12 @@ const mimeDe = (b: Buffer) => (b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[
 
 function usuarioVisao(): string { return `ENTRADA: imagens na ordem foto-1, foto-2, foto-3, foto-4, vista-stl (5 imagens). Nenhuma medida em milímetros é pedida a você.\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.visao}`; }
 function usuarioProjeto(med: MedidasDente[], ia1: Obj): string {
+  const mp = medidasPersistidas(med);
   const resumo = { incisivosCentrais: ia1.incisivosCentrais, lateralidade: ia1.lateralidade, alinhamentoFotoModelo: ia1.alinhamentoFotoModelo, achadosRelevantes: ia1.achadosRelevantes };
-  return `MEDIDAS DO MODELO 3D (STL real da arcada superior; medição do servidor sobre a face vestibular marcada por humano; margem gengival aproximada):\n${JSON.stringify(med.map((m) => ({ fdi: m.fdi, larguraMm: m.larguraMm, alturaCoroaVisivelMm: m.alturaCoroaVisivelMm, profundidadeLabialMm: m.profundidadeLabialMm, areaLabialMm2: m.areaLabialMm2, razaoLarguraAltura: m.razaoLarguraAltura })))}\n\nDESCRIÇÃO DA IA 1 (visão, sobre as fotos reais):\n${JSON.stringify(resumo)}\n\nIMAGEM ANEXADA: vista-stl (vista labial; 11 azul, 21 laranja).\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.projeto}`;
+  return `MEDIDAS DO MODELO 3D (STL real da arcada superior; medição do servidor sobre a face vestibular marcada por humano; margem gengival aproximada):\n${JSON.stringify(med.map((m) => ({ fdi: m.fdi, larguraMm: m.larguraMm, alturaCoroaVisivelMm: m.alturaCoroaVisivelMm, profundidadeLabialMm: m.profundidadeLabialMm, areaLabialMm2: m.areaLabialMm2, razaoLarguraAltura: m.razaoLarguraAltura })))}\n\nDESCRIÇÃO DA IA 1 (visão, sobre as fotos reais):\n${JSON.stringify(resumo)}\n\nREFERENCIAS PARA CITAR NA JUSTIFICATIVA (copie ref, fdi, regiao e valorMm):\n${JSON.stringify({ "11": referenciasParaIA(11, mp), "21": referenciasParaIA(21, mp) })}\n\nIMAGEM ANEXADA: vista-stl (vista labial; 11 azul, 21 laranja).\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.projeto}`;
 }
 function usuarioAuditoria(med: MedidasDente[], conf: Record<number, ConferenciaLente>, rec: Record<number, Receita>, legendas: string[]): string {
-  return `IMAGENS NESTA ORDEM: 1 foto-1, 2 foto-2, 3 foto-3, 4 foto-4, 5 vista-stl, 6 mapa-espessura, 7 corte-11, 8 corte-21.\nLEGENDAS:\n${legendas.map((l) => `- ${l}`).join("\n")}\n\nMEDIDAS DO MODELO 3D (servidor):\n${JSON.stringify(med.map((m) => ({ fdi: m.fdi, larguraMm: m.larguraMm, alturaCoroaVisivelMm: m.alturaCoroaVisivelMm, areaLabialMm2: m.areaLabialMm2, razaoLarguraAltura: m.razaoLarguraAltura })))}\n\nRECEITA PROPOSTA (apenas números; a justificativa não é fornecida a você):\n${JSON.stringify(Object.entries(rec).map(([fdi, r]) => ({ fdi: Number(fdi), ...r })))}\n\nLENTE RECONSTRUÍDA E REABERTA PELO SERVIDOR (medida sobre o STL gravado, não sobre o texto da receita):\n${JSON.stringify(Object.entries(conf).map(([fdi, c]) => ({ fdi: Number(fdi), malhaFechada: c.fechada, volumeMm3: c.volumeMm3, areaExternaMm2: c.areaExternaMm2, espessuraMediaPorVolumeMm: c.espessuraMediaProjetadaMm, coerenteComReceita: c.coerenteComReceita })))}\n\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.auditoria}`;
+  return `IMAGENS NESTA ORDEM: 1 foto-1, 2 foto-2, 3 foto-3, 4 foto-4, 5 vista-stl, 6 mapa-visibilidade-receita (cor = espessura solicitada, nao medida), 7 corte-11, 8 corte-21.\nLEGENDAS:\n${legendas.map((l) => `- ${l}`).join("\n")}\n\nMEDIDAS DO MODELO 3D (servidor):\n${JSON.stringify(med.map((m) => ({ fdi: m.fdi, larguraMm: m.larguraMm, alturaCoroaVisivelMm: m.alturaCoroaVisivelMm, areaLabialMm2: m.areaLabialMm2, razaoLarguraAltura: m.razaoLarguraAltura })))}\n\nRECEITA PROPOSTA (apenas números; a justificativa não é fornecida a você):\n${JSON.stringify(Object.entries(rec).map(([fdi, r]) => ({ fdi: Number(fdi), ...r })))}\n\nLENTE RECONSTRUÍDA E REABERTA PELO SERVIDOR (medida sobre o STL gravado, não sobre o texto da receita):\n${JSON.stringify(Object.entries(conf).map(([fdi, c]) => ({ fdi: Number(fdi), malhaFechada: c.fechada, volumeMm3: c.volumeMm3, areaExternaMm2: c.areaExternaMm2, espessuraMediaPorVolumeMm: c.espessuraMediaProjetadaMm, coerenteComReceita: c.coerenteComReceita })))}\n\nAVISO DO SERVIDOR: ${NOTA_ALINHAMENTO}\n\n${FORMATO.auditoria}`;
 }
 
 // ---------------------------------------------------------------- relatório PDF ----------------------------------------------------------------
@@ -313,13 +323,15 @@ export async function executarEstudoReal(deps: DepsEstudo, p: PedidoEstudo): Pro
     await atualizar(exec, estudoId, { ia1, chamadas: recibos, custo: somaCusto(recibos) });
     const ia2 = await chamarPapel(deps, campanhaId, p.empresaId, "projeto", usuarioProjeto(medidas, ia1), [imgVista], recibos);
     await atualizar(exec, estudoId, { ia2, chamadas: recibos, custo: somaCusto(recibos) });
+    // Conferência da justificativa estruturada (SEM nova chamada, sem bloquear o estudo): o resultado vira registro à parte; o texto original da IA 2 fica intacto.
+    const avaliacaoJustificativa = avaliarPropostas(ia2.propostas, { fdisEsperados: [11, 21], medidas: medidasPersistidas(medidas), limitesMm: { min: LIMITES_RECEITA.min, max: LIMITES_RECEITA.max } }, "nova");
     // o motor materializa a lente de verdade e REABRE o STL gravado
     const receitas: Record<number, Receita> = {}, lentes = [], conferencias: Record<number, ConferenciaLente> = {};
     for (const pr of (ia2.propostas as Array<{ fdi: Dente; receita: Receita }>)) { const v = validarReceita(pr.receita); if (!v.ok) throw new ParadaEstudo("falhou", `Receita do dente ${pr.fdi} recusada pelo motor: ${v.motivo}`, recibos); receitas[pr.fdi] = v.receita; }
     for (const d of DENTES) { const l = construirLente(regioes[d], receitas[d]!, `estudo ${numero} dente ${d}`); const c = conferirLente(l); if (!c.fechada || !c.coerenteComReceita) throw new ParadaEstudo("falhou", `Lente do dente ${d} reprovada na conferência do servidor: ${c.detalhe}`, recibos); lentes.push(l); conferencias[d] = c; }
     const mapa = mapaEspessuraFrontal(mal, lentes, regioes), c11 = corteVertical(regioes[11], lentes[0]!), c21 = corteVertical(regioes[21], lentes[1]!);
-    const legendas = ["foto-1 a foto-4: fotos intraorais reais", "vista-stl: vista labial do STL da arcada superior com 11 azul e 21 laranja", `mapa-espessura: ${mapa.legenda}`, `corte-11: ${c11.legenda}`, `corte-21: ${c21.legenda}`];
-    await atualizar(exec, estudoId, { medidas: { dentes: medidas, arcada: { triangulosStl: mal.n, entradaSha256: stl.sha256 }, lentes: conferencias, receitas } });
+    const legendas = ["foto-1 a foto-4: fotos intraorais reais", "vista-stl: vista labial do STL da arcada superior com 11 azul e 21 laranja", `mapa-visibilidade-receita: ${mapa.legenda}`, `corte-11: ${c11.legenda}`, `corte-21: ${c21.legenda}`];
+    await atualizar(exec, estudoId, { medidas: { dentes: medidas, arcada: { triangulosStl: mal.n, entradaSha256: stl.sha256 }, lentes: conferencias, receitas, justificativaIa2: avaliacaoJustificativa } });
     const ia3 = await chamarPapel(deps, campanhaId, p.empresaId, "auditoria", usuarioAuditoria(medidas, conferencias, receitas, legendas), [...imgsFotos, imgVista, { id: "mapa-espessura", mime: "image/png", bytes: mapa.png }, { id: "corte-11", mime: "image/png", bytes: c11.png }, { id: "corte-21", mime: "image/png", bytes: c21.png }], recibos);
     const custo = somaCusto(recibos);
     // ---- gravação por DATA na ficha (registros NOVOS; o original nunca é tocado)
@@ -328,7 +340,7 @@ export async function executarEstudoReal(deps: DepsEstudo, p: PedidoEstudo): Pro
     const arquivos: Record<string, number> = {};
     arquivos.lente11Stl = await salvar(`lente-11-${sufixo}.stl`, lentes[0]!.stl, "scan", "LENTE PROPOSTA 11", `Casca fechada sobre a face vestibular real do 11 (estudo ${numero}); estudo, não fabricação.`);
     arquivos.lente21Stl = await salvar(`lente-21-${sufixo}.stl`, lentes[1]!.stl, "scan", "LENTE PROPOSTA 21", `Casca fechada sobre a face vestibular real do 21 (estudo ${numero}); estudo, não fabricação.`);
-    arquivos.mapaEspessura = await salvar(`mapa-espessura-${sufixo}.png`, mapa.png, "report", "MAPA DE ESPESSURA", mapa.legenda);
+    arquivos.mapaEspessura = await salvar(`mapa-espessura-${sufixo}.png`, mapa.png, "report", "MAPA DE VISIBILIDADE (RECEITA)", mapa.legenda);
     arquivos.corte11 = await salvar(`corte-11-${sufixo}.png`, c11.png, "report", "CORTE 11", c11.legenda);
     arquivos.corte21 = await salvar(`corte-21-${sufixo}.png`, c21.png, "report", "CORTE 21", c21.legenda);
     const entradas = [...fotos.map((x) => ({ nome: x.nome, sha256: x.sha256 })), { nome: vista.nome, sha256: vista.sha256 }, { nome: stl.nome, sha256: stl.sha256 }];

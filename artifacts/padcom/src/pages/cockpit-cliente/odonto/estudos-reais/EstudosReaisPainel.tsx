@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Download, FileText, Image as ImagemIcone, Box, ShieldCheck } from "lucide-react";
 import {
   abrirImagemExame, baixarArquivoExame, dataBr, listarEstudosReais, mm, receitaDo, ROTULO_ESTADO, ROTULO_PAPEL, ROTULO_PARECER, usd,
-  type EstudoReal,
+  type EstudoReal, type RevisaoEstudo, type SlotRev,
 } from "./estudosReaisApi";
 
 const COR_PARECER: Record<string, string> = { sem_ressalva: "text-emerald-700 dark:text-emerald-300", com_ressalva: "text-amber-700 dark:text-amber-300", recomenda_nao_seguir: "text-red-700 dark:text-red-300" };
 const COR_SEV: Record<string, string> = { info: "text-sky-700 dark:text-sky-300", atencao: "text-amber-700 dark:text-amber-300", bloqueio: "text-red-700 dark:text-red-300" };
 const TXT: Record<string, string> = { nao_alinhado: "não alinhado (comparação qualitativa)", nao_confirmada: "não confirmada", confirmada: "confirmada", contradiz: "contradiz o modelo" };
-const NOME_ARQ: Record<string, string> = { lente11Stl: "Lente 11 (STL)", lente21Stl: "Lente 21 (STL)", mapaEspessura: "Mapa de espessura", corte11: "Corte 11", corte21: "Corte 21", relatorioPdf: "Relatório (PDF)" };
+const NOME_ARQ: Record<string, string> = { lente11Stl: "Lente 11 (STL)", lente21Stl: "Lente 21 (STL)", mapaEspessura: "Mapa de visibilidade (cor = receita, não medição)", corte11: "Corte 11", corte21: "Corte 21", relatorioPdf: "Relatório (PDF)" };
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
@@ -26,6 +26,32 @@ function Miniatura({ exameId, legenda }: { exameId: number; legenda: string }) {
   useEffect(() => { let vivo = true, u: string | null = null; abrirImagemExame(exameId).then((x) => { u = x; if (vivo) setUrl(x); }).catch(() => vivo && setFalha(true)); return () => { vivo = false; if (u) URL.revokeObjectURL(u); }; }, [exameId]);
   if (falha) return <span className="text-[11px] text-red-700">{legenda}: imagem indisponível.</span>;
   return url ? <a href={url} target="_blank" rel="noreferrer" title={legenda}><img src={url} alt={legenda} className="h-28 w-full rounded-[4px] border border-border/60 bg-white object-contain" /></a> : <span className="text-[11px] text-muted-foreground">Carregando {legenda}...</span>;
+}
+
+const ROTULO_SLOT: Record<string, string> = { stl1: "STL1 arcada original", glb1: "GLB1 arcada", stl2: "STL2 segmentação", glb2: "GLB2 segmentação", stl3: "STL3 projeto", glb3: "GLB3 projeto", stl4: "STL4 peça (lente)", glb4: "GLB4 peça (lente)" };
+const NOME_ARQ_REV: Record<string, string> = { mapaVisibilidade: "Mapa de visibilidade (rev. 2)", adendoPdf: "Adendo (PDF)", stl2Segmentacao: "Segmentação (STL2)" };
+const resumoSlot = (v: SlotRev | Record<string, SlotRev>): string => {
+  if ("estado" in v && typeof v.estado === "string") { const s = v as SlotRev; return s.estado === "ausente" ? `AUSENTE: ${s.nota}` : `presente${s.reaberto ? ", GLB reaberto" : ""}${s.triangulos ? `, ${s.triangulos} triângulos` : ""}`; }
+  return Object.entries(v as Record<string, SlotRev>).map(([d, s]) => `${d}: ${s.estado}${s.reaberto ? " (reaberto)" : ""}`).join(" | ");
+};
+function Revisao({ r, numero, dataEstudo }: { r: RevisaoEstudo; numero: number; dataEstudo: string }) {
+  const [erro, setErro] = useState<string | null>(null);
+  const baixar = async (id: number, nome: string) => { setErro(null); try { await baixarArquivoExame(id, nome); } catch (x) { setErro((x as Error).message); } };
+  return (
+    <details className="concave-3d px-2 py-1 text-xs" data-testid={`revisao-${r.revisao}`}>
+      <summary className="cursor-pointer font-bold">Revisão {r.revisao} (derivada da revisão {r.derivada_de_revisao}, {r.criado_em_brt}) | sem nova IA | custo de IA {usd(r.custo_ia_usd)}</summary>
+      <p className="mt-1">{r.motivo}</p>
+      <p className="mt-1"><b>Auditoria (IA 3) anterior:</b> vinculada à evidência da revisão {r.ia3_vinculo.revisaoDaEvidenciaAuditada ?? 1} (parecer "{r.ia3_vinculo.parecerAnterior ?? "?"}"). {r.ia3_vinculo.valeComoAuditoriaDestaRevisao === false ? "NÃO vale como auditoria desta revisão. " : ""}Nova auditoria: {r.ia3_vinculo.novaAuditoria ?? "não executada"}.</p>
+      {r.evidencias.mapaNovo?.legenda && <p className="mt-1 text-muted-foreground">Mapa: {r.evidencias.mapaNovo.legenda}</p>}
+      {r.evidencias.lateralidade && <p className="mt-1 text-muted-foreground">{r.evidencias.lateralidade}</p>}
+      {r.arquivos.mapaVisibilidade && <div className="mt-1 w-48"><Miniatura exameId={r.arquivos.mapaVisibilidade} legenda="Mapa de visibilidade (rev. 2, cor = receita)" /></div>}
+      <table className="mt-1 w-full text-left" data-testid={`revisao-${r.revisao}-slots`}><thead><tr className="font-bold"><th>Posição</th><th>Situação</th></tr></thead>
+        <tbody>{Object.keys(ROTULO_SLOT).map((k) => <tr key={k}><td>{ROTULO_SLOT[k]}</td><td>{r.slots[k] ? resumoSlot(r.slots[k]!) : "sem registro"}</td></tr>)}</tbody></table>
+      <div className="mt-1 flex flex-wrap gap-2">{["mapaVisibilidade", "adendoPdf", "stl2Segmentacao"].filter((k) => r.arquivos[k]).map((k) => (
+        <button key={k} type="button" onClick={() => baixar(r.arquivos[k]!, `${NOME_ARQ_REV[k]}-estudo-${numero}-${dataEstudo}`)} className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-[11px] font-bold"><Download className="h-3 w-3" />{NOME_ARQ_REV[k]}</button>))}</div>
+      {erro && <p className="text-xs text-red-700">{erro}</p>}
+    </details>
+  );
 }
 
 function Cartao({ e }: { e: EstudoReal }) {
@@ -59,7 +85,17 @@ function Cartao({ e }: { e: EstudoReal }) {
       )}
       {e.ia2?.propostas && (
         <details className="concave-3d px-2 py-1 text-xs"><summary className="cursor-pointer font-bold">Justificativa da IA 2 (projeto)</summary>
-          {e.ia2.propostas.map((p) => <p key={p.fdi} className="mt-1"><b>Dente {p.fdi} (confiança declarada {p.confiancaDeclarada}%):</b> {p.justificativa}</p>)}
+          {e.ia2.propostas.map((p) => {
+            const av = e.justificativa_avaliacao?.porDente.find((d) => d.fdi === p.fdi)?.resultado;
+            const livre = typeof p.justificativa === "string" ? p.justificativa : av?.textoNaoVerificado ?? null;
+            return (
+              <div key={p.fdi} className="mt-1" data-testid={`justificativa-${p.fdi}`}>
+                <b>Dente {p.fdi} (confiança declarada {p.confiancaDeclarada}%):</b>
+                {av?.estado === "coerente" && av.textoVerificado && <p><b className="text-emerald-700 dark:text-emerald-300">Conferido pelo servidor:</b> {av.textoVerificado}</p>}
+                {av?.estado === "incoerente" && <p className="text-red-700 dark:text-red-300">Justificativa NÃO confere com os dados gravados: {av.problemas.slice(0, 3).map((x) => x.detalhe).join("; ")}</p>}
+                {livre && <p className="text-muted-foreground"><b>{av?.estado === "nao_verificavel" || typeof p.justificativa === "string" ? "Texto da IA, NÃO VERIFICADO (registro anterior; não é prova):" : "Comentário da IA, não vale como prova:"}</b> {livre}</p>}
+              </div>);
+          })}
           {e.ia2.ressalvas?.map((x, i) => <p key={i} className="mt-1 text-muted-foreground">Ressalva: {x}</p>)}
         </details>
       )}
@@ -73,6 +109,7 @@ function Cartao({ e }: { e: EstudoReal }) {
           </button>))}
       </div>
       {erro && <p className="text-xs text-red-700">{erro}</p>}
+      {e.revisoes?.map((r) => <Revisao key={r.revisao} r={r} numero={e.numero} dataEstudo={e.data_estudo} />)}
       <details className="concave-3d px-2 py-1 text-[11px]"><summary className="cursor-pointer font-bold">Recibos das chamadas ({e.chamadas.length}) | custo {usd(e.custo_usd)}</summary>
         <table className="mt-1 w-full text-left"><thead><tr className="font-bold"><th>Papel</th><th>Modelo</th><th>Estado</th><th className="text-right">Tokens (ent./saída)</th><th className="text-right">Custo</th></tr></thead>
           <tbody>{e.chamadas.map((c, i) => <tr key={i}><td>{ROTULO_PAPEL[c.papel]}{c.tentativa > 1 ? ` (tentativa ${c.tentativa})` : ""}</td><td>{c.modeloResolvido ?? c.modeloPedido}</td><td>{c.estado}</td><td className="text-right">{c.tokensEntrada ?? "?"} / {c.tokensSaida ?? "?"}</td><td className="text-right">{usd(c.custoUsd)}</td></tr>)}</tbody></table>

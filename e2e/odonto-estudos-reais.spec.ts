@@ -44,6 +44,15 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
     await expect(painel.getByTestId("estudo-real-2")).toContainText("Com ressalva");
     await expect(painel.getByTestId("estudo-real-2")).toContainText("cervical 0,30 mm");
     await expect(painel.getByTestId("estudo-real-2")).toContainText("não alinhado");
+    // revisão derivada: sem nova IA, auditoria anterior vinculada à evidência antiga, oito posições com as ausentes declaradas
+    const rev = painel.getByTestId("revisao-2");
+    await expect(rev).toContainText("sem nova IA"); await rev.locator("summary").click();
+    await expect(rev).toContainText("NÃO vale como auditoria desta revisão"); await expect(rev).toContainText("cor por RECEITA solicitada");
+    await expect(rev.getByTestId("revisao-2-slots")).toContainText("STL3 projeto"); await expect(rev.getByTestId("revisao-2-slots")).toContainText("AUSENTE");
+    await expect(rev.getByTestId("revisao-2-slots")).toContainText("GLB4 peça (lente)");
+    // justificativa antiga da IA 2: aparece rotulada como NÃO VERIFICADO, nunca como prova
+    await painel.getByTestId("estudo-real-2").getByText("Justificativa da IA 2 (projeto)").click();
+    await expect(painel.getByTestId("justificativa-11")).toContainText("NÃO VERIFICADO");
     // comparação lado a lado: os dois estudos (24/12 consolidado e o que falhou) abrem juntos; desmarcar tira só o escolhido
     await expect(painel.getByTestId("estudo-real-1")).toContainText("Falhou");
     await page.screenshot({ path: `generated-artifacts/estudos-reais-${nome}.png` });

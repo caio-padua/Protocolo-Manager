@@ -124,3 +124,15 @@ Perfil EXP 4+4 só liga com interruptor global E autorização por clínica; sem
 - Estudos ficam em odonto_estudos_reais, por data, na ficha, com arquivos em odonto_exames e PDF no cofre PaxCare; estudo que falhou fica gravado (Regra de Ouro).
 - Clínica parceira (Esteves) enxerga via paxcare_vinculos + cliente_clinicas_vinculadas + cofre_liberacao odontologia/exame; sem cliente duplicado.
 **Why:** CEO exigiu resultado real gravado com data, sem dublê. **How to apply:** novo estudo = rodar src/scripts/estudo-real-1924.ts rodar (teto de campanha no livro-caixa).
+
+## Estudo real: revisão derivada sem IA (25/12/2026)
+- Cor do mapa de visibilidade = espessura SOLICITADA na receita, nunca medição; legenda única em `LEGENDA_MAPA_RECEITA`. Amarelo = empate/abster.
+- Mudou a evidência = NOVA revisão derivada (tabela `odonto_estudos_reais_revisoes`, custo de IA travado em 0 por CHECK); a linha do estudo, recibos e IA 3 originais ficam intocados. A IA 3 anterior fica vinculada à evidência antiga e não vale como auditoria da revisão nova.
+- Reconstruir lente só vale se o hash do STL reconstruído bater com o gravado; se divergir, recusar.
+- Oito posições: STL1/STL4 reaproveitam exames existentes (sem duplicar); GLB só persiste via `registrarResultado3d` com finalidade glb1..glb4 e deve reabrir com `lerGlb`. STL3/GLB3 ficam declarados ausentes (nada inventado). Manifesto lacrado exige 8 posições + perfil EXP autorizado: não montado.
+- `espessura-raio-3d.ts` é só candidato em teste unitário; não é medição anatômica nem liga ao fluxo real.
+- Produção (consulta somente leitura em 25/12/2026): tabelas de estudos, revisões, resultados 3D e perfil EXP não existem; IA real bloqueada pois `ORIGENS_OFICIAIS.producao` está vazia. Nada migra sem ordem escrita.
+- Testes do anexo de terceiros (10/6/11) não contam como PASS meu; os meus estão em odonto-raster-mapa-raio.test.ts e odonto-estudo-real-revisao.test.ts.
+- Justificativa da IA 2 é OBJETO estruturado conferido pelo servidor (`justificativa-projeto.ts`); texto antigo = "não verificado", preservado byte a byte; avaliação na leitura, nunca regrava a resposta paga nem bloqueia o estudo. Pedido futuro envia REFERENCIAS para copiar.
+- Recibo de uso (`recibo-uso.ts`): parcela desconhecida nunca vale zero. Hoje só é AVALIADO e guardado no recibo das chamadas novas; liquidação no livro-caixa (colunas recibo_estado etc.) NÃO aplicada. Campo de escrita de cache da OpenAI não foi conferido (REST, sem SDK).
+- Raio 3D v3.1 (Gemini+ChatGPT, 17 casos) substituiu o v2 como candidato isolado; continua fora do fluxo real.

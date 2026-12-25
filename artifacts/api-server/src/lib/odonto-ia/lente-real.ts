@@ -4,9 +4,10 @@
 //   3) constrói a lente como CASCA FECHADA sobre a face labial real: superfície interna = a do dente; externa = deslocada pela normal com espessura que varia
 //      da região cervical ao meio e à borda incisal (3 valores da receita);
 //   4) grava o STL, REABRE pelo leitor do servidor e mede de novo (volume, fechamento, espessura amostrada);
-//   5) gera as imagens de evidência (mapa de espessura frontal e corte vertical no meio do dente) para o auditor.
+//   5) gera as imagens de evidência (mapa de visibilidade frontal, cor = espessura SOLICITADA e não medida, e corte vertical no meio do dente) para o auditor.
 // A lente NÃO é peça de fabricação: é estudo. A decisão final é humana.
 import { PNG } from "pngjs";
+import { combinarVisibilidade, rasterizarTriangulo, VISIBILIDADE } from "./raster-labial";
 import { createHash } from "node:crypto";
 import type { MalhaLida } from "../odonto/segmentacao-arcada";
 import { analisarIntegridade } from "../odonto/integridade-malha";
@@ -147,27 +148,56 @@ export function conferirLente(l: Lente): ConferenciaLente {
 
 // ---------- imagens de evidência ----------
 const COR = (t: number): [number, number, number] => { const k = Math.max(0, Math.min(1, (t - LIMITES_RECEITA.min) / (LIMITES_RECEITA.max - LIMITES_RECEITA.min))); return [Math.round(40 + 215 * k), Math.round(90 + 90 * (1 - Math.abs(k - 0.5) * 2)), Math.round(255 - 215 * k)]; };
-/** Vista labial da arcada (cinza) com as duas lentes coloridas pela espessura (azul = fina, vermelho = grossa; escala 0,2 a 1,2 mm). */
-export function mapaEspessuraFrontal(m: MalhaLida, lentes: Lente[], regioes: Record<Dente, Regiao>): { png: Buffer; legenda: string } {
+/** Vista labial: cor por espessura SOLICITADA na receita (não é medição). Profundidade interpolada por pixel e empates explícitos (amarelo = abster). */
+export const LEGENDA_MAPA_RECEITA = "VISIBILIDADE ORTOGRAFICA (NAO E MEDICAO REAL DE ESPESSURA); cor por RECEITA solicitada (0,2-1,2 mm); amarelo = empate/abster; cinza = arcada";
+export function mapaEspessuraFrontal(m: MalhaLida, lentes: Lente[], regioes: Record<Dente, Regiao>, epsVisibilidadeMm = 0.05): { png: Buffer; legenda: string } {
   const PX = 22, X0 = -24, X1 = 24, Z0 = -2, Z1 = 14, Y0 = -30, Y1 = -8, W = (X1 - X0) * PX, H = (Z1 - Z0) * PX;
-  const zb = new Float32Array(W * H).fill(1e9), cor = new Uint8Array(W * H * 3);
-  const pinta = (a: V3, b: V3, c: V3, rgb: (v: V3) => [number, number, number], yMed: number, sombra: number) => {
-    const minx = Math.min(a[0], b[0], c[0]), maxx = Math.max(a[0], b[0], c[0]), minz = Math.min(a[2], b[2], c[2]), maxz = Math.max(a[2], b[2], c[2]);
-    for (let px = Math.max(0, Math.floor((minx - X0) * PX)); px <= Math.min(W - 1, Math.ceil((maxx - X0) * PX)); px++) for (let pz = Math.max(0, Math.floor((minz - Z0) * PX)); pz <= Math.min(H - 1, Math.ceil((maxz - Z0) * PX)); pz++) {
-      const q = (H - 1 - pz) * W + px; if (yMed < zb[q]!) { zb[q] = yMed; const c3 = rgb([(px / PX) + X0, yMed, (pz / PX) + Z0]); for (let k = 0; k < 3; k++) cor[q * 3 + k] = Math.round(c3[k]! * sombra); }
-    }
-  };
+  const grid = { x0: X0, z0: Z0, pxPorMm: PX, width: W, height: H };
+  const depthArcada = new Float64Array(W * H).fill(Number.POSITIVE_INFINITY);
+  const camadasLente = new Map<Dente, { depth: Float64Array; shade: Float32Array; rgb: Uint8Array }>();
+  const shadeArcada = new Float32Array(W * H);
   for (let i = 0; i < m.n; i++) {
-    const o = i * 9, p = m.pos, a: V3 = [p[o]!, p[o + 1]!, p[o + 2]!], b: V3 = [p[o + 3]!, p[o + 4]!, p[o + 5]!], c: V3 = [p[o + 6]!, p[o + 7]!, p[o + 8]!], y = (a[1] + b[1] + c[1]) / 3; if (y > Y1 || y < Y0) continue;
-    const n = cruz(sub(b, a), sub(c, a)), l = norma(n) || 1; pinta(a, b, c, () => [215, 215, 215], y, 0.35 + 0.65 * Math.abs(n[1] / l));
+    const o = i * 9, p = m.pos, a: V3 = [p[o]!, p[o + 1]!, p[o + 2]!], b: V3 = [p[o + 3]!, p[o + 4]!, p[o + 5]!], c: V3 = [p[o + 6]!, p[o + 7]!, p[o + 8]!];
+    const n = cruz(sub(b, a), sub(c, a)), l = norma(n) || 1, sombra = 0.35 + 0.65 * Math.abs(n[1] / l);
+    rasterizarTriangulo([a, b, c], grid, (pt) => {
+      if (pt.y < Y0 || pt.y > Y1) return;
+      const q = pt.index;
+      if (pt.y < depthArcada[q]!) { depthArcada[q] = pt.y; shadeArcada[q] = sombra; }
+      else if (pt.y === depthArcada[q]!) shadeArcada[q] = Math.max(shadeArcada[q]!, sombra);
+    });
   }
   for (const L of lentes) {
     const g = regioes[L.fdi], alt = g.zMax - g.zMin || 1;
-    for (const t of L.externa) { const y = (t[0][1] + t[1][1] + t[2][1]) / 3 - 0.001; const n = cruz(sub(t[1], t[0]), sub(t[2], t[0])), l = norma(n) || 1; pinta(t[0], t[1], t[2], (v) => COR(espessuraEm((g.zMax - v[2]) / alt, L.receita)), y - 0.5, 0.55 + 0.45 * Math.abs(n[1] / l)); }
+    if (camadasLente.has(L.fdi)) throw new Error("Apenas uma lente por dente/revisão");
+    const depthL = new Float64Array(W * H).fill(Infinity), shadeL = new Float32Array(W * H), rgbL = new Uint8Array(W * H * 3);
+    camadasLente.set(L.fdi, { depth: depthL, shade: shadeL, rgb: rgbL });
+    for (const t of L.externa) {
+      const n = cruz(sub(t[1], t[0]), sub(t[2], t[0])), l = norma(n) || 1, sombra = 0.55 + 0.45 * Math.abs(n[1] / l);
+      rasterizarTriangulo(t, grid, (pt) => {
+        if (pt.y < Y0 || pt.y > Y1) return;
+        if (pt.y < depthL[pt.index]!) {
+          depthL[pt.index] = pt.y; shadeL[pt.index] = sombra;
+          const c3 = COR(espessuraEm((g.zMax - pt.z) / alt, L.receita));
+          rgbL[pt.index * 3] = c3[0]; rgbL[pt.index * 3 + 1] = c3[1]; rgbL[pt.index * 3 + 2] = c3[2];
+        } else if (pt.y === depthL[pt.index]!) shadeL[pt.index] = Math.max(shadeL[pt.index]!, sombra);
+      });
+    }
   }
+  const depthLente = new Float64Array(W * H).fill(Infinity), rgbLente = new Uint8Array(W * H * 3), shadeLente = new Float32Array(W * H), empateLente = new Uint8Array(W * H);
+  // Reduz pelo mínimo e marca empate em segunda passagem, sem depender da ordem das lentes.
+  for (const camada of camadasLente.values()) for (let q = 0; q < W * H; q++) if (camada.depth[q]! < depthLente[q]!) { depthLente[q] = camada.depth[q]!; shadeLente[q] = camada.shade[q]!; rgbLente.set(camada.rgb.subarray(3 * q, 3 * q + 3), 3 * q); }
+  for (const camada of camadasLente.values()) for (let q = 0; q < W * H; q++) if (Number.isFinite(camada.depth[q]!) && camada.depth[q]! - depthLente[q]! <= epsVisibilidadeMm) empateLente[q]++;
+  const vis = combinarVisibilidade(depthLente, depthArcada, epsVisibilidadeMm);
   const png = new PNG({ width: W, height: H });
-  for (let q = 0; q < W * H; q++) { const off = q * 4; if (zb[q]! > 1e8) { png.data[off] = png.data[off + 1] = png.data[off + 2] = 255; } else { png.data[off] = cor[q * 3]!; png.data[off + 1] = cor[q * 3 + 1]!; png.data[off + 2] = cor[q * 3 + 2]!; } png.data[off + 3] = 255; }
-  return { png: PNG.sync.write(png), legenda: "vista labial; cinza = arcada superior do STL; lentes 11 (esquerda da imagem) e 21 (direita) coloridas pela espessura da lente: azul = 0,2 mm, vermelho = 1,2 mm; topo da imagem = margem gengival, base = borda incisal" };
+  for (let q = 0; q < W * H; q++) {
+    const off = q * 4, v = vis[q] === VISIBILIDADE.A_NA_FRENTE && empateLente[q]! > 1 ? VISIBILIDADE.EMPATE_ABSTER : vis[q]!;
+    if (v === VISIBILIDADE.NENHUM) { png.data[off] = png.data[off + 1] = png.data[off + 2] = 255; }
+    else if (v === VISIBILIDADE.A_NA_FRENTE) { const sh = shadeLente[q]!; png.data[off] = Math.round(rgbLente[q * 3]! * sh); png.data[off + 1] = Math.round(rgbLente[q * 3 + 1]! * sh); png.data[off + 2] = Math.round(rgbLente[q * 3 + 2]! * sh); }
+    else if (v === VISIBILIDADE.B_NA_FRENTE) { const gr = Math.round(215 * shadeArcada[q]!); png.data[off] = png.data[off + 1] = png.data[off + 2] = gr; }
+    else { png.data[off] = 255; png.data[off + 1] = 220; png.data[off + 2] = 0; } // empate/abster (não é medição de espessura)
+    png.data[off + 3] = 255;
+  }
+  return { png: PNG.sync.write(png), legenda: LEGENDA_MAPA_RECEITA };
 }
 /** Corte vertical (plano x = centro do dente): linha azul = superfície do dente, linha vermelha = superfície externa da lente. Esquerda = interior da boca, direita = face labial; topo = margem gengival. */
 export function corteVertical(g: Regiao, l: Lente): { png: Buffer; legenda: string } {

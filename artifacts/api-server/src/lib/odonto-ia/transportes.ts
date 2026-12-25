@@ -7,7 +7,9 @@ export type ServicoIA = "anthropic" | "gemini" | "openai" | "openrouter";
 export const SERVICOS_IA: readonly ServicoIA[] = ["anthropic", "gemini", "openai", "openrouter"];
 export interface ImagemIA { mime: string; base64: string }
 export interface PedidoTransporte { empresaId: number; modelo: string; sistema: string; usuario: string; imagens: ImagemIA[]; maxTokens: number; sinal: AbortSignal }
-export interface RespostaTransporte { texto: string; modeloResolvido: string; reciboId: string | null; tokensEntrada: number | null; tokensSaida: number | null; /** Opcionais (Gemini): motivo de término e tokens de raciocínio cobrados como saída. */ finalizacao?: string | null; tokensRaciocinio?: number | null }
+export interface RespostaTransporte { texto: string; modeloResolvido: string; reciboId: string | null; tokensEntrada: number | null; tokensSaida: number | null; /** Opcionais (Gemini): motivo de término e tokens de raciocínio cobrados como saída. */ finalizacao?: string | null; tokensRaciocinio?: number | null;
+  /** Campos de uso para o recibo (recibo-uso.ts). Ausente = o transporte não repassou; null = o provedor não informou. Nunca vale zero. */
+  tokensTotal?: number | null; tokensFerramenta?: number | null; tokensCachePrecoProprio?: number | null }
 export type Transporte = (p: PedidoTransporte) => Promise<RespostaTransporte>;
 
 /** `definitivo` = o serviço respondeu que NÃO processou (credencial, cota, pedido inválido): nada foi cobrado, a reserva pode ser devolvida. Sem `definitivo` o resultado é INCERTO. */
@@ -57,7 +59,9 @@ async function anthropic(p: PedidoTransporte, permitirLocal = false): Promise<Re
       model: p.modelo, max_tokens: p.maxTokens, system: p.sistema,
       messages: [{ role: "user", content: [...p.imagens.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.mime as "image/png", data: i.base64 } })), { type: "text" as const, text: p.usuario }] }],
     }, { headers, signal: p.sinal });
-    return { texto: (msg.content as any[]).flatMap((b) => (b.type === "text" ? [b.text as string] : [])).join(""), modeloResolvido: msg.model, reciboId: msg.id, tokensEntrada: msg.usage.input_tokens, tokensSaida: msg.usage.output_tokens };
+    return { texto: (msg.content as any[]).flatMap((b) => (b.type === "text" ? [b.text as string] : [])).join(""), modeloResolvido: msg.model, reciboId: msg.id, tokensEntrada: msg.usage.input_tokens, tokensSaida: msg.usage.output_tokens, tokensRaciocinio: null, tokensTotal: null,
+      // cache fica FORA de input_tokens e tem preço próprio (campos conferidos no SDK instalado 0.78.0)
+      tokensCachePrecoProprio: msg.usage.cache_creation_input_tokens == null && msg.usage.cache_read_input_tokens == null ? null : (msg.usage.cache_creation_input_tokens ?? 0) + (msg.usage.cache_read_input_tokens ?? 0) };
   } catch (e: any) {
     if (typeof e?.status === "number") throw classificar(e.status, String(e.message ?? ""));
     throw new ErroTransporte(`falha de rede ou tempo esgotado (${trecho(String(e?.message ?? e))})`, false);
@@ -77,7 +81,7 @@ async function gemini(p: PedidoTransporte, permitirLocal = false): Promise<Respo
       contents: [{ role: "user", parts: [...p.imagens.map((i) => ({ inlineData: { mimeType: i.mime, data: i.base64 } })), { text: p.usuario }] }],
       config: { systemInstruction: p.sistema, maxOutputTokens: p.maxTokens, abortSignal: p.sinal, httpOptions: { headers } },
     });
-    return { texto: String(r.text ?? ""), modeloResolvido: String(r.modelVersion ?? p.modelo), reciboId: r.responseId ?? null, tokensEntrada: r.usageMetadata?.promptTokenCount ?? null, tokensSaida: r.usageMetadata?.candidatesTokenCount ?? null, finalizacao: r.candidates?.[0]?.finishReason ?? (r.promptFeedback?.blockReason ? `BLOQUEADO:${r.promptFeedback.blockReason}` : null), tokensRaciocinio: r.usageMetadata?.thoughtsTokenCount ?? null };
+    return { texto: String(r.text ?? ""), modeloResolvido: String(r.modelVersion ?? p.modelo), reciboId: r.responseId ?? null, tokensEntrada: r.usageMetadata?.promptTokenCount ?? null, tokensSaida: r.usageMetadata?.candidatesTokenCount ?? null, finalizacao: r.candidates?.[0]?.finishReason ?? (r.promptFeedback?.blockReason ? `BLOQUEADO:${r.promptFeedback.blockReason}` : null), tokensRaciocinio: r.usageMetadata?.thoughtsTokenCount ?? null, tokensTotal: r.usageMetadata?.totalTokenCount ?? null, tokensFerramenta: r.usageMetadata?.toolUsePromptTokenCount ?? null };
   } catch (e: any) {
     // só o status que o SDK devolveu (ApiError.status). Nunca se adivinha status por texto de mensagem: sem número = resultado INCERTO
     const http = typeof e?.status === "number" ? e.status : null;
@@ -104,7 +108,10 @@ function compativelComOpenAI(servico: "openai" | "openrouter", permitirLocal = f
     const corpo = await r.text().catch(() => "");
     if (!r.ok) throw classificar(r.status, corpo);
     let j: any; try { j = JSON.parse(corpo); } catch { throw new ErroTransporte("resposta do serviço ilegível", false, r.status); }
-    return { texto: String(j.choices?.[0]?.message?.content ?? ""), modeloResolvido: String(j.model ?? p.modelo), reciboId: j.id ?? null, tokensEntrada: j.usage?.prompt_tokens ?? null, tokensSaida: j.usage?.completion_tokens ?? null };
+    return { texto: String(j.choices?.[0]?.message?.content ?? ""), modeloResolvido: String(j.model ?? p.modelo), reciboId: j.id ?? null, tokensEntrada: j.usage?.prompt_tokens ?? null, tokensSaida: j.usage?.completion_tokens ?? null,
+      tokensRaciocinio: j.usage?.completion_tokens_details?.reasoning_tokens ?? null, tokensTotal: j.usage?.total_tokens ?? null,
+      // OpenAI é REST sem SDK aqui: o campo de escrita de cache NÃO foi conferido. Sem bloco de detalhes = não repassado (undefined); com bloco e sem o campo = o provedor não informou (null).
+      ...(j.usage?.prompt_tokens_details ? { tokensCachePrecoProprio: j.usage.prompt_tokens_details.cache_write_tokens ?? null } : {}) };
   };
 }
 
