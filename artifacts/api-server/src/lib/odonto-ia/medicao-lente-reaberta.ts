@@ -29,10 +29,15 @@ export interface QuantisRay {
 }
 
 /** Ponto da superfície do dente (lado interno da casca) onde uma amostra deu valor extremo. Localização aditiva; amostral. */
-export interface PontoExtremo { readonly x: number; readonly y: number; readonly z: number; readonly mm: number; readonly regiao: RegiaoLente }
+export interface PontoExtremo { readonly x: number; readonly y: number; readonly z: number; readonly mm: number; readonly regiao: RegiaoLente; /** Distância aproximada (até o vértice mais próximo) da face ao CONTORNO da superfície medida. Ausente em registros antigos. */ readonly distanciaContornoMm?: number }
+/** Medição só com faces a mais de `guardaMm` do contorno: perto do contorno o raio escapa pela borda ou atravessa a dobra da casca e dá valor que não é espessura. */
+export interface MedicaoInterior { readonly guardaMm: number; readonly faces: number; readonly global: QuantisRay; readonly extremos: { readonly menores: readonly PontoExtremo[]; readonly maiores: readonly PontoExtremo[] }; readonly facesMedidasNaFaixaDeGuarda: number }
+export const GUARDA_CONTORNO_MM = 1.0;
 export interface MedicaoRealLenteV2 {
   /** Até 5 menores e 5 maiores amostras válidas, com coordenada. Ausente em registros antigos. */
   readonly extremos?: { readonly menores: readonly PontoExtremo[]; readonly maiores: readonly PontoExtremo[] };
+  /** Medição restrita ao interior da superfície (fora da faixa de guarda do contorno). Ausente em registros antigos. */
+  readonly interior?: MedicaoInterior;
   readonly assinaturaReabertaSha256: string;
   readonly correspondenciaValidada: boolean;
   readonly motivoFalhaCorrespondencia: string | null;
@@ -341,6 +346,14 @@ export function medirEspessuraRealLenteV2(
   };
   const allVals: number[] = [];
   const pontos: PontoExtremo[] = [];
+  // contorno da superfície medida = arestas das faces internas sem aresta gêmea (vértices idênticos, pois vêm do mesmo STL reaberto)
+  const kv = (q: readonly number[]) => `${q[0]},${q[1]},${q[2]}`;
+  const ares = new Map<string, boolean>();
+  for (const f of faces) if (f.papel === "interna") for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) { const k = `${kv(f.tri[a]!)}>${kv(f.tri[b]!)}`, r = `${kv(f.tri[b]!)}>${kv(f.tri[a]!)}`; ares.set(k, false); if (ares.has(r)) { ares.set(r, true); ares.set(k, true); } }
+  const bordaPts: V3[] = []; const vistos = new Set<string>();
+  for (const f of faces) if (f.papel === "interna") for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) if (ares.get(`${kv(f.tri[a]!)}>${kv(f.tri[b]!)}`) === false) for (const v of [f.tri[a]!, f.tri[b]!]) { const k = kv(v); if (!vistos.has(k)) { vistos.add(k); bordaPts.push([v[0], v[1], v[2]] as V3); } }
+  const distContorno = (c: V3) => { let m = Infinity; for (const q of bordaPts) { const dx = c[0] - q[0], dy = c[1] - q[1], dz = c[2] - q[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < m) m = d2; } return Math.sqrt(m); };
+  const intVals: number[] = [], intPontos: PontoExtremo[] = []; let intAbs = 0, intObs = 0, intAreaMed = 0, intAreaTot = 0, intFaces = 0; const intMotivos: Record<string, number> = {};
   let allAbs = 0, allObs = 0, allAreaMed = 0, allAreaTot = 0;
   const allMotivos: Record<string, number> = {};
 
@@ -355,13 +368,15 @@ export function medirEspessuraRealLenteV2(
 
     const reg = regiaoPorRegiao(f.centro[2], regiao);
     const b = acc[reg];
+    const dC = bordaPts.length ? distContorno(f.centro) : Infinity, dentro = dC > GUARDA_CONTORNO_MM;
+    if (dentro) { intFaces++; intAreaTot += f.area; }
     allAreaTot += f.area;
     b.areaTot += f.area;
 
     const nRaw = cruz(sub(f.tri[1], f.tri[0]), sub(f.tri[2], f.tri[0]));
     const len = norm(nRaw);
     if (!Number.isFinite(len) || len <= 1e-12) {
-      allAbs++; b.abs++;
+      allAbs++; b.abs++; if (dentro) intAbs++;
       incMotivo(b, "NORMAL_INVALIDA");
       continue;
     }
@@ -381,7 +396,7 @@ export function medirEspessuraRealLenteV2(
 
     const res: ResultadoEspessuraRaio = medirEspessuraPorRaio(f.centro, dir, uniao, opcoesRaio);
     if (res.status === "abster") {
-      allAbs++; b.abs++;
+      allAbs++; b.abs++; if (dentro) { intAbs++; intMotivos[res.motivo] = (intMotivos[res.motivo] ?? 0) + 1; }
       incMotivo(b, res.motivo);
       continue;
     }
@@ -389,13 +404,15 @@ export function medirEspessuraRealLenteV2(
     const papelHit = mapaPapel[res.indiceTriangulo];
     if (papelHit !== "externa") {
       allAbs++; b.abs++;
-      allObs++; b.obs++;
+      allObs++; b.obs++; if (dentro) { intAbs++; intObs++; const m = papelHit === "parede" ? "OBSTRUCAO_PAREDE" : "OBSTRUCAO_INTERNA"; intMotivos[m] = (intMotivos[m] ?? 0) + 1; }
       incMotivo(b, papelHit === "parede" ? "OBSTRUCAO_PAREDE" : "OBSTRUCAO_INTERNA");
       continue;
     }
 
     allVals.push(res.distanciaMm);
-    pontos.push({ x: f.centro[0], y: f.centro[1], z: f.centro[2], mm: res.distanciaMm, regiao: reg });
+    const pto: PontoExtremo = { x: f.centro[0], y: f.centro[1], z: f.centro[2], mm: res.distanciaMm, regiao: reg, ...(Number.isFinite(dC) ? { distanciaContornoMm: Math.round(dC * 1000) / 1000 } : {}) };
+    pontos.push(pto);
+    if (dentro) { intVals.push(res.distanciaMm); intPontos.push(pto); intAreaMed += f.area; }
     b.vals.push(res.distanciaMm);
     allAreaMed += f.area;
     b.areaMed += f.area;
@@ -407,6 +424,9 @@ export function medirEspessuraRealLenteV2(
     motivoFalhaCorrespondencia: null,
     receitaPedido: lente.receita,
     extremos: { menores: [...pontos].sort((a, b) => a.mm - b.mm).slice(0, 5), maiores: [...pontos].sort((a, b) => b.mm - a.mm).slice(0, 5) },
+    ...(bordaPts.length ? { interior: { guardaMm: GUARDA_CONTORNO_MM, faces: intFaces, global: montarQuantis(intVals, intAbs, intObs, intAreaMed, intAreaTot, intMotivos),
+      extremos: { menores: [...intPontos].sort((a, b) => a.mm - b.mm).slice(0, 5), maiores: [...intPontos].sort((a, b) => b.mm - a.mm).slice(0, 5) },
+      facesMedidasNaFaixaDeGuarda: pontos.length - intPontos.length } } : {}),
     global: montarQuantis(allVals, allAbs, allObs, allAreaMed, allAreaTot, allMotivos),
     porRegiao: {
       cervical: montarQuantis(acc.cervical.vals, acc.cervical.abs, acc.cervical.obs, acc.cervical.areaMed, acc.cervical.areaTot, acc.cervical.motivos),

@@ -23,7 +23,7 @@ export function marcador(x: number, y: number, z: number, r: number): Tri[] {
   const f: Array<[string, string, string]> = [["px", "py", "pz"], ["py", "nx", "pz"], ["nx", "ny", "pz"], ["ny", "px", "pz"], ["py", "px", "nz"], ["nx", "py", "nz"], ["ny", "nx", "nz"], ["px", "ny", "nz"]];
   return f.map(([a, b, c]) => [p[a!]!, p[b!]!, p[c!]!] as Tri);
 }
-export interface ResumoStl3 { definicao: string; triangulosPorDente: Record<string, number>; triangulosPorZona: Record<string, Record<RegiaoLente, number>>; marcadores: Array<{ fdi: Dente; tipo: "menor" | "maior"; regiao: RegiaoLente; mm: number; x: number; y: number; z: number }>; aviso: string }
+export interface ResumoStl3 { definicao: string; triangulosPorDente: Record<string, number>; triangulosPorZona: Record<string, Record<RegiaoLente, number>>; marcadores: Array<{ fdi: Dente; tipo: "menor" | "maior" | "menor_interior" | "maior_interior"; regiao: RegiaoLente; mm: number; x: number; y: number; z: number; distanciaContornoMm?: number }>; aviso: string }
 export function montarProjetoStl3(regioes: Record<Dente, Regiao>, medicoes: Partial<Record<Dente, MedicaoRealLenteV2 | null>>): { stl: Buffer; glb: Buffer; resumo: ResumoStl3 } {
   const tris: Tri[] = [], camadas: CamadaCor[] = [], porDente: Record<string, number> = {}, porZona: Record<string, Record<RegiaoLente, number>> = {}, marcadores: ResumoStl3["marcadores"] = [];
   for (const d of [11, 21] as const) {
@@ -32,14 +32,14 @@ export function montarProjetoStl3(regioes: Record<Dente, Regiao>, medicoes: Part
     tris.push(...g.labiais); porDente[String(d)] = g.labiais.length; porZona[String(d)] = { cervical: zonas.cervical.length, meio: zonas.meio.length, incisal: zonas.incisal.length };
     for (const z of ZONAS) camadas.push({ nome: `dente-${d}-${z}`, cor: COR[d][z], tris: zonas[z] });
   }
-  const mk = (d: Dente, tipo: "menor" | "maior", pts: readonly PontoExtremo[], cor: [number, number, number, number]) => {
-    const t: Tri[] = []; for (const q of pts) { t.push(...marcador(q.x, q.y, q.z, 0.3)); marcadores.push({ fdi: d, tipo, regiao: q.regiao, mm: Math.round(q.mm * 1000) / 1000, x: q.x, y: q.y, z: q.z }); }
+  const mk = (d: Dente, tipo: ResumoStl3["marcadores"][number]["tipo"], pts: readonly PontoExtremo[], cor: [number, number, number, number]) => {
+    const t: Tri[] = []; for (const q of pts) { t.push(...marcador(q.x, q.y, q.z, 0.3)); marcadores.push({ fdi: d, tipo, regiao: q.regiao, mm: Math.round(q.mm * 1000) / 1000, x: q.x, y: q.y, z: q.z, ...(q.distanciaContornoMm !== undefined ? { distanciaContornoMm: q.distanciaContornoMm } : {}) }); }
     if (t.length) camadas.push({ nome: `extremo-${tipo}-${d}`, cor, tris: t });
   };
-  for (const d of [11, 21] as const) { const e = medicoes[d]?.extremos; if (e) { mk(d, "menor", e.menores.slice(0, 3), [1, 0, 0, 1]); mk(d, "maior", e.maiores.slice(0, 3), [0.6, 0, 0.8, 1]); } }
+  for (const d of [11, 21] as const) { const e = medicoes[d]?.extremos; if (e) { mk(d, "menor", e.menores.slice(0, 3), [1, 0, 0, 1]); mk(d, "maior", e.maiores.slice(0, 3), [0.6, 0, 0.8, 1]); const i = medicoes[d]?.interior?.extremos; if (i) { mk(d, "menor_interior", i.menores.slice(0, 3), [0, 0.6, 0.2, 1]); mk(d, "maior_interior", i.maiores.slice(0, 3), [0, 0.7, 0.7, 1]); } } }
   return {
     stl: stlBinario(tris, "PAX STL3 mapa de revisao do protetico: superficie vestibular 11 e 21"), glb: glbEmCamadas(camadas, "mapa-revisao-protetico"),
-    resumo: { definicao: "Superfície vestibular real dos incisivos 11 e 21 (malha aberta), dividida em terços da coroa; marcadores nos extremos medidos por raio (vermelho = menores, roxo = maiores; até 3 por dente).", triangulosPorDente: porDente, triangulosPorZona: porZona, marcadores,
+    resumo: { definicao: "Superfície vestibular real dos incisivos 11 e 21 (malha aberta), dividida em terços da coroa; marcadores nos extremos medidos por raio (vermelho = menores e roxo = maiores de TODA a superfície; verde = menores e azul-turquesa = maiores só LONGE do contorno; até 3 por dente e por tipo).", triangulosPorDente: porDente, triangulosPorZona: porZona, marcadores,
       aviso: "Mapa de REVISÃO, não é peça nem projeto aprovado: sem margem de preparo e sem contatos (só há a arcada superior e 2 dentes segmentados). Extremos são amostrais; numeração 11/21 nominal." },
   };
 }

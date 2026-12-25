@@ -28,6 +28,7 @@ function Miniatura({ exameId, legenda }: { exameId: number; legenda: string }) {
   return url ? <a href={url} target="_blank" rel="noreferrer" title={legenda}><img src={url} alt={legenda} className="h-28 w-full rounded-[4px] border border-border/60 bg-white object-contain" /></a> : <span className="text-[11px] text-muted-foreground">Carregando {legenda}...</span>;
 }
 
+const ROTULO_EXTREMO: Record<string, string> = { menor: "menor, toda a superfície (vermelho)", maior: "maior, toda a superfície (roxo)", menor_interior: "menor, longe do contorno (verde)", maior_interior: "maior, longe do contorno (turquesa)" };
 const ROTULO_SLOT: Record<string, string> = { stl1: "STL1 arcada original", glb1: "GLB1 arcada", stl2: "STL2 segmentação", glb2: "GLB2 segmentação", stl3: "STL3 projeto", glb3: "GLB3 projeto", stl4: "STL4 peça (lente)", glb4: "GLB4 peça (lente)" };
 const NOME_ARQ_REV: Record<string, string> = { stl3Projeto: "Mapa de revisão do protético (STL3)", mapaVisibilidade: "Mapa de visibilidade (rev. 2)", adendoPdf: "Adendo (PDF)", stl2Segmentacao: "Segmentação (STL2)" };
 const resumoSlot = (v: SlotRev | Record<string, SlotRev>): string => {
@@ -51,8 +52,8 @@ function Revisao({ r, numero, dataEstudo }: { r: RevisaoEstudo; numero: number; 
         <section className="panel-3d-sub mt-1 p-2" data-testid={`revisao-${r.revisao}-stl3`} aria-label="Mapa de revisão do protético">
           <p><b>STL3 / GLB3 (mapa de revisão do protético):</b> {r.evidencias.stl3.definicao}</p>
           <p className="text-muted-foreground">{r.evidencias.stl3.aviso}</p>
-          <table className="mt-1 w-full text-left"><thead><tr className="font-bold"><th>Dente (nominal)</th><th>Extremo</th><th>Terço</th><th>Espessura medida</th></tr></thead>
-            <tbody>{r.evidencias.stl3.marcadores.map((m, i) => <tr key={i}><td>{m.fdi}</td><td>{m.tipo === "menor" ? "menor (vermelho)" : "maior (roxo)"}</td><td>{m.regiao}</td><td>{mm(m.mm)}</td></tr>)}</tbody></table>
+          <table className="mt-1 w-full text-left"><thead><tr className="font-bold"><th>Dente (nominal)</th><th>Extremo</th><th>Terço</th><th>Espessura medida</th><th>Distância ao contorno</th></tr></thead>
+            <tbody>{r.evidencias.stl3.marcadores.map((m, i) => <tr key={i}><td>{m.fdi}</td><td>{ROTULO_EXTREMO[m.tipo] ?? m.tipo}</td><td>{m.regiao}</td><td>{mm(m.mm)}</td><td>{m.distanciaContornoMm === undefined ? "não medida" : mm(m.distanciaContornoMm)}</td></tr>)}</tbody></table>
           {r.evidencias.stl3.ligacaoComIAs && <div className="mt-1">
             <p><b>IA 1:</b> {r.evidencias.stl3.ligacaoComIAs.ia1}</p>
             <p><b>IA 2:</b> {r.evidencias.stl3.ligacaoComIAs.ia2}</p>
