@@ -14,7 +14,7 @@ export interface RevisaoEstudo {
   revisao: number; derivada_de_revisao: number; criado_em_brt: string; data_ref: string; motivo: string; custo_ia_usd: number; arquivos: Record<string, number>; cofre_item_id: number | null;
   slots: Record<string, SlotRev | Record<string, SlotRev>>;
   ia3_vinculo: { revisaoDaEvidenciaAuditada?: number; parecerAnterior?: string | null; valeComoAuditoriaDestaRevisao?: boolean; novaAuditoria?: string };
-  evidencias: { mapaNovo?: { legenda?: string; corRepresenta?: string }; lateralidade?: string };
+  evidencias: { mapaNovo?: { legenda?: string; corRepresenta?: string }; lateralidade?: string; stl3?: { definicao: string; aviso: string; marcadores: Array<{ fdi: number; tipo: "menor" | "maior"; regiao: string; mm: number }>; ligacaoComIAs?: { ia1?: string; ia2?: string; ia3?: { parecer: string; achados: Array<{ fdi: number; severidade: string; descricao: string }> } | null } } };
 }
 export interface AvaliacaoJustificativa { estado: "verificada" | "inconclusiva"; porDente: Array<{ fdi: number; resultado: { estado: "coerente" | "incoerente" | "nao_verificavel" | "contexto_invalido"; textoVerificado: string | null; textoNaoVerificado: string | null; problemas: Array<{ codigo: string; detalhe: string }> } }>; problemas: string[] }
 export interface EstudoReal {

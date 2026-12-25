@@ -28,7 +28,11 @@ export interface QuantisRay {
   readonly motivosAbstencao: Record<string, number>;
 }
 
+/** Ponto da superfície do dente (lado interno da casca) onde uma amostra deu valor extremo. Localização aditiva; amostral. */
+export interface PontoExtremo { readonly x: number; readonly y: number; readonly z: number; readonly mm: number; readonly regiao: RegiaoLente }
 export interface MedicaoRealLenteV2 {
+  /** Até 5 menores e 5 maiores amostras válidas, com coordenada. Ausente em registros antigos. */
+  readonly extremos?: { readonly menores: readonly PontoExtremo[]; readonly maiores: readonly PontoExtremo[] };
   readonly assinaturaReabertaSha256: string;
   readonly correspondenciaValidada: boolean;
   readonly motivoFalhaCorrespondencia: string | null;
@@ -336,6 +340,7 @@ export function medirEspessuraRealLenteV2(
     incisal: { vals: [] as number[], abs: 0, obs: 0, areaMed: 0, areaTot: 0, motivos: {} as Record<string, number> },
   };
   const allVals: number[] = [];
+  const pontos: PontoExtremo[] = [];
   let allAbs = 0, allObs = 0, allAreaMed = 0, allAreaTot = 0;
   const allMotivos: Record<string, number> = {};
 
@@ -390,6 +395,7 @@ export function medirEspessuraRealLenteV2(
     }
 
     allVals.push(res.distanciaMm);
+    pontos.push({ x: f.centro[0], y: f.centro[1], z: f.centro[2], mm: res.distanciaMm, regiao: reg });
     b.vals.push(res.distanciaMm);
     allAreaMed += f.area;
     b.areaMed += f.area;
@@ -400,6 +406,7 @@ export function medirEspessuraRealLenteV2(
     correspondenciaValidada: true,
     motivoFalhaCorrespondencia: null,
     receitaPedido: lente.receita,
+    extremos: { menores: [...pontos].sort((a, b) => a.mm - b.mm).slice(0, 5), maiores: [...pontos].sort((a, b) => b.mm - a.mm).slice(0, 5) },
     global: montarQuantis(allVals, allAbs, allObs, allAreaMed, allAreaTot, allMotivos),
     porRegiao: {
       cervical: montarQuantis(acc.cervical.vals, acc.cervical.abs, acc.cervical.obs, acc.cervical.areaMed, acc.cervical.areaTot, acc.cervical.motivos),

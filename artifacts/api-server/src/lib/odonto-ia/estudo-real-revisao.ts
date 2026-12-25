@@ -13,6 +13,9 @@ import { lerStlBinario } from "../odonto/segmentacao-arcada";
 import { lerGlb } from "../odonto/glb-leitura";
 import { paraGlb } from "../odonto-4d/glb";
 import { brtDateTime, brtDisplayDate, brtISODate } from "../brt";
+import { triangulosDoStl } from "../odonto/espessura-stl";
+import { medirEspessuraRealLenteV2, type MedicaoRealLenteV2 } from "./medicao-lente-reaberta";
+import { montarProjetoStl3 } from "./projeto-stl3";
 import { conferirLente, construirLente, LEGENDA_MAPA_RECEITA, mapaEspessuraFrontal, separarDentes, stlBinario, validarReceita, type Dente, type Receita } from "./lente-real";
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
@@ -46,7 +49,7 @@ async function pdfAdendo(d: { numero: number; revisao: number; dataHora: string;
   linha("O mapa de evidencia foi refeito por rasterizacao com profundidade interpolada por pixel e empates explicitos. A COR do mapa representa a espessura SOLICITADA na receita; NAO e medicao de espessura. Amarelo = empate/abster (o servidor nao decide). Cinza = arcada.", {});
   linha(`Legenda gravada: ${d.legenda}`, { size: 8.5, gap: 4 });
   linha("2. Auditoria (IA 3) anterior - vinculo", { bold: true, size: 11 });
-  linha(`O parecer "${d.ia3.parecer ?? "?"}" da IA 3 foi dado sobre a evidencia da revisao 1 (mapa antigo, exame ${d.mapaAntigoExame}, SHA-256 ${d.mapaAntigoSha.slice(0, 12)}...). Ele NAO vale como auditoria desta revisao. Nova auditoria exige nova chamada paga, que nao foi feita por ordem do Dr. Caio.`, { gap: 4 });
+  linha(`O parecer "${d.ia3.parecer ?? "?"}" da IA 3 foi dado sobre a evidencia da revisao 1 (mapa antigo, exame ${d.mapaAntigoExame}, SHA-256 ${d.mapaAntigoSha.slice(0, 12)}...). Ele NAO vale como auditoria desta revisao. O mapa, o STL3/GLB3 e os pontos de extremo desta revisao NAO foram auditados por nenhuma IA nesta revisao.`, { gap: 4 });
   linha("3. Prova de que as lentes sao as mesmas", { bold: true, size: 11 });
   for (const [fdi, h] of d.lentesIguais) linha(`Dente ${fdi} (nominal): STL reconstruido do arquivo original e da receita gravada = STL gravado no estudo (SHA-256 ${h.slice(0, 16)}...).`);
   y -= 4; linha("4. Oito posicoes do manifesto (STL1..4 / GLB1..4)", { bold: true, size: 11 });
@@ -91,7 +94,7 @@ export async function derivarRevisaoEstudoReal(deps: DepsRevisao, p: { empresaId
 
   // 3) oito posições (nada é gerado fora do que já existe; STL3/GLB3 ficam ausentes e declarados)
   const slots: ResultadoRevisao["slots"] = {};
-  const glbDe = async (exameId: number, finalidade: "glb1" | "glb2" | "glb4", bytes: Buffer) => { const { id } = await registrarResultado3d(exec, deps.armazenamento, p.empresaId, exameId, "glb", bytes, { finalidade }); const l = await lerResultadoReaberto(deps, p.empresaId, id); return { id, ...l }; };
+  const glbDe = async (exameId: number, finalidade: "glb1" | "glb2" | "glb3" | "glb4", bytes: Buffer) => { const { id } = await registrarResultado3d(exec, deps.armazenamento, p.empresaId, exameId, "glb", bytes, { finalidade }); const l = await lerResultadoReaberto(deps, p.empresaId, id); return { id, ...l }; };
   // STL1/GLB1: arcada original (deduplicada: usa o exame original, não grava de novo)
   const triArcada: Array<[[number, number, number], [number, number, number], [number, number, number]]> = [];
   for (let i = 0; i < mal.n; i++) { const o = i * 9, q = mal.pos; triArcada.push([[q[o]!, q[o + 1]!, q[o + 2]!], [q[o + 3]!, q[o + 4]!, q[o + 5]!], [q[o + 6]!, q[o + 7]!, q[o + 8]!]]); }
@@ -105,8 +108,16 @@ export async function derivarRevisaoEstudoReal(deps: DepsRevisao, p: { empresaId
   const g2 = await glbDe(stl2, "glb2", paraGlb(tris2, "dentes-marcados"));
   slots.stl2 = { estado: "presente", exameId: stl2, sha256: (await exec(sql`SELECT sha256 FROM odonto_exames WHERE id = ${stl2}`)).rows[0]!.sha256 as string, triangulos: tris2.length, nota: "Superficies dos dentes marcados (11 e 21 nominais)." };
   slots.glb2 = { estado: "presente", exameId: stl2, resultadoId: g2.id, sha256: g2.sha256, triangulos: g2.triangulos, reaberto: g2.valido, nota: "GLB da segmentacao, reaberto pelo leitor do servidor." };
-  slots.stl3 = { estado: "ausente", nota: "Nao existe projeto individual do dente distinto da lente: nada foi inventado." };
-  slots.glb3 = { estado: "ausente", nota: "Sem STL3 nao ha GLB3 (projeto, margens e contatos): nada foi inventado." };
+  // STL3/GLB3: mapa de revisão do protético (superfície vestibular real + terços + extremos medidos por raio). Só escaneamento real; sem margem nem contato inventados.
+  const medicoes: Partial<Record<Dente, MedicaoRealLenteV2 | null>> = {};
+  for (const [i, d] of DENTES.entries()) { const t = triangulosDoStl(lentes[i]!.stl); medicoes[d] = t ? medirEspessuraRealLenteV2(lentes[i]!, t, regioes[d], { tMin: 1e-4, tMax: 10 }, "completo") : null; }
+  const proj = montarProjetoStl3(regioes, medicoes);
+  const stl3 = await salvar(`mapa-revisao-protetico-stl3-${sufixo}.stl`, proj.stl, "scan", "PROJETO STL3 - MAPA DE REVISAO DO PROTETICO", "Superficie vestibular real dos incisivos marcados (malha aberta), sem margem nem contatos inventados.");
+  arquivos.stl3Projeto = stl3;
+  const g3 = await glbDe(stl3, "glb3", proj.glb);
+  arquivos.glb3Resultado = g3.id;
+  slots.stl3 = { estado: "presente", exameId: stl3, sha256: (await exec(sql`SELECT sha256 FROM odonto_exames WHERE id = ${stl3}`)).rows[0]!.sha256 as string, triangulos: proj.resumo.triangulosPorDente["11"]! + proj.resumo.triangulosPorDente["21"]!, nota: proj.resumo.definicao };
+  slots.glb3 = { estado: "presente", exameId: stl3, resultadoId: g3.id, sha256: g3.sha256, triangulos: g3.triangulos, reaberto: g3.valido, nota: `GLB3 em camadas coloridas (terco da coroa por dente) com ${proj.resumo.marcadores.length} marcadores de extremo; reaberto pelo leitor do servidor.` };
   const stl4: Record<string, SlotRevisao> = {}, glb4: Record<string, SlotRevisao> = {};
   for (const [i, d] of DENTES.entries()) {
     const sh = lentesIguais[i]![1], g4 = await glbDe(stl4Exame[d]!, "glb4", lentes[i]!.glb);
@@ -116,11 +127,11 @@ export async function derivarRevisaoEstudoReal(deps: DepsRevisao, p: { empresaId
   }
   slots.stl4 = stl4; slots.glb4 = glb4;
   arquivos.glb1Resultado = g1.id; arquivos.glb2Resultado = g2.id;
-  if (!g1.valido || !g2.valido || Object.values(glb4).some((x) => x.reaberto === false)) throw new ErroOdonto(500, "Algum GLB não reabriu como válido. A revisão não foi registrada.");
+  if (!g1.valido || !g2.valido || !g3.valido || Object.values(glb4).some((x) => x.reaberto === false)) throw new ErroOdonto(500, "Algum GLB não reabriu como válido. A revisão não foi registrada.");
 
   // 4) adendo em PDF + cofre
   const ia3 = (e.ia3 ?? {}) as { parecer?: string };
-  const resumo: Array<[string, string]> = [["STL1", "presente (arquivo original da ficha)"], ["GLB1", `presente, reaberto, ${g1.triangulos} triangulos`], ["STL2", "presente (dentes marcados)"], ["GLB2", `presente, reaberto, ${g2.triangulos} triangulos`], ["STL3", "AUSENTE (declarado)"], ["GLB3", "AUSENTE (declarado)"], ["STL4", "presente x2 (lente nominal 11 e 21)"], ["GLB4", "presente x2, reabertos"]];
+  const resumo: Array<[string, string]> = [["STL1", "presente (arquivo original da ficha)"], ["GLB1", `presente, reaberto, ${g1.triangulos} triangulos`], ["STL2", "presente (dentes marcados)"], ["GLB2", `presente, reaberto, ${g2.triangulos} triangulos`], ["STL3", "presente (mapa de revisao do protetico: superficie vestibular real)"], ["GLB3", `presente, reaberto, ${g3.triangulos} triangulos, ${proj.resumo.marcadores.length} marcadores`], ["STL4", "presente x2 (lente nominal 11 e 21)"], ["GLB4", "presente x2, reabertos"]];
   const pdf = await pdfAdendo({ numero, revisao, dataHora: brtDateTime(agora), clienteNome: String(e.cliente_nome), clinica: String(e.clinica ?? ""), mapa: mapa.png, legenda: mapa.legenda, ia3, mapaAntigoSha: String(antigo?.sha256 ?? ""), mapaAntigoExame: arq.mapaEspessura!, slots: resumo, lentesIguais });
   arquivos.adendoPdf = await salvar(`adendo-revisao-${revisao}-${sufixo}.pdf`, pdf, "report", "ADENDO REVISAO 2", `Adendo da revisao ${revisao} do estudo ${numero} (${brtDisplayDate(agora)}), sem nova inferencia paga.`);
   let cofreItemId: number | null = null;
@@ -128,8 +139,8 @@ export async function derivarRevisaoEstudoReal(deps: DepsRevisao, p: { empresaId
     const caminho = await deps.salvarCofre(clientId, `adendo-revisao-${revisao}-${sufixo}.pdf`, pdf);
     cofreItemId = Number((await exec(sql`INSERT INTO paxcare_cofre_itens (client_id, tipo, titulo, data_ref, notas, arquivo, arquivo_tipo, arquivo_nome) VALUES (${clientId}, 'documento', ${`Estudo odontológico com 3 IAs nº ${numero} - adendo da revisão ${revisao} - ${brtDisplayDate(agora)}`}, ${data}::date, ${"Revisão derivada sem nova inferência paga. A auditoria da IA 3 continua vinculada à evidência da revisão 1. Estimativa de engenharia; a decisão final é do dentista."}, ${caminho}, 'application/pdf', ${`adendo-revisao-${revisao}-${sufixo}.pdf`}) RETURNING id`)).rows[0]!.id);
   }
-  const evidencias = { mapaNovo: { exameId: arquivos.mapaVisibilidade, sha256: sha(mapa.png), legenda: mapa.legenda, corRepresenta: "espessura SOLICITADA na receita (nao medicao)" }, lentesReconstruidasIguaisAsGravadas: Object.fromEntries(lentesIguais.map(([d, h]) => [String(d), { sha256: h, igual: true }])), cortesReaproveitados: { corte11: arq.corte11, corte21: arq.corte21 }, entradaStl1Sha256: ent.stl.sha256, lateralidade: NOTA_LATERALIDADE };
-  const vinculo = { revisaoDaEvidenciaAuditada: 1, mapaAuditadoExameId: arq.mapaEspessura, mapaAuditadoSha256: antigo?.sha256 ?? null, parecerAnterior: ia3.parecer ?? null, estado: "vinculada_a_evidencia_anterior", valeComoAuditoriaDestaRevisao: false, novaAuditoria: "nao executada (exige chamada paga; nao autorizada nesta etapa)" };
+  const evidencias = { stl3: { ...proj.resumo, ligacaoComIAs: { ia1: "vistas e lateralidade lidas nas fotos reais (lateralidade nao confirmada)", ia2: "receita por dente (espessura por terco) que gerou as lentes STL4/GLB4", ia3: ia3.parecer ? { parecer: ia3.parecer, achados: ((e.ia3 as { achados?: Array<{ fdi: number; severidade: string; descricao: string }> } | null)?.achados ?? []).filter((a) => a.severidade !== "info").map((a) => ({ fdi: a.fdi, severidade: a.severidade, descricao: a.descricao })) } : null } }, mapaNovo: { exameId: arquivos.mapaVisibilidade, sha256: sha(mapa.png), legenda: mapa.legenda, corRepresenta: "espessura SOLICITADA na receita (nao medicao)" }, lentesReconstruidasIguaisAsGravadas: Object.fromEntries(lentesIguais.map(([d, h]) => [String(d), { sha256: h, igual: true }])), cortesReaproveitados: { corte11: arq.corte11, corte21: arq.corte21 }, entradaStl1Sha256: ent.stl.sha256, lateralidade: NOTA_LATERALIDADE };
+  const vinculo = { revisaoDaEvidenciaAuditada: 1, mapaAuditadoExameId: arq.mapaEspessura, mapaAuditadoSha256: antigo?.sha256 ?? null, parecerAnterior: ia3.parecer ?? null, estado: "vinculada_a_evidencia_anterior", valeComoAuditoriaDestaRevisao: false, mapaNovoIgualAoAuditado: String(antigo?.sha256 ?? "") === sha(mapa.png), novaAuditoria: "STL3, GLB3 e pontos de extremo ainda nao foram auditados por IA" };
   const ins = (await exec(sql`INSERT INTO odonto_estudos_reais_revisoes (estudo_id, empresa_id, client_id, revisao, data_ref, motivo, evidencias, slots, ia3_vinculo, arquivos, cofre_item_id, criado_por)
     VALUES (${p.estudoId}, ${p.empresaId}, ${clientId}, ${revisao}, ${data}::date, ${"Correcao da legenda e do raster do mapa (cor = espessura solicitada, nao medicao); GLBs persistidos e reabertos; oito posicoes conectadas. Sem nova inferencia paga."}, ${JSON.stringify(evidencias)}::jsonb, ${JSON.stringify(slots)}::jsonb, ${JSON.stringify(vinculo)}::jsonb, ${JSON.stringify(arquivos)}::jsonb, ${cofreItemId}, ${p.criadoPor}) RETURNING id`)).rows[0]!;
   return { revisao, repetido: false, revisaoId: Number(ins.id), arquivos, slots, cofreItemId };

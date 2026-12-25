@@ -29,7 +29,7 @@ function Miniatura({ exameId, legenda }: { exameId: number; legenda: string }) {
 }
 
 const ROTULO_SLOT: Record<string, string> = { stl1: "STL1 arcada original", glb1: "GLB1 arcada", stl2: "STL2 segmentação", glb2: "GLB2 segmentação", stl3: "STL3 projeto", glb3: "GLB3 projeto", stl4: "STL4 peça (lente)", glb4: "GLB4 peça (lente)" };
-const NOME_ARQ_REV: Record<string, string> = { mapaVisibilidade: "Mapa de visibilidade (rev. 2)", adendoPdf: "Adendo (PDF)", stl2Segmentacao: "Segmentação (STL2)" };
+const NOME_ARQ_REV: Record<string, string> = { stl3Projeto: "Mapa de revisão do protético (STL3)", mapaVisibilidade: "Mapa de visibilidade (rev. 2)", adendoPdf: "Adendo (PDF)", stl2Segmentacao: "Segmentação (STL2)" };
 const resumoSlot = (v: SlotRev | Record<string, SlotRev>): string => {
   if ("estado" in v && typeof v.estado === "string") { const s = v as SlotRev; return s.estado === "ausente" ? `AUSENTE: ${s.nota}` : `presente${s.reaberto ? ", GLB reaberto" : ""}${s.triangulos ? `, ${s.triangulos} triângulos` : ""}`; }
   return Object.entries(v as Record<string, SlotRev>).map(([d, s]) => `${d}: ${s.estado}${s.reaberto ? " (reaberto)" : ""}`).join(" | ");
@@ -47,7 +47,19 @@ function Revisao({ r, numero, dataEstudo }: { r: RevisaoEstudo; numero: number; 
       {r.arquivos.mapaVisibilidade && <div className="mt-1 w-48"><Miniatura exameId={r.arquivos.mapaVisibilidade} legenda="Mapa de visibilidade (rev. 2, cor = receita)" /></div>}
       <table className="mt-1 w-full text-left" data-testid={`revisao-${r.revisao}-slots`}><thead><tr className="font-bold"><th>Posição</th><th>Situação</th></tr></thead>
         <tbody>{Object.keys(ROTULO_SLOT).map((k) => <tr key={k}><td>{ROTULO_SLOT[k]}</td><td>{r.slots[k] ? resumoSlot(r.slots[k]!) : "sem registro"}</td></tr>)}</tbody></table>
-      <div className="mt-1 flex flex-wrap gap-2">{["mapaVisibilidade", "adendoPdf", "stl2Segmentacao"].filter((k) => r.arquivos[k]).map((k) => (
+      {r.evidencias.stl3 && (
+        <section className="panel-3d-sub mt-1 p-2" data-testid={`revisao-${r.revisao}-stl3`} aria-label="Mapa de revisão do protético">
+          <p><b>STL3 / GLB3 (mapa de revisão do protético):</b> {r.evidencias.stl3.definicao}</p>
+          <p className="text-muted-foreground">{r.evidencias.stl3.aviso}</p>
+          <table className="mt-1 w-full text-left"><thead><tr className="font-bold"><th>Dente (nominal)</th><th>Extremo</th><th>Terço</th><th>Espessura medida</th></tr></thead>
+            <tbody>{r.evidencias.stl3.marcadores.map((m, i) => <tr key={i}><td>{m.fdi}</td><td>{m.tipo === "menor" ? "menor (vermelho)" : "maior (roxo)"}</td><td>{m.regiao}</td><td>{mm(m.mm)}</td></tr>)}</tbody></table>
+          {r.evidencias.stl3.ligacaoComIAs && <div className="mt-1">
+            <p><b>IA 1:</b> {r.evidencias.stl3.ligacaoComIAs.ia1}</p>
+            <p><b>IA 2:</b> {r.evidencias.stl3.ligacaoComIAs.ia2}</p>
+            <p><b>IA 3 (parecer "{r.evidencias.stl3.ligacaoComIAs.ia3?.parecer ?? "?"}"):</b> {r.evidencias.stl3.ligacaoComIAs.ia3?.achados.map((a) => `dente ${a.fdi} [${a.severidade}] ${a.descricao}`).join(" | ") || "sem achados de atenção"}</p>
+          </div>}
+        </section>)}
+      <div className="mt-1 flex flex-wrap gap-2">{["stl3Projeto", "mapaVisibilidade", "adendoPdf", "stl2Segmentacao"].filter((k) => r.arquivos[k]).map((k) => (
         <button key={k} type="button" onClick={() => baixar(r.arquivos[k]!, `${NOME_ARQ_REV[k]}-estudo-${numero}-${dataEstudo}`)} className="btn-3d-soft flex items-center gap-1 px-2 py-1 text-[11px] font-bold"><Download className="h-3 w-3" />{NOME_ARQ_REV[k]}</button>))}</div>
       {erro && <p className="text-xs text-red-700">{erro}</p>}
     </details>
