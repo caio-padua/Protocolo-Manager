@@ -94,6 +94,35 @@ export async function registrarFotoClinica(exec: Executor, arm: ArmazenamentoOdo
   return { id, duplicado: false, vista: e.vista, dataFoto: e.dataFoto };
 }
 
+export interface PropostaIaFoto { vista: string; vistaRotulo: string | null; confianca: number; evidencia: string; ambigua: boolean; alternativa: string | null; estado: string }
+export interface FotoNaoClassificada { id: number; dataFoto: string | null; nomeOrigem: string | null; bytes: number; criadoEm: string; propostaIa: PropostaIaFoto | null }
+/** Fotos odontológicas importadas SEM vista (ex.: ZIP do estudo real): ficam visíveis como "não classificadas"; a vista nunca é inventada. */
+export async function listarFotosNaoClassificadas(exec: Executor, empresaId: number, clientId: number): Promise<FotoNaoClassificada[]> {
+  await exigirCliente(exec, empresaId, clientId);
+  const r = await exec(sql`SELECT x.id, x.data_exame, x.nome_origem, x.bytes, x.created_at::text AS criado_em FROM odonto_exames x
+    WHERE x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND x.categoria = 'photo' AND x.area = 'odontologia' AND x.subtipo IS NULL AND ${visivelParaEmpresa("x", empresaId)}
+    ORDER BY x.data_exame DESC NULLS LAST, x.id DESC LIMIT 500`);
+  // última proposta da IA 1 (tabela pode não existir em ambiente que ainda não recebeu a migração: sem proposta, nunca erro)
+  const props = new Map<number, any>();
+  try {
+    const q = await exec(sql`SELECT DISTINCT ON (exame_id) exame_id, vista_proposta, confianca, evidencia, ambigua, alternativa, estado FROM odonto_fotos_propostas_vista WHERE empresa_id = ${empresaId} AND client_id = ${clientId} ORDER BY exame_id, criado_em DESC, id DESC`);
+    for (const x of q.rows as any[]) props.set(Number(x.exame_id), x);
+  } catch (e) { if (!/odonto_fotos_propostas_vista/.test(String((e as Error)?.message ?? e))) throw e; }
+  return r.rows.map((x: any) => { const q = props.get(Number(x.id)); return { id: Number(x.id), dataFoto: x.data_exame ?? null, nomeOrigem: x.nome_origem ?? null, bytes: Number(x.bytes), criadoEm: x.criado_em,
+    propostaIa: q ? { vista: q.vista_proposta, vistaRotulo: VISTAS.get(q.vista_proposta)?.vista.rotulo ?? null, confianca: Number(q.confianca), evidencia: q.evidencia, ambigua: !!q.ambigua, alternativa: q.alternativa ?? null, estado: q.estado } : null }; });
+}
+/** Classifica (ou corrige) a vista de uma foto JÁ gravada: mesma linha, mesmo arquivo, mesmo hash; nada é duplicado. A decisão é humana e fica na nota. */
+export async function classificarFotoClinica(exec: Executor, empresaId: number, clientId: number, fotoId: number, vista: string, por: string): Promise<{ id: number; vista: string; vistaRotulo: string }> {
+  await exigirCliente(exec, empresaId, clientId);
+  const v = VISTAS.get(vista);
+  if (!v) throw new ErroOdonto(400, "Vista fotográfica inválida.");
+  const nota = `\n[${hojeBrasilia()}] vista definida como "${v.vista.rotulo}" por ${por.slice(0, 80)}`;
+  const r = await exec(sql`UPDATE odonto_exames x SET subtipo = ${vista}, titulo = ${v.vista.rotulo}, papel = ${v.grupo.rotulo}, notas = x.notas || ${nota}
+    WHERE x.id = ${fotoId} AND x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND x.categoria = 'photo' AND x.area = 'odontologia' AND ${visivelParaEmpresa("x", empresaId)} RETURNING x.id`);
+  if (r.rows.length === 0) throw new ErroOdonto(404, "Foto não encontrada nesta clínica.");
+  return { id: fotoId, vista, vistaRotulo: v.vista.rotulo };
+}
+
 /** Só fotos clínicas odontológicas do cliente: scan, laudo, foto corporal e estúdio facial nunca entram. */
 export async function listarFotosClinicas(exec: Executor, empresaId: number, clientId: number): Promise<FotoClinica[]> {
   await exigirCliente(exec, empresaId, clientId);
@@ -112,7 +141,7 @@ export async function lerImagemFotoClinica(exec: Executor, arm: ArmazenamentoOdo
   await exigirCliente(exec, empresaId, clientId);
   const r = await exec(sql`SELECT x.storage_path, x.nome_arquivo FROM odonto_exames x
     WHERE x.id = ${fotoId} AND x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND x.categoria = 'photo' AND x.area = 'odontologia'
-      AND x.subtipo IN (${sql.join(IDS_VISTAS.map((i) => sql`${i}`), sql`, `)}) AND ${visivelParaEmpresa("x", empresaId)} LIMIT 1`);
+      AND (x.subtipo IS NULL OR x.subtipo IN (${sql.join(IDS_VISTAS.map((i) => sql`${i}`), sql`, `)})) AND ${visivelParaEmpresa("x", empresaId)} LIMIT 1`);
   if (r.rows.length === 0) throw new ErroOdonto(404, "Foto não encontrada nesta clínica.");
   const bytes = await arm.ler(r.rows[0].storage_path);
   const formato = formatoDaImagem(bytes);

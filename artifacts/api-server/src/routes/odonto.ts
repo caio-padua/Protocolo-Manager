@@ -21,7 +21,7 @@ import { executarRodada, lerEscopo, lerRodada, reconciliarChamada, type DepsRoda
 import { gerarPacoteSintetico, VARIANTE_BASE, type VarianteVisual } from "../lib/odonto-ia/canal-visual-e1";
 import { conferirSaida, lerManifesto, montarManifesto, registrarSaidaIA } from "../lib/odonto/manifesto";
 import { ErroProtetico, guardaOdontogramaLaboratorio } from "../lib/protetico/servico";
-import { GRUPOS_FOTOS, MAX_FOTO_BYTES, lerImagemFotoClinica, listarFotosClinicas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
+import { GRUPOS_FOTOS, MAX_FOTO_BYTES, classificarFotoClinica, lerImagemFotoClinica, listarFotosClinicas, listarFotosNaoClassificadas, registrarFotoClinica } from "../lib/odonto/fotos-clinicas";
 import {
   catalogoConsentimento, decidirConsentimento, derivadosDoCliente, exigirAutorizacaoCaptura, gravarAnamnese, lerAnamnese,
   marcarDerivadoExcluido, pendenciasDeExclusao, revogarConsentimento, roteiroCapturaGuiada,
@@ -110,7 +110,7 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
   const brutoFoto = express.raw({ type: "application/octet-stream", limit: MAX_FOTO_BYTES + 1024 });
   router.get("/odonto/clientes/:clientId/fotos-clinicas", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
-    try { res.json({ grupos: GRUPOS_FOTOS, fotos: await listarFotosClinicas(exec, emp, inteiro(req.params.clientId)) }); } catch (e) { falha(res, e); }
+    try { const c = inteiro(req.params.clientId); res.json({ grupos: GRUPOS_FOTOS, fotos: await listarFotosClinicas(exec, emp, c), naoClassificadas: await listarFotosNaoClassificadas(exec, emp, c) }); } catch (e) { falha(res, e); }
   });
   router.post("/odonto/clientes/:clientId/fotos-clinicas", brutoFoto, async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;
@@ -121,6 +121,10 @@ export function criarRotasOdonto(deps?: DepsOdonto): IRouter {
       });
       res.status(r.duplicado ? 200 : 201).json(r);
     } catch (e) { falha(res, e); }
+  });
+  router.patch("/odonto/clientes/:clientId/fotos-clinicas/:id/vista", async (req, res) => {
+    const emp = empresa(req, res); if (emp === null) return;
+    try { res.json(await classificarFotoClinica(exec, emp, inteiro(req.params.clientId), inteiro(req.params.id), String((req.body as { vista?: unknown } | undefined)?.vista ?? ""), `profissional ${req.collaborator?.professionalId ?? "?"}`)); } catch (e) { falha(res, e); }
   });
   router.get("/odonto/clientes/:clientId/fotos-clinicas/:id/imagem", async (req, res) => {
     const emp = empresa(req, res); if (emp === null) return;

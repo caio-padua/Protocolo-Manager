@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Loader2, Upload, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
-  baixarImagemFoto, dataBR, enviarFotoClinica, hojeISO, motivoRecusa, useFotosClinicas, type FotoClinica, type GrupoFotos,
+  baixarImagemFoto, classificarVistaFoto, dataBR, enviarFotoClinica, hojeISO, motivoRecusa, useFotosClinicas, type FotoClinica, type GrupoFotos,
 } from "./fotosClinicasApi";
 
 /** Imagem autenticada com guarda de corrida: resposta de foto ou cliente antigo nunca ocupa o lugar da nova. */
@@ -33,6 +33,13 @@ export function FotosClinicas({ clientId, clienteNome }: { clientId: number; cli
   const qc = useQueryClient();
   const grupos: GrupoFotos[] = consulta.data?.grupos ?? [];
   const fotos: FotoClinica[] = consulta.data?.fotos ?? [];
+  const semVista = consulta.data?.naoClassificadas ?? [];
+  const [escolhas, setEscolhas] = useState<Record<number, string>>({});
+  const classificar = useCallback(async (id: number) => {
+    const v = escolhas[id]; if (!v) { setAviso({ tom: "erro", texto: "Escolha a vista antes de classificar." }); return; }
+    try { await classificarVistaFoto(clientId, id, v); await qc.invalidateQueries({ queryKey: ["odonto-fotos-clinicas", clientId] }); setAviso({ tom: "ok", texto: "Vista definida. A foto é a mesma, nada foi duplicado." }); }
+    catch (e) { setAviso({ tom: "erro", texto: e instanceof Error ? e.message : "Não foi possível definir a vista." }); }
+  }, [escolhas, clientId, qc]);
   const [grupoId, setGrupoId] = useState<string | null>(null);
   const [vista, setVista] = useState("");
   const [data, setData] = useState(hojeISO());
@@ -86,7 +93,7 @@ export function FotosClinicas({ clientId, clienteNome }: { clientId: number; cli
     <div className="cc-fotos-clin" data-testid="fotos-clinicas">
       <div className="cc-fotos-clin-topo">
         <strong>Fotos Clínicas</strong>
-        <span>{fotos.length === 0 ? "Nenhuma foto anexada" : `${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}`}</span>
+        <span>{fotos.length + semVista.length === 0 ? "Nenhuma foto anexada" : `${fotos.length + semVista.length} ${fotos.length + semVista.length === 1 ? "foto" : "fotos"}${semVista.length ? ` (${semVista.length} sem vista)` : ""}`}</span>
       </div>
 
       <form noValidate className="panel-3d-sub cc-fotos-clin-form" aria-label="Anexar foto clínica" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
@@ -124,6 +131,31 @@ export function FotosClinicas({ clientId, clienteNome }: { clientId: number; cli
           );
         })}
       </div>
+
+      {semVista.length > 0 && (
+        <section className="panel-3d-sub" data-testid="fotos-nao-classificadas" aria-label="Fotos sem vista definida">
+          <strong>NÃO CLASSIFICADAS ({semVista.length})</strong>
+          <p className="cc-fotos-clin-aviso">Importadas sem vista confirmada. Nenhuma vista foi presumida: escolha a vista só se a foto mostrar com clareza.</p>
+          <ul className="cc-fotos-clin-grade">
+            {semVista.map((f) => (
+              <li key={f.id} data-testid={`foto-sem-vista-${f.id}`}>
+                <div className="cc-fotos-clin-miniatura concave-3d"><ImagemFoto clientId={clientId} fotoId={f.id} alt={`Foto sem vista de ${clienteNome}`} /></div>
+                <span className="cc-fotos-clin-legenda"><b>{f.nomeOrigem ?? `Foto ${f.id}`}</b><small>{f.dataFoto ? dataBR(f.dataFoto) : "sem data"}</small></span>
+                {f.propostaIa && (
+                  <p className="cc-fotos-clin-aviso" data-testid={`foto-proposta-ia-${f.id}`}>
+                    <b>IA 1 propõe:</b> {f.propostaIa.vistaRotulo ?? "vista indefinida"} ({f.propostaIa.confianca}%){f.propostaIa.ambigua ? " · ambígua" : ""}{f.propostaIa.alternativa ? ` · alternativa: ${f.propostaIa.alternativa}` : ""}. {f.propostaIa.evidencia}
+                  </p>
+                )}
+                <select className="field-engraved" value={escolhas[f.id] ?? ""} onChange={(e) => setEscolhas((o) => ({ ...o, [f.id]: e.target.value }))} aria-label={`Vista da foto ${f.id}`}>
+                  <option value="">Vista…</option>
+                  {grupos.map((g) => <optgroup key={g.id} label={g.rotulo}>{g.vistas.map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</optgroup>)}
+                </select>
+                <button type="button" className="btn-3d-soft cc-fotos-clin-botao" onClick={() => void classificar(f.id)}>Definir vista</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {doGrupo.length === 0 ? (
         <p className="cc-fotos-clin-vazio" data-testid="fotos-grupo-vazio">Nenhuma foto neste grupo ainda.</p>

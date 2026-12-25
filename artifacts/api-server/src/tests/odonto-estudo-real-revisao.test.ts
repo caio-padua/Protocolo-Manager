@@ -29,7 +29,7 @@ describe.skipIf(!tem)("revisão derivada sem IA paga", () => {
   });
   it("estudo falhado (nº 1) não recebe revisão", async () => { await expect(derivarRevisaoEstudoReal({ exec, armazenamento: arm }, { empresaId: 5, estudoId: 1, criadoPor: "teste" })).rejects.toMatchObject({ status: 409 }); });
   it("custo de IA da revisão é zero e o custo do estudo original não mudou (1,111667 no total)", async () => {
-    const r = (await exec(sql`SELECT (SELECT custo_ia_usd::float8 FROM odonto_estudos_reais_revisoes WHERE estudo_id = 2) AS rev, (SELECT sum(custo_usd)::float8 FROM odonto_estudos_reais) AS total, (SELECT jsonb_array_length(chamadas) FROM odonto_estudos_reais WHERE id = 2) AS chamadas`)).rows[0];
+    const r = (await exec(sql`SELECT (SELECT custo_ia_usd::float8 FROM odonto_estudos_reais_revisoes WHERE estudo_id = 2) AS rev, (SELECT sum(custo_usd)::float8 FROM odonto_estudos_reais WHERE id IN (1, 2)) AS total, (SELECT jsonb_array_length(chamadas) FROM odonto_estudos_reais WHERE id = 2) AS chamadas`)).rows[0];
     expect(r.rev).toBe(0); expect(r.total).toBeCloseTo(1.111667, 6); expect(r.chamadas).toBe(4); // 3 papéis + 1 nova tentativa, como gravado
   });
   it("IA 3 anterior fica vinculada à evidência da revisão 1 e NÃO vale como auditoria da revisão 2", async () => {

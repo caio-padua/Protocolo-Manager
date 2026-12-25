@@ -38,6 +38,7 @@ beforeAll(async () => {
   await pg.pool.query(migracao);
   await pg.pool.query(`ALTER TABLE odonto_exames ADD COLUMN IF NOT EXISTS subtipo text, ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'clinica', ADD COLUMN IF NOT EXISTS area text NOT NULL DEFAULT 'odontologia', ADD COLUMN IF NOT EXISTS natureza text NOT NULL DEFAULT 'exame';
     CREATE TABLE IF NOT EXISTS cofre_liberacao (id serial PRIMARY KEY, client_id integer NOT NULL, empresa_id integer NOT NULL, area text NOT NULL, natureza text NOT NULL, liberado boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (client_id, empresa_id, area, natureza))`);
+  app.use(express.json());
   app.use((req, _res, next) => { (req as any).tenantContext = sessaoEmpresa === null ? { authenticated: false } : { authenticated: true, empresaId: sessaoEmpresa }; next(); });
   app.use(criarRotasOdonto({ exec: (q) => { const c = dialect.sqlToQuery(q); return pg.pool.query(c.sql, c.params); }, armazenamento }));
 }, 60_000);
@@ -170,5 +171,36 @@ describe("Fotos Clínicas — separação das demais galerias e exames", () => {
     const exames = (await request(app).get("/odonto/clientes/1/exames")).body.exames;
     expect(exames.map((x: any) => x.file_name).sort()).toEqual(["antiga.jpg", "superior.stl"]);
     expect(exames.some((x: any) => String(x.file_name).startsWith("foto-clinica-"))).toBe(false);
+  });
+});
+
+describe("Fotos Clínicas — importadas sem vista (estudo real)", () => {
+  let id = 0, idOutra = 0;
+  beforeAll(async () => { await pg.pool.query("INSERT INTO clients (empresa_id, name) VALUES (1,'Sintetico D')"); });
+  it("foto importada sem vista aparece como NÃO CLASSIFICADA, abre a imagem e não entra nos grupos", async () => {
+    const b = jpeg("sem-vista"), ins = await pg.pool.query("INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, data_exame, nome_origem) VALUES (1,4,'photo','foto-intraoral-1','foto-intraoral-1.jpeg','odonto/1/4/fotos/sv.jpg',$1,'sv-hash','2026-12-12','foto-intraoral-1.jpeg') RETURNING id", [b.length]);
+    id = Number(ins.rows[0].id); memoria.set("odonto/1/4/fotos/sv.jpg", b);
+    const o = await pg.pool.query("INSERT INTO odonto_exames (empresa_id, client_id, categoria, titulo, nome_arquivo, storage_path, bytes, sha256, data_exame) VALUES (2,2,'photo','x','x.jpeg','odonto/2/2/fotos/o.jpg',5,'o-hash','2026-12-12') RETURNING id"); idOutra = Number(o.rows[0].id);
+    const r = await request(app).get("/odonto/clientes/4/fotos-clinicas");
+    expect(r.body.fotos).toEqual([]); expect(r.body.naoClassificadas.map((f: any) => f.id)).toEqual([id]);
+    expect(r.body.naoClassificadas[0].dataFoto).toBe("2026-12-12");
+    const img = await request(app).get(`/odonto/clientes/4/fotos-clinicas/${id}/imagem`); expect(img.status).toBe(200); expect(img.headers["content-type"]).toBe("image/jpeg");
+  });
+  it("classificar usa a MESMA linha (sem duplicar, hash e arquivo intactos) e a foto passa para a galeria", async () => {
+    const antes = await contar();
+    const r = await request(app).patch(`/odonto/clientes/4/fotos-clinicas/${id}/vista`).send({ vista: "oclusal-superior" });
+    expect(r.status).toBe(200); expect(r.body.vistaRotulo).toBe("Oclusal superior");
+    expect(await contar()).toBe(antes);
+    const linha = (await pg.pool.query("SELECT subtipo, sha256, storage_path, notas FROM odonto_exames WHERE id=$1", [id])).rows[0];
+    expect(linha.subtipo).toBe("oclusal-superior"); expect(linha.sha256).toBe("sv-hash"); expect(linha.storage_path).toBe("odonto/1/4/fotos/sv.jpg"); expect(linha.notas).toMatch(/vista definida como "Oclusal superior"/);
+    const l = (await request(app).get("/odonto/clientes/4/fotos-clinicas")).body;
+    expect(l.naoClassificadas).toEqual([]); expect(l.fotos.map((f: any) => f.id)).toEqual([id]);
+  });
+  it("corrigir a vista é permitido; vista inválida, foto de outra clínica e sem sessão são recusadas", async () => {
+    expect((await request(app).patch(`/odonto/clientes/4/fotos-clinicas/${id}/vista`).send({ vista: "frontal-oclusao" })).status).toBe(200);
+    expect((await request(app).patch(`/odonto/clientes/4/fotos-clinicas/${id}/vista`).send({ vista: "inventada" })).status).toBe(400);
+    expect((await request(app).patch(`/odonto/clientes/2/fotos-clinicas/${idOutra}/vista`).send({ vista: "frontal-oclusao" })).status).toBeGreaterThanOrEqual(404);
+    expect((await pg.pool.query("SELECT subtipo FROM odonto_exames WHERE id=$1", [idOutra])).rows[0].subtipo).toBeNull();
+    sessaoEmpresa = null; expect((await request(app).patch(`/odonto/clientes/4/fotos-clinicas/${id}/vista`).send({ vista: "frontal-oclusao" })).status).toBe(401); sessaoEmpresa = 1;
   });
 });

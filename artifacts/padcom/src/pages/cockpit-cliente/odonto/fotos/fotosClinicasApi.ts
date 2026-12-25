@@ -9,7 +9,9 @@ export interface GrupoFotos { id: string; rotulo: string; vistas: VistaFoto[] }
 export interface FotoClinica {
   id: number; vista: string; vistaRotulo: string; grupo: string; dataFoto: string; nomeOrigem: string | null; bytes: number; criadoEm: string;
 }
-export interface ListaFotos { grupos: GrupoFotos[]; fotos: FotoClinica[] }
+export interface PropostaIaFoto { vista: string; vistaRotulo: string | null; confianca: number; evidencia: string; ambigua: boolean; alternativa: string | null; estado: string }
+export interface FotoNaoClassificada { id: number; dataFoto: string | null; nomeOrigem: string | null; bytes: number; criadoEm: string; propostaIa?: PropostaIaFoto | null }
+export interface ListaFotos { grupos: GrupoFotos[]; fotos: FotoClinica[]; naoClassificadas?: FotoNaoClassificada[] }
 
 export const TIPOS_ACEITOS = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAX_FOTO_MB = 20;
@@ -40,6 +42,11 @@ export async function enviarFotoClinica(clientId: number, o: { arquivo: File; vi
   });
   if (!r.ok) throw await erro(r);
   return (await r.json()) as { id: number; duplicado: boolean };
+}
+
+export async function classificarVistaFoto(clientId: number, fotoId: number, vista: string): Promise<void> {
+  const r = await fetch(`${BASE}/api/odonto/clientes/${clientId}/fotos-clinicas/${fotoId}/vista`, { method: "PATCH", headers: collabAuthHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ vista }) });
+  if (!r.ok) throw await erro(r);
 }
 
 /** Imagem autenticada: o navegador não envia o cabeçalho de sessão em <img>, então busca-se como blob. */
