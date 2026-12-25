@@ -13,7 +13,7 @@ export const BUCOMAXILO_ROTULO = "Bucomaxilo — Face e Implantes";
 
 export type OdontoSubId =
   | "anamnese-odonto" | "exame-clinico" | "periodontia-sondagem" | "medidas-coroa"
-  | "paineis" | "arquivos" | "estudio-lentes" | "marcacao-dentes" | "estudos-ia"
+  | "paineis" | "arquivos" | "estudio-lentes" | "marcacao-dentes" | "estudos-ia" | "pintura-arcada"
   | "procedimentos-prioridades" | "simulacao-sorriso-gengiva" | "evolucao-dente" | "orcamento";
 
 export interface OdontoSub {
@@ -63,6 +63,9 @@ export const ODONTO_SUBS: readonly OdontoSub[] = [
   { id: "estudos-ia", grupo: "odontograma", rotulo: "Estudos com 3 IAs (por data)",
     finalidade: "Estudos reais da arcada com três inteligências artificiais, gravados por data e comparáveis entre si.",
     pendente: "Ainda não há estudo gravado para este cliente." },
+  { id: "pintura-arcada", grupo: "odontograma", rotulo: "Pintura da Arcada (IA de imagem)",
+    finalidade: "A IA de imagem pinta gengiva e esmalte sobre o STL real; a cor vira a separação dente x gengiva, comparada com o corte manual. Só na categoria PAXODONTO.",
+    pendente: "Ainda não há pintura gravada para este cliente." },
 
   { id: "procedimentos-prioridades", grupo: "plano", rotulo: "Procedimentos e Prioridades",
     finalidade: "Lista de procedimentos propostos e sua ordem de prioridade.", pendente: SEM_INTEGRACAO },
@@ -76,7 +79,9 @@ export const ODONTO_SUBS: readonly OdontoSub[] = [
     pendente: "Ainda não integrado: não há tabela de preços, cobrança nem valores nesta etapa." },
 ];
 
-export const subsDoGrupo = (grupo: OdontoGrupoId): OdontoSub[] => ODONTO_SUBS.filter((s) => s.grupo === grupo);
+/** Subtelas exclusivas da categoria PAXODONTO (nunca aparecem em Protético/DentalWorks). */
+export const SUBS_SOMENTE_PAXODONTO: readonly OdontoSubId[] = ["pintura-arcada"];
+export const subsDoGrupo = (grupo: OdontoGrupoId, paxOdonto = true): OdontoSub[] => ODONTO_SUBS.filter((s) => s.grupo === grupo && (paxOdonto || !SUBS_SOMENTE_PAXODONTO.includes(s.id)));
 export const subPorId = (id: string | null | undefined): OdontoSub | null =>
   ODONTO_SUBS.find((s) => s.id === id) ?? null;
 export const grupoDoSub = (sub: OdontoSubId): OdontoGrupo =>

@@ -334,7 +334,7 @@ export default function CockpitShell({
       {odontologia && vagaOdonto && createPortal(
         <OdontoReguaSegundoAndar grupoAberto={odontoGrupo} onGrupo={setOdontoGrupo} hof={facial} protetico={protetico} rotuloRecepcao={panoramaProt.data?.rotulos.botao_recepcao} rotuloProduto={panoramaProt.data?.rotulos.produto_nome} odontogramaBloqueio={protetico && panoramaProt.data ? (panoramaProt.data.acessos.odontograma_3d ?? { liberado: false, motivo: "nao_contratado" }) : undefined} />, vagaOdonto)}
       {odontologia && clientReady && client && (
-        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" || odontoGrupo === "pax-protetico" || odontoGrupo === "recepcao" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} onClose={() => setOdontoGrupo(null)} />
+        <OdontoModal grupo={odontoGrupo === "hof" || odontoGrupo === "bucomaxilo" || odontoGrupo === "pax-protetico" || odontoGrupo === "recepcao" ? null : odontoGrupo} clienteNome={client.name} clienteId={client.id} clienteCpf={(client as { cpf?: string | null }).cpf ?? null} clienteNascimento={client.birthDate ?? null} escuro={theme === "dark"} paxOdonto={!protetico} onClose={() => setOdontoGrupo(null)} />
       )}
       {protetico && clientReady && (
         <>
@@ -392,6 +392,7 @@ export default function CockpitShell({
             {/* O Pulso Diário agora mora na faixa de identidade (PulsoDiarioCompacto). */}
             {/* Conteúdo da aba ativa — lazy loaded */}
             <CockpitViews
+              paxOdonto={!protetico}
               clientId={clientId}
               client={clientParaConteudo}
               aba={aba}

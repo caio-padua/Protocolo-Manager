@@ -1198,3 +1198,20 @@ Origem: Estúdio do MATRIX (19/12/2026). O palco 3D de uma célula da grade é p
 | Fechar sempre no mesmo lugar | Botão "Fechar estúdio" fixo no topo da doca; o botão que abre fica na barra do palco, sem mudar de texto de lugar. |
 | Botão que não pode agir fica no lugar | "Liberar ao protético" desabilitado, nunca escondido; confirmação reserva espaço com `invisible` (Lei do Lugar Fixo). |
 | Cálculo não é tela | A lib do motor entra por cópia literal (`motor-dresteves`, ORIGEM.json); a tela é Paxter. |
+
+### Padrao 49 — Resultado de IA de imagem comparado com o método manual (Pintura da Arcada, PAXODONTO, 25/12/2026)
+
+Fonte: `pages/cockpit-cliente/odonto/pintura-arcada/PinturaArcadaPainel.tsx`. Aplicar quando uma
+tela mostra o que uma IA produziu ao lado do método anterior, para humano revisar.
+
+| # | Regra | Como fica |
+|---|---|---|
+| 1 | Trilho à esquerda por DATA (`panel-3d-sub`, LED do estado + data + custo), trabalho à direita; abaixo de `lg` empilha. | Grade `lg:grid-cols-[15rem_1fr]` |
+| 2 | Imagens em trio fixo: origem, resultado da IA, comparação. Cada uma em `panel-3d-sub` com título em `bevel-3d` e imagem em `concave-3d` de proporção fixa (3:2). | Vista ausente = cartão com texto "indisponível", nunca some |
+| 3 | Toda imagem de comparação tem LEGENDA de cores em tabela abaixo (cor + significado). | Cor sem legenda é proibida |
+| 4 | Tabela por dente: coluna "Corte manual", coluna "IA", coluna "Diferença"; lado a lado, mesma linha. Número extremo avisa que pode ser artefato. | `overflow-x-auto` no celular |
+| 5 | Dois blocos de revisão com papéis separados (dentista, protético), cada um com seletor de dente, escolha e observação. A escolha NÃO aprova nada clinicamente e o texto diz isso. | Registro só acrescenta (historico) |
+| 6 | Custo de IA que é estimativa se declara estimativa na própria linha; preço não conferido é dito. | Nunca mostrar estimativa como valor cobrado |
+| 7 | Ação que gasta dinheiro: 2 passos na mesma linha (Lei do Lugar Fixo). "Iniciar" não muda de texto nem de lugar; o botão "Confirmar custo de até US$ X" e "Desistir" ficam em slots reservados (`invisible`, não `hidden`) à direita e mostram o teto exato. | Servidor recusa se o teto digitado não for o exato |
+| 8 | Subtela exclusiva de uma categoria (aqui só PAXODONTO) é filtrada por lista central (`SUBS_SOMENTE_PAXODONTO`) em TODOS os lugares que listam subtelas (modal e visões do cockpit). | Protético/DentalWorks não a recebem |
+| 9 | Resposta do servidor fora do contrato vira erro explícito com "Tentar novamente", nunca tela vazia nem queda da tela. | Validar o formato em `listarPinturas` |

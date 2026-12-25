@@ -14,10 +14,11 @@ describe("segundo andar odontológico", () => {
     expect(subsDoGrupo("avaliacao").map((s) => s.rotulo)).toEqual(
       ["Anamnese Odontológica", "Exame Clínico", "Periodontia e Sondagem", "Medidas da Coroa"]);
     expect(subsDoGrupo("odontograma").map((s) => s.rotulo)).toEqual(
-      ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes", "Estudos com 3 IAs (por data)"]);
+      ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes", "Estudos com 3 IAs (por data)", "Pintura da Arcada (IA de imagem)"]);
+    expect(subsDoGrupo("odontograma", false).map((s) => s.rotulo)).not.toContain("Pintura da Arcada (IA de imagem)");
     expect(subsDoGrupo("plano").map((s) => s.rotulo)).toEqual(
       ["Procedimentos e Prioridades", "Simulação de Sorriso e Gengiva", "Evolução por Dente", "Orçamento"]);
-    expect(ODONTO_SUBS).toHaveLength(13);
+    expect(ODONTO_SUBS).toHaveLength(14);
   });
 
   it("não altera a primeira régua: 13 ferramentas na ordem original", () => {

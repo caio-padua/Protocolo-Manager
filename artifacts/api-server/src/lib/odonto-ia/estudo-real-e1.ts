@@ -170,19 +170,19 @@ export async function ligarCampanha(exec: Executor, empresaId: number): Promise<
 export async function desligarCampanha(exec: Executor, id: number, motivo: string): Promise<void> {
   await exec(sql`UPDATE odonto_ia_campanhas SET ativo = false, encerrada_em = COALESCE(encerrada_em, now()), motivo_encerramento = ${motivo.slice(0, 300)} WHERE id = ${id}`);
 }
-async function reservar(exec: Executor, campanhaId: number, usd: number): Promise<boolean> {
+export async function reservar(exec: Executor, campanhaId: number, usd: number): Promise<boolean> {
   const r = await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = reservado_usd + ${usd}, chamadas_reservadas = chamadas_reservadas + 1
     WHERE id = ${campanhaId} AND ativo AND pago_usd + reservado_usd + ${usd} <= teto_total_usd AND chamadas_reservadas < cota_desconhecida_max_chamadas RETURNING id`);
   return !!r.rows[0];
 }
-async function liquidar(exec: Executor, campanhaId: number, reservado: number, pago: number): Promise<void> {
+export async function liquidar(exec: Executor, campanhaId: number, reservado: number, pago: number): Promise<void> {
   await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = GREATEST(0, reservado_usd - ${reservado}), pago_usd = pago_usd + ${pago} WHERE id = ${campanhaId}`);
 }
 /** Recibo incompleto cujo piso conhecido já passa da reserva: a reserva sobe até o piso (nada é pago, nada é liberado). */
 async function elevarReserva(exec: Executor, campanhaId: number, usd: number): Promise<void> {
   if (usd > 0) await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = reservado_usd + ${usd} WHERE id = ${campanhaId}`);
 }
-async function devolver(exec: Executor, campanhaId: number, reservado: number): Promise<void> {
+export async function devolver(exec: Executor, campanhaId: number, reservado: number): Promise<void> {
   await exec(sql`UPDATE odonto_ia_campanhas SET reservado_usd = GREATEST(0, reservado_usd - ${reservado}), chamadas_reservadas = GREATEST(0, chamadas_reservadas - 1) WHERE id = ${campanhaId}`);
 }
 

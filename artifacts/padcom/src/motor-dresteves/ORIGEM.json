@@ -584,5 +584,72 @@
     "alterado": false
    }
   ]
+ },
+ "acrescentados_pintura": {
+  "data": "25/12/2026",
+  "commit_origem": "espelho local 45f11ac",
+  "regra": "copia literal; unica alteracao = prefixo do alias @/ para @/motor-dresteves/. Cadeia da pintura (projecao dos tecidos pintados nos triangulos). exam-credits: so constantes; o Manager NAO cobra por exame (sem tarifa).",
+  "arquivos": [
+   {
+    "arquivo": "lib/tissue-projection.ts",
+    "sha256_origem": "efdb49e3d834f9f2f9975861d8ab022fec3da86b087051094e6e6c1af237136f",
+    "sha256_copia": "efdb49e3d834f9f2f9975861d8ab022fec3da86b087051094e6e6c1af237136f",
+    "alterado": false
+   },
+   {
+    "arquivo": "lib/scan-capture.ts",
+    "sha256_origem": "2f2e8e5a26ffc6d8846f445445508b60af7f23ffa20fde57776d5e7821d043da",
+    "sha256_copia": "2f2e8e5a26ffc6d8846f445445508b60af7f23ffa20fde57776d5e7821d043da",
+    "alterado": false
+   },
+   {
+    "arquivo": "lib/paint-frame.ts",
+    "sha256_origem": "00e52cc0d897a1ce9fac67d37f5bd3d8e6bc4a0e3dc9e140497e27958184c811",
+    "sha256_copia": "00e52cc0d897a1ce9fac67d37f5bd3d8e6bc4a0e3dc9e140497e27958184c811",
+    "alterado": false
+   },
+   {
+    "arquivo": "lib/clinical-views.ts",
+    "sha256_origem": "9dbb606baa714e61061efbfe39ad9f9842b02b78c25147e451fe3c79b7c043a9",
+    "sha256_copia": "9dbb606baa714e61061efbfe39ad9f9842b02b78c25147e451fe3c79b7c043a9",
+    "alterado": false
+   },
+   {
+    "arquivo": "lib/arch-view-store.ts",
+    "sha256_origem": "b36c3e03ad8b5126c025b31eabf527f81fdbb8502865e490efa26325af86a7da",
+    "sha256_copia": "b36c3e03ad8b5126c025b31eabf527f81fdbb8502865e490efa26325af86a7da",
+    "alterado": false
+   },
+   {
+    "arquivo": "lib/exam-credits.ts",
+    "sha256_origem": "631164016791ec5e933e4d6db8102490512c4b31267d1c018139be2976ba62fc",
+    "sha256_copia": "631164016791ec5e933e4d6db8102490512c4b31267d1c018139be2976ba62fc",
+    "alterado": false
+   },
+   {
+    "arquivo": "test/tissue-projection.test.ts",
+    "sha256_origem": "73d4a93cb7b95549f92744f58b172f5f73d6575e0267a34dd2203d20324f3869",
+    "sha256_copia": "b1f4bdafae3e62dff4de956fd3cb111b714f8e78549c7414d1433e08fa8a8dd6",
+    "alterado": true
+   },
+   {
+    "arquivo": "test/scan-capture.test.ts",
+    "sha256_origem": "affc1c4c591f3eb823a207ed94dd976d19e10c7bbceb38c9a7e20fff220370d7",
+    "sha256_copia": "ebab681f896772f2d42eaf6907568ac031996e9868be594c1bfeeac223d74fac",
+    "alterado": true
+   },
+   {
+    "arquivo": "test/paint-frame.test.ts",
+    "sha256_origem": "2852702bea282a6781de4e0112af085a9632835dd47ce20501c8418ff80cfb12",
+    "sha256_copia": "168f5d26ce6688c51985f857673c76b6385fc2697fba721be51922f526707559",
+    "alterado": true
+   }
+  ],
+  "nao_portado_ainda": [
+   "components/odontogram/ArchPaint.tsx",
+   "components/odontogram/ScanCanvas.tsx",
+   "components/odontogram/ToothMarking.tsx",
+   "lib/scan-simulation.functions.ts (gateway de IA do Lovable; substituido por chamada propria no servidor do Manager)"
+  ]
  }
 }

@@ -3,7 +3,8 @@ import { ArrowDownToLine, ArrowUpToLine, ChevronDown, LayoutGrid, Rows3, PanelTo
 import CockpitContent, { type CockpitContentProps } from "./CockpitContent";
 import { ABAS, type AbaId } from "./CockpitTabs";
 import { ErroFerramenta } from "./ErroFerramenta";
-import { ODONTO_SUBS, grupoDoSub, type OdontoSubId } from "./odonto/odontoMapa";
+import { ODONTO_SUBS, SUBS_SOMENTE_PAXODONTO, grupoDoSub, type OdontoSubId } from "./odonto/odontoMapa";
+import { PinturaArcadaPainel } from "./odonto/pintura-arcada/PinturaArcadaPainel";
 import { OdontoIndisponivel } from "./odonto/OdontoIndisponivel";
 import { EstudosReaisPainel } from "./odonto/estudos-reais/EstudosReaisPainel";
 
@@ -19,10 +20,12 @@ interface Props extends Omit<CockpitContentProps, "aba" | "marcarTelegramAoAbrir
   /** Segundo andar odontológico: só existe quando o contexto é Odontologia. */
   odontologia?: boolean;
   odontoSub?: OdontoSubId | null;
+  /** false em Protético/DentalWorks: subtelas exclusivas do PAXODONTO (Pintura da Arcada) não aparecem. */
+  paxOdonto?: boolean;
 }
 
 export default function CockpitViews({
-  aba, modo, onModo, onFerramentaVisivel, focoSolicitado, clienteVisivel, odontologia = false, odontoSub = null, ...conteudo
+  aba, modo, onModo, onFerramentaVisivel, focoSolicitado, clienteVisivel, odontologia = false, odontoSub = null, paxOdonto = true, ...conteudo
 }: Props) {
   const listaRef = useRef<HTMLDivElement>(null);
   const [visitadas, setVisitadas] = useState<Set<AbaId>>(() => new Set([aba]));
@@ -193,7 +196,7 @@ export default function CockpitViews({
             </section>
           );
         })}
-        {odontologia && ODONTO_SUBS.map((sub) => {
+        {odontologia && ODONTO_SUBS.filter((sub) => paxOdonto || !SUBS_SOMENTE_PAXODONTO.includes(sub.id)).map((sub) => {
           const aberta = modo === "telas" || (modo === "ficha" ? !odontoFechadas.has(sub.id) : odontoSub === sub.id);
           const mostrarSecao = modo !== "abas" || odontoSub === sub.id;
           const nomeId = `cc-titulo-odonto-${sub.id}`;
@@ -227,6 +230,8 @@ export default function CockpitViews({
                 <div className="cockpit-content" data-odonto-painel={sub.id}>
                   {sub.id === "estudos-ia" && clienteVisivel
                     ? <EstudosReaisPainel clienteId={conteudo.clientId} />
+                    : sub.id === "pintura-arcada" && clienteVisivel
+                    ? <PinturaArcadaPainel clienteId={conteudo.clientId} />
                     : <OdontoIndisponivel titulo={sub.rotulo} finalidade={sub.finalidade} pendente={sub.pendente} />}
                 </div>
               </div>

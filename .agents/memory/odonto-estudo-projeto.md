@@ -12,3 +12,10 @@
 - Processo pago longo: usar ShellExec run_in_background (setsid/& morrem com o comando). Saída de IA inválida agora grava saidaAmostra no recibo; modelo da IA 2 erra com "}" a mais: reparo sintático restrito (repararFechamentosSobrando), validação rígida continua.
 - jsonb do Postgres reordena chaves: comparar estruturas por forma canônica, nunca por JSON.stringify cru.
 - Extremos de espessura por raio (0,02 mm / 3,0 mm no 21) eram ARTEFATO DE BORDA: 100% dos valores fora de 0,2–1,5 mm ficavam a menos de 1 mm do contorno da superfície; longe do contorno o 11 mede 0,34–0,58 mm e o 21 0,31–0,81 mm (receita 0,3/0,5/0,6). Medição guarda `interior` (guarda 1,0 mm) e cada extremo traz distanciaContornoMm. Diagnóstico reproduzível em src/scripts/diag/diag-dente21.ts. Nunca tratar extremo de borda como espessura real sem olhar a distância ao contorno.
+
+## Pintura da arcada (IA de imagem) — lições duráveis
+- A IA de imagem (gpt-image-2) funciona pelo gateway oficial do ambiente na rota de edição de imagens (multipart); preço do gpt-image-2 NÃO foi conferido: o custo gravado é estimativa rotulada.
+- A pintura decide só o TECIDO (gengiva x esmalte x cervical); a identidade do dente (11/21) continua vindo dos cortes em x, porque o separador automático junta os seis anteriores.
+- Uma vista só deixa ~80% dos triângulos sem voto; com as 4 vistas sobram ~10%. Prova real comparável só com as 4 vistas.
+- Subtela só do PAXODONTO: filtrar em todos os lugares que listam subtelas (modal e visões do cockpit); outras telas de teste mockam a API com lista vazia, então o painel precisa validar o formato da resposta.
+**Why:** ordem do CEO de 25/12/2026: tela só em PAXODONTO, sem desconstruir nada.

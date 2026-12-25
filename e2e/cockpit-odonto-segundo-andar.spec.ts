@@ -72,7 +72,7 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
       const modal = page.getByTestId("odonto-modal");
       await expect(modal).toBeVisible();
       await expect(modal.getByTestId("odonto-modal-abas").getByRole("tab")).toHaveText(
-        ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes", "Estudos com 3 IAs (por data)"]);
+        ["Painéis", "Arquivos", "Estúdio de Lentes", "Marcação dos Dentes", "Estudos com 3 IAs (por data)", "Pintura da Arcada (IA de imagem)"]);
       await modal.getByRole("tab", { name: "Estúdio de Lentes" }).click();
       // Desde 18/12/2026 o Estúdio de Lentes abre o atlas de referência (sem cliente, sem cobrança); a tela "indisponível" deixou de existir.
       const estudio = modal.locator('[data-odonto-painel="estudio-lentes"]');
@@ -97,9 +97,9 @@ for (const [nome, viewport] of [["computador", { width: 1366, height: 900 }], ["
 
       // modos Telas e Ficha mostram as subtelas
       await page.getByRole("button", { name: /TELAS · TODAS ABERTAS/ }).click();
-      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(13);
+      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(14);
       await page.getByRole("button", { name: /FICHA CONTÍNUA/ }).click();
-      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(13);
+      await expect(page.locator("[data-odonto-section]:not([hidden])")).toHaveCount(14);
       await page.screenshot({ path: `generated-artifacts/odonto-ficha-${nome}.png` });
       await page.getByRole("button", { name: /^.*ABAS$/ }).first().click();
     });
