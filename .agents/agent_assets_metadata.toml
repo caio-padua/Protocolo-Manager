@@ -2818,3 +2818,17 @@ mtime_ms = 1798077819196
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/4211e90e-1c27-423d-94e5-39659c968bad/83b4ce74-6ddc-46ce-861b-04e38ce36890"
 storage_version_token = "1798077823380656"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nhGjI8G0ZY-GuJXokEDo7"
+uri = "file://generated-artifacts/apresentacao-agentes/PAXODONTO-apresentacao-aos-agentes-2026-12-25.zip"
+type = "unspecified"
+title = "PAXODONTO — dossiê para Claude, Codex, Chat Codex, Gemini e Lovable"
+description = "15 arquivos .md: erro da importação, código do Lovable, o que foi construído, antes e depois, auditoria, melhorias, provas e uma carta para cada agente."
+logical_id = "e6444a30-42b2-4a0d-84f7-297ba08d48f7"
+content_hash = "sha256:0ffc4f99c4bf9253c9e3c4d571ad195d7b7731442b4e84c41d1ebe34d4fa2b88"
+size = 51840
+mtime_ms = 1798241120330
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e4777049-2482-4493-bc8d-9ddd502ce731/e6444a30-42b2-4a0d-84f7-297ba08d48f7/9e47a267-c089-458d-9d71-d43cc6387d10"
+storage_version_token = "1798241125625043"
+content_type = "application/octet-stream"
