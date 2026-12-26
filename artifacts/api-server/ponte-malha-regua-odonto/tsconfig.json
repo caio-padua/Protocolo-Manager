@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": { "bun:test": ["../node_modules/vitest"] }
+  },
+  "include": ["*.ts", "../referencia-regua-odonto/regua.ts"]
+}
