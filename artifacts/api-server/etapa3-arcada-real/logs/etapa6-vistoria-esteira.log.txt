@@ -1,0 +1,22 @@
+ETAPA 6 — 26/12/2026 09:36 BRT — vistoria 513c887 + esteira
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (sintético isolado): regras puras > espelho: 11<->21, 13<->23, 35<->45, 38<->48 e ida e volta 2ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (sintético isolado): regras puras > simetria: pares espelhados dentro do limite provam a posição; 21 deslocado 5 mm (o defeito da rodada anterior) REPROVA 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (sintético isolado): regras puras > tubo da margem: segmento reto gera 8 triângulos; quebra do laço não é cruzada; ponto repetido não gera lixo 1ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (sintético isolado): regras puras > esteira: dez arquivos na ordem e com as dependências do arch-pipeline do DRESTEVES 2ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > superior: 16 dentes (18..11, 21..28), contas fecham, sólidos fechados, nota 78 NÃO aprovada como o Lovable 1ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > inferior: 16 dentes, contas fecham, sólidos fechados, nota 100 com pendência no 35 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > sem identificação: 6.277 (superior) e 2.174 (inferior), iguais ao gabarito do Lovable 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > simetria medida no escaneamento: linha média superior +1,08 mm e inferior +0,74 mm; 11/21 espelham exato; 13/23 em até 0,20 mm no eixo x; 33/43 e 31/41 exatos 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > posteriores superiores: 17/27 NÃO espelham dentro de 1,5 mm (2,3 mm) e o espaço 16/17 e 26/27 continua apontado — o servidor não finge que fechou 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > canino: 23 e 33 mais planos que o espelho (13 e 43 são a referência) com os números do gabarito 1ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): vistoria do motor 513c887 contra docs/VISTORIA-BASE-2026-12-26.md > dente 35: topo 2,0 mm abaixo dos vizinhos (o 45 cai só 1,1 mm); posição certa (35 espelha 45 a 0,18 mm em x) 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): esteira dos 5 STL + 5 GLB relida do disco > stl1 é byte a byte o arquivo do escâner; glb1/glb2/glb3 começam com glTF e declaram o tamanho certo 65ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): esteira dos 5 STL + 5 GLB relida do disco > stl2: 32 sólidos, cada STL relido pelo leitor do servidor tem a contagem de triângulos do recibo; nomes por número 50ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): esteira dos 5 STL + 5 GLB relida do disco > stl3: margem só onde o motor mediu pontos; os demais dentes ficam declarados 'não medidos', nunca com linha inventada 5ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > determinístico (REAL): esteira dos 5 STL + 5 GLB relida do disco > situação por arquivo: stl4, stl5, glb4 e glb5 BLOQUEADOS com motivo escrito; nenhum bloqueado tem arquivo 1ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > semântico: o que os textos afirmam e NÃO afirmam > achado do 35 descreve forma e nega afirmar causa; simetria nega provar direita/esquerda 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > semântico: o que os textos afirmam e NÃO afirmam > manifesto da esteira: glb2 diz que a cor das fotos não foi medida e stl4 diz que não há receita; nada diz 'aprovado' 0ms
+ ✓ src/tests/odonto-etapa6-esteira.test.ts > semântico: o que os textos afirmam e NÃO afirmam > tabela privada da vistoria gravada fora do Git (sem nome nem documento) 1ms
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Duration  11.53s (transform 819ms, setup 0ms, import 1.78s, tests 9.62s, environment 0ms)

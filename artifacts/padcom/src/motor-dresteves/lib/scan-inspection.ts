@@ -2,6 +2,10 @@ import { suspectIslands } from "./tooth-islands";
 import { GINGIVA, jawLabels } from "./scan-marking";
 import type { ScanPart } from "./arch-compiler";
 import type { SimJaw, ToothSegmentation } from "./scan-simulation";
+import { mapTooth, mesialSide } from "./tooth-landmarks";
+import type { ToothMap } from "./tooth-landmarks";
+import { mirrorTooth, measureTip, wearSign } from "./tooth-wear";
+import type { CanineTip, WearSign } from "./tooth-wear";
 
 type Point = [number, number, number];
 export type Marker = { name: string; point: Point };
@@ -11,6 +15,8 @@ export type Inspection = {
   reviewLabel?: boolean;
   margin: Array<Point>;
   marginBreaks?: Array<number>;
+  map?: ToothMap;
+  wear?: WearSign;
 };
 
 function vertex(a: Float32Array, i: number): Point {
@@ -302,6 +308,8 @@ export function inspectParts(
   }
   const order = jawLabels(jaw).slice(1);
   const sign = jaw === "upper" ? -1 : 1;
+  const centres = new Map(seg.sites.map((entry): [number, Point] => [entry.tooth, entry.position]));
+  const tips = new Map<number, CanineTip>();
   for (const part of parts) {
     const site = seg.sites.find((s): boolean => s.tooth === part.label);
     if (site === undefined) {
@@ -375,45 +383,15 @@ export function inspectParts(
     if (top === undefined) {
       continue;
     }
-    const peaks: Array<Point> = [];
-    const incisor = site.tooth % 10 <= 2;
-    // Local maxima within a 1 mm disk; suppress duplicate apex samples on the same cusp.
-    const summitBins = new Map<string, Array<Point>>();
-    for (const q of points) {
-      if (sign * (top[2] - q[2]) > 1.6) {
-        break;
-      }
-      const k = Math.floor(q[0]) + "/" + Math.floor(q[1]);
-      const bin = summitBins.get(k);
-      if (bin === undefined) {
-        summitBins.set(k, [q]);
-      } else {
-        bin.push(q);
-      }
+    const map = mapTooth(points, { origin: site.position, theta: site.theta, occlusal: sign, mesial: mesialSide(site.tooth, site.position, site.theta, centres) }, site.tooth);
+    for (const landmark of map.landmarks) {
+      markers.push({ name: landmark.name, point: landmark.point });
     }
-    for (const p of points) {
-      if (sign * (top[2] - p[2]) > 1.6 || peaks.length >= (incisor ? 1 : 5)) {
-        break;
+    if (site.tooth % 10 === 3 && map.measured !== null) {
+      const tip = measureTip(points, { origin: site.position, theta: site.theta, occlusal: sign, mesial: 1 }, map.apexDrop, map.size.height);
+      if (tip !== null) {
+        tips.set(site.tooth, tip);
       }
-      if (peaks.some((q): boolean => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2)) {
-        continue;
-      }
-      let higher = false;
-      for (let dx = -1; dx <= 1 && !higher; dx++) {
-        for (let dy = -1; dy <= 1 && !higher; dy++) {
-          const bin = summitBins.get(Math.floor(p[0]) + dx + "/" + (Math.floor(p[1]) + dy));
-          higher =
-            bin?.some(
-              (q): boolean =>
-                sign * (q[2] - p[2]) > 0.03 && Math.hypot(q[0] - p[0], q[1] - p[1]) < 1,
-            ) === true;
-        }
-      }
-      if (higher) {
-        continue;
-      }
-      peaks.push(p);
-      markers.push({ name: incisor ? "Borda incisal estimada" : "Cúspide estimada", point: p });
     }
     const reviewLabel = suspectIslands(part.positions);
     const signals = surfaceSignals(points.map((p): Point => [side(p), radial(p), sign * p[2]]));
@@ -422,10 +400,17 @@ export function inspectParts(
     }
     result.set(site.tooth, {
       markers,
+      map,
       reviewLabel,
       ...marginTrace(ordered, pairs),
       signals,
     });
+  }
+  for (const [tooth, tip] of tips) {
+    const entry = result.get(tooth);
+    if (entry !== undefined) {
+      entry.wear = wearSign(tip, tips.get(mirrorTooth(tooth)) ?? null, mirrorTooth(tooth));
+    }
   }
   return result;
 }

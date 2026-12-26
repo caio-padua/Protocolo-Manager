@@ -85,13 +85,13 @@ describe("determinístico (REAL + dublê): pintura de ponta a ponta com o motor"
   it("a pintura conclui e NADA foi escrito no banco real", () => { expect(pronto).toBe(true); expect(memoria.gravacoesReais).toBe(0); expect(memoria.linhas.size).toBe(1); });
   it("o registro guarda versão do motor, revisão de referência, mapa gravado e hash do mapa", () => {
     if (!pronto) return; const l = memoria.linhas.get(id)!;
-    expect(l.marcas.separacaoVersao).toBe("motor-dresteves"); expect(l.comparacao.separacao.revisaoReferencia).toBe("b396066eff4b0dcb09c311b414b405ff52fa5414");
+    expect(l.marcas.separacaoVersao).toBe("motor-dresteves"); expect(l.comparacao.separacao.revisaoReferencia).toBe("513c88782130c30611a815b53b8a5e8109409087");
     expect(memoria.arquivos.get(l.marcas.mapaDentesCaminho)!.length).toBe(l.marcas.triangulos); expect(l.marcas.mapaDentesSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(l.comparacao.separacao.arcada).toBe("superior"); expect(l.comparacao.dentesMotor.length).toBe(15); expect(l.comparacao.lateralidade).toMatch(/nao_confirmada/);
+    expect(l.comparacao.separacao.arcada).toBe("superior"); expect(l.comparacao.dentesMotor.length).toBe(16); expect(l.comparacao.lateralidade).toMatch(/nao_confirmada/);
   });
   it("o separador antigo aparece só como COMPARAÇÃO explícita (campo próprio), não como fonte do mapa", () => {
     if (!pronto) return; const l = memoria.linhas.get(id)!;
-    expect(l.comparacao.comparacaoSeparadores.motorDentes).toBe(15); expect(l.comparacao.comparacaoSeparadores.leitura).toMatch(/só como comparação/);
+    expect(l.comparacao.comparacaoSeparadores.motorDentes).toBe(16); expect(l.comparacao.comparacaoSeparadores.leitura).toMatch(/só como comparação/);
     expect(Array.isArray(l.comparacao.dentesAutomaticos)).toBe(true);
     expect(l.comparacao.separacao.idPorIndice.every((x: string) => /^M[1-4][1-8]$/.test(x))).toBe(true);
   });
@@ -106,13 +106,13 @@ describe("determinístico + semântico: rotas com a pintura do motor", () => {
     expect((await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/${idMotor}/stl`)).status).toBe(401);
     const lista = (await req("GET", "/odonto/clientes/1924/pinturas-arcada", 5)).body; expect(lista.pinturas.some((x: any) => x.id === id)).toBe(true); const txt = JSON.stringify(lista); expect(txt).not.toMatch(/mapaDentesCaminho|dentes-motor\.bin|odonto\/pinturas\//);
   });
-  it("lente do dente do motor (clínica dona): baixa STL e GLB; id que o motor não separou = 404; fonte errada = 400", async () => {
+  it("lente do dente do motor (clínica dona): baixa STL e GLB; id que o motor não separou (M48, dente de outra arcada) = 404; fonte errada = 400", async () => {
     if (!pronto) return;
     const stl = await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/M13/stl`, 5), glb = await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/M13/glb`, 5);
     expect(stl.status).toBe(200); expect((stl.body as Buffer).length).toBeGreaterThan(1000); expect(glb.status).toBe(200); expect((glb.body as Buffer).subarray(0, 4).toString()).toBe("glTF");
     expect((await req("GET", `/odonto/pinturas-arcada/${id}/lente/manual/M13/stl`, 5)).status).toBe(400);
     expect((await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/M99/stl`, 5)).status).toBe(400);
-    memoria.emprestarReceitaPara = "M28"; expect((await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/M28/stl`, 5)).status).toBe(404); memoria.emprestarReceitaPara = "M13";
+    memoria.emprestarReceitaPara = "M48"; expect((await req("GET", `/odonto/pinturas-arcada/${id}/lente/automatica/M48/stl`, 5)).status).toBe(404); memoria.emprestarReceitaPara = "M13";
   });
   it("SEM a receita do dente a lente NÃO nasce (409 com motivo), mesmo com o dente separado", async () => {
     if (!pronto) return; memoria.emprestarReceitaPara = "";
@@ -124,7 +124,7 @@ describe("determinístico + semântico: rotas com a pintura do motor", () => {
     expect((await req("POST", `/odonto/pinturas-arcada/${id}/revisao`, 2, { fdi: "M13", escolha: "pintura", papel: "dentista" })).status).toBe(404);
     const ok = await req("POST", `/odonto/pinturas-arcada/${id}/revisao`, 5, { fdi: "M13", escolha: "pintura", papel: "dentista", nota: "teste isolado" });
     expect(ok.status).toBe(201); expect(ok.body.registro.aprovacaoClinica).toBe(false); expect(ok.body.registro.empresaId).toBe(5);
-    expect((await req("POST", `/odonto/pinturas-arcada/${id}/revisao`, 5, { fdi: "M28", escolha: "pintura", papel: "dentista" })).status).toBe(400);
+    expect((await req("POST", `/odonto/pinturas-arcada/${id}/revisao`, 5, { fdi: "M48", escolha: "pintura", papel: "dentista" })).status).toBe(400);
     expect((await req("POST", `/odonto/pinturas-arcada/${id}/revisao`, 5, { fdi: "M13", escolha: "aprovar_tudo", papel: "dentista" })).status).toBe(400);
     expect(memoria.gravacoesReais).toBe(0);
   });

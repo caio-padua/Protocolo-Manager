@@ -1,5 +1,7 @@
 import { cleanFaceIndices, inspectParts } from "./scan-inspection";
 import type { Inspection } from "./scan-inspection";
+import { familyAudit } from "./tooth-landmarks";
+import type { ToothMap } from "./tooth-landmarks";
 import { faceCentroids, GINGIVA, jawLabels } from "@/motor-dresteves/lib/scan-marking";
 import { toothSegmentation } from "@/motor-dresteves/lib/scan-simulation";
 import type { SimJaw, ToothSegmentation } from "@/motor-dresteves/lib/scan-simulation";
@@ -238,6 +240,16 @@ export function compileScan(
   advance?.(5);
   const inspections = inspectParts(parts, seg, job.jaw);
   seg.audit = inspectLabels(seg.audit, inspections);
+  const families = familyAudit(new Map([...inspections].flatMap(([id, entry]): Array<[number, ToothMap]> => (entry.map === undefined ? [] : [[id, entry.map]]))));
+  seg.stages = [...seg.stages, { name: "Forma", detail: String(families.agree) + " de " + String(families.checked) + " coroas com a forma do número" }];
+  if (families.differ.length > 0) {
+    // Canino e primeiro molar são âncoras: reconhecidos só pela forma, têm de cair nas posições 3 e 6.
+    seg.audit = {
+      ...seg.audit,
+      approved: seg.audit.approved && families.anchors.length === 0,
+      issues: [...seg.audit.issues, (families.anchors.length > 0 ? "Âncora discorda da numeração · " + families.anchors.join(" · ") + " · " : "") + "Forma difere do número · " + families.differ.join(" · ")],
+    };
+  }
   if (discarded > 0) {
     const labels = new Uint8Array(count);
     const faceTooth = new Uint8Array(count);

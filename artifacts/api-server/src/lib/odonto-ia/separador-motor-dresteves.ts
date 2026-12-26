@@ -9,10 +9,11 @@ import { signedVolume } from "@/motor-dresteves/lib/tooth-reconstruction";
 import type { SolidMesh } from "@/motor-dresteves/lib/tooth-reconstruction";
 import type { MalhaLida } from "../odonto/segmentacao-arcada";
 import { montarRegiaoAuto } from "./arcada-real";
+import { conferirAlturas, conferirEspacosPosteriores, provaDeSimetria, type ConferenciaAlturas, type EspacoPosterior, type AuditoriaServidor, type ProvaSimetria } from "./conferencias-motor-dresteves";
 import type { Regiao } from "./lente-real";
 
 /** Revisão do DRESTEVES (ramo main) da qual a cópia do projeto foi conferida; as 5 assinaturas de arquivo estão no teste odonto-separador-motor. */
-export const MOTOR_REVISAO_REFERENCIA = "b396066eff4b0dcb09c311b414b405ff52fa5414";
+export const MOTOR_REVISAO_REFERENCIA = "513c88782130c30611a815b53b8a5e8109409087";
 export const MOTOR_VERSAO_SEPARACAO = "motor-dresteves";
 /** Linha de gengiva padrão do motor (a mesma de JawContent/scanParaLente no navegador). */
 export const MOTOR_LINHA_GENGIVA_PADRAO = 0.45;
@@ -34,6 +35,8 @@ export interface SeparacaoMotor {
   arcada: ArcadaMotor; totalTriangulos: number; descartados: number; gengiva: number; semIdentificacao: number; emDentes: number;
   dentes: DenteMotor[]; ausentesFdi: number[];
   auditoria: { nota: number; aprovada: boolean; pendencias: string[] };
+  /** Conferências do SERVIDOR sobre o resultado do motor (não alteram rótulos nem a nota do motor): simetria, espaços posteriores, alturas e achados de ponta de canino. */
+  conferencias: { simetria: ProvaSimetria; espacosPosteriores: EspacoPosterior[]; auditoriaServidor: AuditoriaServidor; alturas: ConferenciaAlturas; pontasDeCanino: Array<{ fdi: number; espelho: number | null; arestaPlanaMm: number; areaPontaMm2: number; salienciaMm: number; alturaCoroaMm: number; maisPlanaQueOEspelho: boolean; achados: string[] }> };
   /** 0 = gengiva, sem identificação ou nenhum dente; 1..N = posição do dente em `idPorIndice` (N = dentes separados). Um byte por triângulo, na ordem do arquivo STL. */
   dentePorTriangulo: Uint8Array; idPorIndice: string[];
   avisos: string[]; lateralidade: "nao_confirmada"; segundos: number;
@@ -94,9 +97,14 @@ export function separarArcadaMotor(malha: MalhaLida, arcada: ArcadaMotor, avisos
   for (const d of dentes) for (const f of d.indicesTriangulos) dentePorTriangulo[f] = idx.get(d.fdiProvisorio)!;
   const avisos = [...avisosIniciais, "Lateralidade (direita ou esquerda) não vem do STL: o número do dente assume o lado pela orientação do arquivo e não é confirmado.", "Raiz inferida pela anatomia do atlas; não é raiz medida do cliente. Sólido fechado não prova anatomia correta nem peça fabricável."];
   if (c.seg.audit.issues.length) avisos.push(...c.seg.audit.issues.map((x) => `Auditoria do motor: ${x}`));
+  const sitios = c.seg.sites.map((x) => ({ tooth: x.tooth, position: x.position, width: x.width }));
+  const alturas = conferirAlturas(malha, c.parts, c.inspections);
+  const { espacos, auditoria: auditoriaServidor } = conferirEspacosPosteriores(malha, c.parts, sitios, alturas, c.seg.audit.issues, { score: c.seg.audit.score, approved: c.seg.audit.approved });
+  const pontasDeCanino = [...c.inspections].flatMap(([fdi, e]) => (e.wear ? [{ fdi, espelho: e.wear.mirror, arestaPlanaMm: Math.round(e.wear.tip.flat * 10) / 10, areaPontaMm2: Math.round(e.wear.tip.area * 10) / 10, salienciaMm: Math.round(e.wear.tip.drop * 10) / 10, alturaCoroaMm: Math.round(e.wear.tip.height * 10) / 10, maisPlanaQueOEspelho: e.wear.flatter, achados: [...e.wear.notes] }] : [])).sort((a, b) => a.fdi - b.fdi);
+  const conferencias = { simetria: provaDeSimetria(sitios, arcada), espacosPosteriores: espacos, auditoriaServidor, alturas, pontasDeCanino };
   return {
     motor: { versao: MOTOR_VERSAO_SEPARACAO, revisaoReferencia: MOTOR_REVISAO_REFERENCIA }, arcada, totalTriangulos: total, descartados: c.discarded, gengiva, semIdentificacao: semId, emDentes, dentes, ausentesFdi: [...c.seg.missing],
-    auditoria: { nota: c.seg.audit.score, aprovada: c.seg.audit.approved, pendencias: [...c.seg.audit.issues] }, dentePorTriangulo, idPorIndice: dentes.map((d) => d.id), avisos, lateralidade: "nao_confirmada",
+    auditoria: { nota: c.seg.audit.score, aprovada: c.seg.audit.approved, pendencias: [...c.seg.audit.issues] }, conferencias, dentePorTriangulo, idPorIndice: dentes.map((d) => d.id), avisos, lateralidade: "nao_confirmada",
     segundos: Math.round(((performance.now() - inicio) / 1000) * 10) / 10,
   };
 }

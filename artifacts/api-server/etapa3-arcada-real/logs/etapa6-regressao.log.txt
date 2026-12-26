@@ -1,0 +1,74 @@
+ETAPA 6 — regressão — 26/12/2026 09:38 BRT
+ ✓ odonto-pintura-arcada.test.ts > determinístico: classificação e votos > gengiva rosada = gengiva; esmalte claro = esmalte; fundo azul-marinho = nada 3ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: classificação e votos > votos: maioria de 60%, sem voto e sem maioria ficam em zero 1ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: classificação e votos > imagem pintada de tamanho diferente é reamostrada e conta pixels 1ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: bloqueio antes do envio > sem campanha/reserva autorizada, a IA nunca é chamada e nada é cobrado 2ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > as quatro vistas cobrem pixels, no tamanho 1536x1024, com lateralidade nominal 1ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > o tecido tem gengiva e esmalte e o triângulo sem voto fica contado, não inventado 0ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a separação pintada concorda com o corte manual (sobreposição >= 70%) e só usa a faixa de 11 e 21 156ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a imagem de comparação é um PNG do tamanho da vista 1081ms
+ ✓ odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > proíbe inventar dente, peça protética ou texto, e pede só recolorir 1ms
+ ✓ odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > dente ausente é descrito como rebordo cicatrizado, sem criar dente 0ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > sem sessão: 401; cliente inválido: 400 39ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica dona vê as pinturas, pode iniciar, e nenhum caminho interno de armazenamento sai 40ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica sem vínculo não vê nada, não abre imagem e não inicia 21ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica com vínculo (15) vê, mas não pode iniciar pintura paga 8ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > iniciar sem confirmar o custo máximo exato: 409 e nada é gasto 6ms
+ ✓ odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > arch-compiler.ts: hash cru e hash só com o prefixo de importação normalizado 3ms
+ ✓ odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tooth-reconstruction.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > arch-teeth.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tooth-fill.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tissue-projection.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > ids: M<fdi> válido; 11/21/A<n> continuam válidos; FDI presumido solto (12, 13), M09, M59 e texto com sujeira são inválidos 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > arcada pelo nome do arquivo: upper/lower/superior/inferior; ambíguo ou desconhecido = null (nunca chuta) 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > malha vazia ou sem dentes não inventa dente: lança erro ou devolve zero dentes com a conta fechada 2ms
+ ✓ odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > mapa gravado de outro STL (tamanho diferente) é recusado, nunca usado 1ms
+ ✓ odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > superior (exame 5): 16 dentes, soma fecha, nenhum triângulo em dois dentes, ids M<fdi>, FDI nunca confirmado 800ms
+ ✓ odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > inferior (exame 6): 16 dentes, soma fecha, nenhum triângulo em dois dentes, ids M<fdi>, FDI nunca confirmado 584ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > imagem da pintura concluída: foto, pintada e comparação saem como PNG; tipo inválido: 400 2871ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > lente baixável por método; dente fora de 11/21 e fonte inválida: 400 884ms
+ ✓ odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > revisão: dente, escolha e papel inválidos são recusados (nada gravado) 8ms
+ ✓ odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > o mapa por triângulo devolve exatamente os índices de cada dente (ida e volta) 29ms
+ ✓ odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > determinismo: rodar de novo dá o MESMO mapa byte a byte 1735ms
+ ✓ odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > região de dente do motor: tem triângulos e mapa de outro tamanho é recusado 8ms
+ ✓ odonto-separador-motor.test.ts > semântico: o que o texto do motor afirma e NÃO afirma > avisos dizem que lateralidade não é confirmada e que a raiz é inferida; nenhum dente vem como confirmado 1ms
+ ✓ odonto-separador-motor.test.ts > REAL: motor x separador antigo, por dente, e as pendências (tabela privada fora do Git) > compara dente a dente, mede a fronteira 11/21 e registra dente 35, posição 28, triângulos sem identificação 191ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > identificador de dente: só 11, 21 ou A<n>; FDI numérico presumido (12, 13) é inválido 4ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > classificação de pixels: gengiva rosada e esmalte claro são contados; fundo não 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > soldagem de vértices não perde triângulo (os índices da face interna continuam valendo) 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > sem receita gravada: os quatro medidores ficam NAO_MEDIDO, com motivo, e nenhum é ENCAIXA 2ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > o STL real foi lido (235.075 triângulos) e a arcada saiu do arquivo, não de lista fixa 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > saiu do limite fixo [11, 21]: há dentes automáticos além dos dois manuais 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > nenhum grupo largo (dentes unidos) ou incerto é tratado como um dente; todos aparecem em naoSeparados com motivo 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > isolamento: nenhum triângulo pertence a dois dentes automáticos 13ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > regra de ids: B<n> vale para a arcada inferior; o id antigo do contrato superior continua recusando B 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > o STL inferior real (170.106 triângulos) é separado: vários dentes, todos com largura de um dente, sem FDI confirmado 2ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > pedaço de dente (largura abaixo do mínimo) e grupo incerto ficam em naoSeparados com motivo, nunca como dente 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > isolamento: nenhum triângulo pertence a dois dentes da arcada inferior 11ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > as duas arcadas somam dentes distintos (ids sem repetição) e a arcada inferior não tem corte manual 11/21 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > dente inferior sem receita: NAO_MEDIDO nos quatro medidores, nenhuma lente inventada 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > as 27 fotos estão no cliente 1924 com bytes distintos (SHA-256 único) e legíveis no armazenamento 5167ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > a pintura conclui e NADA foi escrito no banco real 3ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > o registro guarda versão do motor, revisão de referência, mapa gravado e hash do mapa 1ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > o separador antigo aparece só como COMPARAÇÃO explícita (campo próprio), não como fonte do mapa 0ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > cada dente do motor guardado é 'não confirmado' e a raiz nunca é 'medida' 1ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > lista e lente exigem sessão (401) e a lista não vaza o caminho interno do mapa 78ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > lente do dente do motor (clínica dona): baixa STL e GLB; id que o motor não separou (M48, dente de outra arcada) = 404; fonte errada = 400 1646ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > SEM a receita do dente a lente NÃO nasce (409 com motivo), mesmo com o dente separado 5ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > isolamento: clínica sem vínculo recebe 404 na lente e na revisão; revisão da clínica dona grava com 'aprovacaoClinica: false' 35ms
+ ✓ odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > contrato antigo preservado: 11, 21 e A<n> continuam aceitos na validação; FDI solto (12) continua 400 723ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > classificação por leitura visual: 19 aplicadas (vista do catálogo), 8 ficam sem vista em revisão humana; nenhuma vista fora do catálogo 45ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > foto sem vista NUNCA entra na paleta: a paleta continua sendo só das 3 fotos com vista confirmada 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > lê as fotos com vista confirmada, por caminho; a foto sem vista NÃO é lida 8ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > a paleta nasce das fotos reais e difere do padrão fixo do código 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente 21 com receita gravada: FOLGA, ENTRADA e BERCO calculam; BORDA = NAO_MEDIDO por fronteira ausente; nada é verde sem cálculo 11676ms
+ ✓ odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente automático sem receita: NAO_MEDIDO nos quatro, nenhuma lente inventada 1ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > sem fotos de referência, o texto é o mesmo de antes (não menciona fotografias reais) 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > com fotos de referência: usa só como tom e textura; proíbe copiar enquadramento, dedos, lábios, pele e dente inventado 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > o motivo do grupo não separado diz a verdade (vários dentes unidos) e o FDI automático nunca é dado como confirmado 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > o texto da evidência diz a verdade: foto de nuca ou sem vista no catálogo fica indefinida e a evidência explica; lado anatômico traz o aviso de espelhamento 4ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > as fotos extras (sem vista) são declaradas como não usadas, e o texto do motivo diz que a vista não foi confirmada 0ms
+ ✓ odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > a foto sem vista é declarada como não usada, não lida nem classificada por palpite 0ms
+ Test Files  4 passed (4)
+      Tests  70 passed (70)
+   Duration  30.84s (transform 2.39s, setup 0ms, import 14.68s, tests 64.23s, environment 0ms)

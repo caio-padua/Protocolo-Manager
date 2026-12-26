@@ -651,5 +651,52 @@
    "components/odontogram/ToothMarking.tsx",
    "lib/scan-simulation.functions.ts (gateway de IA do Lovable; substituido por chamada propria no servidor do Manager)"
   ]
+ },
+ "atualizacao_513c887": {
+  "data": "26/12/2026",
+  "commit_origem": "513c88782130c30611a815b53b8a5e8109409087 (contem 90f4efb)",
+  "regra": "copia literal; unica alteracao = prefixo do alias @/ para @/motor-dresteves/. Numeracao por simetria, mapa de acidentes, pontas de canino, crownBuccal e posteriorGaps.",
+  "arquivos": [
+   {
+    "arquivo": "lib/arch-compiler.ts",
+    "sha256_origem": "a3a21cc04628d4fb82e28b7de333635ad0f38141aeada4f9c6fb21fea279f226",
+    "alterado": true
+   },
+   {
+    "arquivo": "lib/arch-teeth.ts",
+    "sha256_origem": "c0a6f9671917751a4ee3f72f24b8f7b148dacf7010c0b9a44b0bf326d531d731",
+    "alterado": true
+   },
+   {
+    "arquivo": "lib/scan-inspection.ts",
+    "sha256_origem": "90afe14f412299e7433ee8539bfea0abf435afd556481e11470c3273a4e3b527",
+    "alterado": true
+   },
+   {
+    "arquivo": "lib/tooth-landmarks.ts",
+    "sha256_origem": "bc80274772772d7311ca77823fda77dc1dda1b739be6e057487f9472ba590084",
+    "alterado": true
+   },
+   {
+    "arquivo": "lib/tooth-wear.ts",
+    "sha256_origem": "488fc809d8c2c0abb2a537830ce4e9947061b6815dc8ff568287794780df126e",
+    "alterado": true
+   },
+   {
+    "arquivo": "test/anterior-gaps.test.ts",
+    "sha256_origem": "986bf17e53dd47e5ff5ed7ff7d73811106c3193a9f5df247ddc19d689a2b7667",
+    "alterado": true
+   },
+   {
+    "arquivo": "test/tooth-wear.test.ts",
+    "sha256_origem": "bbe0009262ce7c942599ff952d747358e696c9821ad8cc22145bd6014f93d329",
+    "alterado": true
+   },
+   {
+    "arquivo": "test/tooth-landmarks.test.ts",
+    "sha256_origem": "88bbfdec1e53201919a4371716b7de439291d1c7f7842948240b0648dc3cce18",
+    "alterado": true
+   }
+  ]
  }
 }

@@ -18,10 +18,10 @@ import { arcadaDoNomeDoArquivo, ID_DENTE_MOTOR, ID_DENTE_PINTURA, indicesDoDente
 
 const RAIZ = path.resolve(__dirname, "../../../..");
 const MOTOR_LIB = path.join(RAIZ, "artifacts/padcom/src/motor-dresteves/lib");
-const FONTE_LIB = path.join(RAIZ, "generated-artifacts/lovable-transferencia/src-tar/caio-padua-DRESTEVES-b396066/src/lib");
+const FONTE_LIB = path.join(RAIZ, "generated-artifacts/lovable-transferencia/src-tar/caio-padua-DRESTEVES-513c887/src/lib");
 const SAIDA = path.join(RAIZ, "generated-artifacts/odonto-motor");
 /** As 5 assinaturas dos módulos centrais (10 primeiros caracteres do hash Git), como estão no documento de transferência do DRESTEVES. */
-const ASSINATURAS: Record<string, string> = { "arch-compiler.ts": "3cefdcf290", "tooth-reconstruction.ts": "d479605ea4", "arch-teeth.ts": "fe676abd27", "tooth-fill.ts": "352b3234d0", "tissue-projection.ts": "15634d8d78" };
+const ASSINATURAS: Record<string, string> = { "arch-compiler.ts": "5701e9ad92", "tooth-reconstruction.ts": "d479605ea4", "arch-teeth.ts": "fd290ed850", "tooth-fill.ts": "352b3234d0", "tissue-projection.ts": "15634d8d78" };
 const gitHash = (txt: string) => { const b = Buffer.from(txt, "utf8"); return createHash("sha1").update(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b])).digest("hex"); };
 const normalizar = (txt: string) => txt.replaceAll("@/motor-dresteves/", "@/");
 
@@ -71,7 +71,7 @@ describe("determinístico (sintético isolado): regras puras", () => {
 });
 
 describe("determinístico (REAL): o motor no STL da ficha 1924", () => {
-  const casos = [["superior", () => sup, 15, 5] as const, ["inferior", () => inf, 16, 6] as const];
+  const casos = [["superior", () => sup, 16, 5] as const, ["inferior", () => inf, 16, 6] as const];
   for (const [arcada, get, esperados, exame] of casos) {
     it(`${arcada} (exame ${exame}): ${esperados} dentes, soma fecha, nenhum triângulo em dois dentes, ids M<fdi>, FDI nunca confirmado`, () => {
       if (!temReal) return; const x = get()!, m = x.motor;
@@ -141,6 +141,6 @@ describe("REAL: motor x separador antigo, por dente, e as pendências (tabela pr
     mkdirSync(SAIDA, { recursive: true });
     writeFileSync(path.join(SAIDA, "tabela-dentes-privada.json"), JSON.stringify({ aviso: "PRIVADO: não commitar; sem nome nem documento do cliente", geradoEm: new Date().toISOString(), resumo, pendencias: pend, dentes: linhas }, null, 2));
     console.log("RESUMO", JSON.stringify(resumo)); console.log("PENDENCIAS", JSON.stringify(pend));
-    expect(linhas.length).toBe(31);
+    expect(linhas.length).toBe(32);
   });
 });
