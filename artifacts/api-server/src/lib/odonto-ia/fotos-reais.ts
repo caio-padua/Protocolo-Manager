@@ -11,13 +11,16 @@ import { CORES_PINTURA } from "./pintura-ia";
 import { classificarPixel, saturacaoDoTom, TECIDO } from "./pintura-classificar";
 
 export const VISTAS_DENTES_GENGIVA: readonly string[] = GRUPOS_FOTOS.find((g) => g.id === "dentes-gengiva")!.vistas.map((v) => v.id);
+/** Vistas que entram na PALETA: intraorais (lateral e oclusal), onde o pixel de cor gengival é gengiva. A frontal com lábios e dedos é lida e listada, mas fica fora da paleta:
+ *  nas 6 fotos reais de lábio rebaixado a "gengiva" medida deu #7D5250 a #946A65 (lábio na sombra) contra #E0877E a #EF9A8B nas fotos intraorais. */
+export const VISTAS_NA_PALETA: readonly string[] = ["lateral-direita", "lateral-esquerda", "oclusal-superior", "oclusal-inferior"];
 const RAIO_ANEL_GENGIVA_PX = 24; // gengiva = pixel de cor gengival a até 24 px de esmalte (a 1600 px de largura)
 const hex = (c: [number, number, number]) => `#${c.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 const mediana = (v: number[]) => { if (!v.length) return 0; const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]!; };
 
 export interface FotoLida {
   exameId: number; vista: string; caminho: string; lida: boolean; motivo: string | null; sha256: string | null; formato: string | null; largura: number | null; altura: number | null;
-  pixelsEsmalte: number; pixelsGengivaPerto: number; corEsmalte: string | null; corGengiva: string | null;
+  pixelsEsmalte: number; pixelsGengivaPerto: number; corEsmalte: string | null; corGengiva: string | null; naPaleta?: boolean; motivoForaPaleta?: string | null;
 }
 export interface PaletaReal { toothColor: string; gumColor: string; fotosUsadas: number; pixelsEsmalte: number; pixelsGengiva: number; aviso: string }
 export interface FotosReais { /** até 3 fotos lidas, em bytes, para servir de referência de cor à pintura (nunca gravadas nem devolvidas à tela) */ referencias: Array<{ bytes: Buffer; mime: string }>; fotos: FotoLida[]; lidas: number; naoLidas: number; semVistaNaoUsadas: number[]; paleta: PaletaReal | null }
@@ -56,13 +59,13 @@ export async function lerFotosDentesGengiva(exec: Executor, arm: ArmazenamentoOd
       else if (fmt === "png") { const d = PNG.sync.read(bytes); w = d.width; h = d.height; data = d.data; }
       else { fotos.push({ ...base, motivo: fmt === "webp" ? "WebP: sem leitor neste servidor" : "formato de imagem não reconhecido" }); continue; }
       const a = analisarPixels(data, w, h), ce = corMediana(a.esmalte), cg = corMediana(a.gengiva);
-      if (referencias.length < 3) referencias.push({ bytes, mime: fmt === "png" ? "image/png" : "image/jpeg" });
-      todosE.push(...a.esmalte); todosG.push(...a.gengiva);
-      fotos.push({ ...base, lida: true, largura: w, altura: h, pixelsEsmalte: a.pixelsEsmalte, pixelsGengivaPerto: a.pixelsGengivaPerto, corEsmalte: ce ? hex(ce) : null, corGengiva: cg ? hex(cg) : null });
+      const naPaleta = VISTAS_NA_PALETA.includes(row.subtipo);
+      if (naPaleta) { if (referencias.length < 3) referencias.push({ bytes, mime: fmt === "png" ? "image/png" : "image/jpeg" }); todosE.push(...a.esmalte); todosG.push(...a.gengiva); }
+      fotos.push({ ...base, naPaleta, motivoForaPaleta: naPaleta ? null : "vista com lábios e dedos: o medidor de gengiva pega lábio na sombra", lida: true, largura: w, altura: h, pixelsEsmalte: a.pixelsEsmalte, pixelsGengivaPerto: a.pixelsGengivaPerto, corEsmalte: ce ? hex(ce) : null, corGengiva: cg ? hex(cg) : null });
     } catch (e) { fotos.push({ ...base, motivo: `falha ao ler: ${String((e as Error)?.message ?? e).slice(0, 120)}` }); }
   }
-  const ce = corMediana(todosE), cg = corMediana(todosG), lidas = fotos.filter((f) => f.lida);
-  const paleta: PaletaReal | null = ce && cg && lidas.length ? { toothColor: hex(ce), gumColor: hex(cg), fotosUsadas: lidas.length, pixelsEsmalte: lidas.reduce((s, f) => s + f.pixelsEsmalte, 0), pixelsGengiva: lidas.reduce((s, f) => s + f.pixelsGengivaPerto, 0),
+  const ce = corMediana(todosE), cg = corMediana(todosG), lidasPaleta = fotos.filter((f) => f.lida && f.naPaleta), lidas = fotos.filter((f) => f.lida);
+  const paleta: PaletaReal | null = ce && cg && lidasPaleta.length ? { toothColor: hex(ce), gumColor: hex(cg), fotosUsadas: lidasPaleta.length, pixelsEsmalte: lidasPaleta.reduce((s, f) => s + f.pixelsEsmalte, 0), pixelsGengiva: lidasPaleta.reduce((s, f) => s + f.pixelsGengivaPerto, 0),
     aviso: "Cor mediana das fotos reais; a gengiva é estimada pelos pixels de cor gengival a até 24 px de esmalte e pode incluir parte do lábio. As fotos não estão alinhadas ao STL: dão cor, não posição." } : null;
   return { referencias, fotos, lidas: lidas.length, naoLidas: fotos.length - lidas.length, semVistaNaoUsadas: (sem.rows as Array<{ id: number }>).map((x) => Number(x.id)), paleta };
 }

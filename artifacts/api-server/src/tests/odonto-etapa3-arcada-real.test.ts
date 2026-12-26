@@ -8,9 +8,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { armazenamentoPadrao } from "../lib/odonto/armazenamento-padrao";
 import { lerArquivoExame } from "../lib/odonto/odonto-servico";
+import { formatoDaImagem, GRUPOS_FOTOS } from "../lib/odonto/fotos-clinicas";
 import { lerStlBinario } from "../lib/odonto/segmentacao-arcada";
 import { ID_DENTE, ID_DENTE_QUALQUER_ARCADA, lerArcadaReal, LARGURA_MAX_UM_DENTE_MM, LARGURA_MIN_UM_DENTE_MM, type ArcadaReal } from "../lib/odonto-ia/arcada-real";
-import { analisarPixels, lerFotosDentesGengiva, medirFotosSemVista, VISTAS_DENTES_GENGIVA, type FotosReais, type FotoLida } from "../lib/odonto-ia/fotos-reais";
+import { analisarPixels, lerFotosDentesGengiva, medirFotosSemVista, VISTAS_DENTES_GENGIVA, VISTAS_NA_PALETA, type FotosReais, type FotoLida } from "../lib/odonto-ia/fotos-reais";
 import { validarReceita } from "../lib/odonto-ia/lente-real";
 import { CORES_PINTURA, promptPintura, TEXTO_REFERENCIA_REAL } from "../lib/odonto-ia/pintura-ia";
 import { malhaDeTriangulos, medirDenteReal } from "../../etapa3-arcada-real/regua-dente-real";
@@ -119,26 +120,39 @@ describe.runIf(true)("determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 
 });
 
 describe.runIf(true)("determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026)", () => {
-  it("as 27 fotos estão no cliente 1924, sem vista inventada, com bytes lidos do armazenamento e SHA-256 único", () => {
+  it("as 27 fotos estão no cliente 1924 com bytes distintos (SHA-256 único) e legíveis no armazenamento", async () => {
     if (!temReal) throw new Error("teste real NÃO executado");
-    const novas = semVista.filter((f) => f.exameId >= 69 && f.exameId <= 95);
-    expect(novas.length).toBe(27);
-    expect(novas.every((f) => f.lida && f.formato === "jpg")).toBe(true);
-    expect(new Set(novas.map((f) => f.sha256)).size).toBe(27);
-    expect(new Set(novas.map((f) => f.caminho)).size).toBe(27);
+    const q = (await exec(sql`SELECT id, sha256, storage_path, subtipo FROM odonto_exames WHERE empresa_id = ${EMPRESA} AND client_id = ${CLIENTE} AND categoria = 'photo' AND id BETWEEN 69 AND 95 ORDER BY id`)).rows as any[];
+    expect(q.length).toBe(27);
+    expect(new Set(q.map((r) => r.sha256)).size).toBe(27); expect(new Set(q.map((r) => r.storage_path)).size).toBe(27);
+    for (const r of q) expect(formatoDaImagem(await armazenamentoPadrao().ler(r.storage_path))).toBe("jpg");
+  }, 120_000);
+  it("classificação por leitura visual: 19 aplicadas (vista do catálogo), 8 ficam sem vista em revisão humana; nenhuma vista fora do catálogo", async () => {
+    const q = (await exec(sql`SELECT x.id, x.subtipo, p.estado, p.vista_proposta, p.confianca, p.ambigua, p.evidencia, p.recibo->>'metodo' AS metodo FROM odonto_exames x JOIN odonto_fotos_propostas_vista p ON p.exame_id = x.id WHERE x.empresa_id = ${EMPRESA} AND x.client_id = ${CLIENTE} AND x.id BETWEEN 69 AND 95 ORDER BY x.id`)).rows as any[];
+    expect(q.length).toBe(27);
+    const catalogo = GRUPOS_FOTOS.flatMap((g) => g.vistas.map((v) => v.id));
+    const aplicadas = q.filter((r) => r.estado === "aplicada_automatica"), revisao = q.filter((r) => r.estado === "revisao_humana");
+    expect(aplicadas.length).toBe(19); expect(revisao.length).toBe(8);
+    for (const r of aplicadas) { expect(r.subtipo).toBe(r.vista_proposta); expect(catalogo).toContain(r.subtipo); expect(r.confianca).toBeGreaterThanOrEqual(80); expect(r.ambigua).toBe(false); }
+    for (const r of revisao) expect(r.subtipo).toBeNull();
+    for (const r of q) { expect(r.metodo).toBe("leitura visual direta"); expect(String(r.evidencia).length).toBeGreaterThan(20); }
   });
   it("foto sem vista NUNCA entra na paleta: a paleta continua sendo só das 3 fotos com vista confirmada", () => {
     expect(fotos.paleta!.fotosUsadas).toBe(3);
     expect(fotos.fotos.every((f) => VISTAS_DENTES_GENGIVA.includes(f.vista))).toBe(true);
+    expect(semVista.every((f) => !f.naPaleta)).toBe(true);
   });
 });
 
 describe.runIf(true)("determinístico (REAL): fotos do grupo Dentes e gengiva", () => {
   it("lê as fotos com vista confirmada, por caminho; a foto sem vista NÃO é lida", () => {
     if (!temReal) throw new Error("teste real NÃO executado");
-    expect(fotos.fotos.length).toBe(3); expect(fotos.lidas).toBe(3); expect(fotos.naoLidas).toBe(0);
-    expect(new Set(fotos.fotos.map((f) => f.caminho)).size).toBe(3);
-    expect(fotos.semVistaNaoUsadas).toContain(11); expect(fotos.semVistaNaoUsadas.length).toBeGreaterThanOrEqual(28);
+    // 3 lateral-direita (exames 10, 12, 13) + 6 frontal-oclusao classificadas por leitura visual (88, 87, 89, 90, 91, 93); a 95 ficou em revisão humana
+    expect(fotos.fotos.length).toBe(9); expect(fotos.lidas).toBe(9); expect(fotos.naoLidas).toBe(0);
+    expect(new Set(fotos.fotos.map((f) => f.caminho)).size).toBe(9);
+    expect(fotos.fotos.filter((f) => f.naPaleta).map((f) => f.exameId)).toEqual([10, 12, 13]);
+    for (const f of fotos.fotos.filter((x) => x.vista === "frontal-oclusao")) { expect(f.naPaleta).toBe(false); expect(f.motivoForaPaleta).toMatch(/lábio/); expect(VISTAS_NA_PALETA).not.toContain(f.vista); }
+    expect(fotos.semVistaNaoUsadas).toContain(11); expect(fotos.semVistaNaoUsadas.length).toBe(9); // 11 (antiga) + as 8 em revisão humana
     for (const f of fotos.fotos) { expect(VISTAS_DENTES_GENGIVA).toContain(f.vista); expect(f.sha256).toMatch(/^[0-9a-f]{64}$/); expect(f.largura).toBeGreaterThan(500); expect(f.pixelsEsmalte).toBeGreaterThan(0); }
   });
   it("a paleta nasce das fotos reais e difere do padrão fixo do código", () => {
@@ -186,6 +200,12 @@ describe("semântico: o texto enviado à IA e os motivos não alucinam", () => {
     if (!temReal) throw new Error("teste real NÃO executado");
     expect(arc.naoSeparados.some((n) => /vários dentes unidos|incerto/.test(n.motivo))).toBe(true);
     expect(arc.avisos.join(" ")).toMatch(/provisório e não confirmado/);
+  });
+  it("o texto da evidência diz a verdade: foto de nuca ou sem vista no catálogo fica indefinida e a evidência explica; lado anatômico traz o aviso de espelhamento", async () => {
+    const q = (await exec(sql`SELECT exame_id, vista_proposta, evidencia FROM odonto_fotos_propostas_vista WHERE exame_id BETWEEN 69 AND 95`)).rows as any[];
+    const por = new Map(q.map((r) => [Number(r.exame_id), r]));
+    for (const id of [76, 77, 78, 82]) { expect(por.get(id).vista_proposta).toBe("indefinida"); expect(por.get(id).evidencia).toMatch(/não existe vista do catálogo|não é perfil/); }
+    for (const id of [70, 73, 81, 83, 86]) expect(por.get(id).evidencia).toMatch(/espelhou/);
   });
   it("as fotos extras (sem vista) são declaradas como não usadas, e o texto do motivo diz que a vista não foi confirmada", () => {
     if (!temReal) throw new Error("teste real NÃO executado");
