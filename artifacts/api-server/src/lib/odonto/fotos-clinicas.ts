@@ -94,6 +94,27 @@ export async function registrarFotoClinica(exec: Executor, arm: ArmazenamentoOdo
   return { id, duplicado: false, vista: e.vista, dataFoto: e.dataFoto };
 }
 
+export interface VistaDaFotoDoCofre { vista: string; rotulo: string; grupo: string }
+/** Envio de foto pelo cofre (cliente no PaxCare ou equipe): a vista é OBRIGATÓRIA e tem de existir no catálogo; assim a foto cai no campo exato da aba Arquivos, nunca num monte.
+ *  Vista só vale para categoria "photo". Devolve null quando a categoria não é foto. Lança 400 em vista ausente/inválida, imagem falsa ou data inválida/futura. */
+export function vistaDaFotoDoCofre(categoria: string | undefined, subtipo: string | undefined, bytes: Buffer, dataExame: string | undefined): VistaDaFotoDoCofre | null {
+  const v = subtipo ? VISTAS.get(subtipo) : undefined;
+  if (categoria !== "photo") { if (v) throw new ErroOdonto(400, "Vista fotográfica só vale para fotografia clínica."); return null; }
+  if (!v) throw new ErroOdonto(400, "Escolha a vista da foto (por exemplo, lateral direita) antes de enviar.");
+  if (formatoDaImagem(bytes) === null) throw new ErroOdonto(400, "Formato aceito: JPG, PNG ou WebP (o conteúdo do arquivo não confere).");
+  if (!dataExame || !dataFotoValida(dataExame, hojeBrasilia())) throw new ErroOdonto(400, "Data da foto inválida ou futura.");
+  return { vista: v.vista.id, rotulo: v.vista.rotulo, grupo: v.grupo.rotulo };
+}
+/** Grava a vista na foto já registrada SÓ se ela ainda não tem vista: nunca sobrescreve a classificação que o dentista já fez (foto repetida mantém o campo atual). */
+export async function aplicarVistaDaFotoDoCofre(exec: Executor, empresaId: number, clientId: number, exameId: number, v: VistaDaFotoDoCofre, por: string): Promise<{ aplicada: boolean; vistaAtual: string }> {
+  const nota = `\n[${hojeBrasilia()}] vista escolhida no envio: "${v.rotulo}" (${por.slice(0, 40)})`;
+  const r = await exec(sql`UPDATE odonto_exames x SET subtipo = ${v.vista}, titulo = ${v.rotulo}, papel = ${v.grupo}, notas = x.notas || ${nota}
+    WHERE x.id = ${exameId} AND x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND x.categoria = 'photo' AND x.subtipo IS NULL RETURNING x.id`);
+  if (r.rows.length > 0) return { aplicada: true, vistaAtual: v.vista };
+  const a = await exec(sql`SELECT subtipo FROM odonto_exames WHERE id = ${exameId} AND empresa_id = ${empresaId} AND client_id = ${clientId} AND categoria = 'photo'`);
+  return { aplicada: false, vistaAtual: a.rows[0]?.subtipo ?? v.vista };
+}
+
 export interface PropostaIaFoto { vista: string; vistaRotulo: string | null; confianca: number; evidencia: string; ambigua: boolean; alternativa: string | null; estado: string }
 export interface FotoNaoClassificada { id: number; dataFoto: string | null; nomeOrigem: string | null; bytes: number; criadoEm: string; propostaIa: PropostaIaFoto | null }
 /** Fotos odontológicas importadas SEM vista (ex.: ZIP do estudo real): ficam visíveis como "não classificadas"; a vista nunca é inventada. */

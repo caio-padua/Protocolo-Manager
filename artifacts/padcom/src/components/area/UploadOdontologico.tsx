@@ -17,7 +17,7 @@ export const SUBTIPOS_ODONTO = [
   { id: "bitewing", rotulo: "RADIOGRAFIA INTERPROXIMAL (BITEWING)", aceitaZip: true },
   { id: "cephalometric", rotulo: "TELERRADIOGRAFIA / CEFALOMETRIA", aceitaZip: true },
   { id: "cbct", rotulo: "TOMOGRAFIA ODONTOLÓGICA (TCFC)", aceitaZip: true },
-  { id: "photo", rotulo: "FOTOGRAFIA CLÍNICA", aceitaZip: true },
+  { id: "photo", rotulo: "FOTOGRAFIA CLÍNICA", aceitaZip: false },
   { id: "unclassified", rotulo: "OUTRO ODONTOLÓGICO", aceitaZip: true },
 ] as const;
 
@@ -96,8 +96,11 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
   // Com clienteId o envio é feito pela EQUIPE da clínica (sessão de colaborador); sem ele, pelo próprio cliente (token do PaxCare).
   const clinica = clienteId !== undefined;
   const urlConferir = clinica ? `${API_BASE}/api/clients/${clienteId}/cofre-exames/conferir` : `${API_BASE}/api/client-portal/cofre/conferir`;
+  const urlVistas = clinica ? `${API_BASE}/api/clients/${clienteId}/cofre-exames/odonto/vistas` : `${API_BASE}/api/client-portal/cofre/odonto/vistas`;
   const urlGravar = clinica ? `${API_BASE}/api/clients/${clienteId}/cofre-exames/odonto` : `${API_BASE}/api/client-portal/cofre/odonto`;
   const [subtipo, setSubtipo] = useState("");
+  const [vista, setVista] = useState("");
+  const [gruposVistas, setGruposVistas] = useState<Array<{ id: string; rotulo: string; vistas: Array<{ id: string; rotulo: string }> }>>([]);
   const [itens, setItens] = useState<Item[]>([]);
   const [ignorados, setIgnorados] = useState<string[]>([]);
   const [pdfs, setPdfs] = useState<Array<{ nome: string; bytes: ArrayBuffer }>>([]);
@@ -124,12 +127,24 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // catálogo de vistas vem do servidor (fonte única): a foto só é enviada com a vista escolhida
+  useEffect(() => {
+    let vivo = true;
+    fetch(urlVistas, { headers: cab })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Falha ao ler as vistas de foto."); if (vivo) setGruposVistas(d.grupos ?? []); })
+      .catch((e: Error) => vivo && setErro(e.message));
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, clienteId]);
+  const vistaRotulo = gruposVistas.flatMap((g) => g.vistas).find((v) => v.id === vista)?.rotulo ?? "";
+  const faltaVista = sub?.id === "photo" && !vista;
+
   const escolher = useCallback(async (lista: FileList | null) => {
-    if (!lista || lista.length === 0 || !sub) return;
+    if (!lista || lista.length === 0 || !sub || faltaVista) return;
     setOcupado("lendo"); setErro(""); setConf(null); setAceite(false); setFinal(null);
     try {
       const arquivos = Array.from(lista);
-      const { itens: novos, ignorados: ign } = await expandir(arquivos, clienteNome, sub.rotulo, sub.id === "scan");
+      const { itens: novos, ignorados: ign } = await expandir(arquivos, clienteNome, sub.id === "photo" ? `${sub.rotulo} ${vistaRotulo.toUpperCase()}` : sub.rotulo, sub.id === "scan");
       if (novos.length === 0) throw new Error("Nenhum arquivo aceito foi encontrado.");
       setItens(novos); setIgnorados(ign);
       setPdfs(novos.filter((i) => i.ext === "pdf" && i.bytes.byteLength <= MAX_PDF_LEITURA).slice(0, 20).map((i) => ({ nome: i.nomeOriginal, bytes: i.bytes })));
@@ -171,7 +186,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
       setOcupado("enviando");
       let gravados = 0, duplicados = 0; const falhas: string[] = [];
       for (const it of itens) {
-        const q = new URLSearchParams({ nome: it.nomeNovo, nomeOrigem: it.origem === "arquivo solto" ? it.nomeOriginal : `${it.origem} > ${it.nomeOriginal}`, categoria: sub.id, subtipo: sub.id, grupo: grupoRef.current, dataExame: it.data, papel: it.papel, selo: c.selo, ...(libera ? { libera: libera.join(",") } : {}) });
+        const q = new URLSearchParams({ nome: it.nomeNovo, nomeOrigem: it.origem === "arquivo solto" ? it.nomeOriginal : `${it.origem} > ${it.nomeOriginal}`, categoria: sub.id, subtipo: sub.id === "photo" ? vista : sub.id, grupo: grupoRef.current, dataExame: it.data, papel: it.papel, selo: c.selo, ...(libera ? { libera: libera.join(",") } : {}) });
         try {
           const r = await fetch(`${urlGravar}?${q}`, { method: "POST", headers: { ...cab, "Content-Type": "application/octet-stream" }, body: it.bytes });
           const d = await r.json().catch(() => ({}));
@@ -184,7 +199,7 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     } catch (e) { setErro((e as Error).message); } finally { setOcupado(""); }
   };
 
-  const reiniciar = () => { setItens([]); setPdfs([]); setConf(null); setAceite(false); setFinal(null); setErro(""); setIgnorados([]); setSubtipo(""); grupoRef.current = ""; };
+  const reiniciar = () => { setItens([]); setPdfs([]); setConf(null); setAceite(false); setFinal(null); setErro(""); setIgnorados([]); setSubtipo(""); setVista(""); grupoRef.current = ""; };
 
   if (final) {
     return (
@@ -209,18 +224,30 @@ export default function UploadOdontologico({ token, clienteNome, onEnviado, clie
     <div className="space-y-4" id="upload-odontologico">
       <div>
         <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">TIPO DO EXAME ODONTOLÓGICO (RADIOGRAFIA, TOMOGRAFIA, ESCANEAMENTO, FOTO)</label>
-        <select value={subtipo} onChange={(e) => { setSubtipo(e.target.value); setItens([]); setConf(null); setErro(""); }}
+        <select value={subtipo} onChange={(e) => { setSubtipo(e.target.value); setVista(""); setItens([]); setConf(null); setErro(""); }}
           className="concave-3d w-full h-12 px-4 text-primary text-sm focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg appearance-none">
           <option value="" disabled>Selecione o tipo...</option>
           {SUBTIPOS_ODONTO.map((s) => <option key={s.id} value={s.id}>{s.rotulo}</option>)}
         </select>
       </div>
 
-      {sub && (
+      {sub?.id === "photo" && (
+        <div>
+          <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">VISTA DA FOTO (CAMPO EXATO DA FICHA ODONTOLÓGICA)</label>
+          <select value={vista} onChange={(e) => { setVista(e.target.value); setItens([]); setConf(null); setErro(""); }} data-testid="upload-odonto-vista"
+            className="concave-3d w-full h-12 px-4 text-primary text-sm focus:outline-none focus:ring-2 focus:ring-[#c2a05a] rounded-lg appearance-none">
+            <option value="" disabled>Selecione a vista...</option>
+            {gruposVistas.map((g) => <optgroup key={g.id} label={g.rotulo.toUpperCase()}>{g.vistas.map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</optgroup>)}
+          </select>
+          <p className="text-muted-foreground text-[10px] mt-1">Uma vista por envio: a foto vai direto para o campo escolhido, não para um monte.</p>
+        </div>
+      )}
+
+      {sub && !faltaVista && (
         <div>
           <label className="block text-primary text-xs font-black uppercase tracking-widest mb-1.5">ARQUIVOS {sub.aceitaZip && <span className="text-accent">(ZIP OU SOLTOS)</span>}</label>
           <input ref={inputRef} type="file" multiple className="hidden"
-            accept={sub.aceitaZip ? ".zip,.stl,.ply,.obj,.pdf,.dcm,.jpg,.jpeg,.png,.webp" : ".pdf,.jpg,.jpeg,.png,.webp"}
+            accept={sub.id === "photo" ? ".jpg,.jpeg,.png,.webp" : sub.aceitaZip ? ".zip,.stl,.ply,.obj,.pdf,.dcm,.jpg,.jpeg,.png,.webp" : ".pdf,.jpg,.jpeg,.png,.webp"}
             onChange={(e) => void escolher(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={ocupado !== ""}
             className="concave-3d w-full h-20 rounded-xl flex flex-col items-center justify-center gap-1 border-2 border-dashed border-border hover:border-accent transition-colors">

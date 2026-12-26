@@ -10,6 +10,7 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { extractPdfText } from "../lib/exam-extraction/pdf-text";
 import { driveDownloadFile } from "../lib/google-drive";
 import { ErroOdonto, exigirCliente, registrarExame, type Executor } from "../lib/odonto/odonto-servico";
+import { GRUPOS_FOTOS, aplicarVistaDaFotoDoCofre, vistaDaFotoDoCofre } from "../lib/odonto/fotos-clinicas";
 import { conferirIdentidade, type Fonte, type Rigor } from "../lib/exames-cofre/conferencia-identidade";
 import { PERFIS, criarSelo, gravarConfig, lerSelo, regraEfetiva, type Perfil } from "../lib/exames-cofre/rigor";
 import { AREAS, NATUREZAS, ROTULO_NATUREZA } from "../lib/exames-cofre/catalogo";
@@ -118,19 +119,25 @@ const odontoHandler = (resolver: (req: Request, res: Response) => Promise<Quem |
     const subtipoPedido = txt(req.query.subtipo, 60);
     if (subtipoPedido === "request" || subtipoPedido === "report") { res.status(400).json({ error: "Pedido e laudo odontológicos são DOCUMENTO e LAUDO: escolha a natureza correspondente." }); return; }
     const corpo = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    // foto: a vista (campo exato da aba Arquivos) é obrigatória e validada ANTES de gravar qualquer coisa
+    const vistaFoto = vistaDaFotoDoCofre(txt(req.query.categoria, 40), txt(req.query.subtipo, 60), corpo, txt(req.query.dataExame, 20));
     const r = await registrarExame(exec, arm, c.empresaId, {
       clientId: c.id, nomeArquivo: String(req.query.nome ?? ""), categoria: txt(req.query.categoria, 40), bytes: corpo, criadoPor: null,
       nomeOrigem: txt(req.query.nomeOrigem, 300), grupoImportacao: grupo, dataExame: txt(req.query.dataExame, 20), papel: txt(req.query.papel, 60),
     });
-    await db.execute(sql`UPDATE odonto_exames SET perfil = 'odontologico', area = 'odontologia', natureza = 'exame', subtipo = ${txt(req.query.subtipo, 60) ?? null}, origem = ${c.origem}, conferencia = ${selo.status},
+    await db.execute(sql`UPDATE odonto_exames SET perfil = 'odontologico', area = 'odontologia', natureza = 'exame', subtipo = CASE WHEN ${vistaFoto !== null}::boolean THEN subtipo ELSE ${txt(req.query.subtipo, 60) ?? null} END, origem = ${c.origem}, conferencia = ${selo.status},
       conferencia_detalhe = ${JSON.stringify({ rigor: selo.rigor })}::jsonb, consentimento_id = ${selo.consentimentoId || null} WHERE id = ${r.id} AND empresa_id = ${c.empresaId} AND client_id = ${c.id}`);
+    const vistaGravada = vistaFoto ? await aplicarVistaDaFotoDoCofre(exec, c.empresaId, c.id, r.id, vistaFoto, c.origem === "paciente" ? "cliente no PaxCare" : "equipe da clínica") : null;
     const liberadoPara = c.origem === "paciente" ? await liberarNoEnvio(c.id, "odontologia", "exame", pedidasDe(req.query.libera)) : [];
-    res.status(r.duplicado ? 200 : 201).json({ ...r, conferencia: selo.status, liberadoPara });
+    res.status(r.duplicado ? 200 : 201).json({ ...r, conferencia: selo.status, liberadoPara, vista: vistaGravada });
   } catch (e) {
     if (e instanceof ErroOdonto) { res.status(e.status).json({ error: e.message }); return; }
     console.error("[Cofre] odonto:", (e as Error).message); res.status(500).json({ error: "Não consegui gravar o arquivo no cofre." });
   }
 };
+// Catálogo das vistas de foto (fonte única no servidor): a tela de envio lista daqui, nada fixo no front.
+router.get("/client-portal/cofre/odonto/vistas", async (req, res) => { const c = await pacienteAutenticado(req, res); if (!c) return; res.json({ grupos: GRUPOS_FOTOS }); });
+router.get("/clients/:clientId/cofre-exames/odonto/vistas", async (req, res) => { const c = await clienteDaClinica(req, res); if (!c) return; res.json({ grupos: GRUPOS_FOTOS }); });
 router.post("/client-portal/cofre/odonto", bruto, odontoHandler(comoPaciente));
 router.post("/clients/:clientId/cofre-exames/odonto", bruto, odontoHandler(clienteDaClinica));
 
