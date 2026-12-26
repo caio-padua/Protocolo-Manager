@@ -176,8 +176,7 @@
 - [Aliases e retroalimentação das orientações](orientacoes-aliases-retroalimentacao.md) — apelidos, simulação, lacunas; casamento por palavras limita inéditas.
 - [Cartões de segurança do login](login-cartoes-seguranca-decisao.md) — publicar OAuth/HIBP/TLS/RLS como no Lovable, por decisão do Dr. Caio; afirmações não verificadas.
 - [Central: catálogo, ações, homologação](central-homologacao-real.md) — envio só com aceite do provedor; NFS-e só via notas_fiscais; menu em camadas.
-- [Gmail quinto canal](gmail-quinto-canal.md) — remetente≠identidade; resposta genérica sem confirmação; envio automático desligado.
-- [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — botão fixo; teste real em teste-telegram-dayana-carlucia.md.
+- **Canais** — [Gmail quinto canal](gmail-quinto-canal.md) · [Lei do lugar fixo e Telegram real](lei-lugar-fixo-tdah.md) — remetente≠identidade; botão fixo; envio automático desligado.
 - [E-mails departamentais Zoho](email-departamentos-zoho.md) — domínio clínico verificado obrigatório; pendente nunca vira criado; ouvidoria sem envio automático.
 - [Migração DNS Cloudflare](dns-migracao-cloudflare.md) — escopo por empresa, DS antes de NS, Zoho só com região confirmada, token só no cofre.
 - [Catálogo de insumos e matriz](insumos-catalogo-matriz.md) — tabelas próprias, painel em Substâncias, interruptor na Matriz; marca ≠ fornecedor; dados de teste rotulados.
@@ -192,10 +191,10 @@
 - [CEO x Instituto Pádua x Gênesis](ceo-instituto-padua-genesis-separacao.md) — CEO opera como CEO; Pádua = clínica limitada; Gênesis = clone backup oculto (não construído).
 - [Regra do P na Fonte Pax](fonte-pax-regra-do-p.md) — P aproxima só A e J (limite de aproximação); logotipos são PNG e precisam ser regerados.
 - [Marca por categoria — registro e gerador](marca-categoria-registro-unico.md) — JSON único + script gera as artes PAX+complemento; categoria nova = 1 linha.
-- [Espelho integral DRESTEVES](espelho-esteves.md) — cópia conferida em generated-artifacts/espelho-DRESTEVES; refazer com copiar.py se a fonte mudar.
-- [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado.
+- [Transição comercial](transicao-comercial-cobranca-desligada.md) — potencial mensal por empresa, cobrança desligada, sem dado inventado. Espelho DRESTEVES: [espelho-esteves.md](espelho-esteves.md).
 - [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.
 - [Monetização: telas de ensaio sem ressalva](monetizacao-ensaio-laboratorio.md) — CEO quer ver tudo como real, sem avisos; nunca gravar pagamento falso no banco.
 - [Kit de Marca para LLM](kit-marca-llm.md) — vive dentro de /font-packs; cada medalhão = download próprio; tone light=pastel, espresso à parte.
 - [Arcada real: ids de dente e fotos](arcada-real-identificadores-dentes.md) — ids 11/21/A<n>, FDI automático provisório, foto sem vista não lida; BORDA e FOLGA da régua são limitadas por construção.
 - [Identificador anatômico por posição](identificador-anatomico-posicao.md) — alinha grupos do STL ao gabarito de 16 posições; ambíguo = sem número; lateralidade só por humano.
+- [Liberação de arquivo ao laboratório](liberacao-arquivo-laboratorio.md) — por arquivo; cliente libera o dele, clínica o dela; leitura checada a cada vez; histórico só acrescenta.
