@@ -1,0 +1,30 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: arco superior completo de 16 dentes: cada grupo recebe a própria posição, todas decididas 232ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: arco inferior completo também alinha (larguras do inferior) 190ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: linha média estimada fica entre os dois incisivos centrais (x observado dos centrais com sinais opostos) 167ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: 1º pré-molar ausente com espaço mantido: o grupo seguinte é o canino, não o 1º pré-molar (a contagem linear erraria) 148ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: 2º pré-molar inferior ausente (a falta mais comum na literatura) com espaço fechado: nunca sai número ERRADO com confiança 178ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: incisivo lateral superior ausente com espaço mantido: ausência interna na posição 2 e vizinhos mantêm o número 168ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: terceiros e segundos molares fora do escaneamento: pontas ausentes, dentes da frente mantêm a posição 91ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: só os 6 dentes da frente (canino a canino): posições 3-2-1 | 1-2-3 23ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dente QUEBRADO (11 com 4,8 mm no lugar de 8,5 mm) continua sendo o incisivo central pela posição, com aviso de estreito 174ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dois incisivos unidos pelo separador viram UM grupo que cobre 2 posições (papel unido, nunca confiança alta) 143ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: 3 incisivos unidos (lateral, central, central) cobrem 3 posições 125ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: canino cortado em dois pedaços (3,6 + 3,9 mm) volta a ser UM dente (fragmento) 185ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dente a mais (mesiodente de 3,2 mm entre os centrais) sobra sem número e NÃO desloca os demais 207ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: paciente com coroas 8 % menores que o manual: a escala própria absorve e todas as posições seguem corretas 174ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: diastema (espaço de 2,5 mm entre os centrais, sem dente faltando) não inventa dente ausente 168ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: sem informação humana de lado, fdi = null e as duas hipóteses de FDI aparecem (superior: 11/21 ou 21/11) 162ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: com o lado informado por humano o FDI sai preenchido; inferior usa quadrantes 4 e 3 355ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: ambiguidade vira 'ambigua' e zera o FDI: nenhuma posição ambígua carrega número 129ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: menos de 3 grupos ou largura inválida = válido:false com motivo (nunca chuta) 0ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: resultado é puro e repetível (mesma entrada, mesma saída) 295ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > SEMÂNTICO: o texto de cada ausência e de cada alerta fala em dente ausente, posição e lateralidade, sem afirmar diagnóstico 147ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  04:02:11
+   Duration  3.74s (transform 81ms, setup 0ms, import 98ms, tests 3.47s, environment 0ms)
+

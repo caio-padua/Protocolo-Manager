@@ -1,0 +1,53 @@
+
+===== ARCADA SUPERIOR: exame 5, 8 grupos do separador =====
+GRUPOS DE ENTRADA (indice, largura mm, estado): 1:14.4?  2:11.3  3:7.4  4:7.2  5:42.5?  6:6.9  7:8.4  8:25.2?
+valido=true escala=1.12 custo=5.85 linhaMedia(s)=60.9 mm
+  grupos 1     unido      14.4 mm (esperado 19.6, razao 0.73) -> terceiro molar [pos 8, lado baixo, x obs -65.9 esp -66.9] ; segundo molar [pos 7, lado baixo, x obs -56.1 esp -57.1] | media margem=1.84 | alternativa: segundo molar (posição 7 do lado de índices baixos) até primeiro molar (posição 6 do lado de índices baixos) | Grupo largo de 14.4 mm cobre 2 posições vizinhas: contém 2 dentes que o separador não dividiu; a ordem interna segue o gabarito, não foi medida.
+  grupos 2     dente      11.3 mm (esperado 11.2, razao 1.01) -> primeiro molar [pos 6, lado baixo, x obs -46.9 esp -46.5] | media margem=1.84 | alternativa: segundo pré-molar (posição 5 do lado de índices baixos) até primeiro pré-molar (posição 4 do lado de índices baixos)
+  grupos 3     dente       7.4 mm (esperado 7.8, razao 0.94) -> segundo pré-molar [pos 5, lado baixo, x obs -36.5 esp -37] | media margem=1.84 | alternativa: canino (posição 3 do lado de índices baixos)
+  grupos 4     dente       7.2 mm (esperado 7.8, razao 0.92) -> primeiro pré-molar [pos 4, lado baixo, x obs -28.7 esp -29.1] | media margem=1.84 | alternativa: incisivo lateral (posição 2 do lado de índices baixos)
+  grupos 5     unido      42.5 mm (esperado 34.7, razao 1.22) -> canino [pos 3, lado baixo, x obs -21.1 esp -21] ; incisivo lateral [pos 2, lado baixo, x obs -13.3 esp -13.2] ; incisivo central [pos 1, lado baixo, x obs -4.9 esp -4.8] ; incisivo central [pos 1, lado alto, x obs 4.7 esp 4.8] | media margem=1.84 | alternativa: incisivo central (posição 1 do lado de índices baixos) até canino (posição 3 do lado de índices altos) | Grupo largo de 42.5 mm cobre 4 posições vizinhas: contém 4 dentes que o separador não dividiu; a ordem interna segue o gabarito, não foi medida.
+  grupos 6     dente       6.9 mm (esperado 7.3, razao 0.95) -> incisivo lateral [pos 2, lado alto, x obs 12.5 esp 13.2] | media margem=1.84 | alternativa: primeiro pré-molar (posição 4 do lado de índices altos)
+  grupos 7     dente       8.4 mm (esperado 8.4, razao 1) -> canino [pos 3, lado alto, x obs 20.8 esp 21] | media margem=1.84 | alternativa: segundo pré-molar (posição 5 do lado de índices altos)
+  grupos 8     unido      25.2 mm (esperado 26.9, razao 0.94) -> primeiro pré-molar [pos 4, lado alto, x obs 29.2 esp 29.1] ; segundo pré-molar [pos 5, lado alto, x obs 37.1 esp 37] ; primeiro molar [pos 6, lado alto, x obs 46.6 esp 46.5] | ambigua margem=1.14 SEM NUMERO | alternativa: primeiro pré-molar (posição 4 do lado de índices altos) até segundo molar (posição 7 do lado de índices altos) | Grupo largo de 25.2 mm cobre 3 posições vizinhas: contém 3 dentes que o separador não dividiu; a ordem interna segue o gabarito, não foi medida.
+  AUSENTES (2): segundo molar pos 7 lado alto (extremo) ; terceiro molar pos 8 lado alto (extremo)
+  AVISOS: 1 decisão(ões) ambígua(s): sem número, só as alternativas. | Lateralidade (direita ou esquerda) não vem do STL: o FDI sai nas duas hipóteses e só é gravado quando um humano informar o lado. Nenhum FDI é confirmado.
+PASS [DETERMINISTICO] SUPERIOR: resultado válido
+PASS [DETERMINISTICO] SUPERIOR: todo grupo do separador aparece em exatamente uma decisão
+PASS [DETERMINISTICO] SUPERIOR: nenhuma posição do arco recebe dois grupos
+PASS [DETERMINISTICO] SUPERIOR: a ordem das posições segue a ordem do arco (sem cruzar)
+PASS [DETERMINISTICO] SUPERIOR: posição ambígua nunca carrega número FDI
+PASS [DETERMINISTICO] SUPERIOR: sem lado informado por humano, nenhum FDI é gravado
+PASS [DETERMINISTICO] SUPERIOR: grupo unido/fragmento nunca sai com confiança alta
+PASS [DETERMINISTICO] SUPERIOR: repetir a conta dá o mesmo resultado
+PASS [DETERMINISTICO] SUPERIOR: corte manual do 11 (marcação humana) cai no grupo 5, que o identificador pôs na posição de incisivo central — grupo 5 cobre canino pos 3 + incisivo lateral pos 2 + incisivo central pos 1 + incisivo central pos 1
+PASS [DETERMINISTICO] SUPERIOR: corte manual do 21 (marcação humana) cai no grupo 5, que o identificador pôs na posição de incisivo central — grupo 5 cobre canino pos 3 + incisivo lateral pos 2 + incisivo central pos 1 + incisivo central pos 1
+PASS [SEMANTICO] SUPERIOR: avisa que lateralidade não vem do STL
+PASS [SEMANTICO] SUPERIOR: não afirma diagnóstico nem causa (fratura, doença) como fato
+
+===== ARCADA INFERIOR: exame 6, 11 grupos do separador =====
+GRUPOS DE ENTRADA (indice, largura mm, estado): 1:10  2:4.4  3:11.5  4:5.5  5:7.3  6:7  7:6.3  8:3.5?  9:5.7  10:5.5  11:12.5
+valido=true escala=1.04 custo=9.03 linhaMedia(s)=12.6 mm
+  grupos 1     unido        10 mm (esperado 13, razao 0.77) -> canino [pos 3, lado baixo, x obs -15.5 esp -14.6] ; incisivo lateral [pos 2, lado baixo, x obs -9 esp -8.1] | ambigua margem=0.56 SEM NUMERO | alternativa: primeiro pré-molar (posição 4 do lado de índices baixos) até canino (posição 3 do lado de índices baixos) | Grupo largo de 10 mm cobre 2 posições vizinhas: contém 2 dentes que o separador não dividiu; a ordem interna segue o gabarito, não foi medida.
+  grupos 2     dente       4.4 mm (esperado 5.2, razao 0.85) -> incisivo central [pos 1, lado baixo, x obs -2.4 esp -2.6] | ambigua margem=0.56 SEM NUMERO | alternativa: incisivo lateral (posição 2 do lado de índices baixos)
+  grupos 3     unido      11.5 mm (esperado 10.9, razao 1.05) -> incisivo central [pos 1, lado alto, x obs 3.4 esp 2.6] ; incisivo lateral [pos 2, lado alto, x obs 8.9 esp 8.1] | ambigua margem=0.56 SEM NUMERO | alternativa: incisivo central (posição 1 do lado de índices baixos) até incisivo lateral (posição 2 do lado de índices altos) | Grupo largo de 11.5 mm cobre 2 posições vizinhas: contém 2 dentes que o separador não dividiu; a ordem interna segue o gabarito, não foi medida.
+  grupos 4     dente       5.5 mm (esperado 7.3, razao 0.76) -> canino [pos 3, lado alto, x obs 15.8 esp 14.6] | ambigua margem=0.98 SEM NUMERO | alternativa: segundo pré-molar (posição 5 do lado de índices baixos) | Dente 24 % mais estreito que o esperado: pode ser fratura, desgaste, restauração, dente conóide ou posição vizinha ocupada (apinhamento).
+  grupos 5     dente       7.3 mm (esperado 7.3, razao 1) -> primeiro pré-molar [pos 4, lado alto, x obs 21.8 esp 21.8] | ambigua margem=0.98 SEM NUMERO | alternativa: primeiro pré-molar (posição 4 do lado de índices baixos)
+  grupos 6     dente         7 mm (esperado 7.3, razao 0.96) -> segundo pré-molar [pos 5, lado alto, x obs 28.9 esp 29.1] | ambigua margem=0.98 SEM NUMERO | alternativa: canino (posição 3 do lado de índices baixos)
+  grupos 7+8   fragmento   9.8 mm (esperado 11.4, razao 0.86) -> primeiro molar [pos 6, lado alto, x obs 37.9 esp 38.5] | ambigua margem=0.98 SEM NUMERO | alternativa: incisivo lateral (posição 2 do lado de índices baixos) | 2 grupos pequenos juntos formam um só dente (o separador cortou o dente em pedaços).
+  grupos 9+10  fragmento  11.2 mm (esperado 10.9, razao 1.03) -> segundo molar [pos 7, lado alto, x obs 48.6 esp 49.7] | ambigua margem=0.98 SEM NUMERO | alternativa: incisivo central (posição 1 do lado de índices altos) | 2 grupos pequenos juntos formam um só dente (o separador cortou o dente em pedaços).
+  grupos 11    dente      12.5 mm (esperado 10.4, razao 1.2) -> terceiro molar [pos 8, lado alto, x obs 60.5 esp 60.3] | ambigua margem=0.98 SEM NUMERO | alternativa: canino (posição 3 do lado de índices altos) até primeiro pré-molar (posição 4 do lado de índices altos)
+  AUSENTES (5): terceiro molar pos 8 lado baixo (extremo) ; segundo molar pos 7 lado baixo (extremo) ; primeiro molar pos 6 lado baixo (extremo) ; segundo pré-molar pos 5 lado baixo (extremo) ; primeiro pré-molar pos 4 lado baixo (extremo)
+  AVISOS: 9 decisão(ões) ambígua(s): sem número, só as alternativas. | Lateralidade (direita ou esquerda) não vem do STL: o FDI sai nas duas hipóteses e só é gravado quando um humano informar o lado. Nenhum FDI é confirmado.
+PASS [DETERMINISTICO] INFERIOR: resultado válido
+PASS [DETERMINISTICO] INFERIOR: todo grupo do separador aparece em exatamente uma decisão
+PASS [DETERMINISTICO] INFERIOR: nenhuma posição do arco recebe dois grupos
+PASS [DETERMINISTICO] INFERIOR: a ordem das posições segue a ordem do arco (sem cruzar)
+PASS [DETERMINISTICO] INFERIOR: posição ambígua nunca carrega número FDI
+PASS [DETERMINISTICO] INFERIOR: sem lado informado por humano, nenhum FDI é gravado
+PASS [DETERMINISTICO] INFERIOR: grupo unido/fragmento nunca sai com confiança alta
+PASS [DETERMINISTICO] INFERIOR: repetir a conta dá o mesmo resultado
+PASS [SEMANTICO] INFERIOR: avisa que lateralidade não vem do STL
+PASS [SEMANTICO] INFERIOR: não afirma diagnóstico nem causa (fratura, doença) como fato
+
+RESULTADO: 22 PASS, 0 FAIL. Chamada a IA paga: NENHUMA. FDI confirmado: NENHUM.
