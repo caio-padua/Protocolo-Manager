@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # PAXODONTO etapa 2B: reproduz a evidencia. Roda os 63 testes ORIGINAIS (referencia intacta) e os testes NOVOS separadamente,
-# mais o TypeScript dos dois modulos, e grava o log em logs/execucao-<data>.log. Nao usa banco, rede, IA nem dados de paciente.
+# mais o TypeScript dos dois modulos, e grava o log em logs/execucao-<data>.log.txt (a extensao .txt existe porque o ambiente ignora *.log no Git). Nao usa banco, rede, IA nem dados de paciente.
 # Uso (da raiz do repositorio):  bash artifacts/api-server/ponte-malha-regua-odonto/reproduzir.sh [arquivo-de-log]
 set -u
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"; cd "$RAIZ"
-LOG="${1:-artifacts/api-server/ponte-malha-regua-odonto/logs/execucao-$(TZ=America/Sao_Paulo date +%Y%m%d-%H%M%S).log}"; mkdir -p "$(dirname "$LOG")"
+LOG="${1:-artifacts/api-server/ponte-malha-regua-odonto/logs/execucao-$(TZ=America/Sao_Paulo date +%Y%m%d-%H%M%S).log.txt}"; mkdir -p "$(dirname "$LOG")"
 TSC="$RAIZ/node_modules/.bin/tsc"; falhou=0
 {
   echo "PAXODONTO etapa 2B - execucao reproduzivel"

@@ -1,0 +1,40 @@
+PAXODONTO etapa 2B - execucao reproduzivel
+data (Brasilia): 25/12/2026 23:32:21
+commit base: 0cb5f385dc7997478ae693bbb80b9a73f03008dd   bun: 1.4.5   tsc: Version 5.9.3
+sha256 da referencia (devem bater com f2434124):
+2d19c23397e6910b97c146f135d90bde2f63685ba2392022144b1ced2a062e8b  regua.ts
+9f95387df51cadbdd6b96a8a04ee37b651292526f40d13d63f70d49c5818ceba  decisoes.ts
+aadc50765b88d383594da1efe977ace8d998ddd685c668eb42a01d3d4070d7c5  conferencias.ts
+ea1e1abec1b1e001679a7957ccac5d6e1a1cf9624bdb148ab8e81912851d9aec  regua.test.ts
+912d81f79fba99d29a0376c378b34a2394e775aa6edc75f5a0ee642d756489f9  decisoes.test.ts
+9808bcd269dcb6f5d2cd3b5cd33c39c782f3d211c415b624934b5341c4414597  conferencias.test.ts
+
+===== 1) 63 TESTES ORIGINAIS DA REFERENCIA (intactos) =====
+$ cd artifacts/api-server/referencia-regua-odonto && bun test
+bun test v1.4.5 (a7733435c)
+
+ 63 pass
+ 0 fail
+ 107 expect() calls
+Ran 63 tests across 3 files. [1181.00ms]
+
+===== 2) TESTES NOVOS DA ETAPA 2B =====
+$ cd artifacts/api-server/ponte-malha-regua-odonto && bun test
+bun test v1.4.5 (a7733435c)
+
+ 76 pass
+ 0 fail
+ 301 expect() calls
+Ran 76 tests across 3 files. [28.68s]
+-- por arquivo (casos executados):
+   etapa2a-casos-negativos.test.ts: 10 testes
+   ponte.test.ts: 40 testes
+   regua-validada.test.ts: 26 testes
+
+===== 3) TYPESCRIPT =====
+$ cd artifacts/api-server/referencia-regua-odonto && tsc -p tsconfig.json
+TSC referencia: OK (sem erros)
+$ cd artifacts/api-server/ponte-malha-regua-odonto && tsc -p tsconfig.json
+TSC ponte: OK (sem erros)
+
+RESULTADO: PASS
