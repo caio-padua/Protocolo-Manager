@@ -5,7 +5,7 @@ import type { ItemImportado } from "./importacaoArcada";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export interface ExameSalvo {
-  id: string; title: string; file_name: string | null; byte_size: number | null; created_at: string;
+  id: string; category: string; title: string; file_name: string | null; byte_size: number | null; created_at: string;
   nome_origem: string | null; data_exame: string | null; papel: string | null; grupo_importacao: string | null;
 }
 

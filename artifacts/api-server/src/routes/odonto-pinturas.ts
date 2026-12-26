@@ -7,7 +7,8 @@ import { sessionEmpresaId } from "../lib/exam-tenant";
 import { armazenamentoPadrao } from "../lib/odonto/armazenamento-padrao";
 import { lerArquivoExame } from "../lib/odonto/odonto-servico";
 import { lerStlBinario } from "../lib/odonto/segmentacao-arcada";
-import { construirLente, separarDentes, validarReceita, type Dente } from "../lib/odonto-ia/lente-real";
+import { construirLente, separarDentes, validarReceita } from "../lib/odonto-ia/lente-real";
+import { ID_DENTE, lerArcadaReal } from "../lib/odonto-ia/arcada-real";
 import { separarDentesPintados } from "../lib/odonto-ia/pintura-separacao";
 import { executarPintura } from "../lib/odonto-ia/pintura-arcada";
 import { LEGENDA_COMPARACAO, renderizarComparacao } from "../lib/odonto-ia/pintura-comparacao-imagem";
@@ -25,7 +26,7 @@ const ausente = (e: unknown) => /odonto_pinturas_arcada/.test(String((e as Error
 const COLS = sql`p.id, p.client_id, p.exame_stl_id, to_char(p.data_pintura AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS criado_em_brt, p.estado, p.motivo, p.modelo, p.cores, p.vistas, p.marcas, p.comparacao, p.revisao_humana, p.custo_usd::float8 AS custo_usd`;
 /** Os caminhos internos de armazenamento nunca saem para a tela. */
 function publico(r: any) {
-  return { ...r, vistas: (r.vistas ?? []).map((v: any) => ({ vista: v.vista, rotulo: v.rotulo, pixelsCobertos: v.pixelsCobertos, temPintada: !!v.pintadaPath, votos: v.votos ?? null, recibo: v.recibo ? { estado: v.recibo.estado, modelo: v.recibo.modelo, custoUsd: v.recibo.custoUsd, custoEstado: v.recibo.custoEstado, tokensEntrada: v.recibo.tokensEntrada, tokensSaida: v.recibo.tokensSaida, latenciaMs: v.recibo.latenciaMs, motivo: v.recibo.motivo ?? null } : null })), marcas: { ...r.marcas, caminho: undefined } };
+  return { ...r, vistas: (r.vistas ?? []).map((v: any) => ({ vista: v.vista, rotulo: v.rotulo, pixelsCobertos: v.pixelsCobertos, temPintada: !!v.pintadaPath, votos: v.votos ?? null, recibo: v.recibo ? { estado: v.recibo.estado, modelo: v.recibo.modelo, custoUsd: v.recibo.custoUsd, custoEstado: v.recibo.custoEstado, tokensEntrada: v.recibo.tokensEntrada, tokensSaida: v.recibo.tokensSaida, latenciaMs: v.recibo.latenciaMs, motivo: v.recibo.motivo ?? null } : null })), marcas: { ...r.marcas, caminho: undefined, fotosReais: r.marcas?.fotosReais ? { ...r.marcas.fotosReais, fotos: (r.marcas.fotosReais.fotos ?? []).map((f: any) => ({ ...f, caminho: undefined })) } : undefined } };
 }
 
 router.get("/odonto/clientes/:clientId/pinturas-arcada", async (req: Request, res: Response) => {
@@ -71,20 +72,23 @@ router.get("/odonto/pinturas-arcada/:id/imagem/:vista/:tipo", async (req: Reques
   } catch (e) { req.log.error({ err: String(e) }, "pintura: imagem"); res.status(500).json({ error: "Não foi possível abrir a imagem." }); }
 });
 
-/** Lente do dente por um dos dois métodos (rascunho para estudo; não é fabricação). fonte: manual | pintada; formato: stl | glb */
+/** Lente do dente (rascunho para estudo; não é fabricação). Dente = "11" ou "21" (corte manual) ou "A<n>" (separação automática do STL real).
+ *  fonte: manual | pintada (só 11 e 21) | automatica (só A<n>); formato: stl | glb. A lente SÓ nasce de receita gravada: dente sem receita = 409 com o motivo. */
 router.get("/odonto/pinturas-arcada/:id/lente/:fonte/:fdi/:formato", async (req: Request, res: Response) => {
   try {
     const ctx = await pinturaVisivel(req, res); if (!ctx) return;
-    const fdi = Number(req.params.fdi) as Dente, fonte = String(req.params.fonte), formato = String(req.params.formato);
-    if ((fdi !== 11 && fdi !== 21) || (fonte !== "manual" && fonte !== "pintada") || (formato !== "stl" && formato !== "glb")) { res.status(400).json({ error: "Pedido de lente inválido." }); return; }
+    const dente = String(req.params.fdi), fonte = String(req.params.fonte), formato = String(req.params.formato), auto = dente.startsWith("A");
+    if (!ID_DENTE.test(dente) || !["manual", "pintada", "automatica"].includes(fonte) || (auto !== (fonte === "automatica")) || (formato !== "stl" && formato !== "glb")) { res.status(400).json({ error: "Pedido de lente inválido." }); return; }
     if (ctx.p.estado !== "concluida" || !ctx.p.marcas?.caminho) { res.status(409).json({ error: "A lente só existe depois que a pintura termina." }); return; }
     const ref = (await exec(sql`SELECT medidas FROM odonto_estudos_reais WHERE id = ${Number(ctx.p.comparacao?.estudoReferenciaId)} AND client_id = ${ctx.p.client_id}`)).rows[0] as { medidas?: { receitas?: Record<string, unknown> } } | undefined;
-    const rec = validarReceita(ref?.medidas?.receitas?.[String(fdi)]); if (!rec.ok) { res.status(409).json({ error: `Receita do dente ${fdi} indisponível: ${rec.motivo}` }); return; }
+    const rec = validarReceita(ref?.medidas?.receitas?.[dente]); if (!rec.ok) { res.status(409).json({ error: `Receita do dente ${dente} indisponível: ${rec.motivo}` }); return; }
     const arm = armazenamentoPadrao(), mal = lerStlBinario((await lerArquivoExame(exec, arm, ctx.p.dono_empresa, ctx.p.exame_stl_id)).bytes);
-    const reg = fonte === "manual" ? separarDentes(mal)[fdi] : separarDentesPintados(mal, new Uint8Array(await arm.ler(ctx.p.marcas.caminho))).regioes[fdi];
-    const l = construirLente(reg, rec.receita, `lente ${fonte} ${fdi}`), bytes = formato === "stl" ? l.stl : l.glb;
+    let reg;
+    if (auto) { reg = lerArcadaReal(mal).dentes.find((d) => d.id === dente)?.regiao; if (!reg) { res.status(404).json({ error: `O dente ${dente} não está separado neste STL.` }); return; } }
+    else { const f = Number(dente) as 11 | 21; reg = fonte === "manual" ? separarDentes(mal)[f] : separarDentesPintados(mal, new Uint8Array(await arm.ler(ctx.p.marcas.caminho))).regioes[f]; }
+    const l = construirLente(reg, rec.receita, `lente ${fonte} ${dente}`), bytes = formato === "stl" ? l.stl : l.glb;
     res.setHeader("Cache-Control", "no-store"); res.setHeader("Content-Type", "application/octet-stream");
-    res.setHeader("Content-Disposition", `attachment; filename="lente-${fdi}-${fonte}-pintura-${ctx.p.id}.${formato}"`); res.send(bytes);
+    res.setHeader("Content-Disposition", `attachment; filename="lente-${dente}-${fonte}-pintura-${ctx.p.id}.${formato}"`); res.send(bytes);
   } catch (e) { req.log.error({ err: String(e) }, "pintura: lente"); res.status(500).json({ error: "Não foi possível montar a lente." }); }
 });
 
@@ -93,8 +97,10 @@ router.post("/odonto/pinturas-arcada/:id/revisao", async (req: Request, res: Res
   try {
     const ctx = await pinturaVisivel(req, res); if (!ctx) return;
     const b = (req.body ?? {}) as { fdi?: unknown; escolha?: unknown; nota?: unknown; papel?: unknown };
-    const fdi = Number(b.fdi), escolha = String(b.escolha ?? ""), papel = String(b.papel ?? ""), nota = String(b.nota ?? "").trim().slice(0, 500);
-    if ((fdi !== 11 && fdi !== 21) || !["pintura", "corte_manual", "indefinido"].includes(escolha) || !["dentista", "protetico"].includes(papel)) { res.status(400).json({ error: "Informe dente (11 ou 21), escolha e papel válidos." }); return; }
+    const fdi = String(b.fdi ?? ""), escolha = String(b.escolha ?? ""), papel = String(b.papel ?? ""), nota = String(b.nota ?? "").trim().slice(0, 500);
+    // dente = 11 ou 21 (corte manual) ou "A<n>" que a pintura gravou como separado neste STL
+    const separadoNestaPintura = fdi === "11" || fdi === "21" || (ctx.p.comparacao?.dentesAutomaticos ?? []).some((d: { id?: string }) => d.id === fdi);
+    if (!ID_DENTE.test(fdi) || !separadoNestaPintura || !["pintura", "corte_manual", "indefinido"].includes(escolha) || !["dentista", "protetico"].includes(papel)) { res.status(400).json({ error: "Informe um dente separado nesta pintura (11, 21 ou A mais número), escolha e papel válidos." }); return; }
     if (ctx.p.estado !== "concluida") { res.status(409).json({ error: "A revisão só vale para pintura concluída." }); return; }
     const reg = { fdi, escolha, papel, nota, por: req.collaborator?.professionalId ?? null, empresaId: ctx.emp, em: new Date().toISOString(), aprovacaoClinica: false };
     await exec(sql`UPDATE odonto_pinturas_arcada SET revisao_humana = jsonb_set(COALESCE(revisao_humana, '{}'::jsonb), '{historico}', COALESCE(revisao_humana->'historico', '[]'::jsonb) || ${JSON.stringify([reg])}::jsonb) WHERE id = ${ctx.p.id}`);

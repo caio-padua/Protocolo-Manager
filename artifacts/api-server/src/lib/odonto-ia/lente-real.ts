@@ -26,10 +26,10 @@ export interface Receita { espessuraCervicalMm: number; espessuraMeioMm: number;
 export const LIMITES_RECEITA = { min: 0.2, max: 1.2 } as const;
 
 export interface MedidasDente {
-  fdi: Dente; triangulosDente: number; triangulosLabiais: number; larguraMm: number; alturaCoroaVisivelMm: number; profundidadeLabialMm: number; areaLabialMm2: number;
+  fdi: number; triangulosDente: number; triangulosLabiais: number; larguraMm: number; alturaCoroaVisivelMm: number; profundidadeLabialMm: number; areaLabialMm2: number;
   zIncisalMm: number; zMargemMm: number; xCentroMm: number; razaoLarguraAltura: number;
 }
-export interface Regiao { fdi: Dente; tris: Tri[]; labiais: Tri[]; zMin: number; zMax: number; yFrente?: number }
+export interface Regiao { /** 11 ou 21 (corte manual) ou o número provisório de um dente da separação automática */ fdi: number; tris: Tri[]; labiais: Tri[]; zMin: number; zMax: number; yFrente?: number }
 
 const arred = (n: number, c = 3) => Math.round(n * 10 ** c) / 10 ** c;
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -85,7 +85,7 @@ export const espessuraEm = (u: number, r: Receita): number => { const c = Math.m
 
 // ---------- construção da casca ----------
 const CH = 1e5; const chave = (v: V3) => `${Math.round(v[0] * CH)},${Math.round(v[1] * CH)},${Math.round(v[2] * CH)}`;
-export interface Lente { fdi: Dente; interna: Tri[]; externa: Tri[]; casca: Tri[]; stl: Buffer; glb: Buffer; receita: Receita; contornoArestas: number; triangulosDescartados: number }
+export interface Lente { fdi: number; interna: Tri[]; externa: Tri[]; casca: Tri[]; stl: Buffer; glb: Buffer; receita: Receita; contornoArestas: number; triangulosDescartados: number }
 
 export function construirLente(g: Regiao, receita: Receita, nome: string): Lente {
   const idx = new Map<string, number>(), pts: V3[] = [], tri: Array<[number, number, number]> = [];
@@ -150,11 +150,11 @@ export function conferirLente(l: Lente): ConferenciaLente {
 const COR = (t: number): [number, number, number] => { const k = Math.max(0, Math.min(1, (t - LIMITES_RECEITA.min) / (LIMITES_RECEITA.max - LIMITES_RECEITA.min))); return [Math.round(40 + 215 * k), Math.round(90 + 90 * (1 - Math.abs(k - 0.5) * 2)), Math.round(255 - 215 * k)]; };
 /** Vista labial: cor por espessura SOLICITADA na receita (não é medição). Profundidade interpolada por pixel e empates explícitos (amarelo = abster). */
 export const LEGENDA_MAPA_RECEITA = "VISIBILIDADE ORTOGRAFICA (NAO E MEDICAO REAL DE ESPESSURA); cor por RECEITA solicitada (0,2-1,2 mm); amarelo = empate/abster; cinza = arcada";
-export function mapaEspessuraFrontal(m: MalhaLida, lentes: Lente[], regioes: Record<Dente, Regiao>, epsVisibilidadeMm = 0.05): { png: Buffer; legenda: string } {
+export function mapaEspessuraFrontal(m: MalhaLida, lentes: Lente[], regioes: Record<number, Regiao>, epsVisibilidadeMm = 0.05): { png: Buffer; legenda: string } {
   const PX = 22, X0 = -24, X1 = 24, Z0 = -2, Z1 = 14, Y0 = -30, Y1 = -8, W = (X1 - X0) * PX, H = (Z1 - Z0) * PX;
   const grid = { x0: X0, z0: Z0, pxPorMm: PX, width: W, height: H };
   const depthArcada = new Float64Array(W * H).fill(Number.POSITIVE_INFINITY);
-  const camadasLente = new Map<Dente, { depth: Float64Array; shade: Float32Array; rgb: Uint8Array }>();
+  const camadasLente = new Map<number, { depth: Float64Array; shade: Float32Array; rgb: Uint8Array }>();
   const shadeArcada = new Float32Array(W * H);
   for (let i = 0; i < m.n; i++) {
     const o = i * 9, p = m.pos, a: V3 = [p[o]!, p[o + 1]!, p[o + 2]!], b: V3 = [p[o + 3]!, p[o + 4]!, p[o + 5]!], c: V3 = [p[o + 6]!, p[o + 7]!, p[o + 8]!];

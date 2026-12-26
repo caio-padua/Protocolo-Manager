@@ -1,0 +1,101 @@
+ETAPA 3 — CONSTRUIR NA ARCADA REAL — log de execucao em 26/12/2026 00:03 (horario de Brasilia)
+Dados: cliente 1924, clinica 5, banco e armazenamento de DESENVOLVIMENTO. Dado sintetico so nos testes rotulados 'sintetico isolado'.
+
+=== 1. RELATORIO NOS DADOS REAIS ===
+STL real: exame 5, 235075 triangulos
+DENTES SEPARADOS (7) — saiu do limite fixo [11, 21]:
+  11  origem=manual     fdi_provisorio=11 triangulos=8403 largura=8.81 mm confianca=humana
+  21  origem=manual     fdi_provisorio=21 triangulos=8379 largura=8.54 mm confianca=humana
+  A2  origem=automatica fdi_provisorio=23 triangulos=14950 largura=11.3 mm confianca=alta
+  A3  origem=automatica fdi_provisorio=22 triangulos=8291 largura=7.4 mm confianca=alta
+  A4  origem=automatica fdi_provisorio=21 triangulos=8103 largura=7.2 mm confianca=alta
+  A6  origem=automatica fdi_provisorio=12 triangulos=8023 largura=6.9 mm confianca=alta
+  A7  origem=automatica fdi_provisorio=13 triangulos=8552 largura=8.4 mm confianca=alta
+NAO SEPARADOS (3):
+  A1  triangulos=10673 largura=14.4 mm -> separador marcou como incerto e a largura de 14.4 mm é de vários dentes unidos
+  A5  triangulos=33513 largura=42.5 mm -> separador marcou como incerto e a largura de 42.5 mm é de vários dentes unidos
+  A8  triangulos=22886 largura=25.2 mm -> separador marcou como incerto e a largura de 25.2 mm é de vários dentes unidos
+AVISOS: Lateralidade não determinada pelo STL: o número FDI dos dentes automáticos é provisório e não confirmado.
+FOTOS REAIS (grupo Dentes e gengiva): lidas=3 nao_lidas=0 sem_vista_nao_usadas=[11]
+  exame 10 vista=lateral-direita caminho=odonto/5/1924/f4948d02-0524-4767-89cc-0a07b82fd6b4.jpeg lida=true 1600x1200 jpg esmalte_px=15393 gengiva_px=39848 cor_esmalte=#E6D5CB cor_gengiva=#E79E94 sha256=959dd9363060
+  exame 12 vista=lateral-direita caminho=odonto/5/1924/21449cc3-0cf4-43d0-a989-0f1715fd3272.jpeg lida=true 1600x1200 jpg esmalte_px=7261 gengiva_px=6166 cor_esmalte=#D8CBBD cor_gengiva=#E0877E sha256=7c479ab6f6cf
+  exame 13 vista=lateral-direita caminho=odonto/5/1924/e6781ff4-ed66-4b4b-b500-f777d1937456.jpeg lida=true 1600x1200 jpg esmalte_px=5187 gengiva_px=18892 cor_esmalte=#DFCFC4 cor_gengiva=#EF9A8B sha256=1a76afede90a
+PALETA REAL: dente=#DDD0C6 gengiva=#E89B90 (Cor mediana das fotos reais; a gengiva é estimada pelos pixels de cor gengival a até 24 px de esmalte e pode incluir parte do lábio. As fotos não estão alinhadas ao STL: dão cor, não posição.)
+Chamada a IA paga nesta etapa: NENHUMA (sem gasto de creditos).
+REGUA (ponte 2B, medirEncaixe) por dente — estudo 11, receitas gravadas para: 11, 21
+  dente 11: status geral=NAO_ENCAIXA
+    FOLGA    NAO_ENCAIXA  motivo=sem_espaco_de_cimento | numero: mediana 0 mm, mínima 0 mm, máxima 0 mm, 0% da área na faixa de teste
+    ENTRADA  NAO_ENCAIXA  motivo=nenhuma_direcao_livre_sem_alivio | numero: cone de -48,6 graus, área retentiva 4%
+    BERCO    ENCAIXA      motivo=berco_definido | numero: 0 direção(ões) livre(s)
+    BORDA    NAO_MEDIDO   motivo=fronteira_ausente
+  dente 21: status geral=NAO_ENCAIXA
+    FOLGA    NAO_ENCAIXA  motivo=sem_espaco_de_cimento | numero: mediana 0 mm, mínima 0 mm, máxima 0 mm, 0% da área na faixa de teste
+    ENTRADA  NAO_ENCAIXA  motivo=nenhuma_direcao_livre_sem_alivio | numero: cone de -18,8 graus, área retentiva 0,1%
+    BERCO    ENCAIXA      motivo=berco_definido | numero: 0 direção(ões) livre(s)
+    BORDA    NAO_MEDIDO   motivo=fronteira_ausente
+  dente A2: status geral=NAO_MEDIDO (sem receita de espessura gravada para este dente: a lente não pode ser montada e nada foi inventado)
+    FOLGA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    ENTRADA  NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BERCO    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BORDA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+  dente A3: status geral=NAO_MEDIDO (sem receita de espessura gravada para este dente: a lente não pode ser montada e nada foi inventado)
+    FOLGA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    ENTRADA  NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BERCO    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BORDA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+  dente A4: status geral=NAO_MEDIDO (sem receita de espessura gravada para este dente: a lente não pode ser montada e nada foi inventado)
+    FOLGA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    ENTRADA  NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BERCO    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BORDA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+  dente A6: status geral=NAO_MEDIDO (sem receita de espessura gravada para este dente: a lente não pode ser montada e nada foi inventado)
+    FOLGA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    ENTRADA  NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BERCO    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BORDA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+  dente A7: status geral=NAO_MEDIDO (sem receita de espessura gravada para este dente: a lente não pode ser montada e nada foi inventado)
+    FOLGA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    ENTRADA  NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BERCO    NAO_MEDIDO   motivo=sem_lente_sem_receita
+    BORDA    NAO_MEDIDO   motivo=sem_lente_sem_receita
+DECLARACOES: A face interna da lente é cópia da face labial do dente: a folga medida é próxima de zero por construção, não prova encaixe clínico. | A coroa escaneada é malha aberta: a ponte rodou com permitirDenteAberto e o sinal da distância não é verificável. | A fronteira viria das fotos, mas as fotos não estão registradas no STL (não existe correspondência foto para 3D): sem fronteira, BORDA = NAO_MEDIDO. | Valores de aprovação são valores de teste da etapa 2B, não tolerância clínica.
+
+=== 2. TESTES (vitest): determinístico e semântico ===
+ PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > gengiva rosada = gengiva; esmalte claro = esmalte; fundo azul-marinho = nada 2ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > votos: maioria de 60%, sem voto e sem maioria ficam em zero 4ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > imagem pintada de tamanho diferente é reamostrada e conta pixels 4ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: bloqueio antes do envio > sem campanha/reserva autorizada, a IA nunca é chamada e nada é cobrado 2ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > as quatro vistas cobrem pixels, no tamanho 1536x1024, com lateralidade nominal 1ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > o tecido tem gengiva e esmalte e o triângulo sem voto fica contado, não inventado 0ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a separação pintada concorda com o corte manual (sobreposição >= 70%) e só usa a faixa de 11 e 21 159ms
+ PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a imagem de comparação é um PNG do tamanho da vista 1328ms
+ PASS odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > proíbe inventar dente, peça protética ou texto, e pede só recolorir 1ms
+ PASS odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > dente ausente é descrito como rebordo cicatrizado, sem criar dente 0ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > sem sessão: 401; cliente inválido: 400 46ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica dona vê as pinturas, pode iniciar, e nenhum caminho interno de armazenamento sai 26ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica sem vínculo não vê nada, não abre imagem e não inicia 28ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica com vínculo (15) vê, mas não pode iniciar pintura paga 7ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > iniciar sem confirmar o custo máximo exato: 409 e nada é gasto 6ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > imagem da pintura concluída: foto, pintada e comparação saem como PNG; tipo inválido: 400 2812ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > lente baixável por método; dente fora de 11/21 e fonte inválida: 400 844ms
+ PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > revisão: dente, escolha e papel inválidos são recusados (nada gravado) 9ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > identificador de dente: só 11, 21 ou A<n>; FDI numérico presumido (12, 13) é inválido 2ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > classificação de pixels: gengiva rosada e esmalte claro são contados; fundo não 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > soldagem de vértices não perde triângulo (os índices da face interna continuam valendo) 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > sem receita gravada: os quatro medidores ficam NAO_MEDIDO, com motivo, e nenhum é ENCAIXA 1ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > o STL real foi lido (235.075 triângulos) e a arcada saiu do arquivo, não de lista fixa 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > saiu do limite fixo [11, 21]: há dentes automáticos além dos dois manuais 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > nenhum grupo largo (dentes unidos) ou incerto é tratado como um dente; todos aparecem em naoSeparados com motivo 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > isolamento: nenhum triângulo pertence a dois dentes automáticos 16ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > lê as fotos com vista confirmada, por caminho; a foto sem vista NÃO é lida 2ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > a paleta nasce das fotos reais e difere do padrão fixo do código 1ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente 21 com receita gravada: FOLGA, ENTRADA e BERCO calculam; BORDA = NAO_MEDIDO por fronteira ausente; nada é verde sem cálculo 13333ms
+ PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente automático sem receita: NAO_MEDIDO nos quatro, nenhuma lente inventada 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > sem fotos de referência, o texto é o mesmo de antes (não menciona fotografias reais) 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > com fotos de referência: usa só como tom e textura; proíbe copiar enquadramento, dedos, lábios, pele e dente inventado 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > o motivo do grupo não separado diz a verdade (vários dentes unidos) e o FDI automático nunca é dado como confirmado 0ms
+ PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > a foto sem vista é declarada como não usada, não lida nem classificada por palpite 0ms
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+=== 3. TYPECHECK ===
+api-server tsc --noEmit: sem erros; etapa3-arcada-real tsc: sem erros; padcom tsc --noEmit: sem erros

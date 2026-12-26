@@ -13,6 +13,7 @@ import { AtlasCena } from "./atlas/AtlasCena";
 import { CaraCoroaDemo } from "./caracoroa/CaraCoroaDemo";
 import { EstudosReaisPainel } from "./estudos-reais/EstudosReaisPainel";
 import { PinturaArcadaPainel } from "./pintura-arcada/PinturaArcadaPainel";
+import { PainelArquivosCliente } from "./arquivos/PainelArquivosCliente";
 
 const ICONES: Record<OdontoGrupoId, typeof Smile> = { avaliacao: ClipboardList, odontograma: Smile, plano: ListChecks };
 
@@ -55,6 +56,7 @@ export function OdontoModal({ grupo, clienteNome, clienteId, clienteCpf, cliente
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4" data-odonto-painel={sub?.id}>
           {(sub?.id === "paineis" || sub?.id === "arquivos") && <MinhaArcadaPrevia key={clienteId} vista={sub.id} escuro={escuro} clienteNome={clienteNome} clienteId={clienteId} clienteCpf={clienteCpf} clienteNascimento={clienteNascimento} />}
+          {sub?.id === "arquivos" && <div className="mt-4"><PainelArquivosCliente key={clienteId} clienteId={clienteId} /></div>}
           {sub?.id === "paineis" && (
             <div className="mt-4" data-testid="cara-coroa-entrada">
               <PainelRecolhivel chave="odonto-cara-coroa" titulo="PAX ODONTO CARA E COROA (HOMOLOGAÇÃO, CASO SINTÉTICO)" padraoAberto testId="cara-coroa-recolhivel">

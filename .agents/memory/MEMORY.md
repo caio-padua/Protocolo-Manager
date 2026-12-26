@@ -197,3 +197,4 @@
 - [Ecossistema PAX — telas](ecossistema-pax-telas.md) — menu do titular; número rotulado medido x informado; módulo /impacto pendente.
 - [Monetização: telas de ensaio sem ressalva](monetizacao-ensaio-laboratorio.md) — CEO quer ver tudo como real, sem avisos; nunca gravar pagamento falso no banco.
 - [Kit de Marca para LLM](kit-marca-llm.md) — vive dentro de /font-packs; cada medalhão = download próprio; tone light=pastel, espresso à parte.
+- [Arcada real: ids de dente e fotos](arcada-real-identificadores-dentes.md) — ids 11/21/A<n>, FDI automático provisório, foto sem vista não lida; BORDA e FOLGA da régua são limitadas por construção.

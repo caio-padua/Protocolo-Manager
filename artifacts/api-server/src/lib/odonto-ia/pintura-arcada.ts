@@ -3,20 +3,21 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { ErroOdonto, lerArquivoExame, type ArmazenamentoOdonto, type Executor } from "../odonto/odonto-servico";
-import { lerStlBinario, segmentarArcada } from "../odonto/segmentacao-arcada";
+import { lerStlBinario } from "../odonto/segmentacao-arcada";
 import { triangulosDoStl } from "../odonto/espessura-stl";
+import { lerArcadaReal, type DenteReal, type DenteNaoSeparado } from "./arcada-real";
+import { lerFotosDentesGengiva } from "./fotos-reais";
 import { construirLente, conferirLente, medirDente, separarDentes, validarReceita, type Dente, type Receita, type Regiao } from "./lente-real";
 import { medirEspessuraRealLenteV2 } from "./medicao-lente-reaberta";
 import { desligarCampanha, ligarCampanha } from "./estudo-real-e1";
 import { renderizarVista, VISTAS_PINTURA } from "./pintura-render";
-import { CORES_PINTURA, MODELO_IMAGEM, pintarVista, type ReciboPintura } from "./pintura-ia";
+import { CORES_PINTURA, MODELO_IMAGEM, pintarVista, type CoresPintura, type ReciboPintura } from "./pintura-ia";
 import { saturacaoDoTom, somarVotos, votosParaTecido } from "./pintura-classificar";
 import { separarDentesPintados } from "./pintura-separacao";
 
-const DENTES: Dente[] = [11, 21];
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const j = (v: unknown) => JSON.stringify(v);
-export interface PedidoPintura { empresaId: number; clientId: number; exameStlId: number; estudoReferenciaId: number; criadoPor: string; vistas?: string[]; /** testes: substitui a IA por função local */ pintor?: typeof pintarVista; semCampanha?: boolean }
+export interface PedidoPintura { empresaId: number; clientId: number; exameStlId: number; estudoReferenciaId: number; criadoPor: string; vistas?: string[]; /** testes isolados: não exige fotos reais */ semFotosReais?: boolean; /** testes: substitui a IA por função local */ pintor?: typeof pintarVista; semCampanha?: boolean }
 
 export interface ComparacaoDente {
   fdi: Dente; triangulosManual: number; triangulosPintado: number; emComum: number; somenteManual: number; somentePintado: number; jaccard: number;
@@ -36,9 +37,17 @@ function resumirLente(l: ReturnType<typeof construirLente>, r: Regiao): ResumoLe
   }
   return { fechada: c.fechada, triangulos: c.triangulos, contornoArestas: l.contornoArestas, global: g, interior: int };
 }
+/** Dente da separação automática: o que a pintura enxergou nos triângulos dele. Não há corte manual nem receita para estes dentes: a lente fica NÃO MONTADA, com o motivo escrito. */
+export interface DenteAutomaticoResumo { id: string; fdiProvisorio: number | null; fdiConfirmado: false; triangulos: number; larguraMm: number | null; alturaCoroaMm: number | null; pintados: { gengiva: number; esmalte: number; cervical: number; semVoto: number }; lente: { montada: false; motivo: string } }
+export function resumirDenteAutomatico(d: DenteReal, tecido: Uint8Array): DenteAutomaticoResumo {
+  const c = { gengiva: 0, esmalte: 0, cervical: 0, semVoto: 0 };
+  for (const i of d.indicesTriangulos ?? []) { const t = tecido[i]!; if (t === 1) c.gengiva++; else if (t === 2) c.esmalte++; else if (t === 3) c.cervical++; else c.semVoto++; }
+  let larg: number | null = null, alt: number | null = null; try { const mm = medirDente(d.regiao); larg = mm.larguraMm; alt = mm.alturaCoroaVisivelMm; } catch { /* sem face labial: medida fica nula, declarada */ }
+  return { id: d.id, fdiProvisorio: d.fdiProvisorio, fdiConfirmado: false, triangulos: d.triangulos, larguraMm: larg, alturaCoroaMm: alt, pintados: c, lente: { montada: false, motivo: "não existe receita de espessura gravada para este dente; a lente só nasce de receita do Dr. Caio" } };
+}
 const chaveTri = (t: Array<[number, number, number]>) => t.map((v) => v.map((x) => Math.round(x * 1000)).join(",")).sort().join("|");
-export function comparar(m: ReturnType<typeof lerStlBinario>, manual: Record<Dente, Regiao>, pint: Record<Dente, Regiao>, fonte: Record<Dente, ComparacaoDente["fonte"]>, receitas: Record<Dente, Receita>): ComparacaoDente[] {
-  return DENTES.map((d) => {
+export function comparar(m: ReturnType<typeof lerStlBinario>, manual: Record<Dente, Regiao>, pint: Record<Dente, Regiao>, fonte: Record<Dente, ComparacaoDente["fonte"]>, receitas: Record<Dente, Receita>, dentes: Dente[] = [11, 21]): ComparacaoDente[] {
+  return dentes.map((d) => {
     const a = new Set(manual[d].tris.map(chaveTri)), b = new Set(pint[d].tris.map(chaveTri)); let comum = 0; for (const k of a) if (b.has(k)) comum++;
     const mm = medirDente(manual[d]), mp = medirDente(pint[d]);
     const lm = construirLente(manual[d], receitas[d], `manual ${d}`), lp = construirLente(pint[d], receitas[d], `pintada ${d}`);
@@ -53,22 +62,29 @@ export function comparar(m: ReturnType<typeof lerStlBinario>, manual: Record<Den
 export async function executarPintura(exec: Executor, arm: ArmazenamentoOdonto, p: PedidoPintura): Promise<{ id: number; estado: string; custoUsd: number; motivo: string | null }> {
   const stl = await lerArquivoExame(exec, arm, p.empresaId, p.exameStlId), mal = lerStlBinario(stl.bytes);
   const ref = (await exec(sql`SELECT medidas FROM odonto_estudos_reais WHERE id = ${p.estudoReferenciaId} AND client_id = ${p.clientId}`)).rows[0] as { medidas?: { receitas?: Record<string, unknown> } } | undefined;
-  const receitas = {} as Record<Dente, Receita>; for (const d of DENTES) { const v = validarReceita(ref?.medidas?.receitas?.[String(d)]); if (!v.ok) throw new ErroOdonto(409, `Receita do dente ${d} ausente no estudo ${p.estudoReferenciaId}: ${v.motivo}`); receitas[d] = v.receita; }
-  const id = Number((await exec(sql`INSERT INTO odonto_pinturas_arcada (empresa_id, client_id, exame_stl_id, stl_sha256, modelo, cores, criado_por) VALUES (${p.empresaId}, ${p.clientId}, ${p.exameStlId}, ${sha(stl.bytes)}, ${MODELO_IMAGEM}, ${j(CORES_PINTURA)}::jsonb, ${p.criadoPor}) RETURNING id`)).rows[0]!.id);
+  // Dentes realmente presentes na arcada: lidos da separação do STL real (nunca uma lista fixa). 11 e 21 existem pelo corte manual e exigem receita gravada, como antes.
+  const arc = lerArcadaReal(mal), manuaisPresentes = arc.dentes.filter((d) => d.origem === "manual").map((d) => Number(d.id) as Dente);
+  const receitas = {} as Record<Dente, Receita>; for (const d of manuaisPresentes) { const v = validarReceita(ref?.medidas?.receitas?.[String(d)]); if (!v.ok) throw new ErroOdonto(409, `Receita do dente ${d} ausente no estudo ${p.estudoReferenciaId}: ${v.motivo}`); receitas[d] = v.receita; }
+  // Fotos reais do cliente (grupo Dentes e gengiva): a cor da pintura nasce delas. Sem nenhuma foto legível a pintura NÃO começa (nada é gasto).
+  const fotos = await lerFotosDentesGengiva(exec, arm, p.empresaId, p.clientId);
+  const cores: CoresPintura = fotos.paleta ? { gumColor: fotos.paleta.gumColor, gumName: "the patient's real gingival tone seen in the reference photographs", toothColor: fotos.paleta.toothColor, toothName: "the patient's real enamel tone seen in the reference photographs" } : CORES_PINTURA;
+  const resumoFotos = { lidas: fotos.lidas, naoLidas: fotos.naoLidas, semVistaNaoUsadas: fotos.semVistaNaoUsadas, fotos: fotos.fotos, paleta: fotos.paleta, origemDasCores: fotos.paleta ? "fotos reais" : "padrão do código (nenhuma foto real lida)" };
+  const id = Number((await exec(sql`INSERT INTO odonto_pinturas_arcada (empresa_id, client_id, exame_stl_id, stl_sha256, modelo, cores, criado_por) VALUES (${p.empresaId}, ${p.clientId}, ${p.exameStlId}, ${sha(stl.bytes)}, ${MODELO_IMAGEM}, ${j({ ...cores, fotosReaisLidas: fotos.lidas })}::jsonb, ${p.criadoPor}) RETURNING id`)).rows[0]!.id);
   const dir = `odonto/pinturas/${p.empresaId}/${id}`, vistasReg: unknown[] = [];
   const atualizar = async (campos: { estado?: string; motivo?: string | null; vistas?: unknown; marcas?: unknown; comparacao?: unknown; custo?: number; campanhaId?: number }) => { await exec(sql`UPDATE odonto_pinturas_arcada SET estado = COALESCE(${campos.estado ?? null}, estado), motivo = COALESCE(${campos.motivo ?? null}, motivo), vistas = COALESCE(${campos.vistas === undefined ? null : j(campos.vistas)}::jsonb, vistas), marcas = COALESCE(${campos.marcas === undefined ? null : j(campos.marcas)}::jsonb, marcas), comparacao = COALESCE(${campos.comparacao === undefined ? null : j(campos.comparacao)}::jsonb, comparacao), custo_usd = COALESCE(${campos.custo ?? null}, custo_usd), campanha_id = COALESCE(${campos.campanhaId ?? null}, campanha_id) WHERE id = ${id}`); };
   let campanhaId: number | null = null, custo = 0;
   try {
     // mapa por dente = separador automático (aproximado, como no Lovable); a pintura decide o tecido
-    const auto = segmentarArcada(mal, "superior");
+    const auto = arc.seg;
     const vistas = VISTAS_PINTURA.filter((v) => !p.vistas || p.vistas.includes(v.id));
-    const votos = new Uint16Array(mal.n * 3), sat = saturacaoDoTom(CORES_PINTURA.toothColor);
+    const votos = new Uint16Array(mal.n * 3), sat = saturacaoDoTom(cores.toothColor);
+    if (!p.semFotosReais && fotos.lidas === 0) { await atualizar({ estado: "falhou", motivo: `Nenhuma foto real de dentes e gengiva pôde ser lida (${fotos.naoLidas} ilegível(is), ${fotos.semVistaNaoUsadas.length} sem vista confirmada). Nada foi enviado à IA.`, marcas: { fotosReais: resumoFotos } }); return { id, estado: "falhou", custoUsd: 0, motivo: "sem fotos reais legíveis" }; }
     if (!p.semCampanha) { campanhaId = await ligarCampanha(exec, p.empresaId); await atualizar({ campanhaId }); }
     const pintar = p.pintor ?? pintarVista; let incerta = false, falhou = 0;
     for (const v of vistas) {
       const rd = renderizarVista(mal, v, auto.dente), reg: any = { vista: v.id, rotulo: v.rotulo, pixelsCobertos: rd.pixelsCobertos, fotoPath: `${dir}/${v.id}-foto.png`, mapaPath: `${dir}/${v.id}-mapa.png`, fotoSha256: sha(rd.fotoPng), mapaSha256: sha(rd.mapaPng) };
       await arm.gravar(reg.fotoPath, rd.fotoPng, "image/png"); await arm.gravar(reg.mapaPath, rd.mapaPng, "image/png");
-      const resp = await pintar(exec, campanhaId ?? -1, v, rd.fotoPng, rd.mapaPng); reg.recibo = resp.recibo; custo += resp.recibo.custoUsd;
+      const resp = await pintar(exec, campanhaId ?? -1, v, rd.fotoPng, rd.mapaPng, { cores, referencias: fotos.referencias }); reg.recibo = resp.recibo; custo += resp.recibo.custoUsd;
       if (resp.png) { reg.pintadaPath = `${dir}/${v.id}-pintada.png`; await arm.gravar(reg.pintadaPath, resp.png, "image/png"); Object.assign(reg, { votos: somarVotos(votos, rd.ids, rd.largura, rd.altura, resp.png, sat) }); }
       else if (resp.recibo.estado === "incerta") incerta = true; else falhou++;
       vistasReg.push(reg); await atualizar({ vistas: vistasReg, custo });
@@ -78,8 +94,9 @@ export async function executarPintura(exec: Executor, arm: ArmazenamentoOdonto, 
     if (incerta) { await atualizar({ estado: "incerta", motivo: "Uma chamada ficou sem resposta confirmada: a reserva permanece e nada foi reenviado." }); return { id, estado: "incerta", custoUsd: custo, motivo: "chamada incerta" }; }
     if (usadas === 0) { await atualizar({ estado: "falhou", motivo: "Nenhuma vista foi pintada pela IA." }); return { id, estado: "falhou", custoUsd: custo, motivo: "nenhuma vista pintada" }; }
     const tec = votosParaTecido(votos, mal.n); await arm.gravar(`${dir}/tecido.bin`, Buffer.from(tec.tecido), "application/octet-stream");
-    const manual = separarDentes(mal), { regioes, fonte } = separarDentesPintados(mal, tec.tecido), comp = comparar(mal, manual, regioes, fonte, receitas);
-    await atualizar({ estado: "concluida", motivo: failouTexto(falhou, vistasReg.length), marcas: { caminho: `${dir}/tecido.bin`, sha256: sha(Buffer.from(tec.tecido)), formato: "1 byte por triangulo do STL na ordem do arquivo: 0 sem voto ou sem maioria, 1 gengiva, 2 esmalte, 3 cervical", triangulos: mal.n, gengiva: tec.gengiva, esmalte: tec.esmalte, cervical: tec.cervical, semVoto: tec.semVoto, semMaioria: tec.semMaioria, vistasUsadas: usadas, faixaMaioria: 0.6 }, comparacao: { estudoReferenciaId: p.estudoReferenciaId, dentes: comp, lateralidade: "nao_confirmada: 11 e 21 sao nominais (corte em x da ficha)" }, custo });
+    const manual = separarDentes(mal), { regioes, fonte } = separarDentesPintados(mal, tec.tecido), comp = comparar(mal, manual, regioes, fonte, receitas, manuaisPresentes);
+    const automaticos = arc.dentes.filter((d) => d.origem === "automatica").map((d) => resumirDenteAutomatico(d, tec.tecido)), naoSeparados: DenteNaoSeparado[] = arc.naoSeparados;
+    await atualizar({ estado: "concluida", motivo: failouTexto(falhou, vistasReg.length), marcas: { caminho: `${dir}/tecido.bin`, sha256: sha(Buffer.from(tec.tecido)), formato: "1 byte por triangulo do STL na ordem do arquivo: 0 sem voto ou sem maioria, 1 gengiva, 2 esmalte, 3 cervical", triangulos: mal.n, gengiva: tec.gengiva, esmalte: tec.esmalte, cervical: tec.cervical, semVoto: tec.semVoto, semMaioria: tec.semMaioria, vistasUsadas: usadas, faixaMaioria: 0.6, fotosReais: resumoFotos }, comparacao: { estudoReferenciaId: p.estudoReferenciaId, dentes: comp, dentesAutomaticos: automaticos, naoSeparados, avisosArcada: arc.avisos, lateralidade: "nao_confirmada: 11 e 21 sao nominais (corte em x da ficha); o FDI dos dentes automaticos e provisorio" }, custo });
     return { id, estado: "concluida", custoUsd: custo, motivo: null };
   } catch (e) { await atualizar({ estado: "falhou", motivo: String((e as Error)?.message ?? e).slice(0, 400), custo }); throw e; }
   finally { if (campanhaId !== null) await desligarCampanha(exec, campanhaId, `pintura ${id} encerrada`); }
