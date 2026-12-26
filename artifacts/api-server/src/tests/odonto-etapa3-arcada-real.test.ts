@@ -9,19 +9,21 @@ import { db } from "@workspace/db";
 import { armazenamentoPadrao } from "../lib/odonto/armazenamento-padrao";
 import { lerArquivoExame } from "../lib/odonto/odonto-servico";
 import { lerStlBinario } from "../lib/odonto/segmentacao-arcada";
-import { ID_DENTE, lerArcadaReal, LARGURA_MAX_UM_DENTE_MM, type ArcadaReal } from "../lib/odonto-ia/arcada-real";
-import { analisarPixels, lerFotosDentesGengiva, VISTAS_DENTES_GENGIVA, type FotosReais } from "../lib/odonto-ia/fotos-reais";
+import { ID_DENTE, ID_DENTE_QUALQUER_ARCADA, lerArcadaReal, LARGURA_MAX_UM_DENTE_MM, LARGURA_MIN_UM_DENTE_MM, type ArcadaReal } from "../lib/odonto-ia/arcada-real";
+import { analisarPixels, lerFotosDentesGengiva, medirFotosSemVista, VISTAS_DENTES_GENGIVA, type FotosReais, type FotoLida } from "../lib/odonto-ia/fotos-reais";
 import { validarReceita } from "../lib/odonto-ia/lente-real";
 import { CORES_PINTURA, promptPintura, TEXTO_REFERENCIA_REAL } from "../lib/odonto-ia/pintura-ia";
 import { malhaDeTriangulos, medirDenteReal } from "../../etapa3-arcada-real/regua-dente-real";
 
 const exec = (q: any) => db.execute(q) as any;
 const EMPRESA = 5, CLIENTE = 1924, EXAME_STL = 5;
-let arc: ArcadaReal, fotos: FotosReais, receitas: Record<string, unknown> | undefined, temReal = false;
+let arc: ArcadaReal, inf: ArcadaReal, semVista: FotoLida[], fotos: FotosReais, receitas: Record<string, unknown> | undefined, temReal = false;
 beforeAll(async () => {
   try {
     const mal = lerStlBinario((await lerArquivoExame(exec, armazenamentoPadrao(), EMPRESA, EXAME_STL)).bytes);
     arc = lerArcadaReal(mal);
+    inf = lerArcadaReal(lerStlBinario((await lerArquivoExame(exec, armazenamentoPadrao(), EMPRESA, 6)).bytes), "inferior");
+    semVista = await medirFotosSemVista(exec, armazenamentoPadrao(), EMPRESA, CLIENTE);
     fotos = await lerFotosDentesGengiva(exec, armazenamentoPadrao(), EMPRESA, CLIENTE);
     receitas = (await exec(sql`SELECT medidas FROM odonto_estudos_reais WHERE client_id = ${CLIENTE} AND estado = 'consolidado' ORDER BY data_estudo DESC, numero DESC LIMIT 1`)).rows[0]?.medidas?.receitas;
     temReal = true;
@@ -79,12 +81,64 @@ describe.runIf(true)("determinístico (REAL): STL da ficha 1924", () => {
   });
 });
 
+describe.runIf(true)("determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram", () => {
+  it("regra de ids: B<n> vale para a arcada inferior; o id antigo do contrato superior continua recusando B", () => {
+    for (const ok of ["11", "21", "A2", "B1", "B12"]) expect(ID_DENTE_QUALQUER_ARCADA.test(ok)).toBe(true);
+    for (const ruim of ["B", "B123", "b1", "C1", "37"]) expect(ID_DENTE_QUALQUER_ARCADA.test(ruim)).toBe(false);
+    expect(ID_DENTE.test("B1")).toBe(false);
+  });
+  it("o STL inferior real (170.106 triângulos) é separado: vários dentes, todos com largura de um dente, sem FDI confirmado", () => {
+    if (!temReal) throw new Error("banco/armazenamento de desenvolvimento indisponível: teste real NÃO executado");
+    expect(inf.seg.dente.length).toBe(170106); expect(inf.seg.valida).toBe(true);
+    expect(inf.dentes.length).toBeGreaterThanOrEqual(8);
+    for (const d of inf.dentes) { expect(d.id).toMatch(/^B\d{1,2}$/); expect(d.origem).toBe("automatica"); expect(d.fdiConfirmado).toBe(false); expect(d.larguraMm).toBeGreaterThanOrEqual(LARGURA_MIN_UM_DENTE_MM); expect(d.larguraMm).toBeLessThanOrEqual(LARGURA_MAX_UM_DENTE_MM); expect(d.regiao.tris.length).toBeGreaterThan(1000); }
+  });
+  it("pedaço de dente (largura abaixo do mínimo) e grupo incerto ficam em naoSeparados com motivo, nunca como dente", () => {
+    expect(inf.naoSeparados.length).toBeGreaterThanOrEqual(1);
+    for (const n of inf.naoSeparados) expect(n.motivo.length).toBeGreaterThan(10);
+    expect(inf.naoSeparados.some((n) => n.larguraMm < LARGURA_MIN_UM_DENTE_MM)).toBe(true);
+    expect(inf.dentes.some((d) => inf.naoSeparados.some((n) => n.id === d.id))).toBe(false);
+  });
+  it("isolamento: nenhum triângulo pertence a dois dentes da arcada inferior", () => {
+    const visto = new Set<number>(); let dup = 0;
+    for (const d of inf.dentes) for (const i of d.indicesTriangulos ?? []) { if (visto.has(i)) dup++; visto.add(i); }
+    expect(dup).toBe(0);
+  });
+  it("as duas arcadas somam dentes distintos (ids sem repetição) e a arcada inferior não tem corte manual 11/21", () => {
+    const ids = [...arc.dentes, ...inf.dentes].map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(16);
+    expect(inf.dentes.some((d) => d.origem === "manual")).toBe(false);
+  });
+  it("dente inferior sem receita: NAO_MEDIDO nos quatro medidores, nenhuma lente inventada", () => {
+    const b = inf.dentes[0]!;
+    expect(receitas?.[b.id]).toBeUndefined();
+    const r = medirDenteReal(b.id, b.regiao, null, "");
+    expect(r.temLente).toBe(false); expect(r.medidores.every((m) => m.status === "NAO_MEDIDO" && m.numero === null)).toBe(true);
+  });
+});
+
+describe.runIf(true)("determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026)", () => {
+  it("as 27 fotos estão no cliente 1924, sem vista inventada, com bytes lidos do armazenamento e SHA-256 único", () => {
+    if (!temReal) throw new Error("teste real NÃO executado");
+    const novas = semVista.filter((f) => f.exameId >= 69 && f.exameId <= 95);
+    expect(novas.length).toBe(27);
+    expect(novas.every((f) => f.lida && f.formato === "jpg")).toBe(true);
+    expect(new Set(novas.map((f) => f.sha256)).size).toBe(27);
+    expect(new Set(novas.map((f) => f.caminho)).size).toBe(27);
+  });
+  it("foto sem vista NUNCA entra na paleta: a paleta continua sendo só das 3 fotos com vista confirmada", () => {
+    expect(fotos.paleta!.fotosUsadas).toBe(3);
+    expect(fotos.fotos.every((f) => VISTAS_DENTES_GENGIVA.includes(f.vista))).toBe(true);
+  });
+});
+
 describe.runIf(true)("determinístico (REAL): fotos do grupo Dentes e gengiva", () => {
   it("lê as fotos com vista confirmada, por caminho; a foto sem vista NÃO é lida", () => {
     if (!temReal) throw new Error("teste real NÃO executado");
     expect(fotos.fotos.length).toBe(3); expect(fotos.lidas).toBe(3); expect(fotos.naoLidas).toBe(0);
     expect(new Set(fotos.fotos.map((f) => f.caminho)).size).toBe(3);
-    expect(fotos.semVistaNaoUsadas).toEqual([11]);
+    expect(fotos.semVistaNaoUsadas).toContain(11); expect(fotos.semVistaNaoUsadas.length).toBeGreaterThanOrEqual(28);
     for (const f of fotos.fotos) { expect(VISTAS_DENTES_GENGIVA).toContain(f.vista); expect(f.sha256).toMatch(/^[0-9a-f]{64}$/); expect(f.largura).toBeGreaterThan(500); expect(f.pixelsEsmalte).toBeGreaterThan(0); }
   });
   it("a paleta nasce das fotos reais e difere do padrão fixo do código", () => {
@@ -132,6 +186,10 @@ describe("semântico: o texto enviado à IA e os motivos não alucinam", () => {
     if (!temReal) throw new Error("teste real NÃO executado");
     expect(arc.naoSeparados.some((n) => /vários dentes unidos|incerto/.test(n.motivo))).toBe(true);
     expect(arc.avisos.join(" ")).toMatch(/provisório e não confirmado/);
+  });
+  it("as fotos extras (sem vista) são declaradas como não usadas, e o texto do motivo diz que a vista não foi confirmada", () => {
+    if (!temReal) throw new Error("teste real NÃO executado");
+    expect(semVista.every((f) => f.vista === "sem vista confirmada")).toBe(true);
   });
   it("a foto sem vista é declarada como não usada, não lida nem classificada por palpite", () => {
     if (!temReal) throw new Error("teste real NÃO executado");

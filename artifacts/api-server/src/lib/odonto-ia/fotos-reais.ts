@@ -66,3 +66,21 @@ export async function lerFotosDentesGengiva(exec: Executor, arm: ArmazenamentoOd
     aviso: "Cor mediana das fotos reais; a gengiva é estimada pelos pixels de cor gengival a até 24 px de esmalte e pode incluir parte do lábio. As fotos não estão alinhadas ao STL: dão cor, não posição." } : null;
   return { referencias, fotos, lidas: lidas.length, naoLidas: fotos.length - lidas.length, semVistaNaoUsadas: (sem.rows as Array<{ id: number }>).map((x) => Number(x.id)), paleta };
 }
+
+/** Fotos SEM vista (ex.: pacote do WhatsApp de 19/12/2026): medidas por caminho só para INFORMAR (cor do esmalte e da gengiva por foto). Nunca entram na paleta nem na pintura: a vista não foi confirmada por humano. */
+export async function medirFotosSemVista(exec: Executor, arm: ArmazenamentoOdonto, empresaId: number, clientId: number): Promise<FotoLida[]> {
+  const r = await exec(sql`SELECT x.id, x.storage_path FROM odonto_exames x WHERE x.empresa_id = ${empresaId} AND x.client_id = ${clientId} AND x.categoria = 'photo' AND x.subtipo IS NULL ORDER BY x.id`);
+  const fotos: FotoLida[] = [];
+  for (const row of r.rows as Array<{ id: number; storage_path: string }>) {
+    const base: FotoLida = { exameId: Number(row.id), vista: "sem vista confirmada", caminho: row.storage_path, lida: false, motivo: null, sha256: null, formato: null, largura: null, altura: null, pixelsEsmalte: 0, pixelsGengivaPerto: 0, corEsmalte: null, corGengiva: null };
+    try {
+      const bytes = await arm.ler(row.storage_path); base.sha256 = createHash("sha256").update(bytes).digest("hex");
+      const fmt = formatoDaImagem(bytes); base.formato = fmt;
+      if (fmt !== "jpg") { fotos.push({ ...base, motivo: "formato sem leitor neste servidor" }); continue; }
+      const d = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 512 });
+      const a = analisarPixels(d.data, d.width, d.height), ce = corMediana(a.esmalte), cg = corMediana(a.gengiva);
+      fotos.push({ ...base, lida: true, largura: d.width, altura: d.height, pixelsEsmalte: a.pixelsEsmalte, pixelsGengivaPerto: a.pixelsGengivaPerto, corEsmalte: ce ? hex(ce) : null, corGengiva: cg ? hex(cg) : null });
+    } catch (e) { fotos.push({ ...base, motivo: `falha ao ler: ${String((e as Error)?.message ?? e).slice(0, 120)}` }); }
+  }
+  return fotos;
+}

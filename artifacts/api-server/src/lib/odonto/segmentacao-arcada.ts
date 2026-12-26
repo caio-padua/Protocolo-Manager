@@ -66,7 +66,7 @@ export function fdiPorPosicao(arcada: Arcada, ladoA: number, ladoB: number, troc
   return out;
 }
 
-export function segmentarArcada(m: MalhaLida, arcada: Arcada, opcoes: { trocarLados?: boolean; progresso?: (etapa: string, pct: number) => void } = {}): ResultadoSeg {
+export function segmentarArcada(m: MalhaLida, arcada: Arcada, opcoes: { trocarLados?: boolean; /** sinal de z para onde apontam as coroas (-1 superior, +1 inferior, no eixo comum das duas arcadas do mesmo escaneamento); sem isso a orientação vem só da rugosidade */ coroaParaZ?: 1 | -1; /** profundidade mínima (mm) do vale entre dentes; padrão 0,5. Menor = separa dentes pequenos e rasos (incisivos inferiores), com mais risco de cortar um dente em dois */ profMinValeMm?: number; progresso?: (etapa: string, pct: number) => void } = {}): ResultadoSeg {
   const { n, pos } = m; const prog = opcoes.progresso ?? (() => {});
   const avisos: string[] = [];
   prog("Soldando vértices e calculando normais", 5);
@@ -106,7 +106,9 @@ export function segmentarArcada(m: MalhaLida, arcada: Arcada, opcoes: { trocarLa
   let rTop = 0, nTop = 0, rBot = 0, nBot = 0;
   for (let i = 0; i < n; i++) { if (h0[i]! >= hHi) { rTop += rug[i]!; nTop++; } else if (h0[i]! <= hLo) { rBot += rug[i]!; nBot++; } }
   rTop /= Math.max(1, nTop); rBot /= Math.max(1, nBot);
-  const coroaParaCima = rTop >= rBot; if (!coroaParaCima) e3 = [-e3[0], -e3[1], -e3[2]];
+  let coroaParaCima = rTop >= rBot;
+  if (opcoes.coroaParaZ) { coroaParaCima = opcoes.coroaParaZ * e3[2] >= 0; avisos.push(`Orientação coroa/gengiva imposta pelo eixo z comum das duas arcadas (coroas para ${opcoes.coroaParaZ > 0 ? "+z" : "-z"}); a medida por rugosidade ${rTop >= rBot ? "concordou" : "discordou"} em relação ao eixo escolhido.`); }
+  if (!coroaParaCima) e3 = [-e3[0], -e3[1], -e3[2]];
   const confOri = Math.min(1, Math.abs(rTop - rBot) / (Math.max(rTop, rBot) || 1) * 2);
   if (confOri < 0.15) avisos.push("Orientação coroa/gengiva pouco segura (rugosidade parecida nos dois lados).");
   const u = new Float32Array(n), v = new Float32Array(n), h = new Float32Array(n);
@@ -181,7 +183,7 @@ export function segmentarArcada(m: MalhaLida, arcada: Arcada, opcoes: { trocarLa
       const x = sm[i]!; if (Number.isNaN(x)) continue; let ehMin = true; for (let k = -4; k <= 4; k++) if (k !== 0 && !(sm[i + k]! >= x)) { ehMin = false; break; }
       if (!ehMin) continue;
       const esq = Math.max(...sm.slice(Math.max(0, i - 25), i).filter((q) => !Number.isNaN(q)), x), dir = Math.max(...sm.slice(i + 1, Math.min(sm.length, i + 26)).filter((q) => !Number.isNaN(q)), x);
-      const prof = Math.min(esq, dir) - x; if (prof >= 0.5) vales.push({ i: i + f0, prof });
+      const prof = Math.min(esq, dir) - x; if (prof >= (opcoes.profMinValeMm ?? 0.5)) vales.push({ i: i + f0, prof });
     }
     vales.sort((a, b) => b.prof - a.prof);
     const escolhidos = vales.slice(0, 15).sort((a, b) => a.i - b.i);
