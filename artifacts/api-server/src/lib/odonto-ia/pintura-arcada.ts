@@ -14,6 +14,7 @@ import { renderizarVista, VISTAS_PINTURA } from "./pintura-render";
 import { CORES_PINTURA, MODELO_IMAGEM, pintarVista, type CoresPintura, type ReciboPintura } from "./pintura-ia";
 import { saturacaoDoTom, somarVotos, votosParaTecido } from "./pintura-classificar";
 import { separarDentesPintados } from "./pintura-separacao";
+import { arcadaDoNomeDoArquivo, resumirDenteMotor, separarArcadaMotor } from "./separador-motor-dresteves";
 
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const j = (v: unknown) => JSON.stringify(v);
@@ -63,7 +64,9 @@ export async function executarPintura(exec: Executor, arm: ArmazenamentoOdonto, 
   const stl = await lerArquivoExame(exec, arm, p.empresaId, p.exameStlId), mal = lerStlBinario(stl.bytes);
   const ref = (await exec(sql`SELECT medidas FROM odonto_estudos_reais WHERE id = ${p.estudoReferenciaId} AND client_id = ${p.clientId}`)).rows[0] as { medidas?: { receitas?: Record<string, unknown> } } | undefined;
   // Dentes realmente presentes na arcada: lidos da separação do STL real (nunca uma lista fixa). 11 e 21 existem pelo corte manual e exigem receita gravada, como antes.
-  const arc = lerArcadaReal(mal), manuaisPresentes = arc.dentes.filter((d) => d.origem === "manual").map((d) => Number(d.id) as Dente);
+  const arcadaNome = arcadaDoNomeDoArquivo(stl.nome), arcadaDoStl = arcadaNome ?? "superior";
+  // O separador PRÓPRIO antigo (lerArcadaReal) continua rodando só para (1) saber quais cortes manuais humanos (11 e 21) existem e (2) servir de COMPARAÇÃO explícita com o motor. Quem separa os dentes da pintura é o motor do DRESTEVES.
+  const arc = lerArcadaReal(mal, arcadaDoStl), manuaisPresentes = arc.dentes.filter((d) => d.origem === "manual").map((d) => Number(d.id) as Dente);
   const receitas = {} as Record<Dente, Receita>; for (const d of manuaisPresentes) { const v = validarReceita(ref?.medidas?.receitas?.[String(d)]); if (!v.ok) throw new ErroOdonto(409, `Receita do dente ${d} ausente no estudo ${p.estudoReferenciaId}: ${v.motivo}`); receitas[d] = v.receita; }
   // Fotos reais do cliente (grupo Dentes e gengiva): a cor da pintura nasce delas. Sem nenhuma foto legível a pintura NÃO começa (nada é gasto).
   const fotos = await lerFotosDentesGengiva(exec, arm, p.empresaId, p.clientId);
@@ -74,15 +77,15 @@ export async function executarPintura(exec: Executor, arm: ArmazenamentoOdonto, 
   const atualizar = async (campos: { estado?: string; motivo?: string | null; vistas?: unknown; marcas?: unknown; comparacao?: unknown; custo?: number; campanhaId?: number }) => { await exec(sql`UPDATE odonto_pinturas_arcada SET estado = COALESCE(${campos.estado ?? null}, estado), motivo = COALESCE(${campos.motivo ?? null}, motivo), vistas = COALESCE(${campos.vistas === undefined ? null : j(campos.vistas)}::jsonb, vistas), marcas = COALESCE(${campos.marcas === undefined ? null : j(campos.marcas)}::jsonb, marcas), comparacao = COALESCE(${campos.comparacao === undefined ? null : j(campos.comparacao)}::jsonb, comparacao), custo_usd = COALESCE(${campos.custo ?? null}, custo_usd), campanha_id = COALESCE(${campos.campanhaId ?? null}, campanha_id) WHERE id = ${id}`); };
   let campanhaId: number | null = null, custo = 0;
   try {
-    // mapa por dente = separador automático (aproximado, como no Lovable); a pintura decide o tecido
-    const auto = arc.seg;
+    // mapa por dente = motor do DRESTEVES (mesmo núcleo do Estúdio Matrix); a pintura decide o tecido. Falha do motor = pintura falhou (nunca cai em silêncio no separador antigo).
+    const motor = separarArcadaMotor(mal, arcadaDoStl, arcadaNome ? [] : [`Arcada não identificada pelo nome do arquivo (${stl.nome}): tratada como superior, como antes.`]);
     const vistas = VISTAS_PINTURA.filter((v) => !p.vistas || p.vistas.includes(v.id));
     const votos = new Uint16Array(mal.n * 3), sat = saturacaoDoTom(cores.toothColor);
     if (!p.semFotosReais && fotos.lidas === 0) { await atualizar({ estado: "falhou", motivo: `Nenhuma foto real de dentes e gengiva pôde ser lida (${fotos.naoLidas} ilegível(is), ${fotos.semVistaNaoUsadas.length} sem vista confirmada). Nada foi enviado à IA.`, marcas: { fotosReais: resumoFotos } }); return { id, estado: "falhou", custoUsd: 0, motivo: "sem fotos reais legíveis" }; }
     if (!p.semCampanha) { campanhaId = await ligarCampanha(exec, p.empresaId); await atualizar({ campanhaId }); }
     const pintar = p.pintor ?? pintarVista; let incerta = false, falhou = 0;
     for (const v of vistas) {
-      const rd = renderizarVista(mal, v, auto.dente), reg: any = { vista: v.id, rotulo: v.rotulo, pixelsCobertos: rd.pixelsCobertos, fotoPath: `${dir}/${v.id}-foto.png`, mapaPath: `${dir}/${v.id}-mapa.png`, fotoSha256: sha(rd.fotoPng), mapaSha256: sha(rd.mapaPng) };
+      const rd = renderizarVista(mal, v, motor.dentePorTriangulo), reg: any = { vista: v.id, rotulo: v.rotulo, pixelsCobertos: rd.pixelsCobertos, fotoPath: `${dir}/${v.id}-foto.png`, mapaPath: `${dir}/${v.id}-mapa.png`, fotoSha256: sha(rd.fotoPng), mapaSha256: sha(rd.mapaPng) };
       await arm.gravar(reg.fotoPath, rd.fotoPng, "image/png"); await arm.gravar(reg.mapaPath, rd.mapaPng, "image/png");
       const resp = await pintar(exec, campanhaId ?? -1, v, rd.fotoPng, rd.mapaPng, { cores, referencias: fotos.referencias }); reg.recibo = resp.recibo; custo += resp.recibo.custoUsd;
       if (resp.png) { reg.pintadaPath = `${dir}/${v.id}-pintada.png`; await arm.gravar(reg.pintadaPath, resp.png, "image/png"); Object.assign(reg, { votos: somarVotos(votos, rd.ids, rd.largura, rd.altura, resp.png, sat) }); }
@@ -94,9 +97,11 @@ export async function executarPintura(exec: Executor, arm: ArmazenamentoOdonto, 
     if (incerta) { await atualizar({ estado: "incerta", motivo: "Uma chamada ficou sem resposta confirmada: a reserva permanece e nada foi reenviado." }); return { id, estado: "incerta", custoUsd: custo, motivo: "chamada incerta" }; }
     if (usadas === 0) { await atualizar({ estado: "falhou", motivo: "Nenhuma vista foi pintada pela IA." }); return { id, estado: "falhou", custoUsd: custo, motivo: "nenhuma vista pintada" }; }
     const tec = votosParaTecido(votos, mal.n); await arm.gravar(`${dir}/tecido.bin`, Buffer.from(tec.tecido), "application/octet-stream");
+    // Mapa de dentes do motor (1 byte por triângulo, ordem do arquivo): é a versão exata da separação que esta pintura usou; a lente de dente "M<fdi>" lê DAQUI, nunca recalcula.
+    const mapaCaminho = `${dir}/dentes-motor.bin`, mapaBuf = Buffer.from(motor.dentePorTriangulo); await arm.gravar(mapaCaminho, mapaBuf, "application/octet-stream");
     const manual = separarDentes(mal), { regioes, fonte } = separarDentesPintados(mal, tec.tecido), comp = comparar(mal, manual, regioes, fonte, receitas, manuaisPresentes);
-    const automaticos = arc.dentes.filter((d) => d.origem === "automatica").map((d) => resumirDenteAutomatico(d, tec.tecido)), naoSeparados: DenteNaoSeparado[] = arc.naoSeparados;
-    await atualizar({ estado: "concluida", motivo: failouTexto(falhou, vistasReg.length), marcas: { caminho: `${dir}/tecido.bin`, sha256: sha(Buffer.from(tec.tecido)), formato: "1 byte por triangulo do STL na ordem do arquivo: 0 sem voto ou sem maioria, 1 gengiva, 2 esmalte, 3 cervical", triangulos: mal.n, gengiva: tec.gengiva, esmalte: tec.esmalte, cervical: tec.cervical, semVoto: tec.semVoto, semMaioria: tec.semMaioria, vistasUsadas: usadas, faixaMaioria: 0.6, fotosReais: resumoFotos }, comparacao: { estudoReferenciaId: p.estudoReferenciaId, dentes: comp, dentesAutomaticos: automaticos, naoSeparados, avisosArcada: arc.avisos, lateralidade: "nao_confirmada: 11 e 21 sao nominais (corte em x da ficha); o FDI dos dentes automaticos e provisorio" }, custo });
+    const dentesMotor = motor.dentes.map((d) => resumirDenteMotor(d, tec.tecido)), automaticos = arc.dentes.filter((d) => d.origem === "automatica").map((d) => resumirDenteAutomatico(d, tec.tecido)), naoSeparados: DenteNaoSeparado[] = arc.naoSeparados;
+    await atualizar({ estado: "concluida", motivo: failouTexto(falhou, vistasReg.length), marcas: { caminho: `${dir}/tecido.bin`, sha256: sha(Buffer.from(tec.tecido)), formato: "1 byte por triangulo do STL na ordem do arquivo: 0 sem voto ou sem maioria, 1 gengiva, 2 esmalte, 3 cervical", triangulos: mal.n, gengiva: tec.gengiva, esmalte: tec.esmalte, cervical: tec.cervical, semVoto: tec.semVoto, semMaioria: tec.semMaioria, vistasUsadas: usadas, faixaMaioria: 0.6, fotosReais: resumoFotos, mapaDentesCaminho: mapaCaminho, mapaDentesSha256: sha(mapaBuf), separacaoVersao: motor.motor.versao }, comparacao: { estudoReferenciaId: p.estudoReferenciaId, dentes: comp, separacao: { versao: motor.motor.versao, revisaoReferencia: motor.motor.revisaoReferencia, arcada: motor.arcada, formatoMapa: "1 byte por triangulo do STL na ordem do arquivo: 0 gengiva/sem identificacao, N = posicao em idPorIndice", idPorIndice: motor.idPorIndice, totalTriangulos: motor.totalTriangulos, descartados: motor.descartados, gengiva: motor.gengiva, semIdentificacao: motor.semIdentificacao, emDentes: motor.emDentes, ausentesFdi: motor.ausentesFdi, auditoria: motor.auditoria, avisos: motor.avisos, segundos: motor.segundos }, dentesMotor, comparacaoSeparadores: { motorDentes: motor.dentes.length, separadorAntigoDentes: arc.dentes.length, separadorAntigoNaoSeparados: arc.naoSeparados.length, leitura: "o separador antigo (geo-cervical-v1, ids A<n>) ficou só como comparação; as pinturas anteriores a esta versão não têm o campo separacao e continuam lidas pelo separador antigo" }, dentesAutomaticos: automaticos, naoSeparados, avisosArcada: arc.avisos, lateralidade: "nao_confirmada: 11 e 21 sao nominais (corte em x da ficha); o FDI dos dentes automaticos e provisorio" }, custo });
     return { id, estado: "concluida", custoUsd: custo, motivo: null };
   } catch (e) { await atualizar({ estado: "falhou", motivo: String((e as Error)?.message ?? e).slice(0, 400), custo }); throw e; }
   finally { if (campanhaId !== null) await desligarCampanha(exec, campanhaId, `pintura ${id} encerrada`); }

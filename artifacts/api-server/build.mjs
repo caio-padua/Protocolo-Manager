@@ -18,6 +18,8 @@ async function buildAll() {
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
     platform: "node",
     bundle: true,
+    // Motor geométrico do DRESTEVES (cópia literal em padcom) importa por "@/motor-dresteves/...".
+    alias: { "@/motor-dresteves": path.resolve(artifactDir, "../padcom/src/motor-dresteves") },
     format: "esm",
     outdir: distDir,
     outExtension: { ".js": ".mjs" },

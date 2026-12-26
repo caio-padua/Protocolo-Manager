@@ -335,6 +335,9 @@ importers:
       tesseract.js:
         specifier: ^7.0.0
         version: 7.0.0
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
       xml-crypto:
         specifier: ^6.4.0
         version: 6.4.0

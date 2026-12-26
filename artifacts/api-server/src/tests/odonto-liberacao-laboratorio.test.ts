@@ -110,11 +110,11 @@ describe("Liberação ao laboratório — leitura e revogação imediata", () =>
     expect(l.body.arquivos.map((a: any) => a.id).sort()).toEqual([arqCliente, arqClinica].sort());
     const d = await request(app).get(`/protetico/arquivos-liberados/${arqCliente}/arquivo`).buffer(true).parse((res, cb) => { const p: Buffer[] = []; res.on("data", (c) => p.push(c)); res.on("end", () => cb(null, Buffer.concat(p))); });
     expect(d.status).toBe(200); expect((d.body as Buffer).toString()).toBe("BYTES-DA-FOTO-DO-CLIENTE");
-    expect((await hist(arqCliente)).map((h) => `${h.acao}/${h.por}`)).toEqual(["liberou/cliente", "leu/laboratorio"]);
+    expect((await hist(arqCliente)).map((h: { acao: string; por: string }) => `${h.acao}/${h.por}`)).toEqual(["liberou/cliente", "leu/laboratorio"]);
   });
   it("DETERMINÍSTICO: liberar de novo não duplica nem repete o histórico", async () => {
     const r = await liberarCliente(arqCliente, LAB_X); expect(r.body.mudou).toBe(false);
-    expect((await hist(arqCliente)).filter((h) => h.acao === "liberou")).toHaveLength(1);
+    expect((await hist(arqCliente)).filter((h: { acao: string }) => h.acao === "liberou")).toHaveLength(1);
   });
   it("DETERMINÍSTICO: laboratório sem vínculo não lista nem baixa nada (404, sem revelar que existe)", async () => {
     comoLab(LAB_Y);
@@ -138,7 +138,7 @@ describe("Liberação ao laboratório — leitura e revogação imediata", () =>
   it("DETERMINÍSTICO: o cliente religa e depois retira; o histórico guarda cada passo e nada é apagado", async () => {
     expect((await liberarCliente(arqCliente, LAB_X, true)).body.mudou).toBe(true);
     expect((await liberarCliente(arqCliente, LAB_X, false)).body.mudou).toBe(true);
-    expect((await hist(arqCliente)).map((h) => `${h.acao}/${h.por}`)).toEqual(["liberou/cliente", "leu/laboratorio", "revogou/clinica", "liberou/cliente", "revogou/cliente"]);
+    expect((await hist(arqCliente)).map((h: { acao: string; por: string }) => `${h.acao}/${h.por}`)).toEqual(["liberou/cliente", "leu/laboratorio", "revogou/clinica", "liberou/cliente", "revogou/cliente"]);
     expect((await pg.pool.query("SELECT liberado FROM odonto_exame_lab_liberacao WHERE exame_id=$1", [arqCliente])).rows).toEqual([{ liberado: false }]);
   });
   it("DETERMINÍSTICO: vínculo laboratório×clínica desligado derruba a leitura mesmo com a liberação ligada", async () => {

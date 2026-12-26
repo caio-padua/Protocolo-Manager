@@ -4,7 +4,9 @@
     "outDir": "dist",
     "rootDir": "..",
     "types": ["node"],
-    "resolveJsonModule": true
+    "lib": ["es2023"],
+    "resolveJsonModule": true,
+    "paths": { "@/motor-dresteves/*": ["../padcom/src/motor-dresteves/*"] }
   },
   "include": ["src"],
   "references": [
