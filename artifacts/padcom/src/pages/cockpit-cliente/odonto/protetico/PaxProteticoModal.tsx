@@ -1,6 +1,6 @@
-// Espaço de trabalho do laboratório (PAX DentalWorks): 9 seções. Tudo lido do banco por empresa; cada área respeita a assinatura (módulo) e a permissão do perfil.
+// Espaço de trabalho do laboratório (PAX DentalWorks): 10 seções. Tudo lido do banco por empresa; cada área respeita a assinatura (módulo) e a permissão do perfil.
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { BarChart3, Box, ClipboardList, Cog, Flame, LayoutDashboard, Lock, Package, Users } from "lucide-react";
+import { BarChart3, Box, FolderOpen, ClipboardList, Cog, Flame, LayoutDashboard, Lock, Package, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { type PanoramaProtetico } from "./proteticoApi";
 import { PAX_PROTETICO_ROTULO } from "../odontoMapa";
@@ -12,6 +12,7 @@ import { Fresadora } from "./secoes/Fresadora";
 import { Forno } from "./secoes/Forno";
 import { EstoqueCompras } from "./secoes/EstoqueCompras";
 import { Clinicas } from "./secoes/Clinicas";
+import { ArquivosLiberados } from "./secoes/ArquivosLiberados";
 import { Financeiro } from "./secoes/Financeiro";
 import { Modulos } from "./secoes/Modulos";
 
@@ -35,6 +36,7 @@ const SECOES: { id: SecaoId; rotulo: string; icone: ReactNode; Tela: (p: SecaoPr
   { id: "fresadora", rotulo: "Fresadora", icone: <Cog className="h-4 w-4" />, Tela: Fresadora },
   { id: "forno", rotulo: "Forno", icone: <Flame className="h-4 w-4" />, Tela: Forno },
   { id: "estoque", rotulo: "Estoque e compras", icone: <Package className="h-4 w-4" />, Tela: EstoqueCompras },
+  { id: "arquivos", rotulo: "Arquivos liberados", icone: <FolderOpen className="h-4 w-4" />, Tela: ArquivosLiberados },
   { id: "clinicas", rotulo: "Clínicas", icone: <Users className="h-4 w-4" />, Tela: Clinicas },
   { id: "financeiro", rotulo: "Financeiro", icone: <BarChart3 className="h-4 w-4" />, Tela: Financeiro },
   { id: "modulos", rotulo: "Módulos", icone: <Lock className="h-4 w-4" />, Tela: Modulos },

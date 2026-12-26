@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Download } from "lucide-react";
 import { collabAuthHeaders } from "@/lib/collab-auth";
 import UploadOdontologico, { SUBTIPOS_ODONTO } from "@/components/area/UploadOdontologico";
+import LiberarArquivosLaboratorio from "@/components/area/LiberarArquivosLaboratorio";
 
 // Aba EXAMES do cadastro do cliente: cofre único (médicos + odontológicos), nomes padronizados,
 // seletor de rigor da conferência de identidade (CEO vence a clínica quando força) e envio pela equipe.
@@ -90,6 +91,7 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [aviso, setAviso] = useState("");
+  const [odontoAtualizadoEm, setOdontoAtualizadoEm] = useState(0);
   const [termos, setTermos] = useState<Array<{ id: number; rigor_aplicado: string; versao_termo: string; aceito_em: string; nome_digitado: string | null; codigo_autenticidade: string | null }>>([]);
 
   const carregar = useCallback(async () => {
@@ -143,7 +145,8 @@ export default function ExamesCofreAba({ clientId, clienteNome }: { clientId: nu
 
       <div className="panel-3d rounded-xl p-4 space-y-3">
         <p className="text-primary text-xs font-black uppercase tracking-widest">ENVIAR EXAME ODONTOLÓGICO PELA CLÍNICA</p>
-        <UploadOdontologico clienteId={clientId} clienteNome={clienteNome} onEnviado={() => { setAviso("Arquivos gravados no cofre do cliente."); void carregar(); }} />
+        <UploadOdontologico clienteId={clientId} clienteNome={clienteNome} onEnviado={() => { setAviso("Arquivos gravados no cofre do cliente."); setOdontoAtualizadoEm((v) => v + 1); void carregar(); }} />
+        <LiberarArquivosLaboratorio clienteId={clientId} recarregarEm={odontoAtualizadoEm} />
         {aviso && <p className="text-xs text-green-700">{aviso}</p>}
         <p className="text-[11px] text-muted-foreground">Exame médico (sangue, ultrassom…) segue pelo envio do cliente no PaxCare ou pelo fluxo de exames do cockpit.</p>
       </div>

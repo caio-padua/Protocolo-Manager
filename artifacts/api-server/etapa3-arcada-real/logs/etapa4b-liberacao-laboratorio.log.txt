@@ -1,0 +1,78 @@
+
+ RUN  v4.1.10 /home/runner/workspace/artifacts/api-server
+
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: arco superior completo de 16 dentes: cada grupo recebe a própria posição, todas decididas 259ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: arco inferior completo também alinha (larguras do inferior) 207ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — arco completo > DETERMINÍSTICO: linha média estimada fica entre os dois incisivos centrais (x observado dos centrais com sinais opostos) 168ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: 1º pré-molar ausente com espaço mantido: o grupo seguinte é o canino, não o 1º pré-molar (a contagem linear erraria) 159ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: 2º pré-molar inferior ausente (a falta mais comum na literatura) com espaço fechado: nunca sai número ERRADO com confiança 190ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: incisivo lateral superior ausente com espaço mantido: ausência interna na posição 2 e vizinhos mantêm o número 155ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: terceiros e segundos molares fora do escaneamento: pontas ausentes, dentes da frente mantêm a posição 91ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — contagem por POSIÇÃO, não linear > DETERMINÍSTICO: só os 6 dentes da frente (canino a canino): posições 3-2-1 | 1-2-3 23ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dente QUEBRADO (11 com 4,8 mm no lugar de 8,5 mm) continua sendo o incisivo central pela posição, com aviso de estreito 166ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dois incisivos unidos pelo separador viram UM grupo que cobre 2 posições (papel unido, nunca confiança alta) 148ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: 3 incisivos unidos (lateral, central, central) cobrem 3 posições 126ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: canino cortado em dois pedaços (3,6 + 3,9 mm) volta a ser UM dente (fragmento) 182ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: dente a mais (mesiodente de 3,2 mm entre os centrais) sobra sem número e NÃO desloca os demais 223ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: paciente com coroas 8 % menores que o manual: a escala própria absorve e todas as posições seguem corretas 173ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — variações anatômicas e do separador > DETERMINÍSTICO: diastema (espaço de 2,5 mm entre os centrais, sem dente faltando) não inventa dente ausente 182ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: sem informação humana de lado, fdi = null e as duas hipóteses de FDI aparecem (superior: 11/21 ou 21/11) 172ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — regras puras > DETERMINÍSTICO: foto sem vista, com vista inventada, ou com imagem falsa é recusada antes de gravar 3ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — regras puras > DETERMINÍSTICO: vista só vale para foto; outras categorias passam sem vista 0ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — regras puras > DETERMINÍSTICO: cada uma das 12 vistas do catálogo é aceita e devolve o grupo certo 1ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — banco isolado > DETERMINÍSTICO: foto enviada com vista cai no campo exato e aparece em Fotos clínicas, não em 'não classificadas' 21ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — banco isolado > DETERMINÍSTICO: a MESMA foto reenviada com outra vista NÃO muda a vista já gravada (nada duplica nem sobrescreve) 12ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — banco isolado > DETERMINÍSTICO: foto que o dentista já classificou continua intacta quando o cliente reenvia 6ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — banco isolado > DETERMINÍSTICO: isolamento por clínica e por cliente: aplicar a vista com empresa ou cliente errado não toca na foto 4ms
+ ✓ src/tests/odonto-foto-cofre-vista.test.ts > Foto pelo cofre — banco isolado > SEMÂNTICO: a nota da foto registra que a vista foi escolhida no envio, por quem e sem afirmar diagnóstico 1ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: com o lado informado por humano o FDI sai preenchido; inferior usa quadrantes 4 e 3 341ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: ambiguidade vira 'ambigua' e zera o FDI: nenhuma posição ambígua carrega número 131ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: menos de 3 grupos ou largura inválida = válido:false com motivo (nunca chuta) 0ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > DETERMINÍSTICO: resultado é puro e repetível (mesma entrada, mesma saída) 317ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: o cliente vê só os arquivos dele enviados por ele e só os laboratórios vinculados à clínica 22ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: a clínica vê os dois arquivos do cliente; só pode LIBERAR o que ela mesma produziu 7ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: sem sessão ou com token inválido responde 401; clínica de outro cliente recebe 404 14ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: cliente não libera arquivo da clínica, nem para laboratório sem vínculo, nem arquivo de outro cliente 24ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: clínica não libera arquivo que o cliente enviou, mas libera o que produziu 19ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: entrada inválida é recusada (liberado não booleano, laboratório zero) 8ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: cliente libera, laboratório lista e baixa os bytes exatos; a leitura fica no histórico 19ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: liberar de novo não duplica nem repete o histórico 7ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: laboratório sem vínculo não lista nem baixa nada (404, sem revelar que existe) 7ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: laboratório sem o módulo base contratado recebe 403 6ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: a clínica retira a liberação que o CLIENTE fez e vale na hora (download 404) 20ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: o cliente religa e depois retira; o histórico guarda cada passo e nada é apagado 13ms
+ ✓ src/tests/odonto-identificador-anatomico.test.ts > identificador anatômico — lateralidade e honestidade > SEMÂNTICO: o texto de cada ausência e de cada alerta fala em dente ausente, posição e lateralidade, sem afirmar diagnóstico 178ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: vínculo laboratório×clínica desligado derruba a leitura mesmo com a liberação ligada 11ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: o histórico é imutável (alterar ou apagar é recusado pelo banco) 7ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — linguagem e privacidade > SEMÂNTICO: o laboratório vê a referência do cliente e o nome da clínica, nunca o nome do cliente 8ms
+ ✓ src/tests/odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — linguagem e privacidade > SEMÂNTICO: as recusas explicam quem decide, em português claro 11ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — regras puras > reconhece o formato pelos bytes e valida a data 2ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — envio, listagem e reabertura > exige sessão 21ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — envio, listagem e reabertura > lista vazia traz o catálogo de 3 grupos e 12 vistas 16ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — envio, listagem e reabertura > envia, lista com data e vista e reabre a mesma imagem byte a byte 36ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — envio, listagem e reabertura > ordena pela data da foto, mais recente primeiro, e aceita PNG 28ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — sem duplicata > reenviar a mesma imagem devolve a existente, mesmo com outro nome ou outra vista 24ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — sem duplicata > cinco envios simultâneos da mesma imagem criam uma só linha 31ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — sem duplicata > a mesma imagem em outro cliente é permitida (duplicata é por cliente) 6ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — recusas > recusa vista inventada, data futura ou inválida, arquivo que não é imagem e vazio, sem gravar nada 39ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — recusas > falha ao gravar o arquivo não deixa registro órfão e a mesma foto pode ser reenviada depois 23ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — isolamento > outra clínica não lista, não envia nem abre foto de cliente alheio 79ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — isolamento > foto de um cliente não abre pela rota de outro cliente da mesma clínica 29ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — separação das demais galerias e exames > exame de scan e foto antiga sem vista não entram na galeria; foto clínica não entra na lista de exames 22ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — importadas sem vista (estudo real) > foto importada sem vista aparece como NÃO CLASSIFICADA, abre a imagem e não entra nos grupos 20ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — importadas sem vista (estudo real) > classificar usa a MESMA linha (sem duplicar, hash e arquivo intactos) e a foto passa para a galeria 24ms
+ ✓ src/tests/odonto-fotos-clinicas.test.ts > Fotos Clínicas — importadas sem vista (estudo real) > corrigir a vista é permitido; vista inválida, foto de outra clínica e sem sessão são recusadas 27ms
+
+ Test Files  4 passed (4)
+      Tests  61 passed (61)
+   Start at  04:52:11
+   Duration  5.31s (transform 2.05s, setup 0ms, import 6.84s, tests 8.69s, environment 1ms)
+
+
+--- REGRESSAO ADICIONAL (cofre e laboratorio): 7 arquivos, 86 PASS, 0 FAIL
+--- Verificacao de tipos: API e tela, sem erro
+--- PROVA NO SERVIDOR REAL (API reiniciada, banco de desenvolvimento, migracao aplicada), cliente 1924:
+GET lista de liberacao do cliente com token: 200, lista vazia (o cliente nao tem arquivo enviado por ele mesmo)
+GET sem token: 401 | GET laboratorio sem sessao: 401 | PUT arquivo inexistente: 404
+Linhas gravadas em odonto_exame_lab_liberacao: 0 (nada foi liberado de verdade; nenhuma liberacao falsa no prontuario real)
+Producao: migracao NAO aplicada (exige ordem escrita).

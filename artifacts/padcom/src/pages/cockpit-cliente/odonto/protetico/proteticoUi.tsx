@@ -5,7 +5,7 @@ import { Lock, RefreshCw } from "lucide-react";
 import { Numeral, Valor } from "@/components/numeral/Numeral";
 import { chavePanorama, type AcessoModulo, type CasoProtetico, type MotivoBloqueio, type PanoramaProtetico } from "./proteticoApi";
 
-export type SecaoId = "visao-geral" | "ordens" | "caso" | "fresadora" | "forno" | "estoque" | "clinicas" | "financeiro" | "modulos";
+export type SecaoId = "visao-geral" | "ordens" | "caso" | "fresadora" | "forno" | "estoque" | "arquivos" | "clinicas" | "financeiro" | "modulos";
 export interface FiltroOrdens { etapa: number | null; clinica: string | null }
 
 export interface SecaoProps {
@@ -22,7 +22,7 @@ export interface SecaoProps {
 
 /** Módulo que cada área exige. O servidor repete a mesma regra e é quem decide; aqui só desenha o cadeado. */
 export const MODULO_DA_SECAO: Record<SecaoId, string> = {
-  "visao-geral": "base", ordens: "base", caso: "base", clinicas: "base", modulos: "base",
+  "visao-geral": "base", ordens: "base", caso: "base", clinicas: "base", modulos: "base", arquivos: "base",
   fresadora: "maquinas", forno: "maquinas", estoque: "estoque", financeiro: "financeiro",
 };
 export const acessoDoModulo = (p: PanoramaProtetico, chave: string): AcessoModulo => p.acessos[chave] ?? { liberado: false, motivo: "nao_contratado" };

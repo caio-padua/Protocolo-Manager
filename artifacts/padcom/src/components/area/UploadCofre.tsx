@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle, FileUp, Loader2, ShieldCheck, Upload } from "lucide-react";
 import UploadOdontologico from "./UploadOdontologico";
+import LiberarArquivosLaboratorio from "./LiberarArquivosLaboratorio";
 import { PainelTermo, ROTULO_RIGOR, type RegraCofre } from "./TermoCofre";
 
 // Upload do PaxCare: ÁREA -> NATUREZA (exame, laudo, documento) -> TIPO. O catálogo vem do servidor (fonte única).
@@ -258,6 +259,7 @@ export default function UploadCofre({ token, clienteNome, onConcluido }: { token
   const { cab, catalogo, clinicas, liberados, erro, recarregarLiberacao } = useCofre(token);
   const ultima = useMemo(() => { try { return JSON.parse(localStorage.getItem(CHAVE_ULTIMA) ?? "{}") as { area?: string; natureza?: string }; } catch { return {}; } }, []);
   const [areaId, setAreaId] = useState(ultima.area ?? "");
+  const [versaoLab, setVersaoLab] = useState(0);
   const [natureza, setNatureza] = useState<"" | "exame" | "laudo" | "documento">((ultima.natureza as "exame") ?? "");
   const [tipoId, setTipoId] = useState("");
   const [marcadas, setMarcadas] = useState<number[]>([]);
@@ -315,7 +317,8 @@ export default function UploadCofre({ token, clienteNome, onConcluido }: { token
         </div>
       )}
 
-      {trilhaOdonto && <UploadOdontologico token={token} clienteNome={clienteNome} libera={marcadas} onEnviado={() => void recarregarLiberacao()} />}
+      {trilhaOdonto && <UploadOdontologico token={token} clienteNome={clienteNome} libera={marcadas} onEnviado={() => { void recarregarLiberacao(); setVersaoLab((v) => v + 1); }} />}
+      {trilhaOdonto && <LiberarArquivosLaboratorio token={token} recarregarEm={versaoLab} />}
       {area && tipo && !trilhaOdonto && (
         <EnvioGenerico key={`${area.id}|${tipo.id}`} token={token} cab={cab} clienteNome={clienteNome} area={area} tipo={tipo} libera={marcadas} onConcluido={onConcluido} onEnviado={() => void recarregarLiberacao()} />
       )}
