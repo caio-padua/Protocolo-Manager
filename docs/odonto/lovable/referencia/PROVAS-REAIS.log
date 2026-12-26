@@ -1,0 +1,76 @@
+Execucao: 2026-12-26 01:37 UTC · comando: bun test
+bun test v1.4.5 (a7733435c)
+
+conferencias.test.ts:
+(pass) a imagem voltou no lugar? (sem gastar IA) > igual ao render -> ALINHADA
+(pass) a imagem voltou no lugar? (sem gastar IA) > deslocada 6 px -> DESLOCADA, e diz para onde
+(pass) a imagem voltou no lugar? (sem gastar IA) > redesenhada (outra forma) -> REJEITADA
+(pass) pureza do retalho > retalho de uma classe so -> PURO
+(pass) pureza do retalho > retalho que engoliu dente e gengiva -> VAZADO (dividir)
+(pass) pureza do retalho > retalho visto so de raspao -> SEM VISTA (abstencao, nao palpite)
+(pass) pureza do retalho > pixels rasantes nao contaminam o voto
+(pass) triangulo solto > a ilha sai da malha e e contada
+(pass) teste da lingua (esfera rolando) > superficie lisa e curva: 0 saltos
+(pass) teste da lingua (esfera rolando) > duas lentes desalinhadas 0,15 mm: 1 salto, no lugar certo
+(pass) teste da lingua (esfera rolando) > dois degraus: 2 saltos
+(pass) teste da lingua (esfera rolando) > degrau de 0,005 mm fica abaixo do limite escolhido (0,01): 0 saltos
+
+decisoes.test.ts:
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 1 humano travado manda (e marca quando contraria as duas testemunhas)
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 2 coloracao forte + geometria concordam = ACORDO, e o numero do dente vem da geometria
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 3 discordam PERTO da fronteira = tecido da coloracao
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 4 discordam LONGE da fronteira = INCERTO
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 5 sem coloracao, geometria confiante = GEOMETRIA
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 6 so o legado respondeu = LEGADO (nunca promovido a humano)
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > 7 resto = INCERTO
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > toda decisao tem origem
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > coloracao diz 'dente' onde a geometria via gengiva: o numero vem do vizinho; sem vizinho vira pergunta
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > coloracao forte SEM geometria nao vira INCERTO a toa: gengiva decide; dente precisa do numero do vizinho
+(pass) resolver(H, C, G, L): as 7 linhas e a origem de cada decisao > uma vista so nao e coloracao forte (precisa de 2 de frente)
+(pass) garantias > nova coloracao nunca altera triangulo travado
+(pass) garantias > recarregar nao perde marcacao: a camada H e relida do caderno
+(pass) garantias > destravar devolve a decisao as testemunhas; o evento antigo continua no caderno
+(pass) garantias > STL diferente nao herda marcacao
+(pass) garantias > ordem das vistas nao muda os votos
+(pass) garantias > mesma entrada -> mesma revisao; qualquer mudanca -> outra revisao
+(pass) garantias > resposta humana encolhe a area incerta e nunca a aumenta (o laco converge)
+
+regua.test.ts:
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > devolve a folga conhecida e aprova
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > folga zero REPROVA (nao 'ajusta')
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > 0,003 mm e -0,5 mm reprovam por motivos DIFERENTES
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > folga apertada mas positiva = AJUSTA; sobrando = AJUSTA
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > calombo interno em 2% da area reprova por interferencia e informa mm2
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > regua mais grossa que a faixa = NAO MEDIDO, nunca verde
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > resultado nao depende da densidade da malha (conta area)
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > 1 amostra ruim em 10 mil nao muda o status quando a area tolerada e 0,1%
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > PROVA DO DEFEITO G6: somar a folga AO LONGO DO EIXO da folga real = folga x cos(angulo)
+(pass) FOLGA em forma de gabarito (esfera, folga conhecida) > CIMENTO PRIMEIRO (R1): engordar pela normal da a folga pedida em todo ponto
+(pass) ENTRADA: o ceu de entrada (tronco de cone com conicidade conhecida) > acha o eixo e mede o cone: conicidade 10 graus -> cone de 20 graus
+(pass) ENTRADA: o ceu de entrada (tronco de cone com conicidade conhecida) > conicidade 2 graus -> cone de 4 graus -> AJUSTA (cone estreito)
+(pass) ENTRADA: o ceu de entrada (tronco de cone com conicidade conhecida) > dente inclinado 15 graus: o eixo acompanha e o cone nao muda
+(pass) ENTRADA: o ceu de entrada (tronco de cone com conicidade conhecida) > retencao em toda a volta: nenhuma direcao livre -> NAO ENCAIXA e informa a area retentiva
+(pass) ENTRADA: o ceu de entrada (tronco de cone com conicidade conhecida) > ruido de escaneamento (0,5% de normais contrarias) nao reprova quando 1% e tolerado
+(pass) BERCO: tabela 6x6 em formas de resposta conhecida > plano escorrega em 3 de 6
+(pass) BERCO: tabela 6x6 em formas de resposta conhecida > esfera gira em 3 de 6
+(pass) BERCO: tabela 6x6 em formas de resposta conhecida > cilindro: desliza e gira no proprio eixo = 2 de 6
+(pass) BERCO: tabela 6x6 em formas de resposta conhecida > tres faces em canto = 0 de 6
+(pass) BERCO: tabela 6x6 em formas de resposta conhecida > lente lisa (calota rasa) escorrega em 3; com UM abraco incisal sobra 1; com dois, 0
+(pass) BORDA herda a confianca da origem > sobre HUMANO/ACORDO pode ficar verde
+(pass) BORDA herda a confianca da origem > trecho sobre uma testemunha so = no maximo AJUSTA
+(pass) BORDA herda a confianca da origem > trecho sobre INCERTO ou LEGADO = NAO MEDIDO
+(pass) BORDA herda a confianca da origem > margem encurtada 0,5 mm = NAO ENCAIXA
+(pass) BORDA herda a confianca da origem > regua mais grossa que o limite = NAO MEDIDO
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > peca boa: 4 verdes -> ENCAIXA
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > folga zero -> so FOLGA
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > calombo interno -> FOLGA e ENTRADA
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > margem encurtada -> so BORDA
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > margem sobre retalho incerto -> so BORDA, NAO MEDIDO
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > face interna lisa como um plano -> so BERCO
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > malha grosseira demais -> FOLGA e BORDA viram NAO MEDIDO
+(pass) SABOTAGEM CONTROLADA: cada estrago derruba o medidor certo, e so ele > faltou um medidor -> NAO MEDIDO, nunca verde
+
+ 63 pass
+ 0 fail
+ 107 expect() calls
+Ran 63 tests across 3 files.
