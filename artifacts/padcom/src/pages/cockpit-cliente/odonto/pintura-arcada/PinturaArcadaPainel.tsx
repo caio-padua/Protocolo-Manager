@@ -167,6 +167,11 @@ export function PinturaArcadaPainel({ clienteId }: { clienteId?: number }) {
                 <Linha rotulo="Custo da IA">{usd(p.custo_usd)} | modelo {p.modelo} | {p.vistas.some((v) => v.recibo?.custoEstado === "estimado_por_tokens") ? "estimativa pela tabela de preço do gpt-image-1 (preço do gpt-image-2 não conferido)" : "reserva mantida"}</Linha>
                 {p.marcas.triangulos ? <Linha rotulo="Tecidos pintados">{p.marcas.gengiva} gengiva | {p.marcas.esmalte} esmalte | {p.marcas.cervical} cervical | {p.marcas.semVoto} sem voto de nenhuma vista | {p.marcas.vistasUsadas} vista(s) usada(s)</Linha> : null}
                 <Linha rotulo="Lateralidade">{p.comparacao.lateralidade ?? "11 e 21 são nominais; direita e esquerda do cliente não confirmadas."}</Linha>
+                {p.comparacao.separacao && p.comparacao.dentesMotor ? (
+                  <Linha rotulo="Separação dos dentes">
+                    <span data-testid="pintura-separacao-motor">Motor do Estúdio Matrix (revisão {p.comparacao.separacao.revisaoReferencia.slice(0, 7)}), arcada {p.comparacao.separacao.arcada} | {p.comparacao.dentesMotor.length} dentes: {p.comparacao.dentesMotor.map((d) => d.fdiProvisorio).join(", ")} (numeração provisória, não confirmada) | {p.comparacao.separacao.emDentes} triângulos em dentes, {p.comparacao.separacao.gengiva} em gengiva, {p.comparacao.separacao.semIdentificacao} sem identificação{p.comparacao.separacao.auditoria ? ` | auditoria do motor ${p.comparacao.separacao.auditoria.nota}/100` : ""}</span>
+                  </Linha>
+                ) : p.estado === "concluida" ? <Linha rotulo="Separação dos dentes">Pintura anterior à integração do motor: separada pelo método antigo (mantida como foi gerada).</Linha> : null}
               </div>
 
               {p.vistas.length > 0 && (

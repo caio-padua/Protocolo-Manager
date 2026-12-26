@@ -1,0 +1,104 @@
+CONSOLIDACAO DA BASE - separador do servidor = motor do DRESTEVES (compileScan)
+Data: 26/12/2026 03:05 (BRT) | Ramo: homologacao/paxmed-modelo-2b | Base: 019726c1
+Sem dado pessoal. Dados reais: STL do cliente 1924 (exames 5 e 6), lidos; nada gravado no banco real (escritas em memoria).
+
+== TSC api-server ==
+tsc api-server saida=0(vazio = sem erro)
+tsc padcom: vazio = sem erro
+
+== TESTES ==
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: o cliente vê só os arquivos dele enviados por ele e só os laboratórios vinculados à clínica 30ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: a clínica vê os dois arquivos do cliente; só pode LIBERAR o que ela mesma produziu 13ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — o que cada lado vê > DETERMINÍSTICO: sem sessão ou com token inválido responde 401; clínica de outro cliente recebe 404 14ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: cliente não libera arquivo da clínica, nem para laboratório sem vínculo, nem arquivo de outro cliente 30ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: clínica não libera arquivo que o cliente enviou, mas libera o que produziu 23ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — quem pode liberar > DETERMINÍSTICO: entrada inválida é recusada (liberado não booleano, laboratório zero) 8ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: cliente libera, laboratório lista e baixa os bytes exatos; a leitura fica no histórico 21ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: liberar de novo não duplica nem repete o histórico 8ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: laboratório sem vínculo não lista nem baixa nada (404, sem revelar que existe) 8ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: laboratório sem o módulo base contratado recebe 403 3ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: a clínica retira a liberação que o CLIENTE fez e vale na hora (download 404) 20ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: o cliente religa e depois retira; o histórico guarda cada passo e nada é apagado 15ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: vínculo laboratório×clínica desligado derruba a leitura mesmo com a liberação ligada 13ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — leitura e revogação imediata > DETERMINÍSTICO: o histórico é imutável (alterar ou apagar é recusado pelo banco) 18ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — linguagem e privacidade > SEMÂNTICO: o laboratório vê a referência do cliente e o nome da clínica, nunca o nome do cliente 22ms
+PASS odonto-liberacao-laboratorio.test.ts > Liberação ao laboratório — linguagem e privacidade > SEMÂNTICO: as recusas explicam quem decide, em português claro 8ms
+PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > gengiva rosada = gengiva; esmalte claro = esmalte; fundo azul-marinho = nada 2ms
+PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > votos: maioria de 60%, sem voto e sem maioria ficam em zero 1ms
+PASS odonto-pintura-arcada.test.ts > determinístico: classificação e votos > imagem pintada de tamanho diferente é reamostrada e conta pixels 1ms
+PASS odonto-pintura-arcada.test.ts > determinístico: bloqueio antes do envio > sem campanha/reserva autorizada, a IA nunca é chamada e nada é cobrado 2ms
+PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > as quatro vistas cobrem pixels, no tamanho 1536x1024, com lateralidade nominal 1ms
+PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > o tecido tem gengiva e esmalte e o triângulo sem voto fica contado, não inventado 0ms
+PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a separação pintada concorda com o corte manual (sobreposição >= 70%) e só usa a faixa de 11 e 21 194ms
+PASS odonto-pintura-arcada.test.ts > determinístico: STL real da ficha 1924 com pintor dublê > a imagem de comparação é um PNG do tamanho da vista 1438ms
+PASS odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > proíbe inventar dente, peça protética ou texto, e pede só recolorir 1ms
+PASS odonto-pintura-arcada.test.ts > semântico: o texto enviado à IA > dente ausente é descrito como rebordo cicatrizado, sem criar dente 0ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > sem sessão: 401; cliente inválido: 400 42ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica dona vê as pinturas, pode iniciar, e nenhum caminho interno de armazenamento sai 26ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica sem vínculo não vê nada, não abre imagem e não inicia 19ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > clínica com vínculo (15) vê, mas não pode iniciar pintura paga 9ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > iniciar sem confirmar o custo máximo exato: 409 e nada é gasto 6ms
+ASSINATURA arch-compiler.ts cru=074340f571 normalizado=3cefdcf290 esperado=3cefdcf290
+PASS odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > arch-compiler.ts: hash cru e hash só com o prefixo de importação normalizado 133ms
+ASSINATURA tooth-reconstruction.ts cru=5a6d63a4f6 normalizado=d479605ea4 esperado=d479605ea4
+ASSINATURA arch-teeth.ts cru=89395c3f0f normalizado=fe676abd27 esperado=fe676abd27
+ASSINATURA tooth-fill.ts cru=352b3234d0 normalizado=352b3234d0 esperado=352b3234d0
+ASSINATURA tissue-projection.ts cru=15634d8d78 normalizado=15634d8d78 esperado=15634d8d78
+PASS odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tooth-reconstruction.ts: hash cru e hash só com o prefixo de importação normalizado 3ms
+PASS odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > arch-teeth.ts: hash cru e hash só com o prefixo de importação normalizado 2ms
+PASS odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tooth-fill.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+PASS odonto-separador-motor.test.ts > determinístico: os 5 módulos centrais são o motor do DRESTEVES > tissue-projection.ts: hash cru e hash só com o prefixo de importação normalizado 1ms
+PASS odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > ids: M<fdi> válido; 11/21/A<n> continuam válidos; FDI presumido solto (12, 13), M09, M59 e texto com sujeira são inválidos 1ms
+PASS odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > arcada pelo nome do arquivo: upper/lower/superior/inferior; ambíguo ou desconhecido = null (nunca chuta) 1ms
+PASS odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > malha vazia ou sem dentes não inventa dente: lança erro ou devolve zero dentes com a conta fechada 1ms
+PASS odonto-separador-motor.test.ts > determinístico (sintético isolado): regras puras > mapa gravado de outro STL (tamanho diferente) é recusado, nunca usado 1ms
+PASS odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > superior (exame 5): 15 dentes, soma fecha, nenhum triângulo em dois dentes, ids M<fdi>, FDI nunca confirmado 1020ms
+PASS odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > inferior (exame 6): 16 dentes, soma fecha, nenhum triângulo em dois dentes, ids M<fdi>, FDI nunca confirmado 776ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > imagem da pintura concluída: foto, pintada e comparação saem como PNG; tipo inválido: 400 3164ms
+PASS odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > o mapa por triângulo devolve exatamente os índices de cada dente (ida e volta) 48ms
+PASS odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > determinismo: rodar de novo dá o MESMO mapa byte a byte 1365ms
+RESUMO {"superior":{"totalTriangulos":235075,"gengiva":107055,"semIdentificacao":10729,"semIdentificacaoPct":4.6,"emDentes":117291,"dentesMotor":15,"dentesSeparadorAntigo":5,"naoSeparadosAntigo":3,"ausentesFdiMotor":[],"auditoria":{"nota":91,"aprovada":true,"pendencias":[]},"segundos":1.8,"fdiPresentes":[11,12,13,14,15,16,17,18,21,22,23,24,25,26,27]},"inferior":{"totalTriangulos":170106,"gengiva":79577,"semIdentificacao":2427,"semIdentificacaoPct":1.4,"emDentes":88102,"dentesMotor":16,"dentesSeparadorAntigo":9,"naoSeparadosAntigo":2,"ausentesFdiMotor":[],"auditoria":{"nota":100,"aprovada":false,"pendencias":["Rever separação e numeração FDI · 35"]},"segundos":1.2,"fdiPresentes":[31,32,33,34,35,36,37,38,41,42,43,44,45,46,47,48]}}
+PENDENCIAS {"dente35Inferior":"presente no motor","posicao28Superior":"ausente no motor","fronteira11_21":{"motorTem11":true,"motorTem21":true,"manual11":8403,"manual21":8379,"motor11":7673,"motor21":4976,"centroXMotor11":-2.15,"centroXMotor21":11.17,"centroXManual11":-4.7,"centroXManual21":3.77,"jaccardMotor11_manual11":0.4296,"jaccardMotor11_manual21":0.2151,"jaccardMotor21_manual11":0,"jaccardMotor21_manual21":0.0301},"lateralidade":"não confirmada (só humano confirma)"}
+PASS odonto-separador-motor.test.ts > determinístico (REAL): o motor no STL da ficha 1924 > região de dente do motor: tem triângulos e mapa de outro tamanho é recusado 8ms
+PASS odonto-separador-motor.test.ts > semântico: o que o texto do motor afirma e NÃO afirma > avisos dizem que lateralidade não é confirmada e que a raiz é inferida; nenhum dente vem como confirmado 2ms
+PASS odonto-separador-motor.test.ts > REAL: motor x separador antigo, por dente, e as pendências (tabela privada fora do Git) > compara dente a dente, mede a fronteira 11/21 e registra dente 35, posição 28, triângulos sem identificação 261ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > lente baixável por método; dente fora de 11/21 e fonte inválida: 400 811ms
+PASS odonto-pintura-arcada.test.ts > determinístico + semântico: rotas > revisão: dente, escolha e papel inválidos são recusados (nada gravado) 17ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > identificador de dente: só 11, 21 ou A<n>; FDI numérico presumido (12, 13) é inválido 3ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > classificação de pixels: gengiva rosada e esmalte claro são contados; fundo não 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > soldagem de vértices não perde triângulo (os índices da face interna continuam valendo) 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (sintético isolado): regras puras > sem receita gravada: os quatro medidores ficam NAO_MEDIDO, com motivo, e nenhum é ENCAIXA 1ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > o STL real foi lido (235.075 triângulos) e a arcada saiu do arquivo, não de lista fixa 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > saiu do limite fixo [11, 21]: há dentes automáticos além dos dois manuais 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > nenhum grupo largo (dentes unidos) ou incerto é tratado como um dente; todos aparecem em naoSeparados com motivo 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): STL da ficha 1924 > isolamento: nenhum triângulo pertence a dois dentes automáticos 6ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > regra de ids: B<n> vale para a arcada inferior; o id antigo do contrato superior continua recusando B 1ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > o STL inferior real (170.106 triângulos) é separado: vários dentes, todos com largura de um dente, sem FDI confirmado 1ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > pedaço de dente (largura abaixo do mínimo) e grupo incerto ficam em naoSeparados com motivo, nunca como dente 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > isolamento: nenhum triângulo pertence a dois dentes da arcada inferior 11ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > as duas arcadas somam dentes distintos (ids sem repetição) e a arcada inferior não tem corte manual 11/21 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): ARCADA INFERIOR (lower.stl, exame 6) — as duas arcadas entram > dente inferior sem receita: NAO_MEDIDO nos quatro medidores, nenhuma lente inventada 0ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > as 27 fotos estão no cliente 1924 com bytes distintos (SHA-256 único) e legíveis no armazenamento 4747ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > a pintura conclui e NADA foi escrito no banco real 4ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > o registro guarda versão do motor, revisão de referência, mapa gravado e hash do mapa 1ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > o separador antigo aparece só como COMPARAÇÃO explícita (campo próprio), não como fonte do mapa 0ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico (REAL + dublê): pintura de ponta a ponta com o motor > cada dente do motor guardado é 'não confirmado' e a raiz nunca é 'medida' 1ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > lista e lente exigem sessão (401) e a lista não vaza o caminho interno do mapa 56ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > lente do dente do motor (clínica dona): baixa STL e GLB; id que o motor não separou = 404; fonte errada = 400 1728ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > SEM a receita do dente a lente NÃO nasce (409 com motivo), mesmo com o dente separado 4ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > isolamento: clínica sem vínculo recebe 404 na lente e na revisão; revisão da clínica dona grava com 'aprovacaoClinica: false' 29ms
+PASS odonto-pintura-motor-rota.test.ts > determinístico + semântico: rotas com a pintura do motor > contrato antigo preservado: 11, 21 e A<n> continuam aceitos na validação; FDI solto (12) continua 400 617ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > classificação por leitura visual: 19 aplicadas (vista do catálogo), 8 ficam sem vista em revisão humana; nenhuma vista fora do catálogo 22ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos extras gravadas (pacote WhatsApp de 19/12/2026) > foto sem vista NUNCA entra na paleta: a paleta continua sendo só das 3 fotos com vista confirmada 1ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > lê as fotos com vista confirmada, por caminho; a foto sem vista NÃO é lida 4ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): fotos do grupo Dentes e gengiva > a paleta nasce das fotos reais e difere do padrão fixo do código 1ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente 21 com receita gravada: FOLGA, ENTRADA e BERCO calculam; BORDA = NAO_MEDIDO por fronteira ausente; nada é verde sem cálculo 12553ms
+PASS odonto-etapa3-arcada-real.test.ts > determinístico (REAL): régua no dente real (ponte 2B) > dente automático sem receita: NAO_MEDIDO nos quatro, nenhuma lente inventada 1ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > sem fotos de referência, o texto é o mesmo de antes (não menciona fotografias reais) 1ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > com fotos de referência: usa só como tom e textura; proíbe copiar enquadramento, dedos, lábios, pele e dente inventado 1ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > o motivo do grupo não separado diz a verdade (vários dentes unidos) e o FDI automático nunca é dado como confirmado 0ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > o texto da evidência diz a verdade: foto de nuca ou sem vista no catálogo fica indefinida e a evidência explica; lado anatômico traz o aviso de espelhamento 4ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > as fotos extras (sem vista) são declaradas como não usadas, e o texto do motivo diz que a vista não foi confirmada 0ms
+PASS odonto-etapa3-arcada-real.test.ts > semântico: o texto enviado à IA e os motivos não alucinam > a foto sem vista é declarada como não usada, não lida nem classificada por palpite 1ms
+ Test Files  5 passed (5)
+      Tests  86 passed (86)

@@ -23,7 +23,10 @@ export interface Pintura {
   id: number; client_id: number; criado_em_brt: string; estado: "em_andamento" | "concluida" | "falhou" | "incerta"; motivo: string | null; modelo: string; custo_usd: number;
   vistas: VistaPintura[];
   marcas: { gengiva?: number; esmalte?: number; cervical?: number; semVoto?: number; semMaioria?: number; triangulos?: number; vistasUsadas?: number; faixaMaioria?: number };
-  comparacao: { dentes?: ComparacaoDente[]; lateralidade?: string; estudoReferenciaId?: number };
+  comparacao: { dentes?: ComparacaoDente[]; lateralidade?: string; estudoReferenciaId?: number;
+    /** Separação dos dentes pelo motor do DRESTEVES (mesmo núcleo do Estúdio Matrix). Ausente nas pinturas antigas, feitas pelo separador anterior. */
+    separacao?: { versao: string; revisaoReferencia: string; arcada: string; totalTriangulos: number; gengiva: number; semIdentificacao: number; emDentes: number; ausentesFdi: number[]; auditoria?: { nota: number; aprovada: boolean } };
+    dentesMotor?: Array<{ id: string; fdiProvisorio: number; fdiConfirmado: false; triangulos: number; solidoFechado: boolean; raizMedida: false }> };
   revisao_humana: { historico?: RegistroRevisao[] };
 }
 export interface RespostaLista { pinturas: Pintura[]; podeIniciar: boolean; vistasPadrao: Array<{ id: string; rotulo: string }>; reservaPorChamadaUsd: number; legenda: Array<{ cor: string; texto: string }>; aviso?: string }
